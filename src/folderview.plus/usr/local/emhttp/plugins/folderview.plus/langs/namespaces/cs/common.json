@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "cs",
         "namespace": "common",
-        "content-revision": "a7922b2f2d3efff5807264835b9b558f53897095680a6a7b9a01ce8d26dfffb3"
+        "content-revision": "ffeb36a6c795758242872f1f45efa1ee612df7e6779e757e51da3c38a1d0e99f"
     },
     "common.unassigned-group.title": "Nepřiřazené položky",
     "runtime.action.requests-result": "Přijato $1 · Selhalo $2",
@@ -265,6 +265,7 @@
     "common.server.folderview3-invalid-folderview3-autostart-sequence-name-6326e7": "Neplatný název sekvence automatického spuštění FolderView3.",
     "common.server.folderview3-folderview3-folder-boolean-setting-is-invalid-1c0182": "Booleovské nastavení složky FolderView3 je neplatné.",
     "common.server.runtime-action-preview-stale": "Stav složky se změnil. Před použitím si akci znovu prohlédněte.",
+    "common.server.theme-limit": "Byl dosažen limit spravovaných motivů. Nejprve odstraňte nepoužívaný motiv.",
     "common.download.sent": "Export byl odeslán do prohlížeče",
     "common.download.check": "Zkontrolujte složku Stažené soubory.",
     "common.download.help": "Soubor chybí? Získat pomoc",

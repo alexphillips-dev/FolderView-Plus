@@ -42,6 +42,7 @@ const hydrateFixture = async (page, baseUrl) => {
         const dashboardExpandedStateStore = window.FolderViewPlusDashboardStateStore.createStore({ window, writer: dashboardStorageWriter });
         const dashboardLiveRefreshController = { dispose() {} }, queuedLoadlistTimer = null, dashboardThemeReflowTimer = null, dashboardThemeReflowUnsubscribe = null;
         const dashboardHostAdapterModule = null, runtimeHostAdapters = null, dashboardDockerProviderRegistry = null, dashboardUnassignedGroups = {};
+        const dashboardAdvancedPreviewApi = null;
         ${pagehide}
         const globalFolders = { docker: {}, vms: {} };
         let layout = 'accordion';

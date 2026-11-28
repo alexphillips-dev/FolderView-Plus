@@ -47,6 +47,7 @@ if (dockerHostCompatibilityDecision.runtimeActivationAllowed !== true) {
 }
 const FOLDER_VIEW_DEBUG_MODE = false;
 const dockerRuntimeShared = window.FolderViewDockerRuntimeShared || {};
+const dockerPreviewData = window.FolderViewPlusFoundationModules?.dockerPreviewData;
 const folderBadgeApi = window.FolderViewPlusFolderBadges;
 let dockerQuickFinderApi = null;
 const pluginRequestClient = window.FolderViewPlusRequest || null;
@@ -1799,8 +1800,9 @@ const buildDockerTooltipContent = (ct) => {
     const shellValue = String(runtimeEntry?.info?.Shell || '/bin/sh').trim() || '/bin/sh';
     const templatePath = String(runtimeEntry?.info?.template?.path || '').trim();
     const safeImage = escapeHtml(runtimeEntry?.info?.Config?.Image || '');
-    const safeImageVersion = escapeHtml(String(runtimeEntry?.info?.Config?.Image || '').split(':').pop() || '');
-    const safeRepositoryName = escapeHtml(String(runtimeEntry?.info?.Config?.Image || '').split(':').shift() || '');
+    const image = dockerPreviewData.parseImageReference(runtimeEntry?.info?.Config?.Image);
+    const safeImageVersion = escapeHtml(image.version);
+    const safeRepositoryName = escapeHtml(image.repository);
     const registryUrl = getSafeExternalUrl(runtimeEntry?.info?.registry);
     const readMeUrl = getSafeExternalUrl(runtimeEntry?.info?.ReadMe);
     const projectUrl = getSafeExternalUrl(runtimeEntry?.info?.Project);
@@ -5347,60 +5349,6 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
             if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] createFolder (id: ${id}), container ${container_name_in_folder}: Container info (ct):`, JSON.parse(JSON.stringify(ct)));
 
 
-            let CPU = []; let MEM = []; let charts = []; let tootltipObserver; let attachedTooltipStatsListener = null;
-            if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] createFolder (id: ${id}), container ${container_name_in_folder}: Initialized CPU, MEM, charts, tootltipObserver for tooltip.`);
-            const graphListener = (e) => {
-                if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] graphListener (for ct: ${ct.shortId}): Received message:`, e.data ? e.data : e); // SSE e.data
-                let now = Date.now();
-                try {
-                    let dataToParse = e.data ? e.data : e; // Handle SSE vs direct string
-                    let loadMatch = dataToParse.match(new RegExp(`^${ct.shortId}\;.*\;.*\ \/\ .*$`, 'm'));
-                    if (!loadMatch) {
-                        if (FOLDER_VIEW_DEBUG_MODE) console.warn(`[FV3_DEBUG] graphListener (for ct: ${ct.shortId}): No match for regex. Data: `, dataToParse);
-                        CPU.push({ x: now, y: 0 });
-                        MEM.push({ x: now, y: 0 });
-                        return;
-                    }
-                    let load = loadMatch[0].split(';');
-                    load = {
-                        cpu: parseFloat(load[1].replace('%', ''))/cpus,
-                        mem: load[2].split(' / ')
-                    };
-                    load.mem = memToB(load.mem[0]) / memToB(load.mem[1]) * 100;
-                    CPU.push({
-                        x: now,
-                        y: load.cpu
-                    });
-                    MEM.push({
-                        x: now,
-                        y: load.mem
-                    });
-                    if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] graphListener (for ct: ${ct.shortId}): Parsed load:`, {cpu: load.cpu, mem: load.mem}, "Pushed to CPU/MEM arrays.");
-                } catch (error) {
-                    if (FOLDER_VIEW_DEBUG_MODE) console.error(`[FV3_DEBUG] graphListener (for ct: ${ct.shortId}): Error parsing load data.`, error, "Original data:", e.data ? e.data : e);
-                    CPU.push({
-                        x: now,
-                        y: 0
-                    });
-                    MEM.push({
-                        x: now,
-                        y: 0
-                    });
-                }
-
-                for (const chart of charts) {
-                    if (!chart || !chart.canvas || !document.body.contains(chart.canvas)) {
-                        continue;
-                    }
-                    try {
-                        chart.update('quiet');
-                    } catch (error) {
-                        if (FOLDER_VIEW_DEBUG_MODE) console.warn(`[FV3_DEBUG] graphListener (for ct: ${ct.shortId}): Chart update skipped.`, error);
-                    }
-                }
-                 if (FOLDER_VIEW_DEBUG_MODE && charts.length > 0) console.log(`[FV3_DEBUG] graphListener (for ct: ${ct.shortId}): Updated ${charts.length} charts.`);
-            };
-
             if (!hiddenPreviewSet.has(container_name_in_folder)) {
             const tooltip_trigger_element = getDockerPreviewActionsApi().runDockerPreviewRenderer({
                 previewMode: folder.settings.preview,
@@ -5420,7 +5368,28 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
                 if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] createFolder (id: ${contextFolderId}), container ${ct.shortId}: tooltip target is valid. Deferring tooltipster initialization until first interaction.`);
                 const triggerMode = contextFolder.settings.context_trigger === 1 && !FOLDER_VIEW_TOUCH_MODE ? 'hover' : 'click';
                 const tooltip_trigger_element = tooltipTarget;
+                const graphMode = dockerPreviewData.clampGraphMode(contextFolder.settings.context_graph);
+                const duration = dockerPreviewData.clampGraphTimeMs(contextFolder.settings.context_graph_time ?? undefined);
+                const history = dockerPreviewData.createGraphHistory(graphMode, duration);
+                const CPU = history.cpu, MEM = history.memory;
+                let charts = [], tootltipObserver, statsTarget = null;
                 let disposeRuntimeSummary;
+                const graphListener = (event) => {
+                    const line = String(event.data || event).split('\n').find(row => row.startsWith(`${ct.shortId};`));
+                    const [, cpuText, memText = ''] = line?.split(';') || [];
+                    const [used, total] = memText.split(' / ').map(memToB);
+                    const cpu = Number.parseFloat(cpuText) / cpus;
+                    const mem = total > 0 ? used / total * 100 : 0;
+                    history.record({ cpu: Number.isFinite(cpu) ? cpu : 0, mem: Number.isFinite(mem) ? mem : 0 });
+                    for (const chart of charts) {
+                        if (!chart?.canvas || !document.body.contains(chart.canvas)) continue;
+                        try {
+                            chart.update('quiet');
+                        } catch (error) {
+                            if (FOLDER_VIEW_DEBUG_MODE) console.warn('[FV3_DEBUG] Tooltip chart update skipped.', error);
+                        }
+                    }
+                };
                 initializeDockerTooltipOnDemand($(tooltip_trigger_element), () => $(tooltip_trigger_element).tooltipster({
                     interactive: true,
                     theme: ['tooltipster-docker-folder'],
@@ -5495,7 +5464,7 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
                                 x: {
                                     type: 'realtime',
                                     realtime: {
-                                        duration: 1000*(contextFolder.settings.context_graph_time || 60),
+                                        duration,
                                         refresh: 1000, 
                                         delay: 1000 
                                     },
@@ -5531,7 +5500,7 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
                         if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] Tooltipster (ct: ${ct.shortId}): Chart.js options:`, options, "Graph mode setting:", contextFolder.settings.context_graph);
 
                         charts = []; 
-                        switch (contextFolder.settings.context_graph) {
+                        switch (graphMode) {
                             case 0: 
                                 if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] Tooltipster (ct: ${ct.shortId}): Graph mode 0 (None).`);
                                 diabled = [0, 1, 2]; 
@@ -5646,10 +5615,10 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
                              if (FOLDER_VIEW_DEBUG_MODE) console.warn(`[FV3_DEBUG] Tooltipster (ct: ${ct.shortId}): Autostart switch placeholder not found as expected in tooltip.`);
                         }
 
-                        if (!attachedTooltipStatsListener && window.dockerload && typeof window.dockerload.addEventListener === 'function') {
-                            window.dockerload.addEventListener('message', graphListener);
-                            attachedTooltipStatsListener = 'sse';
-                            if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] Tooltipster (ct: ${ct.shortId}): Added graphListener to dockerload SSE.`);
+                        history.keepMountedSeries(charts);
+                        if (charts.length && !statsTarget && typeof window.dockerload?.addEventListener === 'function') {
+                            statsTarget = window.dockerload;
+                            statsTarget.addEventListener('message', graphListener);
                         }
 
                         if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] Tooltipster (ct: ${ct.shortId}): Dispatching docker-tooltip-ready-end event.`);
@@ -5685,11 +5654,8 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
                                 MEM
                             }
                         }}));
-                        if (attachedTooltipStatsListener === 'sse' && window.dockerload && typeof window.dockerload.removeEventListener === 'function') {
-                            window.dockerload.removeEventListener('message', graphListener);
-                            if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] Tooltipster (ct: ${ct.shortId}): Removed graphListener from dockerload SSE.`);
-                        }
-                        attachedTooltipStatsListener = null;
+                        statsTarget?.removeEventListener?.('message', graphListener);
+                        statsTarget = null;
                         for (const chart of charts) {
                             try {
                                 chart.destroy();
@@ -5698,7 +5664,8 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
                             }
                         }
                         if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] Tooltipster (ct: ${ct.shortId}): Destroyed ${charts.length} charts.`);
-                        charts = []; 
+                        charts = [];
+                        history.clear();
                         if (tootltipObserver) {
                             tootltipObserver.disconnect();
                             tootltipObserver = undefined;

@@ -45,7 +45,7 @@ function fvplusLegacyFolderRegexIsValid(string $pattern): bool {
         $kind = (string)($rule['kind'] ?? 'name_regex');
         if ($kind === 'name_regex') {
             $legacy = fvplusRuleUsesLegacyRegex($rule);
-            $regex = $compiledRegex ?? serverRuleRegex((string)($rule['pattern'] ?? ''), !$legacy, true);
+            $regex = $compiledRegex ?? serverRuleRegex((string)($rule['pattern'] ?? ''), !$legacy);
             return ($rule['pattern'] ?? '') !== '' && @preg_match($regex, $legacy ? fvplusLegacyRegexCodeUnits($name) : $name) === 1;
         }
         if ($type !== 'docker') {
@@ -154,7 +154,7 @@ function fvplusLegacyFolderRegexIsValid(string $pattern): bool {
             if (in_array($kind, ['name_regex', 'image_regex', 'compose_project_regex'], true)) {
                 $pattern = (string)($rule['pattern'] ?? '');
                 $unicode = !fvplusRuleUsesLegacyRegex($rule);
-                $regex = serverRuleRegex($pattern, $unicode, true);
+                $regex = serverRuleRegex($pattern, $unicode);
                 // PCRE-only constructs have no matching browser rule meaning.
                 $valid = $valid && $pattern !== '' && @preg_match($regex, '') !== false
                     && fvplusRulePatternIsPortable($pattern, $unicode);

@@ -111,6 +111,53 @@ fvplus::read_plg_version() {
   echo "${version}"
 }
 
+fvplus::validate_plg_xml() {
+  local manifest="$1" php_bin
+  if command -v xmllint >/dev/null 2>&1; then
+    xmllint --nonet --noout "${manifest}"
+    return
+  fi
+  php_bin="$(fvplus::resolve_platform_command php)" || fvplus::fail 'Manifest XML validation requires xmllint or PHP with DOM support.'
+  # shellcheck disable=SC2016
+  "${php_bin}" -r '
+    libxml_use_internal_errors(true);
+    $document = new DOMDocument();
+    $xml = stream_get_contents(STDIN);
+    if ($xml === false || $xml === "" || !$document->loadXML($xml, LIBXML_NONET)) {
+        fwrite(STDERR, "ERROR: Invalid PLG XML\n");
+        exit(1);
+    }
+  ' < "${manifest}"
+}
+
+fvplus::read_plg_changes_block() {
+  # Read the requested Markdown section without parsing installer scripts.
+  # shellcheck disable=SC2016
+  perl -MEncode=encode_utf8 -0777 -e '
+    my ($file, $version, $previous) = @ARGV;
+    open my $manifest, "<:raw", $file or die "Cannot read $file: $!\n";
+    my ($section) = <$manifest> =~ /^[\t ]*<CHANGES\b[^>\r\n]*>(.*)/ms;
+    exit unless defined($section);
+    my ($changes) = $section =~ /\A\s*<!\[CDATA\[(.*?)\]\]>/s;
+    my $cdata = defined($changes);
+    ($changes) = $section =~ /\A(.*?)<\/CHANGES[\t ]*>/s unless $cdata;
+    exit unless defined($changes);
+    my $heading = qr/^###[\t ]*([0-9]{4}\.[0-9]{2}\.[0-9]{2}(?:\.[0-9]+)?)[\t \r]*$/m;
+    my @sections = split $heading, $changes;
+    my %xml = (amp => "&", lt => "<", gt => ">", quot => chr(34), apos => chr(39));
+    for (my $index = 1; $index + 1 < @sections; $index += 2) {
+        next unless $sections[$index] eq $version;
+        my $block = $sections[$index + ($previous ? 3 : 1)] // "";
+        $block =~ s/\A\s+|\s+\z//g;
+        $block =~ s/&(?:([a-z]+)|#(x[0-9a-fA-F]+|[0-9]+));/
+            defined($1) ? ($xml{$1} \/\/ $&) : encode_utf8(chr(substr($2, 0, 1) eq "x" ? hex(substr($2, 1)) : $2))
+        /ge unless $cdata;
+        print $block;
+        last;
+    }
+  ' "$1" "$2" "${3:-0}"
+}
+
 fvplus::archive_dir() {
   local root_dir="${1:-}"
   echo "${FVPLUS_ARCHIVE_DIR:-${root_dir}/archive}"

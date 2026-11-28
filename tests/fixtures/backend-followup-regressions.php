@@ -27,6 +27,48 @@ namespace Followup {
         }
         return \fvplusCopyCustomIconStorageFile($from, $to);
     }
+    function syncContainerOrder(string $type): array {
+        $outcome = $GLOBALS['templateSyncOutcome'];
+        if ($outcome === 'exception') throw new \RuntimeException('Synthetic unavailable host.');
+        return ['syncOutcome' => $outcome];
+    }
+}
+namespace ThemeRemovalFixture {
+    function unlink(string $path): bool {
+        return $path !== ($GLOBALS['blockedCss'] ?? '') && \unlink($path);
+    }
+}
+namespace BulkEndpointFixture {
+    function fvplus_json_try(callable $handler): void {
+        $GLOBALS['bulkEndpoint'] = $handler;
+    }
+    function requireMutationRequestGuard(): void {
+        \acquireConfigMutationLock(); // Simulate the completed authorization boundary.
+    }
+    function executeFolderRuntimeAction($type, $action, $items, $folderId): array {
+        $other = fopen(\getConfigMutationLockPath(), 'c+');
+        $independentConfig = flock($other, LOCK_EX | LOCK_NB);
+        fclose($other);
+        $peer = fopen(\getConfigMutationLockPath() . ".runtime-$type", 'c+');
+        $sameActionSerialized = !flock($peer, LOCK_EX | LOCK_NB);
+        fclose($peer);
+        return compact('type', 'action', 'items', 'folderId', 'independentConfig', 'sameActionSerialized');
+    }
+}
+namespace RuntimeOrderFixture {
+    class DockerClient {
+        public function getDockerContainers(): array { return array_map(static fn(string $name): array => ['Name' => $name], $GLOBALS['fixtureOrderNames']); }
+        public function getContainerDetails(string $identity): array { return $GLOBALS['fixtureDockerTarget']; }
+    }
+    class Libvirt {
+        public function connect(): bool { return true; }
+        public function get_domains(): array { return $GLOBALS['fixtureOrderNames']; }
+        public function get_domain_by_name(string $name): string { return $name; }
+        public function domain_get_uuid(string $name): string { return $GLOBALS['fixtureVmTarget']['uuid']; }
+        public function domain_get_info(string $name): array { return ['state' => $GLOBALS['fixtureVmTarget']['state']]; }
+        public function domain_state_translate(string $state): string { return $state; }
+    }
+    function fvplusReadDockerHostValue(callable $callback, bool $legacy = false): array { return $callback(); }
 }
 namespace {
     $server = $argv[1]; $root = $argv[2]; $mode = $argv[3];
@@ -95,6 +137,124 @@ namespace {
         echo json_encode(['error' => $error, 'restored' => $restored, 'replaced' => $result['replaced'],
             'persistentNew' => file_get_contents($target) === $new, 'publicNew' => file_get_contents("$runtime/fixture.svg") === $new,
             'metadataHash' => readCustomIconMetadataIndex()['fixture.svg']['hash'], 'expectedHash' => hash('sha256', $new)]);
+    } elseif ($mode === 'icon-authority') {
+        $runtime = fvplusCustomIconRuntimeDirPath();
+        $persistent = fvplusCustomIconDirPath();
+        if (is_link($runtime)) unlink($runtime);
+        if (!is_dir($runtime)) mkdir($runtime, 0700, true);
+        $marker = "$runtime/" . FVPLUS_CUSTOM_ICON_MIRROR_MARKER;
+        if (is_file($marker)) unlink($marker); // Model a directory created by a version before the marker.
+        file_put_contents("$runtime/!unmanaged.txt", 'keep');
+        file_put_contents("$runtime/icon.svg", 'old');
+        file_put_contents("$runtime/legacy.svg", 'adopt this');
+        file_put_contents("$persistent/icon.svg", 'restored newer bytes');
+        touch("$runtime/icon.svg", 100);
+        touch("$persistent/icon.svg", 200);
+        $first = fvplusEnsureCustomIconStorageReady(false);
+        $persistentWins = file_get_contents("$persistent/icon.svg") === 'restored newer bytes'
+            && file_get_contents("$runtime/icon.svg") === 'restored newer bytes';
+        $legacyAdopted = file_get_contents("$persistent/legacy.svg") === 'adopt this';
+        unlink("$persistent/legacy.svg");
+        file_put_contents("$persistent/icon.svg", 'kkkkkkkkkkkkkkkkkkkk'); // Same byte count as the current mirror.
+        touch("$persistent/icon.svg", 100);
+        clearstatcache();
+        $second = fvplusEnsureCustomIconStorageReady(false);
+        echo json_encode(['first' => $first['migratedFileCount'], 'second' => $second['migratedFileCount'],
+            'mode' => $second['publicMode'], 'ready' => $second['publicReady'], 'persistentWins' => $persistentWins,
+            'legacyAdopted' => $legacyAdopted, 'legacyPruned' => !is_file("$runtime/legacy.svg") && !is_file("$persistent/legacy.svg"),
+            'equalSizeRepaired' => file_get_contents("$persistent/icon.svg") === file_get_contents("$runtime/icon.svg")]);
+    } elseif ($mode === 'theme-removal') {
+        $before = defaultThemeWorkspace();
+        $before['profiles'][0]['layers']['global']['customCss'] = '.fixture { opacity: .8; }';
+        $before = writeThemeWorkspace($before);
+        $cssFiles = array_map('fvplusThemeWorkspaceGeneratedCssPath', ['docker', 'vm', 'dashboard']);
+        $files = array_merge($cssFiles, [getThemeWorkspacePath(), getLastGoodJsonPath(getThemeWorkspacePath())]);
+        $snapshots = array_map('fvplusTransactionCaptureFile', $files);
+        $GLOBALS['blockedCss'] = $cssFiles[1];
+        $source = '';
+        foreach (['lib.theme-workspace.php', 'lib.theme-update-plan.php'] as $file) {
+            $source .= "\n" . substr(file_get_contents("$server/$file"), 5);
+        }
+        eval('namespace ThemeRemovalFixture; use \FVPlusStorageException; use \Throwable;' . $source);
+        $rejected = false;
+        try { \ThemeRemovalFixture\writeThemeWorkspace(defaultThemeWorkspace()); }
+        catch (FVPlusStorageException $error) { $rejected = true; }
+        $restored = $snapshots === array_map('fvplusTransactionCaptureFile', $files);
+        unset($GLOBALS['blockedCss']);
+        \ThemeRemovalFixture\writeThemeWorkspace(defaultThemeWorkspace());
+        \ThemeRemovalFixture\writeThemeWorkspace(defaultThemeWorkspace());
+        echo json_encode(['rejected' => $rejected, 'restored' => $restored,
+            'removed' => array_filter($cssFiles, 'is_file') === [], 'workspaceReset' => readThemeWorkspace(false) === defaultThemeWorkspace()]);
+    } elseif ($mode === 'templates') {
+        $functions = file_get_contents("$server/lib.php");
+        $start = strpos($functions, '    function getTemplatePath(');
+        $end = strpos($functions, '    function checkRemotePluginUpdate(');
+        eval('namespace Followup; use \RuntimeException; use \Throwable;' . substr($functions, $start, $end - $start));
+        $created = '2022-01-01T00:00:00+00:00'; $updated = '2023-01-01T00:00:00+00:00';
+        writeFolderTemplates('docker', [['id' => 'template', 'name' => 'Template', 'regex' => '^new', 'createdAt' => $created, 'updatedAt' => $updated]]);
+        writeRawFolderMap('docker', ['folder' => ['name' => 'Folder', 'regex' => '^old', 'createdAt' => $created, 'updatedAt' => $updated]]);
+        \Followup\createFolderTemplateFromFolder('docker', 'folder', 'Unrelated');
+        $saved = readFolderTemplates('docker')[0];
+        $outcomes = [];
+        foreach (['failed', 'queued', 'synced', 'unmanaged', 'exception'] as $outcome) {
+            $GLOBALS['templateSyncOutcome'] = $outcome;
+            $outcomes[] = \Followup\applyFolderTemplateToFolder('docker', 'template', 'folder')['dockerOrderSync'];
+        }
+        $target = readRawFolderMap('docker')['folder'];
+        writeRawFolderMap('docker', ['folder' => array_replace($target, ['updatedAt' => $updated])]);
+        \Followup\applyFolderTemplateToFolder('docker', 'template', 'folder');
+        echo json_encode(['outcomes' => $outcomes, 'created' => $saved['createdAt'], 'templateUpdated' => $saved['updatedAt'],
+            'targetRegex' => $target['regex'], 'targetUpdated' => $target['updatedAt'],
+            'unchangedTimestamp' => readRawFolderMap('docker')['folder']['updatedAt'] === $updated]);
+    } elseif ($mode === 'runtime-lock') {
+        $source = file_get_contents("$server/bulk_folder_action.php");
+        eval('namespace BulkEndpointFixture; use \FVPlusStorageException; use \RuntimeException;'
+            . substr($source, strpos($source, 'fvplus_json_try(')));
+        $_POST = ['type' => 'docker', 'runtimeAction' => 'stop', 'items' => '["sample"]', 'folderId' => 'fixture'];
+        $result = ($GLOBALS['bulkEndpoint'])()['result'];
+        $other = fopen(getConfigMutationLockPath() . '.runtime-docker', 'c+');
+        $released = flock($other, LOCK_EX | LOCK_NB);
+        $busyRejected = false;
+        try { ($GLOBALS['bulkEndpoint'])(); } catch (FVPlusStorageException $error) { $busyRejected = true; }
+        fclose($other);
+        echo json_encode($result + ['released' => $released, 'busyRejected' => $busyRejected]);
+    } elseif ($mode === 'runtime-target') {
+        $source = file_get_contents("$server/lib.runtime-info.php");
+        $start = strpos($source, '    function fvplusReadRuntimeActionTargetState(');
+        $end = strpos($source, '    function readUnraidOrder(', $start);
+        eval('namespace RuntimeOrderFixture;' . substr($source, $start, $end - $start));
+        $lv = new \RuntimeOrderFixture\Libvirt();
+        $dockerId = str_repeat('a', 64);
+        $vmId = '12345678-1234-1234-1234-123456789abc';
+        $GLOBALS['fixtureDockerTarget'] = ['Id' => $dockerId, 'Name' => '/sample', 'State' => ['Running' => true, 'Paused' => true]];
+        $GLOBALS['fixtureVmTarget'] = ['uuid' => $vmId, 'state' => 'running'];
+        $state = static fn(string $type, string $identity): ?string =>
+            \RuntimeOrderFixture\fvplusReadRuntimeActionTargetState($type, 'sample', $identity);
+        $results = [
+            'dockerState' => $state('docker', $dockerId), 'vmState' => $state('vm', $vmId),
+            'dockerReplacement' => $state('docker', str_repeat('b', 64)),
+            'vmReplacement' => $state('vm', '12345678-1234-1234-1234-123456789abd')
+        ];
+        $GLOBALS['fixtureDockerTarget']['Name'] = '/renamed';
+        $results['renamedDocker'] = $state('docker', $dockerId);
+        echo json_encode($results);
+    } elseif ($mode === 'native-order') {
+        $prefsRoot = "$root/native";
+        $saved = array_merge(['1', '01'], array_fill(0, 20, 'stale-folder'), ['late', 'true']);
+        $ini = '';
+        foreach ($saved as $slot => $name) $ini .= "$slot=\"$name\"\n";
+        foreach (['dockerMan', 'dynamix.vm.manager'] as $dir) {
+            mkdir("$prefsRoot/$dir", 0700, true);
+            file_put_contents("$prefsRoot/$dir/userprefs.cfg", $ini);
+        }
+        $GLOBALS['fixtureOrderNames'] = ['01', '1', 'unranked-b', 'unranked-a', 'late', 'true'];
+        $source = file_get_contents("$server/lib.runtime-info.php");
+        $start = strpos($source, '    function readUnraidOrder(');
+        $end = strpos($source, '    // The entries Unraid', $start);
+        $source = str_replace(['"/boot/config/plugins"', '__DIR__'], [var_export($prefsRoot, true), var_export($server, true)],
+            substr($source, $start, $end - $start));
+        eval('namespace RuntimeOrderFixture;' . $source);
+        echo json_encode([\RuntimeOrderFixture\readUnraidOrder('docker'), \RuntimeOrderFixture\readUnraidOrder('vm')]);
     } elseif ($mode === 'profiles') {
         $name = str_repeat(hex2bin('e4b8ad'), 27);
         $member = str_repeat(hex2bin('f09f9880'), 41);

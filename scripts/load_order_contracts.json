@@ -179,6 +179,7 @@
         "scripts/folder.runtime.row-actions.js",
         "scripts/docker.modules.js",
         "scripts/docker.runtime.info.js",
+        "scripts/docker.runtime.preview-data.js",
         "scripts/docker.runtime.preview-actions.js",
         "scripts/docker.runtime.child-folder-preview-menu.js",
         "scripts/runtime.native-actions.js",
@@ -330,6 +331,7 @@
         "scripts/dashboard.visual-diagnostics.js",
         "scripts/dashboard.folder-match-cache.js",
         "scripts/runtime.asset-loader.js",
+        "scripts/docker.runtime.preview-data.js",
         "scripts/dashboard.advanced-preview.js",
         "scripts/dashboard.js"
       ]

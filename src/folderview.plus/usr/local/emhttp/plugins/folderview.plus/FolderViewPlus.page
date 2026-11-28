@@ -919,6 +919,7 @@ if (!empty($fvplusRuntimeConflicts)) {
             </div></details>
             <div class="fv-rule-builder-actions">
                 <div class="fv-rule-live-preview"><span data-rule-icon="search" aria-hidden="true"></span><div><strong>Live preview</strong><span>Shows how many items match this rule right now.</span></div><output id="docker-rule-live-match" class="rule-live-match" aria-live="polite">Matches: 0</output></div>
+                <button type="button" id="docker-rule-validation-retry" data-rule-validation-retry="docker" data-i18n="diagnostics.actions.retry" hidden>Retry</button>
                 <button id="docker-rule-cancel-edit" type="button" data-rule-cancel="docker" hidden>Cancel edit</button>
                 <button type="button" class="rules-add-btn" data-fv-onclick="addAutoRule('docker')"><span data-rule-icon="plus" aria-hidden="true"></span><span id="docker-rule-submit-copy" data-i18n="legacy.surface.a27cff51a2e03e61">Add rule</span></button>
             </div>
@@ -973,6 +974,7 @@ if (!empty($fvplusRuntimeConflicts)) {
             </div></details>
             <div class="fv-rule-builder-actions">
                 <div class="fv-rule-live-preview"><span data-rule-icon="search" aria-hidden="true"></span><div><strong>Live preview</strong><span>Shows how many items match this rule right now.</span></div><output id="vm-rule-live-match" class="rule-live-match" aria-live="polite">Matches: 0</output></div>
+                <button type="button" id="vm-rule-validation-retry" data-rule-validation-retry="vm" data-i18n="diagnostics.actions.retry" hidden>Retry</button>
                 <button id="vm-rule-cancel-edit" type="button" data-rule-cancel="vm" hidden>Cancel edit</button>
                 <button type="button" class="rules-add-btn" data-fv-onclick="addAutoRule('vm')"><span data-rule-icon="plus" aria-hidden="true"></span><span id="vm-rule-submit-copy" data-i18n="legacy.surface.a27cff51a2e03e61">Add rule</span></button>
             </div>

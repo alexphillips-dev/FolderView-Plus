@@ -3,6 +3,7 @@ require_once("/usr/local/emhttp/plugins/folderview.plus/server/lib.php");
 
 const FVPLUS_THIRD_PARTY_ICON_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'ico', 'avif'];
 const FVPLUS_THIRD_PARTY_ICON_CACHE_TTL = 30;
+const FVPLUS_THIRD_PARTY_ICON_FOLDER_MAX_DEPTH = 6;
 
 function thirdPartyIconsBaseDir(): string {
     global $sourceDir;
@@ -124,24 +125,38 @@ function writeThirdPartyIconCache(string $key, string $signature, array $data): 
     @chmod($path, 0644);
 }
 
-function thirdPartyFolderListSignature(string $baseDir): string {
-    if (!is_dir($baseDir)) {
-        return 'missing';
-    }
-    $parts = ['base:' . (int)@filemtime($baseDir)];
-    $items = @scandir($baseDir) ?: [];
-    foreach ($items as $name) {
-        if ($name === '.' || $name === '..') {
-            continue;
+function thirdPartyFolderDirectoryMap(string $baseDir): array {
+    $base = realpath($baseDir);
+    if ($base === false || !is_dir($base)) return [];
+    $directories = [];
+    $walk = static function (string $parent, string $prefix, int $depth, array $ancestors) use (&$walk, &$directories, $base): void {
+        foreach (@scandir($parent) ?: [] as $name) {
+            if ($name === '.' || $name === '..' || trim($name) !== $name) continue;
+            $relative = $prefix . $name;
+            try {
+                sanitizeThirdPartyFolderPath($relative, 'Folder');
+            } catch (RuntimeException $_error) {
+                continue;
+            }
+            $path = "$parent/$name";
+            if (!is_dir($path)) continue;
+            $resolved = resolveThirdPartyPathWithin($path, $base);
+            if ($resolved === null || isset($ancestors[$resolved])) continue;
+            $directories[$relative] = $resolved;
+            if ($depth < FVPLUS_THIRD_PARTY_ICON_FOLDER_MAX_DEPTH) {
+                $walk($resolved, "$relative/", $depth + 1, $ancestors + [$resolved => true]);
+            }
         }
-        if ($name !== basename($name)) {
-            continue;
-        }
-        $path = "$baseDir/$name";
-        if (!is_dir($path) || resolveThirdPartyPathWithin($path, $baseDir) === null) {
-            continue;
-        }
-        $parts[] = $name . ':' . (int)@filemtime($path);
+    };
+    $walk($base, '', 1, [$base => true]);
+    return $directories;
+}
+
+function thirdPartyFolderListSignature(string $baseDir, ?array $directories = null): string {
+    if (!is_dir($baseDir)) return 'missing';
+    $parts = ['base:' . realpath($baseDir) . ':' . (int)@filemtime($baseDir)];
+    foreach ($directories ?? thirdPartyFolderDirectoryMap($baseDir) as $name => $path) {
+        $parts[] = $name . ':' . $path . ':' . (int)@filemtime($path);
     }
     sort($parts, SORT_STRING);
     return sha1(implode('|', $parts));
@@ -195,7 +210,7 @@ function sanitizeThirdPartyFolderPath(string $value, string $label): string {
     $parts = array_values(array_filter(explode('/', $trimmed), static function (string $segment): bool {
         return $segment !== '';
     }));
-    if (count($parts) === 0 || count($parts) > 6) {
+    if (count($parts) === 0 || count($parts) > FVPLUS_THIRD_PARTY_ICON_FOLDER_MAX_DEPTH) {
         throw new RuntimeException("Invalid $label.");
     }
     $safeParts = [];
@@ -303,57 +318,20 @@ function buildThirdPartyIconRecord(string $safeFolder, string $file, string $fil
 
 function listThirdPartyFolders(): array {
     $baseDir = ensureThirdPartyIconsDirExists();
-    $signature = thirdPartyFolderListSignature($baseDir);
+    $directories = thirdPartyFolderDirectoryMap($baseDir);
+    $signature = thirdPartyFolderListSignature($baseDir, $directories);
     $cached = readThirdPartyIconCache('folders', $signature, FVPLUS_THIRD_PARTY_ICON_CACHE_TTL);
     if (is_array($cached)) {
         return $cached;
     }
     $folders = [];
-    $items = @scandir($baseDir) ?: [];
-    foreach ($items as $name) {
-        if ($name === '.' || $name === '..') {
-            continue;
-        }
-        if ($name !== basename($name)) {
-            continue;
-        }
-        try {
-            $safeName = sanitizeThirdPartySegment($name, 'Folder');
-        } catch (Throwable $_error) {
-            continue;
-        }
-        $folderPath = "$baseDir/$safeName";
-        if (!is_dir($folderPath) || resolveThirdPartyPathWithin($folderPath, $baseDir) === null) {
-            continue;
-        }
+    foreach ($directories as $name => $folderPath) {
+        $name = (string)$name;
         $iconCount = countSupportedIconsInDirectory($folderPath);
-        if ($iconCount > 0) {
+        if ($iconCount > 0 || str_contains($name, '/')) {
             $folders[] = [
-                'name' => $safeName,
+                'name' => $name,
                 'iconCount' => $iconCount
-            ];
-        }
-        $folderItems = @scandir($folderPath) ?: [];
-        foreach ($folderItems as $subName) {
-            if ($subName === '.' || $subName === '..') {
-                continue;
-            }
-            if ($subName !== basename($subName)) {
-                continue;
-            }
-            try {
-                $safeSubName = sanitizeThirdPartySegment($subName, 'Folder');
-            } catch (Throwable $_error) {
-                continue;
-            }
-            $subPath = "$folderPath/$safeSubName";
-            if (!is_dir($subPath) || resolveThirdPartyPathWithin($subPath, $baseDir) === null) {
-                continue;
-            }
-            $subIconCount = countSupportedIconsInDirectory($subPath);
-            $folders[] = [
-                'name' => "$safeName/$safeSubName",
-                'iconCount' => $subIconCount
             ];
         }
     }
@@ -420,7 +398,7 @@ function listThirdPartyIconIndex(): array {
     foreach ($folders as $entry) {
         $name = sanitizeThirdPartyFolderPath((string)($entry['name'] ?? ''), 'Folder');
         $folderPath = ensureThirdPartyIconsDirExists() . '/' . $name;
-        $parts[] = thirdPartyFolderIconsSignature($folderPath);
+        $parts[] = $name . ':' . thirdPartyFolderIconsSignature($folderPath);
     }
     sort($parts, SORT_STRING);
     $signature = sha1(implode('|', $parts));

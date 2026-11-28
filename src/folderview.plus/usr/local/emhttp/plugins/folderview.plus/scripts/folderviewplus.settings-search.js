@@ -33,7 +33,9 @@
         '.rules-header',
         'summary'
     ].join(',');
+    const SETTINGS_SEARCH_INACTIVE_SOURCE_SELECTOR = '[data-fv-rules-type][hidden], [data-fv-operations-panel][hidden]';
     const SETTINGS_SEARCH_PRIVATE_SELECTOR = [
+        SETTINGS_SEARCH_INACTIVE_SOURCE_SELECTOR,
         'tbody',
         'option',
         'pre',
@@ -81,7 +83,6 @@
         let index = [];
         let indexRevision = 0;
         let resultCache = null;
-        let activeMatches = [];
 
         const matchesTokens = (text, tokens) => tokens.length > 0 && tokens.every((token) => text.includes(token));
 
@@ -138,11 +139,7 @@
             if (!isElement(target) || seenTargets.has(target) || target.closest(SETTINGS_SEARCH_PRIVATE_SELECTOR)) {
                 return;
             }
-            const text = normalizeText([
-                section.key,
-                section.title,
-                getPrivacySafeText(target)
-            ].join(' '));
+            const text = normalizeText([section.key, section.title, getPrivacySafeText(target)].join(' '));
             if (!text) {
                 return;
             }
@@ -316,8 +313,7 @@
             });
             restoreOpenedDetails();
             const evaluation = evaluate();
-            activeMatches = evaluation.matches.filter((entry) => entry.target?.isConnected);
-            for (const entry of activeMatches) {
+            for (const entry of evaluation.matches.filter((entry) => entry.target?.isConnected)) {
                 entry.target.classList.add('fv-setting-search-match');
                 const details = entry.target.closest('details');
                 if (typeof HtmlDetailsConstructor === 'function' && details instanceof HtmlDetailsConstructor && !details.open) {
@@ -329,7 +325,8 @@
         };
 
         const focusFirstMatch = () => {
-            const firstMatch = activeMatches.find((entry) => entry.target?.isConnected);
+            const firstMatch = evaluate().matches.find((entry) => entry.target?.isConnected
+                && !entry.target.closest(SETTINGS_SEARCH_INACTIVE_SOURCE_SELECTOR));
             if (!firstMatch) {
                 return false;
             }
@@ -338,11 +335,14 @@
             const focusTarget = target.matches('input, select, textarea, button, summary')
                 ? target
                 : target.querySelector('input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), summary');
-            if (typeof HtmlElementConstructor === 'function' && focusTarget instanceof HtmlElementConstructor) {
-                runtimeWindow.setTimeout(() => focusTarget.focus({ preventScroll: true }), 180);
-            } else if (typeof HtmlElementConstructor === 'function' && target instanceof HtmlElementConstructor) {
-                target.tabIndex = -1;
-                runtimeWindow.setTimeout(() => target.focus({ preventScroll: true }), 180);
+            if (typeof HtmlElementConstructor === 'function' && target instanceof HtmlElementConstructor) {
+                const focusNode = focusTarget instanceof HtmlElementConstructor ? focusTarget : target;
+                if (focusNode !== focusTarget) target.tabIndex = -1;
+                runtimeWindow.setTimeout(() => {
+                    if (focusNode.isConnected && !focusNode.closest(SETTINGS_SEARCH_INACTIVE_SOURCE_SELECTOR)) {
+                        focusNode.focus({ preventScroll: true });
+                    }
+                }, 180);
             }
             return true;
         };
@@ -354,7 +354,6 @@
             restoreOpenedDetails();
             index = [];
             resultCache = null;
-            activeMatches = [];
         };
 
         return Object.freeze({

@@ -437,7 +437,7 @@ const resolveDashboardPreviewActionPrefs = (settings = {}) => (
             preview_logs: settings?.preview_logs === true
         }
 );
-const attachDashboardAdvancedPreviewIfEnabled = ($containerEl, ct, folder, id) => {
+const attachDashboardAdvancedPreviewIfEnabled = ($containerEl, ct, folder) => {
     if (!dashboardAdvancedPreviewApi || typeof dashboardAdvancedPreviewApi.attachAdvancedPreview !== 'function') {
         return false;
     }
@@ -457,8 +457,6 @@ const attachDashboardAdvancedPreviewIfEnabled = ($containerEl, ct, folder, id) =
         triggerEl: $target,
         ct,
         getCurrentEntry: () => dashboardRuntimeInfoByType.docker[ct.info?.Name],
-        folder,
-        id,
         cpus: dashboardDockerCpuCores || window.fvplusCpuCores || window.fv3CpuCores || 1,
         settings: {
             previewTrigger: settings.previewTrigger,
@@ -861,6 +859,7 @@ const restoreDashboardNativeRowsForType = async (type, isCurrent) => {
     if (!$container.length) {
         return;
     }
+    if (resolvedType === 'docker') dashboardAdvancedPreviewApi?.detachAll();
     const selector = getDashboardNativeRowSelectorForType(resolvedType);
     const rowEntries = [];
     $container.find(selector).each((_, node) => {
@@ -1863,7 +1862,7 @@ const renderFolderDocker = (folder, id, position, order, containersInfo, folders
                 'data-fv-runtime-state': getDashboardRuntimeStateMeta('docker', ct).state
             }).addClass(`folder-${id}-element`).addClass(`folder-element-docker`).addClass(`${!(ct.info.State.Autostart === false) ? 'autostart' : ''}`));
             appendDashboardDockerMemberQuickActions($containerEl, ct, folder.settings || {});
-            attachDashboardAdvancedPreviewIfEnabled($containerEl, ct, folder, id);
+            attachDashboardAdvancedPreviewIfEnabled($containerEl, ct, folder);
             
 
             newFolder[container] = {};
@@ -2661,7 +2660,10 @@ const syncDashboardRuntimeRows = (type, changedNames, runtimeMap) => {
             const stampedName = String($(this).attr('data-fv-runtime-name') || '').trim();
             const renderedName = String($(this).find('span.inner').contents().first().text() || '').trim();
             return stampedName === name || renderedName === name;
-        }).each((_, node) => syncDashboardRuntimeSurface(resolvedType, $(node), entry));
+        }).each((_, node) => {
+            syncDashboardRuntimeSurface(resolvedType, $(node), entry);
+            if (resolvedType === 'docker') dashboardAdvancedPreviewApi?.refreshAdvancedPreview($(node).children('span.hand').get(0) || node);
+        });
     });
     const folderMap = resolvedType === 'vm' ? (globalFolders.vms || {}) : (globalFolders.docker || {});
     let patchedFolders = 0;
@@ -2724,8 +2726,8 @@ const refreshDashboardTypeRuntimeStateInPlace = async (type, { isCurrent = () =>
             };
             return false;
         }
-        if (rowDiff.hasChanges) syncDashboardRuntimeRows(resolvedType, rowDiff.changed, nextRuntimeInfo);
         dashboardRuntimeInfoByType[resolvedType] = nextRuntimeInfo;
+        if (rowDiff.hasChanges) syncDashboardRuntimeRows(resolvedType, rowDiff.changed, nextRuntimeInfo);
         lastDashboardStateSignatures[resolvedType] = resolvedType === 'docker'
             ? buildDockerStateSignature(parsed, true)
             : buildVmStateSignature(parsed, true);
@@ -3077,6 +3079,7 @@ dashboardHostAdapter = dashboardHostAdapterModule.getOrCreate({
             dashboardPendingUnassignedFocus.clear();
             Object.values(folderReq).forEach(requests => dashboardPendingFullRenders.delete(requests));
         } else if (eventName === 'nativeRowsLoaded') {
+            dashboardAdvancedPreviewApi?.detachAll();
             const dashboardRoot = document.querySelector('#docker_view')?.parentElement
                 || document.querySelector('#vm_view')?.parentElement;
             dashboardRuntimePerformanceTelemetry?.observe?.(dashboardRoot);
@@ -3117,6 +3120,7 @@ window.FolderViewPlusFoundationModules?.runtimeDebugDownload?.bind('dashboard');
 window.addEventListener('pagehide', function releaseDashboardPage(event) {
     dashboardStorageWriter?.flush?.();
     if (event?.persisted) return;
+    dashboardAdvancedPreviewApi?.detachAll();
     Object.values(dashboardUnassignedGroups).forEach(group => group?.clear());
     dashboardLiveRefreshController.dispose();
     clearTimeout(queuedLoadlistTimer);

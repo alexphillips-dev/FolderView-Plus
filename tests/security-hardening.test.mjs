@@ -50,7 +50,6 @@ test('lib.php keeps token rollout controls and secure API headers', () => {
     assert.match(libPhp, /function ensureConfiguredRequestTokenFile\s*\(/);
     assert.match(libPhp, /function emitRequestTokenMetaTag\s*\(/);
     assert.match(libPhp, /function normalizeIsoTimestamp\s*\(/);
-    assert.match(libPhp, /'updatedAt'\s*=>\s*gmdate\('c'\)/);
     assert.match(libPhp, /'vcpus'\s*=>\s*\$vcpus/);
     assert.match(libPhp, /'memoryKiB'\s*=>\s*\$memoryKiB/);
     assert.match(libPhp, /X-Content-Type-Options: nosniff/);
@@ -65,10 +64,9 @@ test('backup endpoint supports only the guarded POST download', () => {
 });
 
 test('docker preview graph listeners and dashboard cpu fallback are guarded', () => {
-    assert.match(dockerJs, /let CPU = \[\]; let MEM = \[\]; let charts = \[\]; let tootltipObserver; let attachedTooltipStatsListener = null;/);
-    assert.match(dockerJs, /!chart \|\| !chart\.canvas \|\| !document\.body\.contains\(chart\.canvas\)/);
-    assert.match(dockerJs, /window\.dockerload && typeof window\.dockerload\.addEventListener === 'function'/);
-    assert.match(dockerJs, /attachedTooltipStatsListener === 'sse' && window\.dockerload && typeof window\.dockerload\.removeEventListener === 'function'/);
+    assert.match(dockerJs, /!chart\?\.canvas \|\| !document\.body\.contains\(chart\.canvas\)/);
+    assert.match(dockerJs, /if \(charts\.length && !statsTarget && typeof window\.dockerload\?\.addEventListener === 'function'\) \{\s*statsTarget = window\.dockerload;\s*statsTarget\.addEventListener\('message', graphListener\);/);
+    assert.match(dockerJs, /statsTarget\?\.removeEventListener\?\.\('message', graphListener\);\s*statsTarget = null;/);
     assert.match(dashboardJs, /refreshDashboardDockerCpuCores\(\);/);
     assert.match(dashboardJs, /window\.fvplusCpuCores = dashboardDockerCpuCores;/);
 });

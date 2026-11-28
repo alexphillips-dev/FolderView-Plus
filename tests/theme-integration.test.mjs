@@ -235,6 +235,7 @@ test('surface bindings and native runtime consumers dispose and rebind the actua
 for(const surface of ['settings','dashboard']) test(`${surface} production listener initializer delegates events and tears down subscriptions`, () => {
     const f=observerFixture(), changes=[];
     f.win.FolderViewPlusFoundationModules={themeIntegration:integration};
+    let previewDisposals=0;
     const file=surface==='settings'?'folderviewplus.js':'dashboard.js';
     const source=fs.readFileSync(new URL('../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/'+file,import.meta.url),'utf8');
     const name=surface==='settings'?'initThemeAwareSettingsReflow':'bindDashboardThemeReflowHandlers';
@@ -244,7 +245,8 @@ for(const surface of ['settings','dashboard']) test(`${surface} production liste
     const context={window:f.win,document:f.doc,applySettingsThemeAwareReflow:()=>{},
         queueSettingsThemeAwareReflow:reason=>changes.push(reason),queueDashboardThemeReflow:reason=>changes.push(reason),
         clearTimeout:f.win.clearTimeout,queuedLoadlistTimer:null,dashboardStorageWriter:null,dashboardUnassignedGroups:{},
-        dashboardLiveRefreshController:{dispose(){}},dashboardHostAdapterModule:null,runtimeHostAdapters:null,dashboardDockerProviderRegistry:null};
+        dashboardLiveRefreshController:{dispose(){}},dashboardHostAdapterModule:null,runtimeHostAdapters:null,dashboardDockerProviderRegistry:null,
+        dashboardAdvancedPreviewApi:{detachAll:()=>previewDisposals++}};
     const scope=`let ${prefix}ThemeReflowBound=false, ${prefix}ThemeReflowUnsubscribe=null, ${prefix}ThemeReflowTimer=null;\n`;
     let cleanup='';
     if(surface==='dashboard') {
@@ -256,4 +258,5 @@ for(const surface of ['settings','dashboard']) test(`${surface} production liste
     f.win.emit('folderviewplus:theme-change');f.flush();assert.deepEqual(changes,['theme-event']);
     f.win.emit('pagehide',{persisted:true});f.win.emit('pageshow',{persisted:true});f.flush();assert.equal(changes.at(-1),'pageshow');
     f.win.emit('pagehide',{persisted:false});f.flush();assert.equal(f.win.count(),0);assert.equal(f.doc.count(),0);
+    assert.equal(previewDisposals,surface==='dashboard'?1:0);
 });

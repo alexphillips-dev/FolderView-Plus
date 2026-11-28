@@ -10,10 +10,11 @@ source "${ROOT_DIR}/scripts/lib.sh"
 fvplus::require_commands node
 NODE_BIN="$(fvplus::resolve_platform_command node)"
 
-"${NODE_BIN}" - "$(fvplus::path_for_command "${NODE_BIN}" "${PLUGIN_DIR}")" "$(fvplus::path_for_command "${NODE_BIN}" "${BASELINE_FILE}")" <<'NODE'
+"${NODE_BIN}" - "$(fvplus::path_for_command "${NODE_BIN}" "${PLUGIN_DIR}")" "$(fvplus::path_for_command "${NODE_BIN}" "${BASELINE_FILE}")" "$(fvplus::path_for_command "${NODE_BIN}" "${ROOT_DIR}/scripts/lib/settings-runtime-assets.cjs")" <<'NODE'
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
+const { measureSettingsRuntimeAssets } = require(process.argv[4]);
 
 const pluginDir = process.argv[2];
 const baselineFile = process.argv[3];
@@ -51,33 +52,6 @@ const trackedAssets = [
   'scripts/folder.editor.preview-runtime.js',
   'scripts/folder.editor.icons.js',
   'scripts/folder.js',
-];
-const settingsRuntimePaths = [
-  'scripts/folderviewplus.utils-hierarchy.js',
-  'scripts/folderviewplus.runtime-parity.js',
-  'scripts/folderviewplus.settings-sections.js',
-  'scripts/folderviewplus.setup-assistant.js',
-  'scripts/folderviewplus.smart-detect-config.js',
-  'scripts/folderviewplus.starter-templates.js',
-  'scripts/folderviewplus.support-bundle-preview.js',
-  'scripts/folderviewplus.download-diagnostics.js',
-  'scripts/folderviewplus.support-bundle-browser.js',
-  'scripts/folderviewplus.support-bundle-telemetry.js',
-  'scripts/folderviewplus.diagnostics-view-model.js',
-  'scripts/folderviewplus.diagnostics-view.js',
-  'scripts/folderviewplus.activity-diagnostics.js',
-  'scripts/folderviewplus.settings-tree.js',
-  'scripts/folderviewplus.tree-integrity.js',
-  'scripts/folderviewplus.mobile-reorder.js',
-  'scripts/folderviewplus.folder-editor.js',
-  'scripts/folderviewplus.settings-health.js',
-  'scripts/folderviewplus.settings-workspaces.js',
-  'scripts/folderviewplus.bulk-assignment.shared.js',
-  'scripts/folderviewplus.bulk-assignment.js',
-  'scripts/folderviewplus.runtime-actions.js',
-  'scripts/folderviewplus.js',
-  'scripts/folderviewplus.wizard.js',
-  'scripts/folderviewplus.import.js',
 ];
 
 const walkAssets = (dir, out) => {
@@ -135,19 +109,11 @@ for (const relPath of trackedAssets) {
   assets[relPath] = metricsByPath[relPath];
 }
 
-const settingsRuntimeTotals = settingsRuntimePaths.reduce(
-  (acc, relPath) => {
-    const metric = metricsByPath[relPath];
-    if (!metric) {
-      console.error(`ERROR: Missing settings runtime asset: ${relPath}`);
-      process.exit(1);
-    }
-    acc.bytes += metric.bytes;
-    acc.gzipBytes += metric.gzipBytes;
-    return acc;
-  },
-  { bytes: 0, gzipBytes: 0 }
-);
+const settingsRuntimeTotals = measureSettingsRuntimeAssets(metricsByPath);
+if (settingsRuntimeTotals.missing.length > 0) {
+  console.error(`ERROR: Missing settings runtime asset(s): ${settingsRuntimeTotals.missing.join(', ')}`);
+  process.exit(1);
+}
 
 const baseline = {
   version: 1,

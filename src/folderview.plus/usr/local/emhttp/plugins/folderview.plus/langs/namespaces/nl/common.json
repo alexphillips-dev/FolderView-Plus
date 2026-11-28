@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "nl",
         "namespace": "common",
-        "content-revision": "f61a543902624d7941b6d7378877b6ad8bc572482d943c37e8b055481e33e8b6"
+        "content-revision": "8bc46d15ae4777faa6fb38948bf0bc13233e0a87a5787940ab8448aeb9bd5cd9"
     },
     "common.unassigned-group.title": "Niet-toegewezen items",
     "runtime.action.requests-result": "$1 geaccepteerd · $2 mislukt",
@@ -265,6 +265,7 @@
     "common.server.folderview3-invalid-folderview3-autostart-sequence-name-6326e7": "Ongeldige FolderView3 autostartreeksnaam.",
     "common.server.folderview3-folderview3-folder-boolean-setting-is-invalid-1c0182": "De Booleaanse instelling van FolderView3 is ongeldig.",
     "common.server.runtime-action-preview-stale": "Mapstatus gewijzigd. Bekijk een voorbeeld van de actie voordat u deze toepast.",
+    "common.server.theme-limit": "Het maximumaantal beheerde thema’s is bereikt. Verwijder eerst een ongebruikt thema.",
     "common.download.sent": "Export naar uw browser verzonden",
     "common.download.check": "Controleer uw map Downloads.",
     "common.download.help": "Bestand niet gevonden? Hulp krijgen",

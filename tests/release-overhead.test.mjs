@@ -46,7 +46,7 @@ test('detached release qualification enforces main merge history from the exact 
 });
 
 test('workflow-only publication keeps the package unchanged and rejects shipped changes', shellOnly, async t => {
-    for (const changed of ['.github/workflows/fixture.yml', 'src/runtime.js', 'folderview.plus.plg', 'docs/sbom.cdx.json', 'scripts/package_page_format.mjs']) {
+    for (const changed of ['.github/workflows/fixture.yml', 'src/runtime.js', 'folderview.plus.plg', 'docs/sbom.cdx.json', 'scripts/package_page_format.mjs', 'scripts/lib.sh']) {
         await t.test(changed, t => {
             const f = fixture(t);
             f.git('config', 'core.filemode', 'true');
@@ -69,7 +69,10 @@ execFileSync('git', ['push', 'origin', 'HEAD:refs/tags/fvplus-release-candidate-
             t.after(() => fs.rmSync(remote, { recursive: true, force: true }));
             execFileSync('git', ['clone', '--bare', f.directory, remote], { stdio: 'pipe' });
             f.git('remote', 'add', 'origin', remote);
-            f.write(changed, 'changed fixture'); const candidate = f.commit('Workflow correction');
+            const change = changed === 'scripts/lib.sh' ? fs.readFileSync(path.join(f.directory, changed), 'utf8') + '\n# Changed package helper.\n'
+                : 'changed fixture';
+            f.write(changed, change);
+            const candidate = f.commit('Workflow correction');
             const result = spawnSync('bash', ['scripts/release_prepare.sh', '--workflow-only', '--push-main'], {
                 cwd: f.directory, encoding: 'utf8'
             });
@@ -325,11 +328,13 @@ test('icon packs preserve published versions and verify extracted icon paths and
     const archiveName = 'folderview.plus-icons-1.0.0.txz';
     const archive = `asset-packs/${archiveName}`;
     const bytes = () => fs.readFileSync(path.join(f.directory, archive));
-    const bindManifest = () => {
-        const hash = algorithm => createHash(algorithm).update(bytes()).digest('hex');
-        f.write(`${archive}.sha256`, `${hash('sha256')}  ${archiveName}\n`);
+    const bindManifest = (version = '1.0.0', manifestVersion = version) => {
+        const filename = `folderview.plus-icons-${version}.txz`;
+        const packaged = fs.readFileSync(path.join(f.directory, 'asset-packs', filename));
+        const hash = algorithm => createHash(algorithm).update(packaged).digest('hex');
+        f.write(`asset-packs/${filename}.sha256`, `${hash('sha256')}  ${filename}\n`);
         f.write('folderview.plus.plg', [
-            '<!ENTITY iconPackVersion "1.0.0">', `<!ENTITY iconPackMd5 "${hash('md5')}">`,
+            `<!ENTITY iconPackVersion "${manifestVersion}">`, `<!ENTITY iconPackMd5 "${hash('md5')}">`,
             `<!ENTITY iconPackSha256 "${hash('sha256')}">`,
             '<!ENTITY iconPackURL "https://example.invalid/asset-packs/folderview.plus-icons-&iconPackVersion;.txz">', ''
         ].join('\n'));
@@ -341,6 +346,17 @@ test('icon packs preserve published versions and verify extracted icon paths and
     bindManifest();
     const valid = bash('icon_asset_pack_guard');
     assert.equal(valid.status, 0, valid.stderr);
+    f.write('asset-packs/icon-pack.version', '1.0.1\n');
+    f.write(source, icon('Next version'));
+    assert.equal(bash('build_icon_asset_pack').status, 0);
+    bindManifest('1.0.1', '1.0.0');
+    assert.match(bash('icon_asset_pack_guard').stderr, /iconPackVersion does not match/);
+    bindManifest('1.0.1');
+    const next = bash('icon_asset_pack_guard');
+    assert.equal(next.status, 0, next.stderr);
+    f.write('asset-packs/icon-pack.version', '1.0.0\n');
+    f.write(source, icon('A'));
+    bindManifest();
     assert.equal(bash('build_icon_asset_pack').status, 0);
     f.write(source, icon('B'));
     assert.match(bash('build_icon_asset_pack').stderr, /Cannot publish changed bytes/);

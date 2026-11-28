@@ -17,10 +17,6 @@ MAX_ARCHIVE_BYTES="${FVPLUS_MAX_ARCHIVE_BYTES:-52428800}" # 50 MiB default ceili
 MAX_ARCHIVE_FILE_COUNT="${FVPLUS_MAX_ARCHIVE_FILE_COUNT:-10000}"
 NODE_BIN="$(fvplus::resolve_platform_command node)"
 
-resolve_php_bin() {
-  fvplus::resolve_platform_command php
-}
-
 packaging_sync_hint() {
   echo "HINT: Run 'bash pkg_build.sh' and commit updated release artifacts (folderview.plus.plg + folderview.plus.xml + archive/*.txz + archive/*.sha256)." >&2
 }
@@ -172,22 +168,7 @@ if [[ "${EXPECTED_PLUGIN_BRANCH}" =~ ^(main|dev)$ ]]; then
   fi
 fi
 
-if command -v xmllint >/dev/null 2>&1; then
-  xmllint --noout "${PLG_FILE}"
-else
-  PHP_BIN="$(resolve_php_bin)"
-  # shellcheck disable=SC2016
-  "${PHP_BIN}" -r '
-      libxml_use_internal_errors(true);
-      $xml = stream_get_contents(STDIN);
-      if ($xml === false || $xml === "") { fwrite(STDERR, "ERROR: Failed to read PLG file\n"); exit(1); }
-      $dom = new DOMDocument();
-      if (!$dom->loadXML($xml, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING)) {
-          fwrite(STDERR, "ERROR: Invalid PLG XML\n");
-          exit(1);
-      }
-  ' < "${PLG_FILE}"
-fi
+fvplus::validate_plg_xml "${PLG_FILE}"
 
 ARCHIVE_FILE="${ARCHIVE_DIR}/folderview.plus-${VERSION}.txz"
 if [[ ! -f "${ARCHIVE_FILE}" ]]; then
@@ -1106,23 +1087,7 @@ if ! grep -q "###${VERSION}" "${PLG_FILE}"; then
   exit 1
 fi
 
-CURRENT_CHANGES_BLOCK="$(awk -v version="${VERSION}" '
-  BEGIN { capture = 0 }
-  /^###[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]{2}[[:space:]]*$/ {
-    if (capture) {
-      exit
-    }
-    if ($0 ~ "^###" version "[[:space:]]*$") {
-      capture = 1
-      next
-    }
-  }
-  {
-    if (capture) {
-      print
-    }
-  }
-' "${PLG_FILE}")"
+CURRENT_CHANGES_BLOCK="$(fvplus::read_plg_changes_block "${PLG_FILE}" "${VERSION}")"
 
 CURRENT_CHANGES_LINES="$(printf '%s\n' "${CURRENT_CHANGES_BLOCK}" | sed '/^[[:space:]]*$/d')"
 if [[ -z "${CURRENT_CHANGES_LINES}" ]]; then
@@ -1207,27 +1172,7 @@ if [[ ${HAS_NON_METADATA_CHANGE_LINE} -ne 1 ]]; then
   exit 1
 fi
 
-PREVIOUS_CHANGES_BLOCK="$(awk -v version="${VERSION}" '
-  BEGIN { seen_current = 0; capture_previous = 0 }
-  /^###[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]{2}[[:space:]]*$/ {
-    if (!seen_current) {
-      if ($0 ~ "^###" version "[[:space:]]*$") {
-        seen_current = 1
-      }
-      next
-    }
-    if (!capture_previous) {
-      capture_previous = 1
-      next
-    }
-    exit
-  }
-  {
-    if (capture_previous) {
-      print
-    }
-  }
-' "${PLG_FILE}")"
+PREVIOUS_CHANGES_BLOCK="$(fvplus::read_plg_changes_block "${PLG_FILE}" "${VERSION}" 1)"
 
 CURRENT_NORMALIZED_LINES="$(printf '%s\n' "${CURRENT_CHANGES_LINES}" | normalize_changes_lines)"
 PREVIOUS_NORMALIZED_LINES="$(printf '%s\n' "${PREVIOUS_CHANGES_BLOCK}" | normalize_changes_lines)"

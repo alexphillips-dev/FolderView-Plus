@@ -7,7 +7,7 @@ FolderView Plus ships the large third-party icon library separately from the cor
 1. Update the source icons under `src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/images/third-party-icons`.
 2. Increment the semantic version in `asset-packs/icon-pack.version`. Never replace an archive that has already been published under the same version.
 3. Run `bash scripts/build_icon_asset_pack.sh`.
-4. Copy the printed MD5 and SHA-256 into `iconPackMd5` and `iconPackSha256` in `folderview.plus.plg`.
+4. Update `iconPackVersion` in `folderview.plus.plg` to the new version from `asset-packs/icon-pack.version`, and copy the printed MD5 and SHA-256 into `iconPackMd5` and `iconPackSha256` in the same manifest.
 5. Run `bash scripts/icon_asset_pack_guard.sh` and the icon asset-pack regression test before packaging the plugin.
 
 The builder produces a deterministic `folderview.plus-icons-<version>.txz` archive and SHA-256 sidecar. Repeating a build for the same version requires byte-identical output. The guard compares the extracted icon paths and bytes to the source library, checks package checksums, and rejects a version whose recorded archive bytes differ from the current pack.

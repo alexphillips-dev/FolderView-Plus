@@ -84,27 +84,23 @@ function runtimeSnapshotSignature(string $type, array $runtime): string {
     return hash('sha256', is_string($encoded) ? $encoded : '[]');
 }
 
+function fvplusOrderRuntimeNames(array $names, array $savedOrder): array {
+    $rank = [];
+    foreach (array_values($savedOrder) as $index => $name) {
+        $name = trim((string)$name);
+        if ($name !== '' && !isset($rank[$name])) $rank[$name] = $index;
+    }
+    // Equal ranks keep the caller's order. Every live item omitted from the
+    // saved list follows the saved items, even if many saved slots are stale.
+    usort($names, static fn(string $left, string $right): int =>
+        ($rank[$left] ?? PHP_INT_MAX) <=> ($rank[$right] ?? PHP_INT_MAX));
+    return $names;
+}
+
 function runtimeSnapshotOrderFromEntities(string $type, array $runtime, array $savedOrder): array {
     $safeType = ensureType($type);
     $names = array_map('strval', array_keys(runtimeSnapshotStateProjection($safeType, $runtime)));
-    $rank = [];
-    foreach ($savedOrder as $index => $name) {
-        $normalized = trim((string)$name);
-        if ($normalized !== '' && !array_key_exists($normalized, $rank)) {
-            $rank[$normalized] = (int)$index;
-        }
-    }
-    $fallbackBase = count($rank) + count($names) + 1;
-    $originalIndex = array_flip($names);
-    usort($names, static function ($left, $right) use ($rank, $fallbackBase, $originalIndex): int {
-        $leftRank = $rank[$left] ?? ($fallbackBase + (int)($originalIndex[$left] ?? 0));
-        $rightRank = $rank[$right] ?? ($fallbackBase + (int)($originalIndex[$right] ?? 0));
-        if ($leftRank === $rightRank) {
-            return strnatcasecmp((string)$left, (string)$right);
-        }
-        return $leftRank <=> $rightRank;
-    });
-    return array_values($names);
+    return fvplusOrderRuntimeNames($names, $savedOrder);
 }
 
 function readRuntimeSnapshotConfigUnlocked(string $type, ?array $dockerLiveNames = null): array {

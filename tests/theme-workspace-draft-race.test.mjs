@@ -285,3 +285,27 @@ test('queued Appearance saves keep their draft and compare to their own prior su
     api.undoPreset();
     assert.equal(api.getWorkspace().variables[token], '#3b82f6');
 });
+
+test('two saves of the same Appearance draft use its new confirmed base after it clears', async () => {
+    const token = '--fvplus-theme-accent';
+    const initial = { id: 'default', name: 'Default', layers: { global: { variables: { [token]: '#123456' } } } };
+    const requests = [];
+    const api = createApi({ apiPostJson: (_url, payload) => new Promise(resolve => requests.push({ payload, resolve })) });
+    api.setWorkspace({ profiles: [initial] });
+    api.previewPreset('blue');
+    const first = api.saveCustomize();
+    const second = api.saveCustomize();
+    requests[0].resolve({});
+    await new Promise(setImmediate);
+    const saved = { workspace: { profiles: [{ ...initial, layers: { global: { variables: JSON.parse(requests[1].payload.variables) } } }] } };
+    requests[1].resolve(saved);
+    await first;
+    await new Promise(setImmediate);
+    assert.equal(JSON.parse(requests[2].payload.expectedLayer).variables[token], '#3b82f6');
+    requests[2].resolve({});
+    await new Promise(setImmediate);
+    assert.equal(JSON.parse(requests[3].payload.expectedLayer).variables[token], '#3b82f6');
+    requests[3].resolve(saved);
+    await second;
+    assert.equal(api.getWorkspace().variables[token], '#3b82f6');
+});

@@ -32,6 +32,18 @@ const runtimeSnapshotPhpEnv = {
 };
 const requireRuntimeSnapshotLibPhp = "require getenv('FVPLUS_TEST_RUNTIME_SNAPSHOT_LIB');";
 
+test('native order ranks exact names before unsaved items even after many duplicate or stale slots', () => {
+    const php = requireRuntimeSnapshotLibPhp
+        + "function ensureType(string $type): string { return $type; } "
+        + "$saved = array_merge(['1', '01'], array_fill(0, 20, 'stale-folder'), ['late']); "
+        + "$names = ['01', '1', 'unsaved-b', 'unsaved-a', 'late']; "
+        + "$runtime = array_fill_keys($names, ['state' => 'running']); "
+        + "echo json_encode([fvplusOrderRuntimeNames($names, $saved), runtimeSnapshotOrderFromEntities('vm', $runtime, $saved)]);";
+    const [native, snapshot] = JSON.parse(execFileSync('php', ['-r', php], { encoding: 'utf8', env: runtimeSnapshotPhpEnv }));
+    assert.deepEqual(native, ['1', '01', 'late', 'unsaved-b', 'unsaved-a']);
+    assert.deepEqual(snapshot, ['1', '01', 'late', 'unsaved-a', 'unsaved-b']);
+});
+
 test('Docker full and projected state snapshots agree with the actual backend action policy', () => {
     const lib = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/server/lib.php');
     const policy = lib.slice(lib.indexOf('    function runtimeActionAllowed('), lib.indexOf('    function executeFolderRuntimeAction('));
@@ -68,23 +80,33 @@ test('bulk runtime dispatch rejects stale membership and stale eligibility befor
             return ['byFolder' => ['media' => ['liveMembers' => $GLOBALS['members']]]];
         }
         ${states}
+        function fvplusReadRuntimeActionTargetState($type, $name, $identity) {
+            return match ($GLOBALS['scenario']) {
+                'changed-after-plan' => 'stopped',
+                'replaced-after-plan' => null,
+                default => $identity === '' ? null : 'started'
+            };
+        }
         function fvplusRunRuntimeItemAction($type, $action, $name) {
             $GLOBALS['calls'][] = [$type, $action, $name];
-            return ['ok' => true, 'exitCode' => 0, 'output' => []];
+            return ['ok' => true, 'exitCode' => 0, 'output' => [$name]];
         }
         ${implementation}
         $results = [];
-        foreach (['docker', 'vm'] as $type) foreach (['valid','removed','new-member','already-stopped','missing-folder'] as $scenario) {
+        foreach (['docker', 'vm'] as $type) foreach (['valid','removed','new-member','already-stopped','missing-folder','changed-after-plan','replaced-after-plan'] as $scenario) {
+            $GLOBALS['scenario'] = $scenario;
             $GLOBALS['calls'] = [];
             $GLOBALS['members'] = $scenario === 'removed' ? ['other'] : ($scenario === 'new-member' ? ['original','other'] : ['original']);
             $running = $scenario !== 'already-stopped';
             $GLOBALS['inventory'] = $type === 'docker' ? [
-                'original' => ['info' => ['State' => ['Running' => $running, 'Paused' => false]]],
+                'original' => ['Id' => str_repeat('a', 64), 'info' => ['State' => ['Running' => $running, 'Paused' => false]]],
                 'other' => ['info' => ['State' => ['Running' => true, 'Paused' => true]]]
-            ] : ['original' => ['state' => $running ? 'running' : 'shutoff'], 'other' => ['state' => 'running']];
+            ] : ['original' => ['uuid' => '12345678-1234-1234-1234-123456789abc', 'state' => $running ? 'running' : 'shutoff'],
+                'other' => ['state' => 'running']];
             try {
                 $result = executeFolderRuntimeAction($type, 'stop', ['original'], $scenario === 'missing-folder' ? 'absent' : 'media');
-                $results[] = [$type, $scenario, $result['succeeded'], $GLOBALS['calls']];
+                $results[] = [$type, $scenario, $result['succeeded'], $GLOBALS['calls'],
+                    count($result['skipped']), $result['failed'], $result['results'][0]['output'] ?? []];
             } catch (FVPlusConfigConflictException $error) {
                 $results[] = [$type, $scenario, 'stale', $GLOBALS['calls']];
             }
@@ -92,9 +114,17 @@ test('bulk runtime dispatch rejects stale membership and stale eligibility befor
         echo json_encode($results);
     `;
     const results = JSON.parse(execFileSync('php', ['-r', php], { encoding: 'utf8' }));
-    for (const [type, scenario, status, calls] of results) {
-        assert.equal(status, scenario === 'valid' ? 1 : 'stale', `${type}/${scenario}`);
-        assert.deepEqual(calls, scenario === 'valid' ? [[type, 'stop', 'original']] : []);
+    for (const [type, scenario, status, calls, skipped, failed, output] of results) {
+        if (scenario.endsWith('-after-plan')) {
+            assert.equal(status, 0, `${type}/${scenario}`);
+            assert.equal(skipped, scenario === 'changed-after-plan' ? 1 : 0);
+            assert.equal(failed, scenario === 'replaced-after-plan' ? 1 : 0);
+        } else {
+            assert.equal(status, scenario === 'valid' ? 1 : 'stale', `${type}/${scenario}`);
+        }
+        const identity = type === 'docker' ? 'a'.repeat(64) : '12345678-1234-1234-1234-123456789abc';
+        assert.deepEqual(calls, scenario === 'valid' ? [[type, 'stop', identity]] : []);
+        if (scenario === 'valid') assert.deepEqual(output, ['original']);
     }
 });
 

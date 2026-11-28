@@ -1090,6 +1090,7 @@ try {
                 <dt data-i18n="regex">Regex:</dt>
                 <dd>
                     <input type="text" name="regex" data-fv-oninput="updateRegex(this)" value="">
+                    <button type="button" id="fvRetryLegacyRegexValidation" data-i18n="diagnostics.actions.retry" hidden>Retry</button>
                 </dd>
             </dl>
             <blockquote class="fv-setting-help">

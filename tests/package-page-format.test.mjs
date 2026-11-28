@@ -86,7 +86,7 @@ test('packaging normalizes page bytes before channel messaging and source identi
     const build = fs.readFileSync('pkg_build.sh', 'utf8');
     const normalization = build.indexOf('--normalize');
     assert.ok(normalization > 0);
-    assert.ok(normalization < build.indexOf('apply_branch_channel_messaging "$tmpdir" "$branch"'));
+    assert.ok(normalization < build.indexOf('apply_branch_channel_messaging "$package_dir" "$branch"'));
     assert.ok(normalization < build.indexOf('build_source_content_sha256='));
     const guard = fs.readFileSync('scripts/release_guard.sh', 'utf8');
     assert.match(guard, /package_page_format\.mjs/);

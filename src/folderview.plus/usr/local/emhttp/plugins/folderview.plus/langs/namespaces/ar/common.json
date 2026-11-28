@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ar",
         "namespace": "common",
-        "content-revision": "eb19a8e5cf4c7e3a07da8e6b0c43253ac18b6ca7b76ccb95870182bc81553c99"
+        "content-revision": "7ff7b809a7acfe9bb25e117b521011e09ad8727c2cf39265419fc49be8cb2c52"
     },
     "common.unassigned-group.title": "عناصر غير معيّنة",
     "runtime.action.requests-result": "تم قبول $1 · فشل $2",
@@ -265,6 +265,7 @@
     "common.server.folderview3-invalid-folderview3-autostart-sequence-name-6326e7": "اسم تسلسل التشغيل التلقائي لـ FolderView3 غير صالح.",
     "common.server.folderview3-folderview3-folder-boolean-setting-is-invalid-1c0182": "الإعداد المنطقي لمجلد FolderView3 غير صالح.",
     "common.server.runtime-action-preview-stale": "تغيرت حالة المجلد. قم بمعاينة الإجراء مرة أخرى قبل تطبيقه.",
+    "common.server.theme-limit": "تم بلوغ الحد الأقصى للسمات المُدارة. أزل سمة غير مستخدمة أولًا.",
     "common.download.sent": "تم إرسال ملف التصدير إلى متصفحك",
     "common.download.check": "تحقق من مجلد التنزيلات.",
     "common.download.help": "لم تجد الملف؟ احصل على المساعدة",

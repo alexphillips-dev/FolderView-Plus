@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "tr",
         "namespace": "common",
-        "content-revision": "4116d34c7bc8900a4b7b346ab6c1dbd297a955de2f63bf5fc77b06f342bab4dc"
+        "content-revision": "d37798224dbe9864b3d3d4a23b85d8c7653529fd56550157f9f47a73ea8e607d"
     },
     "common.unassigned-group.title": "Atanmamış öğeler",
     "runtime.action.requests-result": "$1 kabul edildi · $2 başarısız",
@@ -265,6 +265,7 @@
     "common.server.folderview3-invalid-folderview3-autostart-sequence-name-6326e7": "Geçersiz FolderView3 otomatik başlatma sırası adı.",
     "common.server.folderview3-folderview3-folder-boolean-setting-is-invalid-1c0182": "FolderView3 klasörü boole ayarı geçersiz.",
     "common.server.runtime-action-preview-stale": "Klasör durumu değişti. Eylemi uygulamadan önce yeniden önizleyin.",
+    "common.server.theme-limit": "Yönetilen tema sınırına ulaşıldı. Önce kullanılmayan bir temayı kaldırın.",
     "common.download.sent": "Dışa aktarılan dosya tarayıcınıza gönderildi",
     "common.download.check": "İndirilenler klasörünüzü kontrol edin.",
     "common.download.help": "Dosyayı bulamadınız mı? Yardım alın",

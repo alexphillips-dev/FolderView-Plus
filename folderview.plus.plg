@@ -6,9 +6,9 @@
 <!ENTITY launch "Settings/FolderViewPlus">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/dev/folderview.plus.plg">
-<!ENTITY version "2026.11.26.05">
-<!ENTITY md5 "6fab9eb131ebba4b27a1a246f57d4b76">
-<!ENTITY sha256 "e93dfaf33d564f589355be41acbf76e5783d1b1657b786668fb50e91948e0279">
+<!ENTITY version "2026.11.28.01">
+<!ENTITY md5 "78e8a7b6f75a257cc5872d545022333d">
+<!ENTITY sha256 "97dad4e4bee16f61b9966b2e7029a2478abe01de2741cc481bd730179a8232ee">
 <!ENTITY iconPackVersion "1.0.0">
 <!ENTITY iconPackMd5 "a149c36b41339949bb5c1eecad550704">
 <!ENTITY iconPackSha256 "992f6c3544a8a3c1db80b861472fdd8b3d499f20f81796ed71405a10beb750bd">
@@ -17,6 +17,21 @@
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="folder-icon.png" support="https://forums.unraid.net/topic/197631-plugin-folderview-plus/" min="7.0.0">
     <CHANGES>
+
+###2026.11.28.01
+- Fix: Keep Settings open and preserve Appearance drafts after validation or save errors. Accept repeated saves of the same draft and report when the managed theme library is full.
+- Fix: Roll back a theme change if its inactive stylesheet cannot be removed, and preserve newer custom icons when recovering a real-directory mirror.
+- Fix: Let Docker &amp; VM rule validation retry without editing the pattern. Keep saved legacy regex membership consistent with Docker Startup, diagnostics, and folder actions.
+- Fix: Use live VM state in the folder editor. Keep invalid member search filters from blocking Submit and show unsaved child folder reordering in Members.
+- Fix: Update Dashboard advanced preview status and actions after native refresh, and restore the host controls when changing the widget to Legacy.
+- Fix: Retain only the graph samples Docker and Dashboard previews can display, and show complete image repository names for registries that specify a port.
+- Fix: Preserve exact Docker and VM names in native ordering and Docker autostart. Let independent configuration work continue while bulk runtime actions wait for the host.
+- Fix: Report pending or failed Docker Startup synchronization after applying a template and display accurate template and folder update times.
+- Fix: Keep Settings search results reachable, resolve Chinese language variants with both script and region, and report when Recovery needs a refresh after FolderView3 migration.
+- Fix: Keep diagnostic history for imports with long Unicode file names and make deeply nested packaged icons available in the picker.
+- Maintenance: Include package helper changes in release detection, preserve release-note text in the manifest, and keep dev catalog revisions and Settings asset metrics consistent.
+
+
 
 ###2026.11.26.05
 - Fix: Keep Dashboard View Options aligned immediately when capture feedback appears or is dismissed, so the next click reaches the toolbar.

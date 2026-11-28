@@ -55,6 +55,7 @@ function fvplusWithCustomIconStorageLock(bool $exclusive, callable $callback) {
 require_once __DIR__ . '/lib.custom-icon-references.php';
 require_once __DIR__ . '/lib.custom-icon-repair.php';
 
+const FVPLUS_CUSTOM_ICON_MIRROR_MARKER = '.fvplus-mirror';
 
     function fvplusCustomIconDirPath(): string {
         global $configDir;
@@ -131,7 +132,8 @@ require_once __DIR__ . '/lib.custom-icon-repair.php';
         $storageDir = fvplusCustomIconDirPath();
         $migratedFiles = [];
         $migratedMetadata = false;
-        if (!is_dir($runtimeDir) || is_link($runtimeDir)) {
+        // A directory already used as a mirror is only a public projection.
+        if (!is_dir($runtimeDir) || is_link($runtimeDir) || is_file("$runtimeDir/" . FVPLUS_CUSTOM_ICON_MIRROR_MARKER)) {
             return [
                 'migratedFileCount' => 0,
                 'migratedMetadata' => false,
@@ -151,13 +153,9 @@ require_once __DIR__ . '/lib.custom-icon-repair.php';
                 continue;
             }
             $targetPath = "$storageDir/$name";
-            $shouldCopy = !is_file($targetPath);
-            if (!$shouldCopy) {
-                $targetSize = max(0, (int)@filesize($targetPath));
-                $targetMtime = max(0, (int)@filemtime($targetPath));
-                $shouldCopy = $targetSize !== (int)($entry['size'] ?? 0) || $targetMtime < (int)($entry['mtime'] ?? 0);
-            }
-            if (!$shouldCopy) {
+            // Even before a legacy directory has a marker, persistent files
+            // win conflicts. Runtime-only files can still be adopted once.
+            if (file_exists($targetPath) || is_link($targetPath)) {
                 continue;
             }
             if (!fvplusCopyCustomIconStorageFile($sourcePath, $targetPath)) {
@@ -188,7 +186,7 @@ require_once __DIR__ . '/lib.custom-icon-repair.php';
             if ($name === '.' || $name === '..') {
                 continue;
             }
-            if (!fvplusShouldManageCustomIconStorageEntry((string)$name, true)) {
+            if ($name !== FVPLUS_CUSTOM_ICON_MIRROR_MARKER && !fvplusShouldManageCustomIconStorageEntry((string)$name, true)) {
                 return false;
             }
             $path = "$runtimeDir/$name";
@@ -211,7 +209,7 @@ require_once __DIR__ . '/lib.custom-icon-repair.php';
         if (!is_dir($runtimeDir)) {
             @mkdir($runtimeDir, 0770, true);
         }
-        if (!is_dir($runtimeDir)) {
+        if (!is_dir($runtimeDir) || is_link($runtimeDir)) {
             return [
                 'copiedCount' => 0,
                 'prunedCount' => 0,
@@ -219,6 +217,11 @@ require_once __DIR__ . '/lib.custom-icon-repair.php';
             ];
         }
 
+        $markerPath = "$runtimeDir/" . FVPLUS_CUSTOM_ICON_MIRROR_MARKER;
+        if (!is_file($markerPath) || is_link($markerPath)) {
+            writeDurableFileAtomic($markerPath, "1\n", ['mode' => 0644]);
+        }
+        $ready = true;
         $storageEntries = fvplusListCustomIconStorageEntries($storageDir, false);
         $runtimeEntries = fvplusListCustomIconStorageEntries($runtimeDir, false);
 
@@ -227,12 +230,15 @@ require_once __DIR__ . '/lib.custom-icon-repair.php';
             $targetPath = "$runtimeDir/$name";
             $targetExists = is_file($targetPath);
             $targetSize = $targetExists ? max(0, (int)@filesize($targetPath)) : -1;
-            $targetMtime = $targetExists ? max(0, (int)@filemtime($targetPath)) : -1;
-            if ($targetExists && $targetSize === (int)($entry['size'] ?? 0) && $targetMtime >= (int)($entry['mtime'] ?? 0)) {
-                continue;
+            if ($targetExists && $targetSize === (int)($entry['size'] ?? 0)) {
+                $sourceHash = @hash_file('sha256', $sourcePath);
+                $targetHash = @hash_file('sha256', $targetPath);
+                if (is_string($sourceHash) && $sourceHash === $targetHash) continue;
             }
             if (fvplusCopyCustomIconStorageFile($sourcePath, $targetPath)) {
                 $copied++;
+            } else {
+                $ready = false;
             }
         }
 
@@ -242,13 +248,15 @@ require_once __DIR__ . '/lib.custom-icon-repair.php';
             }
             if (@unlink("$runtimeDir/$name")) {
                 $pruned++;
+            } else {
+                $ready = false;
             }
         }
 
         return [
             'copiedCount' => $copied,
             'prunedCount' => $pruned,
-            'ready' => is_dir($runtimeDir) && is_readable($runtimeDir)
+            'ready' => $ready && is_readable($runtimeDir)
         ];
     }
 

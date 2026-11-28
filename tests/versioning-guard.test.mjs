@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import settingsRuntimeAssets from '../scripts/lib/settings-runtime-assets.cjs';
 
 const repoRoot = path.resolve(process.cwd());
 const pkgBuildPath = path.join(repoRoot, 'pkg_build.sh');
@@ -439,7 +440,7 @@ test('release_guard validates pull-request packages against the protected base c
 });
 
 test('release_guard enforces explicit changelog category contract for current version', () => {
-    assert.match(releaseGuard, /CURRENT_CHANGES_BLOCK="\$\(awk -v version="\$\{VERSION\}"/);
+    assert.match(releaseGuard, /CURRENT_CHANGES_BLOCK="\$\(fvplus::read_plg_changes_block/);
     assert.match(releaseGuard, /CHANGES entry for \$\{VERSION\} is empty/);
     assert.match(releaseGuard, /CURRENT_CHANGES_CATEGORIES/);
     assert.match(releaseGuard, /must include at least one category-formatted bullet/);
@@ -767,13 +768,25 @@ test('release notes keep concise provenance without embedded commit history', ()
 });
 
 test('release note parsers distinguish category headings from version headings', () => {
-    const versionHeadingPattern = '/^###[0-9]{4}\\.[0-9]{2}\\.[0-9]{2}\\.[0-9]{2}[[:space:]]*$/';
-    for (const script of [ensureChanges, releaseGuard]) {
-        assert.ok(script.includes(versionHeadingPattern));
-        assert.doesNotMatch(script, /\n\s*\/\^###\/ \{/);
+    for (const script of [ensureChanges, releaseGuard, buildReleaseNotes, releaseNotesConsistencyGuard]) {
+        assert.match(script, /fvplus::read_plg_changes_block/);
     }
-    assert.match(buildReleaseNotes, /\(\\\.\[0-9\]\+\)\?/);
-    assert.match(releaseNotesConsistencyGuard, /const versionHeading = '\^###.*\[0-9\]\{4\}/);
+});
+
+test('Settings asset baseline and guard share aggregation on synthetic metrics', () => {
+    const { settingsRuntimePaths, measureSettingsRuntimeAssets } = settingsRuntimeAssets;
+    const synthetic = Object.fromEntries(settingsRuntimePaths.map(asset => [asset, { bytes: 5, gzipBytes: 3 }]));
+    assert.ok(settingsRuntimePaths.includes('scripts/folderviewplus.folder-groups-model.js'));
+    assert.ok(settingsRuntimePaths.includes('scripts/folderviewplus.folder-groups.js'));
+    assert.deepEqual(measureSettingsRuntimeAssets(synthetic), {
+        bytes: 5 * settingsRuntimePaths.length, gzipBytes: 3 * settingsRuntimePaths.length, missing: []
+    });
+    delete synthetic[settingsRuntimePaths[0]];
+    assert.deepEqual(measureSettingsRuntimeAssets(synthetic).missing, [settingsRuntimePaths[0]]);
+    for (const script of [perfBudgetGuard, fs.readFileSync(path.join(repoRoot, 'scripts/perf_baseline_refresh.sh'), 'utf8')]) {
+        assert.match(script, /settings-runtime-assets\.cjs/);
+        assert.match(script, /measureSettingsRuntimeAssets\(metricsByPath\)/);
+    }
 });
 
 test('release publishing serializes concurrent runs and enforces isolated validation', () => {

@@ -25,6 +25,7 @@
                 Name: memberName,
                 Icon: entry?.icon || entry?.Icon || '',
                 Label: undefined,
+                state: entry?.state,
                 Identity: {
                     kind: 'vm',
                     uuid: String(entry?.uuid || entry?.UUID || entry?.id || '').trim()

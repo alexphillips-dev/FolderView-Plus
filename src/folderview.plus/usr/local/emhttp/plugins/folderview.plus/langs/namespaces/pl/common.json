@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "pl",
         "namespace": "common",
-        "content-revision": "62ea0eb8f2788dbf48b9c33a98e6af27a2065c61835b616fcff0cd516f3b2f63"
+        "content-revision": "96418b5d3c7499f4f425771f54bad10c3b2a3f545090655e0115e7cf7e04c1f9"
     },
     "common.unassigned-group.title": "Nieprzypisane elementy",
     "runtime.action.requests-result": "Przyjęto: $1 · Niepowodzenia: $2",
@@ -265,6 +265,7 @@
     "common.server.folderview3-invalid-folderview3-autostart-sequence-name-6326e7": "Nieprawidłowa nazwa sekwencji autostartu FolderView3.",
     "common.server.folderview3-folderview3-folder-boolean-setting-is-invalid-1c0182": "Ustawienie logiczne folderu FolderView3 jest nieprawidłowe.",
     "common.server.runtime-action-preview-stale": "Stan folderu zmieniony. Przed zastosowaniem ponownie obejrzyj akcję.",
+    "common.server.theme-limit": "Osiągnięto limit zarządzanych motywów. Najpierw usuń nieużywany motyw.",
     "common.download.sent": "Eksport został wysłany do przeglądarki",
     "common.download.check": "Sprawdź folder Pobrane.",
     "common.download.help": "Brakuje pliku? Uzyskaj pomoc",

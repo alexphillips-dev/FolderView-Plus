@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "lv",
         "namespace": "common",
-        "content-revision": "ea68585f6fdfb92e0deec7214b7cb080f0548f5a94d27c531eb2a77397f9593d"
+        "content-revision": "ba17f6fbd97503f6d2603e13651f7c7d87cae25a5c428f0640cb3bc345723966"
     },
     "common.unassigned-group.title": "Nepiešķirtie vienumi",
     "runtime.action.requests-result": "Pieņemti: $1 · Neizdevās: $2",
@@ -265,6 +265,7 @@
     "common.server.folderview3-invalid-folderview3-autostart-sequence-name-6326e7": "Nederīgs FolderView3 automātiskās palaišanas secības nosaukums.",
     "common.server.folderview3-folderview3-folder-boolean-setting-is-invalid-1c0182": "FolderView3 mapes Būla iestatījums nav derīgs.",
     "common.server.runtime-action-preview-stale": "Mapes stāvoklis ir mainīts. Vēlreiz priekšskatiet darbību pirms tās piemērošanas.",
+    "common.server.theme-limit": "Sasniegts pārvaldīto motīvu skaita ierobežojums. Vispirms noņemiet neizmantotu motīvu.",
     "common.download.sent": "Eksports nosūtīts jūsu pārlūkam",
     "common.download.check": "Pārbaudiet mapi Lejupielādes.",
     "common.download.help": "Fails nav atrodams? Saņemt palīdzību",

@@ -1052,7 +1052,7 @@ test('Docker and Dashboard pages load compatibility and provider modules in depe
 
 test('Dashboard actions use dynamically discovered provider capabilities and contain rejected action promises', () => {
     assert.match(dashboardAdvancedPreviewSource, /dockerActionProvider\.supports\(`mutation\.\$\{capabilityAction\}`\) === true/);
-    assert.match(dashboardAdvancedPreviewSource, /Promise\.resolve\(\)\s*\.then\(handler\)\s*\.catch/);
+    assert.match(dashboardAdvancedPreviewSource, /Promise\.resolve\(\)\s*\.then\(\(\) => \{\s*const current = readCurrentEntry\(\);\s*if \(current\) return handler\(current\);\s*\}\)\s*\.catch/);
     assert.match(dashboardAdvancedPreviewSource, /FolderView action failed/);
 });
 

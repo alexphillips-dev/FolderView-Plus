@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "pt-BR",
         "namespace": "common",
-        "content-revision": "ef8fc994367de057516aec730b47899737304eee9f1f5ae41f63f19fe8cb2ef2"
+        "content-revision": "eefc0ab7f1adf8fbe08f71e7b088597ec8b46b56644a9f7f98af6cbf7c05a43e"
     },
     "common.unassigned-group.title": "Itens não atribuídos",
     "runtime.action.requests-result": "$1 aceitas · $2 falharam",
@@ -265,6 +265,7 @@
     "common.server.folderview3-invalid-folderview3-autostart-sequence-name-6326e7": "Nome de sequência de inicialização automática do FolderView3 inválido.",
     "common.server.folderview3-folderview3-folder-boolean-setting-is-invalid-1c0182": "A configuração booleana da pasta FolderView3 é inválida.",
     "common.server.runtime-action-preview-stale": "Estado da pasta alterado. Visualize a ação novamente antes de aplicá-la.",
+    "common.server.theme-limit": "O limite de temas gerenciados foi atingido. Remova primeiro um tema não utilizado.",
     "common.download.sent": "Exportação enviada ao navegador",
     "common.download.check": "Verifique a pasta Downloads.",
     "common.download.help": "Não encontrou o arquivo? Obter ajuda",

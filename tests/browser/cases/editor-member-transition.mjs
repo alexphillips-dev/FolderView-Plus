@@ -5,7 +5,7 @@ const scripts = path.resolve('src/folderview.plus/usr/local/emhttp/plugins/folde
 
 export const registerEditorMemberTransitionCase = ({ test }) => {
     test('Folder editor keeps automatic membership and hidden preview when releasing an explicit member', async ({ page }) => {
-        await page.setContent('<!doctype html><html lang="en"><head><title>Member edits</title></head><body><form><input name="regex" value="^eligible$"><select id="fvMemberFilter"><option value="all">All</option><option value="manual">Manual only</option></select><table class="sortable"><tbody></tbody></table></form></body></html>');
+        await page.setContent('<!doctype html><html lang="en"><head><title>Member edits</title></head><body><form><input name="regex" value="^eligible$"><input id="fvMemberSearch"><select id="fvMemberFilter"><option value="all">All</option><option value="manual">Manual only</option><option value="contains_regex">Contains regex</option></select><table class="sortable"><tbody></tbody></table></form></body></html>');
         await page.addScriptTag({ path: path.resolve('node_modules/jquery/dist/jquery.js') });
         for (const name of ['folder.editor.members', 'folder.editor.member-list', 'folder.editor.regex-selection', 'folderviewplus.rule-predicate-validation']) {
             await page.addScriptTag({ path: path.join(scripts, `${name}.js`) });
@@ -52,11 +52,13 @@ export const registerEditorMemberTransitionCase = ({ test }) => {
             getRegexField().value = '(?<=diff.*)erent';
             const rejected = await regex.evaluateRegexSelection();
             const lockedByRejectedPattern = checkbox('different').disabled;
+            $('#fvMemberSearch').val('['); $('#fvMemberFilter').val('contains_regex'); members.applyMemberFilters();
+            const invalidFilter = [$('#fvMemberSearch').attr('aria-invalid'), document.querySelector('form').checkValidity()];
             regex.dispose();
             list.dispose();
-            return { released, manual, whitespace, rejected, lockedByRejectedPattern, checks };
+            return { released, manual, whitespace, rejected, lockedByRejectedPattern, invalidFilter, checks };
         });
         assert.deepEqual(result, { released: [true, true, 'eligible'], manual: true, whitespace: false,
-            rejected: false, lockedByRejectedPattern: false, checks: ['^eligible$', ' ^different$', '(?<=diff.*)erent'] });
+            rejected: false, lockedByRejectedPattern: false, invalidFilter: ['true', true], checks: ['^eligible$', ' ^different$', '(?<=diff.*)erent'] });
     }, { skipAccessibility: true });
 };

@@ -69,6 +69,24 @@ test('regional locale resolution maps exact Unraid identifiers to canonical cata
     assert.equal(resolutions.ptBR.requestedStatus, 'complete');
 });
 
+test('Chinese script-plus-region requests keep their full tag and resolve the explicit script first', () => {
+    const resolutions = runRegistryPhp(`[
+        fvplus_i18n_resolve_locale('zh_Hant_TW'),
+        fvplus_i18n_resolve_locale('zh-Hant-HK'),
+        fvplus_i18n_resolve_locale('zh-Hans-CN'),
+        fvplus_i18n_resolve_locale('zh-Hans-TW')
+    ]`);
+    const expected = [
+        ['zh-Hant-TW', 'zh-Hant'], ['zh-Hant-HK', 'zh-Hant'],
+        ['zh-Hans-CN', 'zh-Hans'], ['zh-Hans-TW', 'zh-Hans']
+    ];
+    for (const [index, [requested, resolved]] of expected.entries()) {
+        assert.equal(resolutions[index].requested, requested);
+        assert.equal(resolutions[index].resolved, resolved);
+        assert.deepEqual(resolutions[index].fallbackChain, [requested, resolved, 'en']);
+    }
+});
+
 test('catalog report exposes honest legacy and namespace coverage for every registered locale', () => {
     const report = runRegistryPhp('fvplus_i18n_catalog_report()');
     assert.equal(report.catalogVersion, '2026.08.10.1');

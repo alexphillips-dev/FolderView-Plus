@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import vm from 'node:vm';
 
 const server = path.resolve('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/server');
 const run = (...args) => {
@@ -55,4 +56,70 @@ test('multilingual profile names, collision suffixes and members survive byte li
     }
     assert.deepEqual(result.reloaded, result.profiles);
     assert.equal(result.stable, true);
+});
+
+test('legacy icons are adopted once, then restored persistent bytes drive the mirror', () => {
+    assert.deepEqual(run('icon-authority'), {
+        first: 1, second: 0, mode: 'mirror', ready: true, persistentWins: true,
+        legacyAdopted: true, legacyPruned: true, equalSizeRepaired: true
+    });
+});
+
+test('theme CSS removal failure rolls back stored and generated files and supports retry', () => {
+    assert.deepEqual(run('theme-removal'), { rejected: true, restored: true, removed: true, workspaceReset: true });
+});
+
+test('template mutations preserve dates on reads and report native sync outcomes after folder save', () => {
+    const result = run('templates');
+    assert.deepEqual(result.outcomes, ['failed', 'queued', 'synced', 'unmanaged', 'failed']);
+    assert.equal(result.created, '2022-01-01T00:00:00+00:00');
+    assert.equal(result.templateUpdated, '2023-01-01T00:00:00+00:00');
+    assert.equal(result.targetRegex, '^new');
+    assert.ok(result.targetUpdated > result.templateUpdated);
+    assert.equal(result.unchangedTimestamp, true);
+});
+
+test('bulk runtime waiting leaves the configuration lock free and serializes same-type action dispatch', () => {
+    assert.deepEqual(run('runtime-lock'), {
+        type: 'docker', action: 'stop', items: ['sample'], folderId: 'fixture',
+        independentConfig: true, sameActionSerialized: true, released: true, busyRejected: true
+    });
+});
+
+test('native Docker and VM user preferences retain exact saved names ahead of unsaved rows', () => {
+    const expected = ['1', '01', 'late', 'true', 'unranked-b', 'unranked-a'];
+    assert.deepEqual(run('native-order'), [expected, expected]);
+});
+
+test('bulk action checks fresh native state and rejects a replaced or renamed target', () => {
+    assert.deepEqual(run('runtime-target'), {
+        dockerState: 'paused', vmState: 'started', dockerReplacement: null, vmReplacement: null, renamedDocker: null
+    });
+});
+
+test('Settings sends a committed template result to the Startup retry handler and the backup to Undo', async () => {
+    const settings = fs.readFileSync(path.join(server, '../scripts/folderviewplus.js'), 'utf8');
+    const start = settings.indexOf('const applyTemplateToFolder = ');
+    const end = settings.indexOf('const deleteTemplateEntry = ', start);
+    let action;
+    const calls = [];
+    const apply = vm.runInNewContext(settings.slice(start, end) + 'applyTemplateToFolder', {
+        $: () => ({ val: () => 'destination' }),
+        ensureRuntimeConflictActionAllowed: () => true,
+        swal: (_options, confirm) => { action = confirm(true); },
+        surfaceT: (_key, fallback) => fallback,
+        withAdvancedOperationLock: async (_type, _section, _label, callback) => callback(),
+        createBackup: async () => 'snapshot',
+        applyTemplate: async () => { calls.push('apply'); return { dockerOrderSync: 'failed' }; },
+        refreshType: async () => {},
+        refreshBackups: async () => {},
+        folderNameForId: () => 'Folder',
+        showActionSummaryToast: () => { calls.push('saved'); },
+        offerRecoveryDockerOrderRetry: async status => { calls.push(status); },
+        offerUndoAction: async (_type, backup) => { calls.push(backup); },
+        showError: (_title, error) => { throw error; }
+    });
+    apply('docker', 'template', 'template-destination');
+    await action;
+    assert.deepEqual(calls, ['apply', 'saved', 'failed', 'snapshot']);
 });

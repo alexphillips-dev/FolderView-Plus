@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "zh-Hans",
         "namespace": "common",
-        "content-revision": "0c3cc2a8640aa60caa37787b4ea4d12917376bbcdd46bcfecf522d44440d20d6"
+        "content-revision": "322190e1c0b562545b7e22ed9716d0eb0b4317f475f7318a2101b81de1a29b23"
     },
     "common.unassigned-group.title": "未分组的项目",
     "runtime.action.requests-result": "已接受 $1 项 · 失败 $2 项",
@@ -265,6 +265,7 @@
     "common.server.folderview3-invalid-folderview3-autostart-sequence-name-6326e7": "FolderView3 自动启动序列名称无效。",
     "common.server.folderview3-folderview3-folder-boolean-setting-is-invalid-1c0182": "FolderView3 文件夹布尔设置无效。",
     "common.server.runtime-action-preview-stale": "文件夹状态已更改。 应用操作之前再次预览该操作。",
+    "common.server.theme-limit": "已达到托管主题数量上限。请先移除一个未使用的主题。",
     "common.download.sent": "已将导出文件发送到浏览器",
     "common.download.check": "请检查“下载”文件夹。",
     "common.download.help": "找不到文件？获取帮助",

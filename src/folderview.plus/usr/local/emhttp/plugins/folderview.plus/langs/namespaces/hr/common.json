@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "hr",
         "namespace": "common",
-        "content-revision": "2d657efa925eb5cc8cceb47de3fa5786fc4fb9fb9fa89a8b757ec3b9851144b6"
+        "content-revision": "053f4621378ed9ae83ef9c1b20f0d76bcb444ea2a57feabd210ded66aa0f0db5"
     },
     "common.unassigned-group.title": "Nedodijeljene stavke",
     "runtime.action.requests-result": "Prihvaćeno $1 · Neuspjelo $2",
@@ -265,6 +265,7 @@
     "common.server.folderview3-invalid-folderview3-autostart-sequence-name-6326e7": "Nevažeći naziv slijeda za automatsko pokretanje FolderView3.",
     "common.server.folderview3-folderview3-folder-boolean-setting-is-invalid-1c0182": "Booleova postavka mape FolderView3 nije važeća.",
     "common.server.runtime-action-preview-stale": "Stanje mape promijenjeno. Ponovno pregledajte radnju prije nego što je primijenite.",
+    "common.server.theme-limit": "Dosegnuto je ograničenje broja upravljanih tema. Najprije uklonite temu koju ne koristite.",
     "common.download.sent": "Izvoz je poslan vašem pregledniku",
     "common.download.check": "Provjerite mapu Preuzimanja.",
     "common.download.help": "Datoteka nedostaje? Potražite pomoć",

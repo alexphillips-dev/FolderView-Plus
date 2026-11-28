@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "nb",
         "namespace": "common",
-        "content-revision": "439c0cfd4418f1bc1eaa044cfc7b601372ac616df3de2839acaf7b77b6a0c04a"
+        "content-revision": "56dcc85867fa5c9683f0a41f6597cc51012eefeb84d2039f26839ef8380a8aa1"
     },
     "common.unassigned-group.title": "Ikke-tilordnede elementer",
     "runtime.action.requests-result": "$1 godtatt · $2 mislyktes",
@@ -265,6 +265,7 @@
     "common.server.folderview3-invalid-folderview3-autostart-sequence-name-6326e7": "Ugyldig FolderView3 autostart-sekvensnavn.",
     "common.server.folderview3-folderview3-folder-boolean-setting-is-invalid-1c0182": "FolderView3-mappens boolske innstilling er ugyldig.",
     "common.server.runtime-action-preview-stale": "Mappestatus endret. Forhåndsvis handlingen på nytt før du bruker den.",
+    "common.server.theme-limit": "Grensen for administrerte temaer er nådd. Fjern et tema som ikke er i bruk først.",
     "common.download.sent": "Eksporten er sendt til nettleseren",
     "common.download.check": "Se i mappen Nedlastinger.",
     "common.download.help": "Mangler filen? Få hjelp",

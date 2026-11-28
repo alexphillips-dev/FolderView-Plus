@@ -19,6 +19,10 @@ frontend headline handling. Add or change a tag in the canonical JSON and update
 the contract tests together. Keep the existing summary groups so update labels
 and translations remain compatible.
 
+Write curated notes as ordinary Markdown in `docs/releases/<version>.md`.
+The package builder serializes that Markdown as XML text and checks the staged
+manifest before producing release artifacts.
+
 Use the exact canonical spelling followed by a colon in release-note bullets.
 Choose the tag that describes the user-visible outcome, including these intents:
 

@@ -13,7 +13,9 @@ import {
 } from '../scripts/classify_ci_changes.mjs';
 
 test('a package transform triggers dev preview without widening the indexed payload path', () => {
-    for (const file of ['scripts/package_page_format.mjs', 'scripts/package_channel_messages.mjs', 'scripts/generate_runtime_integrity_manifest.mjs']) {
+    for (const file of ['scripts/lib.sh', 'scripts/ensure_plg_changes_entry.sh', 'scripts/release_note_categories.sh',
+        'scripts/package_page_format.mjs', 'scripts/package_channel_messages.mjs', 'scripts/lib/i18n_surface_tools.cjs',
+        'scripts/generate_runtime_integrity_manifest.mjs']) {
         const result = classifyPaths([file]);
         assert.equal(result.outputs.preview_changed, true, file);
     }

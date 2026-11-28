@@ -322,9 +322,6 @@
                 return;
             }
             const nextMessage = String(message || '').trim();
-            if (typeof input.setCustomValidity === 'function') {
-                input.setCustomValidity(nextMessage);
-            }
             $search
                 .attr('aria-invalid', nextMessage ? 'true' : 'false')
                 .attr('title', nextMessage || (isRegexMemberSearchEnabled() ? MEMBER_REGEX_SEARCH_HINT : ''));

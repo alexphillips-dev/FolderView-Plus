@@ -89,27 +89,7 @@ EOF
   exit 0
 fi
 
-NOTES_BLOCK="$(awk -v version="${VERSION}" '
-  /^[[:space:]]*<CHANGES([[:space:]]|>)/ { changes = 1; next }
-  !changes { next }
-  /^[[:space:]]*(<\/CHANGES[[:space:]]*>|\]\]>)/ { exit }
-  /^###[[:blank:]]*[0-9]{4}\.[0-9]{2}\.[0-9]{2}(\.[0-9]+)?[[:space:]]*$/ {
-    if (capture) {
-      exit
-    }
-    heading = substr($0, 4)
-    gsub(/^[[:space:]]+|[[:space:]]+$/, "", heading)
-    if (heading == version) {
-      capture = 1
-      next
-    }
-  }
-  {
-    if (capture) {
-      print
-    }
-  }
-' folderview.plus.plg | sed '/^[[:space:]]*$/d')"
+NOTES_BLOCK="$(fvplus::read_plg_changes_block folderview.plus.plg "${VERSION}")"
 
 if [[ -z "${NOTES_BLOCK}" ]]; then
   fvplus::fail "Missing CHANGES block for version ${VERSION}"

@@ -34,18 +34,30 @@ export const registerVmRuntimeRowRecoveryCases = ({ test }) => {
             assert.equal(await page.locator('#kvm_list > tr.folder').count(), 2);
             assert.equal(await placeholder.isVisible(), false);
             host.prefs('vm').hideEmptyFolders = true;
-            await page.evaluate(() => { window.loadlist(); });
+            await page.evaluate(() => new Promise(resolve => {
+                folderEvents.addEventListener('vm-post-folders-creation', () => resolve(), { once: true });
+                window.loadlist();
+            }));
             await placeholder.waitFor({ state: 'visible' });
             assert.equal(await page.locator('#kvm_list > tr.folder').count(), 0);
-
             const [name, entry] = entries[0];
             host.names.push(name);
             host.runtime.vm[name] = entry;
             host.folders['fixture-folder-0'].containers = [name];
-            await page.evaluate(() => { window.loadlist(); });
-            await page.locator('tr.folder-id-fixture-folder-0 .folder-storage #fixture-vm-0').waitFor({ state: 'attached' });
-            assert.equal(await placeholder.count(), 0);
-            assert.equal(await page.locator('#kvm_list > tr.folder').count(), 1);
+            const rendered = await page.evaluate(name => new Promise(resolve => {
+                const capture = event => {
+                    if (!Object.hasOwn(event.detail.vmInfo, name)) return;
+                    folderEvents.removeEventListener('vm-post-folders-creation', capture);
+                    const rows = document.querySelectorAll('#kvm_list > tr');
+                    resolve({ folders: Array.from(rows).filter(row => row.matches('.folder')).length,
+                        storedMember: Boolean(document.querySelector('tr.folder-id-fixture-folder-0 .folder-storage #fixture-vm-0')),
+                        placeholder: Array.from(rows).some(row => row.textContent.includes('No Virtual Machines installed')) });
+                };
+                folderEvents.addEventListener('vm-post-folders-creation', capture);
+                window.loadlist();
+            }), name);
+            assert.equal(rendered.placeholder, false);
+            assert.deepEqual({ folders: rendered.folders, storedMember: rendered.storedMember }, { folders: 1, storedMember: true });
         } finally { await closeHost(page, host); }
     }, { skipAccessibility: true });
 

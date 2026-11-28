@@ -740,6 +740,7 @@
             renderRulesTable(resolvedType);
             updateRuleLiveMatch(resolvedType);
             updateRuleValidationHint(resolvedType);
+            deps.onWorkspaceSourceChange?.();
         };
 
         const normalizeOperationsWorkspaceType = (value) => (
@@ -868,6 +869,7 @@
                 writeSettingsStorage(OPERATIONS_WORKSPACE_STORAGE_KEY, resolvedType, { delayMs: 60, idle: true });
             }
             renderOperationsWorkspace();
+            deps.onWorkspaceSourceChange?.();
         };
 
         const selectOperationsTemplate = (type, templateId) => {
@@ -1000,7 +1002,7 @@
             importEnvironmentSnapshot,
             refreshAfterMigration: async () => {
                 const results = await Promise.all([refreshType('docker'), refreshType('vm'), refreshBackups('docker', { quiet: true }), refreshBackups('vm', { quiet: true }), refreshThemeWorkspace()]);
-                if (results.some((result) => result?.hasErrors === true)) throw new Error('Configuration was saved, but a view could not refresh. Reload Settings before continuing.');
+                if (results.some((result) => result === false || result?.hasErrors === true)) throw new Error('Configuration was saved, but a view could not refresh. Reload Settings before continuing.');
             },
             runActiveRecoveryScheduler,
             compareActiveRecoverySnapshots,

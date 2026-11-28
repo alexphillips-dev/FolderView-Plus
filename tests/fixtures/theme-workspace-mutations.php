@@ -155,6 +155,52 @@ if ($input['mode'] === 'bootstrap' || $input['mode'] === 'repair') {
     return;
 }
 $before = writeThemeWorkspace(fixtureThemeWorkspace('Primary profile'));
+if ($input['mode'] === 'theme-import-capacity') {
+    // Exercise the shipped importer and workspace write with deterministic reviewed CSS.
+    $imports = <<<'PHP_IMPORT'
+namespace ThemeCapacityFixture;
+use \RuntimeException;
+function fvplusImportGithubThemeFiles(string $sourceInput, string $commitSha): array {
+    return [
+        'name' => $sourceInput,
+        'source' => ['owner' => 'fixture', 'repo' => $sourceInput, 'branch' => 'main', 'input' => "fixture/$sourceInput"],
+        'files' => [['path' => 'docker.css', 'tabs' => ['docker'], 'content' => '.fixture-capacity { color: red; }']]
+    ];
+}
+PHP_IMPORT;
+    $source = file_get_contents("$server/lib.theme-github.php");
+    $start = strpos($source, '    function importThemeWorkspaceGithub(');
+    $end = strpos($source, '    function activateThemeWorkspaceTheme(', $start);
+    eval($imports . "\n" . substr($source, $start, $end - $start));
+
+    $before['themes'] = array_fill(0, FVPLUS_THEME_WORKSPACE_MAX_THEMES - 1, $before['themes'][0]);
+    foreach ($before['themes'] as $index => &$entry) {
+        $entry['id'] = 'fixture-' . $index;
+    }
+    unset($entry);
+    $before['activeThemeId'] = 'fixture-0';
+    writeThemeWorkspace($before);
+    $added = \ThemeCapacityFixture\importThemeWorkspaceGithub('last-slot');
+    $saved = fixtureThemeFilesystem($root);
+    $rejection = '';
+    try {
+        \ThemeCapacityFixture\importThemeWorkspaceGithub('over-capacity');
+    } catch (RuntimeException $error) {
+        $rejection = $error->getMessage();
+    }
+    $unchanged = $saved === fixtureThemeFilesystem($root);
+    $replaced = \ThemeCapacityFixture\importThemeWorkspaceGithub('last-slot');
+    echo json_encode([
+        'count' => count($added['workspace']['themes']),
+        'added' => $added['workspace']['themes'][FVPLUS_THEME_WORKSPACE_MAX_THEMES - 1]['id'] === $added['theme']['id'],
+        'unchanged' => $unchanged,
+        'rejection' => $rejection,
+        'replacementCount' => count($replaced['workspace']['themes']),
+        'sameId' => $replaced['theme']['id'] === $added['theme']['id'],
+        'activeTheme' => $replaced['workspace']['activeThemeId']
+    ], JSON_THROW_ON_ERROR);
+    return;
+}
 if ($input['mode'] === 'css-limit') {
     $marker = '.fixture-css-limit { color: red; }';
     $limit = FVPLUS_THEME_WORKSPACE_MAX_CUSTOM_CSS_BYTES;

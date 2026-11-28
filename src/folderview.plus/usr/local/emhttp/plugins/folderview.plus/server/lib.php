@@ -2073,7 +2073,14 @@
         $executed = 0;
 
         foreach ($names as $name) {
-            if (!array_key_exists($name, $info)) {
+            $item = $info[$name] ?? [];
+            $identity = $type === 'docker' ? (string)($item['Id'] ?? '') : (string)($item['uuid'] ?? '');
+            try {
+                $stateKind = fvplusReadRuntimeActionTargetState($type, $name, $identity);
+            } catch (Throwable $_error) {
+                $stateKind = null;
+            }
+            if ($stateKind === null) {
                 $failed++;
                 $errors[] = [
                     'item' => $name,
@@ -2082,10 +2089,6 @@
                 continue;
             }
 
-            $item = is_array($info[$name]) ? $info[$name] : [];
-            $stateKind = $type === 'docker'
-                ? diagnosticsStateKindForDockerItem($item)
-                : diagnosticsStateKindForVmItem($item);
             if (!runtimeActionAllowed($type, $normalizedAction, $stateKind)) {
                 $skipped[] = [
                     'item' => $name,
@@ -2097,7 +2100,12 @@
 
             $processProfile = $type === 'docker' ? 'docker-runtime' : 'virsh-runtime';
             try {
-                $commandResult = fvplusRunRuntimeItemAction($type, $normalizedAction, $name);
+                // Native IDs keep a same-name replacement out of the accepted batch.
+                $commandResult = fvplusRunRuntimeItemAction($type, $normalizedAction, $identity);
+                $commandResult['output'] = array_map(
+                    static fn(string $line): string => str_ireplace($identity, $name, $line),
+                    $commandResult['output']
+                );
             } catch (Throwable $error) {
                 $commandResult = [
                     'ok' => false,
@@ -2175,6 +2183,7 @@
             array_flip(folderSettingsTransferSchema()['protectedSettings'])
         );
         $actions = is_array($template['actions'] ?? null) ? array_values($template['actions']) : [];
+        $createdAt = is_string($template['createdAt'] ?? null) ? $template['createdAt'] : '';
         return [
             'id' => $id,
             'name' => $name,
@@ -2182,8 +2191,8 @@
             'regex' => (string)($template['regex'] ?? ''),
             'settings' => $settings,
             'actions' => $actions,
-            'createdAt' => is_string($template['createdAt'] ?? null) ? (string)$template['createdAt'] : gmdate('c'),
-            'updatedAt' => gmdate('c')
+            'createdAt' => $createdAt,
+            'updatedAt' => is_string($template['updatedAt'] ?? null) ? $template['updatedAt'] : $createdAt
         ];
     }
 
@@ -2328,7 +2337,8 @@
         if (!array_key_exists($folderId, $folders)) {
             throw new RuntimeException('Target folder not found.');
         }
-        $folder = is_array($folders[$folderId]) ? $folders[$folderId] : [];
+        $original = is_array($folders[$folderId]) ? $folders[$folderId] : [];
+        $folder = $original;
         $folder['icon'] = (string)($template['icon'] ?? ($folder['icon'] ?? ''));
         $folder['regex'] = (string)($template['regex'] ?? ($folder['regex'] ?? ''));
         $protectedSettings = array_intersect_key(
@@ -2337,23 +2347,33 @@
         );
         $folder['settings'] = $protectedSettings + $template['settings'];
         $folder['actions'] = is_array($template['actions'] ?? null) ? $template['actions'] : (is_array($folder['actions'] ?? null) ? $folder['actions'] : []);
+        if (jsonObjectsDiffer($original, normalizeFolderContentPayload($folder))) {
+            $folder['updatedAt'] = gmdate('c');
+        }
         $folders[$folderId] = $folder;
         writeRawFolderMap($type, $folders);
         syncManualOrderWithFolders($type, $folders);
+        $dockerOrderSync = null;
         if ($type === 'docker') {
-            syncContainerOrder('docker');
+            try {
+                $dockerOrderSync = syncContainerOrder('docker')['syncOutcome'] ?? 'failed';
+            } catch (Throwable $error) {
+                $dockerOrderSync = 'failed';
+            }
         }
         try {
             appendDiagnosticsHistoryEvent('template_apply', $type, [
                 'templateId' => $templateId,
-                'folderId' => $folderId
-            ], 'ok', 'server');
+                'folderId' => $folderId,
+                'dockerOrderSync' => $dockerOrderSync
+            ], in_array($dockerOrderSync, ['failed', 'queued'], true) ? 'warning' : 'ok', 'server');
         } catch (Throwable $err) {
             // Non-fatal.
         }
         return [
             'folderId' => $folderId,
-            'templateId' => $templateId
+            'templateId' => $templateId,
+            'dockerOrderSync' => $dockerOrderSync
         ];
     }
 
@@ -2436,7 +2456,7 @@
         if($type == 'docker') { $prefsFilePath = "$userPrefsDir/dockerMan/userprefs.cfg"; }
         elseif($type == 'vm') { $prefsFilePath = "$userPrefsDir/dynamix.vm.manager/userprefs.cfg"; }
         else { return '[]'; }
-        $parsedIni = file_exists($prefsFilePath) ? @parse_ini_file($prefsFilePath) : false;
+        $parsedIni = file_exists($prefsFilePath) ? @parse_ini_file($prefsFilePath, false, INI_SCANNER_RAW) : false;
         $order = array_values($parsedIni ?: []);
         if ($type === 'docker') {
             $folders = readRawFolderMap('docker');

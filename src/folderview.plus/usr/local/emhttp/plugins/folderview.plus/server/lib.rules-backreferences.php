@@ -3,8 +3,7 @@ function fvplusRuleUsesLegacyRegex(array $rule): bool {
     return ($rule['kind'] ?? 'name_regex') === 'name_regex' && ($rule['regexMode'] ?? '') === 'legacy';
 }
 function fvplusTranslateRuleBackreferences(string $pattern, bool $legacy = false): string {
-    // Match JavaScript's empty unset captures while preserving fixed lookbehind width.
-    if (!preg_match('/\\\\(?:[1-9]|k<)/', $pattern)) return $pattern;
+    if (!preg_match('/\\\\(?:[1-9]|k<|g)/', $pattern)) return $pattern;
     $tokens = '/\\\\(?:[1-9][0-9]*|k<[A-Za-z_][A-Za-z_0-9]*>|.)|\(\?<[=!]|\(\?<([A-Za-z_][A-Za-z_0-9]*)>|\(\?[:=!]|\(|\)|\[|\]/s';
     $captureCount = 0; $inClass = false;
     if ($legacy) {
@@ -19,6 +18,7 @@ function fvplusTranslateRuleBackreferences(string $pattern, bool $legacy = false
     return preg_replace_callback($tokens,
         static function (array $match) use (&$inClass, &$depth, &$lookbehinds, $legacy, $captureCount): string {
             $token = $match[0];
+            if ($legacy && $token === '\\g') return 'g'; // JavaScript legacy identity escape, distinct from generated PCRE backreferences.
             if ($token === '[' || $token === ']') {
                 $inClass = $token === '[';
             } elseif ($inClass) {

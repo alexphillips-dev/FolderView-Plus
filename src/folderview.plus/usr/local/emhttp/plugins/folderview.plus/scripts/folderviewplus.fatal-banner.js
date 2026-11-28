@@ -1323,16 +1323,14 @@ ${listHtml}
 
         win.addEventListener('unhandledrejection', (event) => {
             const reason = event?.reason;
-            if (reason && reason.fvplusBannerShown === true) {
+            if (reason?.fvplusBannerShown === true) return;
+            if (reason?.fvplusOperationErrorShown === true) {
+                event.preventDefault();
                 return;
             }
-            const message = reason instanceof Error
-                ? reason.message
-                : String(reason?.message || reason || '').trim();
+            const message = reason instanceof Error ? reason.message : String(reason?.message || reason || '').trim();
             const stack = String(reason?.stack || '').trim();
-            if (!isPluginRelatedError({ message, stack })) {
-                return;
-            }
+            if (!isPluginRelatedError({ message, stack })) return;
             persistBrowserError({
                 page: resolveContext(),
                 category: 'promise-rejection',

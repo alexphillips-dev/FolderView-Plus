@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "sv",
         "namespace": "common",
-        "content-revision": "04f71db3d353fe6e2343308bb21783b15d1a4d56ba621e0d196aebea329df7d2"
+        "content-revision": "0ca69e2612262368d0126eb50496add4cedf4e32ac2b90b105cdd9c2f2d04b43"
     },
     "common.unassigned-group.title": "Otilldelade objekt",
     "runtime.action.requests-result": "$1 godkända · $2 misslyckade",
@@ -265,6 +265,7 @@
     "common.server.folderview3-invalid-folderview3-autostart-sequence-name-6326e7": "Ogiltigt namn på FolderView3 autostartsekvens.",
     "common.server.folderview3-folderview3-folder-boolean-setting-is-invalid-1c0182": "FolderView3 mapp boolesk inställning är ogiltig.",
     "common.server.runtime-action-preview-stale": "Mappstatus har ändrats. Förhandsgranska åtgärden igen innan du tillämpar den.",
+    "common.server.theme-limit": "Gränsen för hanterade teman har nåtts. Ta först bort ett tema som inte används.",
     "common.download.sent": "Exporten har skickats till webbläsaren",
     "common.download.check": "Kontrollera mappen Hämtade filer.",
     "common.download.help": "Saknas filen? Få hjälp",

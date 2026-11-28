@@ -23,7 +23,12 @@ for (const linked of [false, true]) {
         assert.equal(result.linkedBase, linked);
         assert.deepEqual(result.icons, ['inside-link.svg', 'inside.svg']);
         assert.equal(result.count, 2);
-        assert.deepEqual(result.folders, ['Alias', 'Allowed', 'Allowed-sibling']);
-        assert.deepEqual(result.indexPaths, ['Alias/inside-link.svg', 'Alias/inside.svg', 'Allowed/inside-link.svg', 'Allowed/inside.svg', 'Allowed-sibling/sibling.svg']);
+        assert.deepEqual(result.folders, ['Alias', 'Alias/Collection', 'Alias/Collection/png',
+            'Allowed', 'Allowed-sibling', 'Allowed/Collection', 'Allowed/Collection/png']);
+        assert.deepEqual(result.indexPaths, ['Alias/inside-link.svg', 'Alias/inside.svg', 'Alias/Collection/png/first.svg',
+            'Allowed/inside-link.svg', 'Allowed/inside.svg', 'Allowed-sibling/sibling.svg', 'Allowed/Collection/png/first.svg']);
+        assert.equal(result.nestedIndexRefresh, true);
+        assert.equal(result.atDepthLimit, true);
+        assert.equal(result.pastDepthLimit, true);
     });
 }

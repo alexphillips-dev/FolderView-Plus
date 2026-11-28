@@ -5,6 +5,22 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const workspaces = require('../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folderviewplus.settings-workspaces.js');
 const summary = { docker: { folderCount: 2 }, vm: { folderCount: 1 }, themeWorkspace: {} };
+
+test('FolderView3 migration refresh reports a failed backup view for either source', async () => {
+    for (const unavailable of ['docker', 'vm', null]) {
+        const backupRequests = [];
+        const api = workspaces.createApi({
+            refreshBackups: async (type, options) => {
+                backupRequests.push([type, options.quiet]);
+                return type !== unavailable;
+            }
+        });
+        const refresh = api.refreshAfterMigration();
+        if (unavailable) await assert.rejects(refresh, /Configuration was saved.*Reload Settings/);
+        else await assert.doesNotReject(refresh);
+        assert.deepEqual(backupRequests, [['docker', true], ['vm', true]]);
+    }
+});
 const fixture = (response, refresh = async () => ({ hasErrors: false }), themeRefresh = async () => {},
     backupsRefresh = async () => true, drainPrefs = async () => {}) => {
     const calls = [], notices = [], errors = [];

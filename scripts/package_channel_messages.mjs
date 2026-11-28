@@ -1,6 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import i18nTools from './lib/i18n_surface_tools.cjs';
+
+const { catalogContentRevision, localeContentRevision } = i18nTools;
 
 // Packaging only: catalogs remain in the chosen language and the README keeps
 // its translation bootstrap. This helper never runs on an installed Unraid host.
@@ -13,7 +16,19 @@ export function applyChannelMessages(pluginRoot, branch) {
         for (const key of ['folderviewplus-dev-desc', 'folderviewplus-dev-quickstart']) {
             if (typeof catalog[key] !== 'string' || !catalog[key].trim()) throw new Error(`Missing packaged channel message: ${name}/${key}`);
         }
-        return { file, catalog: { ...catalog, 'folderviewplus-desc': catalog['folderviewplus-dev-desc'], 'folderviewplus-quickstart': catalog['folderviewplus-dev-quickstart'] } };
+        catalog['folderviewplus-desc'] = catalog['folderviewplus-dev-desc'];
+        catalog['folderviewplus-quickstart'] = catalog['folderviewplus-dev-quickstart'];
+        const metadata = catalog['@metadata'];
+        const rootRevision = catalogContentRevision(catalog);
+        const locale = path.basename(name, '.json');
+        const namespaceDirectory = path.join(langRoot, 'namespaces', locale);
+        const namespaceFiles = fs.readdirSync(namespaceDirectory).filter(entry => entry.endsWith('.json'));
+        const revisions = [['legacy', rootRevision], ...namespaceFiles.map(entry => [
+            entry, catalogContentRevision(JSON.parse(fs.readFileSync(path.join(namespaceDirectory, entry), 'utf8')))
+        ])];
+        metadata['content-revision'] = rootRevision;
+        metadata['locale-content-revision'] = localeContentRevision(revisions);
+        return { file, catalog };
     });
     const english = updates.find(row => path.basename(row.file) === 'en.json')?.catalog;
     if (!english) throw new Error('English channel catalog is unavailable.');

@@ -73,11 +73,15 @@
         const predicateValidators = Object.fromEntries(['docker', 'vm'].map(type => [type, deps.createPredicateValidator(type)]));
         const checkPredicate = (type, rule) => {
             const validator = predicateValidators[type];
+            const retry = value(type, 'validation-retry');
             if (!rule || !value(type, 'regex').checked) {
                 validator.clear();
+                if (retry) retry.hidden = true;
                 return 'valid';
             }
-            return validator.check({ ...rule, type }, () => deps.onDraftChange(type)).status;
+            const { status } = validator.check({ ...rule, type }, () => deps.onDraftChange(type));
+            if (retry) retry.hidden = status !== 'unavailable';
+            return status;
         };
         const controller = new window.AbortController();
         const on = (target, event, callback) => target.addEventListener(event, callback, { signal: controller.signal });
@@ -174,6 +178,12 @@
             }
             const cancel = event.target.closest('[data-rule-cancel]');
             if (cancel) reset(cancel.dataset.ruleCancel);
+            const retryType = event.target.closest('[data-rule-validation-retry]')?.dataset.ruleValidationRetry;
+            if (retryType && predicateValidators[retryType] && !saving.has(retryType)) {
+                value(retryType, 'pattern').focus();
+                predicateValidators[retryType].clear();
+                sync(retryType);
+            }
             const tester = event.target.closest('[data-rule-tester]');
             if (tester) {
                 const details = document.getElementById('fv-rules-tester');

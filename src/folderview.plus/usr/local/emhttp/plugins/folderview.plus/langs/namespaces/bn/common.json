@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "bn",
         "namespace": "common",
-        "content-revision": "fd496f781d234ed4d6bdf6b59fc02c59165b4b26e53753021bc61fd72c899268"
+        "content-revision": "8c1d4e3813abbb00cd5a6f8a972ba9028562e42743d0abd114189952559ccd0c"
     },
     "common.unassigned-group.title": "অনির্ধারিত আইটেম",
     "runtime.action.requests-result": "$1টি গৃহীত · $2টি ব্যর্থ",
@@ -265,6 +265,7 @@
     "common.server.folderview3-invalid-folderview3-autostart-sequence-name-6326e7": "অবৈধ FolderView3 অটোস্টার্ট সিকোয়েন্স নাম।",
     "common.server.folderview3-folderview3-folder-boolean-setting-is-invalid-1c0182": "FolderView3 ফোল্ডার বুলিয়ান সেটিং অবৈধ৷",
     "common.server.runtime-action-preview-stale": "ফোল্ডারের অবস্থা পরিবর্তিত হয়েছে। এটি প্রয়োগ করার আগে ক্রিয়াটি আবার পূর্বরূপ দেখুন।",
+    "common.server.theme-limit": "পরিচালিত থিমের সর্বোচ্চ সীমা পূর্ণ হয়েছে। আগে একটি অব্যবহৃত থিম সরান।",
     "common.download.sent": "রপ্তানি করা ফাইলটি আপনার ব্রাউজারে পাঠানো হয়েছে",
     "common.download.check": "আপনার ডাউনলোড ফোল্ডার দেখুন।",
     "common.download.help": "ফাইলটি খুঁজে পাচ্ছেন না? সহায়তা নিন",

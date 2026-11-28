@@ -20,8 +20,20 @@ fvplus_json_try(function (): array {
         $items = $itemsRaw;
     }
 
-    $result = executeFolderRuntimeAction($type, $action, $items, (string)($_POST['folderId'] ?? ''));
-    return [
-        'result' => $result
-    ];
+    $lockPath = getConfigMutationLockPath() . '.runtime-' . $type;
+    // Authorization is complete. Host reads and commands may wait, so the
+    // action owns a per-type lock and only the config snapshot reacquires the global lock.
+    releaseConfigMutationLock();
+    $lock = @fopen($lockPath, 'c');
+    if (!is_resource($lock)) {
+        throw new FVPlusStorageException('Request failed.');
+    }
+    try {
+        if (!@flock($lock, LOCK_EX | LOCK_NB)) {
+            throw new FVPlusStorageException('FolderView Plus configuration is busy. Please retry the action.');
+        }
+        return ['result' => executeFolderRuntimeAction($type, $action, $items, (string)($_POST['folderId'] ?? ''))];
+    } finally {
+        fclose($lock);
+    }
 });

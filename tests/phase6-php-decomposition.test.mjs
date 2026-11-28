@@ -111,7 +111,8 @@ test('decomposition preserves every historical public PHP function name', () => 
             'fvplusWriteBackupTemplateRecords', 'fvplusBackupUndoCurrentState']) additions.add(name);
         for (const name of ['customIconUploadStageDirectory', 'stageCustomIconUploadChunk', 'resolveCustomIconUploadSource']) additions.add(name);
         for (const name of ['fvplusRuntimeInventoryFailure', 'fvplusReadRuntimeEntityList', 'fvplusReadVmInfoState',
-            'fvplusReadRepairInventory', 'fvplusAssertRepairMembersNotRenamed', 'renameCustomIconUnlocked']) additions.add(name);
+            'fvplusReadDockerAutostartSet', 'fvplusReadRuntimeActionTargetState', 'fvplusReadRepairInventory',
+            'fvplusAssertRepairMembersNotRenamed', 'renameCustomIconUnlocked']) additions.add(name);
         additions.add('readUnraidStoredDockerOrder');
         additions.add('readFolderTemplateFile');
         additions.add('fvplusLegacyRegexCodeUnits');

@@ -194,7 +194,7 @@ test('dashboard runtime supports layout classes, accordion guards, and overflow 
     assert.match(dashboardScript, /classic: dashboardT\('dashboard\.layout\.classic'/);
     assert.match(dashboardScript, /compactmatrix: dashboardT\('dashboard\.layout\.compactmatrix'/);
     assert.match(dashboardScript, /const dashboardAdvancedPreviewModule = window\.FolderViewPlusDashboardAdvancedPreview \|\| null;/);
-    assert.match(dashboardScript, /const attachDashboardAdvancedPreviewIfEnabled = \(\$containerEl, ct, folder, id\) =>/);
+    assert.match(dashboardScript, /const attachDashboardAdvancedPreviewIfEnabled = \(\$containerEl, ct, folder\) =>/);
     assert.match(dashboardScript, /let dashboardDockerCpuCores = 1;/);
     assert.match(dashboardScript, /const refreshDashboardDockerCpuCores = \(\) => requestClient\.getText\('\/plugins\/folderview\.plus\/server\/cpu\.php'\)/);
     assert.match(dashboardScript, /const dashboardLayoutQuickRailModule = window\.FolderViewPlusDashboardLayoutQuickRail \|\| null;/);
@@ -239,7 +239,7 @@ test('dashboard runtime supports layout classes, accordion guards, and overflow 
     assert.match(dashboardScript, /if \(isDashboardLegacyLayoutForType\('vm'\)\) \{/);
     assert.match(dashboardScript, /if \(layout === 'accordion'\) \{/);
     assert.match(dashboardScript, /data-fv-dashboard-overflow="\$\{overflowMode\}"/);
-    assert.match(dashboardScript, /attachDashboardAdvancedPreviewIfEnabled\(\$containerEl, ct, folder, id\);/);
+    assert.match(dashboardScript, /attachDashboardAdvancedPreviewIfEnabled\(\$containerEl, ct, folder\);/);
     assert.match(dashboardScript, /class="fv-dashboard-expand-toggle-btn"/);
     assert.match(dashboardScript, /aria-controls="folder-showcase-docker-\$\{id\}"/);
     assert.match(dashboardScript, /aria-controls="folder-showcase-vm-\$\{id\}"/);
@@ -322,9 +322,10 @@ test('Dashboard Started only reconciles folder members without a full widget rel
 
 test('dashboard advanced preview module is loaded before dashboard runtime and exposes attach api', () => {
     assert.match(dashboardPage, /chart\.min\.js[\s\S]*chartjs-plugin-streaming\.min\.js[\s\S]*dashboard\.advanced-preview\.js[\s\S]*dashboard\.js/);
-    assert.match(dashboardAdvancedPreviewScript, /root\.FolderViewPlusDashboardAdvancedPreview = factory\(\)/);
+    assert.match(dashboardPage, /docker\.runtime\.preview-data\.js[\s\S]*dashboard\.advanced-preview\.js/);
+    assert.match(dashboardAdvancedPreviewScript, /root\.FolderViewPlusDashboardAdvancedPreview = factory\(root\.FolderViewPlusFoundationModules\.dockerPreviewData\)/);
     assert.match(dashboardPage, /runtime\.privacy\.js[\s\S]*runtime\.preview-summary\.js[\s\S]*dashboard\.advanced-preview\.js/);
-    assert.match(dashboardAdvancedPreviewScript, /const attachAdvancedPreview = \(\{ triggerEl, ct, getCurrentEntry, folder = \{\}, id = '', settings = \{\}, cpus = 1 \} = \{\}\) =>/);
+    assert.match(dashboardAdvancedPreviewScript, /const attachAdvancedPreview = \(\{ triggerEl, ct, getCurrentEntry, settings = \{\}, cpus = 1 \} = \{\}\) =>/);
     assert.match(dashboardAdvancedPreviewScript, /const parseStatsMessage = \(event, ct, cpus = 1\) =>/);
     assert.match(dashboardAdvancedPreviewScript, /chart\.canvas/);
     assert.doesNotMatch(dashboardScript, /FolderViewPlusNativeOrganizer|syncDockerOrganizer/);

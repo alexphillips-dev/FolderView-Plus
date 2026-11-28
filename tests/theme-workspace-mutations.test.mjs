@@ -42,6 +42,18 @@ for (const [scenario, name] of [
     });
 }
 
+test('managed theme import uses the last slot, rejects overflow without writing, and permits replacement', () => {
+    assert.deepEqual(run({ mode: 'theme-import-capacity' }), {
+        count: 24,
+        added: true,
+        unchanged: true,
+        rejection: 'The managed theme limit has been reached. Remove an unused theme first.',
+        replacementCount: 24,
+        sameId: true,
+        activeTheme: 'fixture-0'
+    });
+});
+
 for (const character of ['a', 'ä']) {
     test(`Appearance rejects source CSS beyond the UTF-8 byte limit (${character}) and preserves saved files`, () => {
         const result = run({ mode: 'css-limit', character });

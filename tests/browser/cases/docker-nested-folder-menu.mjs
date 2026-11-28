@@ -47,7 +47,13 @@ export const registerNestedFolderMenuCases = ({ test, checkMenuAccessibility }) 
             await open(() => chip.click());
             await menu.getByText('Expand to folder', { exact: true }).click();
             assert.equal(await page.locator('.dropDown-parent').getAttribute('active'), 'true');
+            const collapseSaved = page.waitForResponse(response => {
+                if (!response.ok() || !response.url().includes('/server/prefs.php') || response.request().method() !== 'POST') return false;
+                const request = new URLSearchParams(response.request().postData());
+                return JSON.parse(request.get('prefs') || '{}').expandedFolderState?.parent === false;
+            });
             await page.locator('.dropDown-parent').click();
+            await collapseSaved;
             await open(() => chip.click());
             const expectedFolderRevision = host.revisions().folder;
             const saved = page.waitForResponse(response => {

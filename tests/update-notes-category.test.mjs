@@ -79,6 +79,18 @@ test('historical update notes stop at the end of CHANGES', () => {
     assert.deepEqual(runReleaseSummaryHarness('2026.07.15.08').lines, []);
 });
 
+test('installed update summaries decode XML text once and preserve literal CDATA', () => {
+    const script = path.join(path.dirname(libPath), 'lib.release-notes.php');
+    const parse = (manifest) => JSON.parse(execFileSync('php', ['-r',
+        `require ${phpSingleQuote(script)}; echo json_encode(extractChangesBlockForVersion(stream_get_contents(STDIN), '2026.07.15.10'));`
+    ], { input: manifest, encoding: 'utf8' }));
+    const heading = '###2026.07.15.10\n- Fix: ';
+    assert.deepEqual(parse('<CHANGES>\n' + heading + 'Docker &amp; VM, &lt;value&gt;, &amp;amp;, &#x2713;.\n</CHANGES>'),
+        ['Fix: Docker & VM, <value>, &amp;, ✓.']);
+    assert.deepEqual(parse('<CHANGES>\n<![CDATA[\n' + heading + 'Literal &amp; and </CHANGES>.\n]]></CHANGES>'),
+        ['Fix: Literal &amp; and </CHANGES>.']);
+});
+
 const runCategoryContractHarness = () => {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fvplus-update-note-categories-'));
     const configDir = path.join(tempDir, 'config');

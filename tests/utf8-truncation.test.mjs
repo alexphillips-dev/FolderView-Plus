@@ -47,6 +47,22 @@ const prefixWithinBytes = (value, limit) => {
     return prefix;
 };
 
+test('import history saves long multilingual details without splitting characters', () => {
+    const values = ['é', '界', '😀'].map(character => 'a' + character.repeat(256));
+    const events = runPhp(values, `
+        foreach ($input as $value) {
+            appendDiagnosticsHistoryEvent('environment_import', 'docker', ['sourceName' => $value], $value, $value);
+        }
+        echo json_encode(readJsonObjectFile(diagnosticsHistoryPath()), JSON_THROW_ON_ERROR);
+    `);
+    assert.equal(events.length, values.length);
+    for (const [index, event] of events.entries()) {
+        assert.equal(event.details.sourceName, prefixWithinBytes(values[index], 256));
+        assert.equal(event.status, prefixWithinBytes(values[index], 32));
+        assert.equal(event.source, prefixWithinBytes(values[index], 64));
+    }
+});
+
 test('UTF-8 byte limits preserve complete characters, ASCII parity and idempotence without mbstring', () => {
     const cases = [];
     for (const value of ['', 'ASCII', 'é', '界', '😀', 'e\u0301', 'aé界😀e\u0301z', '\0é😀']) {

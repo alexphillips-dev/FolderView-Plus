@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "hu",
         "namespace": "common",
-        "content-revision": "e84a72c38ff42b46a9cce163ba23de6b3273aaab1b68dcdac439c4b377770694"
+        "content-revision": "9131751131ffdf0ef6048eba6b8900989c76f52a0238d1915030be926c8e7938"
     },
     "common.unassigned-group.title": "Hozzá nem rendelt elemek",
     "runtime.action.requests-result": "Elfogadva: $1 · Sikertelen: $2",
@@ -265,6 +265,7 @@
     "common.server.folderview3-invalid-folderview3-autostart-sequence-name-6326e7": "Érvénytelen FolderView3 automatikus indítási sorozat neve.",
     "common.server.folderview3-folderview3-folder-boolean-setting-is-invalid-1c0182": "A FolderView3 mappa logikai beállítása érvénytelen.",
     "common.server.runtime-action-preview-stale": "A mappa állapota megváltozott. Alkalmazása előtt tekintse meg újra a művelet előnézetét.",
+    "common.server.theme-limit": "Elérte a kezelt témák maximális számát. Először távolítson el egy nem használt témát.",
     "common.download.sent": "Az exportált fájl elküldve a böngészőnek",
     "common.download.check": "Ellenőrizze a Letöltések mappát.",
     "common.download.help": "Hiányzik a fájl? Segítség kérése",

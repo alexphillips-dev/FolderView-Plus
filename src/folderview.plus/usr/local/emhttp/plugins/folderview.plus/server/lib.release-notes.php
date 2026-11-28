@@ -104,7 +104,9 @@ function readInstalledVersion(): string {
 
     function extractChangesEntries(string $content): array {
         $parts = preg_split('/^[\t ]*<CHANGES\b[^\r\n>]*>/mi', $content, 2);
-        $content = preg_split('/^[\t ]*(?:\]\]>|<\/CHANGES[\t ]*>)/mi', $parts[1] ?? $parts[0], 2)[0];
+        $section = $parts[1] ?? $parts[0];
+        $isCdata = preg_match('/\A\s*<!\[CDATA\[(.*?)\]\]>/s', $section, $cdata) === 1;
+        $content = $isCdata ? $cdata[1] : preg_split('/<\/CHANGES[\t ]*>/i', $section, 2)[0];
         if (!preg_match_all('/^###\s*([0-9][0-9A-Za-z._-]*)\s*$(.*?)(?=^###\s*[0-9][0-9A-Za-z._-]*\s*$|\z)/ms', $content, $matches, PREG_SET_ORDER)) {
             return [];
         }
@@ -115,6 +117,9 @@ function readInstalledVersion(): string {
                 continue;
             }
             $block = trim((string)($match[2] ?? ''));
+            if (isset($parts[1]) && !$isCdata) {
+                $block = html_entity_decode($block, ENT_QUOTES | ENT_XML1, 'UTF-8');
+            }
             $entries[] = [
                 'version' => $version,
                 'lines' => normalizeChangesBlockLines($block)

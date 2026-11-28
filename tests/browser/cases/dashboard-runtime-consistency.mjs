@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { installDashboardLoadingFixture } from './dashboard-tile-loading.mjs';
 import { membershipSnapshot, nativeMarkupFor } from '../helpers/dashboard-membership-host.mjs';
+import { installTooltipsterFixture } from '../helpers/tooltipster-fixture.mjs';
 
 const rows = {
     docker: { 'fixture-docker': 'abcdabcd0001', 'leftover-docker': 'abcdabcd0002' },
@@ -105,9 +106,15 @@ export const registerDashboardRuntimeConsistencyCases = ({ test, baseUrl }) => {
     });
 
     test('Dashboard lifecycle applies peer Legacy layout transitions to native rows', async ({ page }) => {
-        const fixture = await installDashboardLoadingFixture(page, baseUrl, { nativeMarkup });
+        const fixture = await installDashboardLoadingFixture(page, baseUrl, {
+            nativeMarkup: type => nativeMarkup(type).replace('id="abcdabcd0001"',
+                'id="abcdabcd0001" onclick="window.fixtureNativeClicks = (window.fixtureNativeClicks || 0) + 1"')
+        });
+        const advanced = snapshot('docker', 'a', { dashboard: { layout: 'fullwidth', previewContext: 'advanced', previewGraph: 0 } });
+        advanced.runtime['fixture-docker'].Labels = { 'net.unraid.docker.icon': '/plugin/images/folder-icon.png' };
+        await page.evaluate(installTooltipsterFixture);
         await fixture.load();
-        settle(fixture, 0);
+        settle(fixture, 0, advanced);
         await ready(fixture);
         const peer = await page.context().newPage();
         try {
@@ -123,20 +130,29 @@ export const registerDashboardRuntimeConsistencyCases = ({ test, baseUrl }) => {
             };
             const docker = fixture.widget('docker');
             const vm = fixture.widget('vm');
+            const nativeButton = docker.getByRole('button', { name: 'Native fixture-docker control' });
+            await nativeButton.click();
+            await page.locator('.fv-dashboard-advanced-preview').waitFor();
             await publish('legacy', 2);
             await docker.locator('[data-fv-folder-id]').waitFor({ state: 'detached' });
             assert.equal(await docker.locator('[data-fv-unassigned-group]').count(), 0);
-            assert.equal(await docker.getByRole('button', { name: 'Native fixture-docker control' }).isVisible(), true);
+            await page.locator('.fv-dashboard-advanced-preview').waitFor({ state: 'detached' });
+            await nativeButton.click();
+            assert.equal(await page.evaluate(() => window.fixtureNativeClicks), 1);
             assert.equal(await vm.locator('[data-fv-folder-id]').count(), 1);
 
             await page.route(url => routeRuntime(url, 'full', 'docker'), route => route.fulfill({
-                json: { ...snapshot('docker'), ok: true, kind: 'runtime_snapshot', schemaVersion: 1, type: 'docker',
+                json: { ...advanced, ok: true, kind: 'runtime_snapshot', schemaVersion: 1, type: 'docker',
                     revisions: { folder: 1, prefs: 3 }, metadata: { prefsRevision: 3 } }
             }));
             await publish('fullwidth', 3);
             await docker.locator('[data-fv-folder-id]').waitFor();
             assert.equal(await docker.locator('[data-fv-unassigned-group]').count(), 1);
             assert.equal(await vm.locator('[data-fv-folder-id]').count(), 1);
+            await nativeButton.click();
+            await page.locator('.fv-dashboard-advanced-preview').waitFor();
+            assert.equal(await page.evaluate(() => window.fixtureNativeClicks), 1);
+            await nativeButton.evaluate(node => window.jQuery(node.parentElement).tooltipster('close'));
         } finally { await peer.close(); }
     });
 

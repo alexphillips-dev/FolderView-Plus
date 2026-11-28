@@ -2,6 +2,10 @@ src/folderview.plus/
 folderview.plus.plg
 folderview.plus.xml
 pkg_build.sh
+scripts/lib.sh
+scripts/ensure_plg_changes_entry.sh
+scripts/release_note_categories.sh
 scripts/package_page_format.mjs
 scripts/package_channel_messages.mjs
+scripts/lib/i18n_surface_tools.cjs
 scripts/generate_runtime_integrity_manifest.mjs

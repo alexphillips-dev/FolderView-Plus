@@ -251,8 +251,8 @@ function getThemeWorkspacePath(): string {
             })));
             $path = fvplusThemeWorkspaceGeneratedCssPath($type);
             if ($output === '' || $output === '/* FolderView Plus generated Theme Workspace asset. Do not edit manually. */') {
-                if (file_exists($path)) {
-                    @unlink($path);
+                if (file_exists($path) && !@unlink($path)) {
+                    throw new FVPlusStorageException('Request failed.');
                 }
                 continue;
             }

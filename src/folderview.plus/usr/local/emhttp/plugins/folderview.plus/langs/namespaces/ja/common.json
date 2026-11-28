@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ja",
         "namespace": "common",
-        "content-revision": "104e1238ffef4e98ca5e28ba421e146749cc4817588e324dda21c6d50f701853"
+        "content-revision": "77dda83d02a0fb5a42505bd1f5bd44172806ca4ff0fccfe2d81f1685f70f9459"
     },
     "common.unassigned-group.title": "未割り当ての項目",
     "runtime.action.requests-result": "受付 $1 件 · 失敗 $2 件",
@@ -265,6 +265,7 @@
     "common.server.folderview3-invalid-folderview3-autostart-sequence-name-6326e7": "FolderView3 自動開始シーケンス名が無効です。",
     "common.server.folderview3-folderview3-folder-boolean-setting-is-invalid-1c0182": "FolderView3 フォルダーのブール設定が無効です。",
     "common.server.runtime-action-preview-stale": "フォルダーの状態が変更されました。 アクションを適用する前に、アクションを再度プレビューします。",
+    "common.server.theme-limit": "管理対象テーマの上限に達しました。先に未使用のテーマを削除してください。",
     "common.download.sent": "エクスポートファイルをブラウザーに送信しました",
     "common.download.check": "ダウンロードフォルダーを確認してください。",
     "common.download.help": "ファイルが見つかりませんか？ ヘルプを表示",

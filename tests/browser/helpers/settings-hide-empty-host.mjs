@@ -74,13 +74,13 @@ export const createHideEmptySettingsHost = async (page, type, overrides = {}) =>
                 } finally {
                     await new Promise((resolve, reject) => {
                         const timeout = setTimeout(() => {
-                            host.server.closeAllConnections();
                             reject(new Error('Settings fixture server did not close after page exit'));
                         }, 5000);
                         host.server.close(error => {
                             clearTimeout(timeout);
                             if (error) reject(error); else resolve();
                         });
+                        host.server.closeAllConnections();
                     });
                 }
             }

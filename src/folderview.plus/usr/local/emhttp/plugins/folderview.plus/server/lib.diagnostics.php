@@ -35,7 +35,7 @@
             return $normalized;
         }
         if (is_string($value)) {
-            return substr($value, 0, 256);
+            return truncateUtf8String($value, 256);
         }
         if (is_bool($value) || is_int($value) || is_float($value) || is_null($value)) {
             return $value;
@@ -103,8 +103,8 @@
                 'timestamp' => gmdate('c'),
                 'action' => $action,
                 'type' => $type ? ensureType($type) : null,
-                'status' => trim($status) === '' ? 'ok' : substr(trim($status), 0, 32),
-                'source' => trim($source) === '' ? 'server' : substr(trim($source), 0, 64),
+                'status' => trim($status) === '' ? 'ok' : truncateUtf8String(trim($status), 32),
+                'source' => trim($source) === '' ? 'server' : truncateUtf8String(trim($source), 64),
                 'traceId' => diagnosticsCurrentTraceId(),
                 'transactionId' => diagnosticsCurrentTransactionId(),
                 'details' => diagnosticsNormalizeEventDetails($details)

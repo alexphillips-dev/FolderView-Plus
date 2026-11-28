@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "pt-PT",
         "namespace": "common",
-        "content-revision": "e6b76f02f1919347a4b5af6ad2b336e99f3c2d7cc99656ea80e531e99c9b55eb"
+        "content-revision": "300ba435f828464ab2731b027e8a4a212c178792150d999ddddc7b127b85ba86"
     },
     "common.unassigned-group.title": "Itens não atribuídos",
     "runtime.action.requests-result": "$1 aceites · $2 falharam",
@@ -265,6 +265,7 @@
     "common.server.folderview3-invalid-folderview3-autostart-sequence-name-6326e7": "Nome inválido para a sequência de arranque automático do FolderView3.",
     "common.server.folderview3-folderview3-folder-boolean-setting-is-invalid-1c0182": "A configuração booleana da pasta FolderView3 é inválida.",
     "common.server.runtime-action-preview-stale": "Estado da pasta alterado. Visualize a ação novamente antes de aplicá-la.",
+    "common.server.theme-limit": "Foi atingido o limite de temas geridos. Remova primeiro um tema não utilizado.",
     "common.download.sent": "Exportação enviada para o navegador",
     "common.download.check": "Verifique a pasta Transferências.",
     "common.download.help": "Não encontra o ficheiro? Obter ajuda",

@@ -5,6 +5,7 @@ import test from 'node:test';
 
 const require = createRequire(import.meta.url);
 const { createApi } = require('../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/dashboard.advanced-preview.js');
+const { createGraphHistory, parseImageReference } = require('../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/docker.runtime.preview-data.js');
 const container = { shortId: 'a1b2c3d4e5f6' };
 const graphql = (cpuPercent, memPercent, id = container.shortId, memUsage = '2MiB / 4MiB') => ({
     dockerContainerStats: { id: `Container:${id}`, cpuPercent, memPercent, memUsage }
@@ -306,4 +307,40 @@ test('old open callbacks cannot render, create charts, or reclaim fallback after
     assert.equal(subscriptions[1].disposals, 1);
     assert.equal(clock.timers.size, 0);
     assert.equal(source.listeners.size, 0);
+});
+
+test('Docker preview charts retain bounded history only for plotted metrics', () => {
+    const disabled = createGraphHistory(0, 5000);
+    disabled.record({ cpu: 5, mem: 9 });
+    assert.deepEqual([disabled.cpu, disabled.memory], [[], []]);
+
+    const history = createGraphHistory(3, 5000);
+    for (let sample = 0; sample < 100; sample++) history.record({ cpu: sample, mem: 9 }, 1000);
+    assert.equal(history.cpu.length, 24);
+    assert.deepEqual(history.memory, []);
+    history.record({ cpu: 5, mem: 9 }, 7500);
+    assert.deepEqual(history.cpu, [{ x: 7500, y: 5 }]);
+    history.keepMountedSeries([]);
+    history.record({ cpu: 6, mem: 10 }, 8000);
+    assert.deepEqual(history.cpu, []);
+    history.keepMountedSeries([{ data: { datasets: [{ data: history.cpu }] } }]);
+    history.record({ cpu: 7, mem: 11 }, 8500);
+    assert.deepEqual(history.cpu, [{ x: 8500, y: 7 }]);
+    history.clear();
+    assert.deepEqual(history.cpu, []);
+});
+
+test('both preview surfaces share image-reference parsing through a stable display contract', () => {
+    for (const [reference, repository, version] of [
+        ['alpine:3', 'alpine', '3'],
+        ['registry.example:5000/team/example:2026.11', 'registry.example:5000/team/example', '2026.11'],
+        ['registry.example:5000/team/example', 'registry.example:5000/team/example', ''],
+        ['[2001:db8::1]:5000/app@sha256:abcd', '[2001:db8::1]:5000/app', 'sha256:abcd'],
+        ['alpine:3@sha256:abcd', 'alpine', '3@sha256:abcd']
+    ]) {
+        assert.deepEqual(parseImageReference(reference), { repository, version });
+        const html = createApi({ $: value => value }).buildContent({info: {Config: {Image: reference}}});
+        assert.ok(html.includes(`>${repository}</div>`));
+        assert.ok(html.includes(`class="fv-dashboard-advanced-preview-value">${version}</div>`));
+    }
 });

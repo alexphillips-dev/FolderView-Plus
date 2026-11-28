@@ -34,7 +34,8 @@ test('profile customization previews the update plan before its atomic save', as
 
 test('theme update transaction snapshots workspace and all generated assets and restores on failure', () => {
     assert.match(updatePlanPhp, /fvplusThemeUpdateSnapshotPaths\(\$persistWorkspace\)/);
-    assert.match(updatePlanPhp, /fvplusTransactionRestoreAfterFailure\(\$snapshots, \$error,/);
+    assert.match(updatePlanPhp, /\$changed = array_filter\(\$snapshots,/);
+    assert.match(updatePlanPhp, /fvplusTransactionRestoreAfterFailure\(\$changed, \$error,/);
     assert.match(updatePlanPhp, /withConfigMutationLock/);
     assert.match(updatePlanPhp, /writeThemeWorkspaceManagedAssetsUnprotected/);
 });

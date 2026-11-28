@@ -78,6 +78,19 @@ test('complete Docker runtime data distinguishes paused, missing namespace, know
     }
 });
 
+test('full and lightweight Docker inventory preserve exact autostart names', () => {
+    const docker = ['010', '10'].map((name, index) => ({
+        Id: String(index + 1).repeat(64), Names: [`/${name}`], State: 'exited', Image: 'fixture/image:latest'
+    }));
+    for (const mode of ['state', 'full']) {
+        const { response, error } = loadState(mode, { docker, nativeAutostart: '010\t5\n' });
+        assert.equal(error, '');
+        const enabled = entry => mode === 'state' ? entry.autostart : entry.info.State.Autostart;
+        assert.equal(enabled(response['010']), true);
+        assert.equal(enabled(response['10']), false);
+    }
+});
+
 test('explicit state refresh prefers the observed image cache and a failed inventory cannot confirm a missing namespace', () => {
     const result = loadState('state', { liveupdate: true, rejectVerifiedInventory: true });
     assert.equal(result.error, '');

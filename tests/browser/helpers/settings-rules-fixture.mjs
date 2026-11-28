@@ -31,6 +31,7 @@ export const withRulesFixture = async (page, run) => {
         const payload = new URLSearchParams(route.request().postData() || '');
         if (payload.get('action') !== 'validate_predicate') return route.fallback();
         state.predicateChecks.push(payload);
+        if (state.predicateFailure) return route.fulfill({status:503, json:{ok:false, error:'Synthetic validation failure'}});
         const valid = payload.get('pattern') !== '(?<=fixture-.*)app-0';
         return route.fulfill({json:{ok:true, valid}});
     });

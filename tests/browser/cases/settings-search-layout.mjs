@@ -14,16 +14,29 @@ const basicToolbarMarkup = (type) => {
 };
 
 export const verifyMultilingualSettingsSearch = async (page) => {
-    await page.addScriptTag({ path: path.join(process.cwd(), 'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folderviewplus.settings-search.js') });
-    const result = await page.evaluate(() => {
+    for (const name of ['settings-search', 'settings-workspaces']) {
+        await page.addScriptTag({ path: path.join(process.cwd(), `src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folderviewplus.${name}.js`) });
+    }
+    const result = await page.evaluate(async () => {
         const host = document.createElement('section');
         host.innerHTML = '<h2>Search fixture</h2><label>Настройки 设置 الإعدادات 設定 설정 Réglages<input value="private-input-value"></label>'
-            + '<div data-fv-search-private><label>секрет机密<input aria-label="секрет机密"></label></div>';
+            + '<div data-fv-search-private><label>секрет机密<input aria-label="секрет机密"></label></div>'
+            + '<details class="fv-rule-stage"><summary>Test a rule</summary>'
+            + '<div class="fv-rule-troubleshoot-panel" data-fv-rules-type="docker"><button type="button">Container sample</button></div>'
+            + '<div class="fv-rule-troubleshoot-panel" data-fv-rules-type="vm" hidden><button type="button">Production sample</button></div>'
+            + '</details>';
         document.body.append(host);
         const state = { mode: 'advanced', advancedTab: 'appearance', query: '', sections: [{
             key: 'fixture', title: 'Search fixture', heading: host.querySelector('h2'), nodes: [host], advancedGroup: 'appearance'
         }] };
         const api = window.FolderViewPlusFoundationModules.settingsSearch.createApi({ window, document, getUiState: () => state });
+        let rulesType = 'docker';
+        const workspaces = window.FolderViewPlusSettingsWorkspaces.createApi({
+            window, document,
+            getActiveRulesWorkspaceTypeValue: () => rulesType,
+            setActiveRulesWorkspaceTypeValue: type => { rulesType = type; },
+            onWorkspaceSourceChange: api.invalidateIndex
+        });
         const evaluate = query => { state.query = query; return api.evaluate().total; };
         try {
             const counts = ['Настройки', '设置', 'الإعدادات', '設定', '설정', 'reglages'].map(evaluate);
@@ -34,7 +47,19 @@ export const verifyMultilingualSettingsSearch = async (page) => {
             const clearVisible = !document.getElementById('fv-settings-clear-search').hidden;
             state.query = '';
             api.syncPresentation();
-            return { counts, privateCounts, highlighted, clearVisible, cleared: !host.querySelector('.fv-setting-search-match') };
+            const cleared = !host.querySelector('.fv-setting-search-match');
+            const inactiveVmCount = evaluate('production sample');
+
+            workspaces.setRulesWorkspaceType('vm', false);
+            const vmPanel = host.querySelector('[data-fv-rules-type="vm"]');
+            const inactiveDockerCount = evaluate('container sample');
+            const activeVmCount = evaluate('production sample');
+            api.syncPresentation();
+            const opened = host.querySelector('details').open;
+            const jump = api.focusFirstMatch();
+            await new Promise(resolve => setTimeout(resolve, 240));
+            return { counts, privateCounts, highlighted, clearVisible, cleared, inactiveVmCount, inactiveDockerCount, activeVmCount,
+                opened, jump, focused: document.activeElement === vmPanel.querySelector('button') };
         } finally { api.dispose(); host.remove(); }
     });
     assert.deepEqual(result.counts, [1, 1, 1, 1, 1, 1], 'localized labels must match with accent folding');
@@ -42,6 +67,8 @@ export const verifyMultilingualSettingsSearch = async (page) => {
     assert.equal(result.highlighted, true);
     assert.equal(result.clearVisible, true);
     assert.equal(result.cleared, true);
+    assert.deepEqual([result.inactiveVmCount, result.inactiveDockerCount, result.activeVmCount], [0, 0, 1]);
+    assert.ok(result.opened && result.jump && result.focused, 'an active matching control can be focused within a closed section');
 };
 
 export const verifySettingsSearchAlignment = async (page) => {

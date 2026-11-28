@@ -538,6 +538,7 @@ const getSectionChangeItems = (sectionKey, baselineSnapshot = parseSnapshotState
     if (sectionKey === 'members') {
         return areComparableValuesEqual(baselineSnapshot.members, currentSnapshot.members)
             && areComparableValuesEqual(baselineSnapshot.hiddenPreviewMembers, currentSnapshot.hiddenPreviewMembers)
+            && areComparableValuesEqual(baselineSnapshot.childFolders, currentSnapshot.childFolders)
             ? [] : ['Member assignment or ordering'];
     }
     if (sectionKey === 'actions') {
@@ -580,13 +581,13 @@ const resolveMemberRuntimeStateKey = (member) => {
         .map((source) => String(source.Status || source.status || source.state || '').trim().toLowerCase())
         .filter(Boolean)
         .join(' ');
-    if (rawState.includes('pause')) {
+    if (rawState.includes('pause') || rawState === 'pmsuspended') {
         return 'paused';
     }
     if (rawState.includes('run') || rawState.includes('start')) {
         return 'started';
     }
-    if (rawState.includes('stop') || rawState.includes('exit') || rawState.includes('dead')) {
+    if (/stop|exit|dead|crash|^shut\s*(?:off|down)$/.test(rawState)) {
         return 'stopped';
     }
     return '';
@@ -2303,16 +2304,9 @@ const validateForm = () => {
     return valid;
 };
 
-const getMemberStateKey = (member, index = 0) => {
-    const state = buildSampleMemberState(member, index);
-    const normalized = String(state?.label || '').trim().toLowerCase();
-    if (normalized === 'running' || normalized === 'started') {
-        return 'running';
-    }
-    if (normalized === 'paused') {
-        return 'paused';
-    }
-    return 'stopped';
+const getMemberStateKey = (member) => {
+    const state = member?.Unavailable ? '' : resolveMemberRuntimeStateKey(member);
+    return state === 'started' ? 'running' : state || 'unknown';
 };
 
 const updateMemberStats = () => {
@@ -2422,6 +2416,7 @@ const getFolderEditorMemberListApi = () => {
         normalizeFolderRecord: normalizeFolderRecordForEditor,
         updateLiveSummary,
         updateUnsavedIndicator,
+        onChildFolderOrderChange: () => { updateSectionStateIndicators(); updateChangeSummaryPanel(); updateMemberBulkMoveUi(); },
         moveMemberRow,
         bindMemberDragReorder,
         applyMemberFilters,
@@ -2446,6 +2441,7 @@ const readLegacyRegexValidation = (pattern) => {
     }
     return legacyRegexValidator.check({ type, pattern, regexMode: 'legacy-folder' }, () => {
         validateForm();
+        updateRegexSimulator();
         getFolderEditorRulesApi()?.renderLegacyCompatibility?.();
     });
 };
@@ -2780,6 +2776,7 @@ const updateRegexSimulator = () => {
     const probe = ($('#fvRegexSimulatorInput').val() || '').trim();
     const result = $('#fvRegexSimulatorResult');
     const meta = $('#fvRegexSimulatorMeta');
+    const retry = $('#fvRetryLegacyRegexValidation').prop('hidden', true);
 
     if (!regexSource) {
         legacyRegexValidator.clear();
@@ -2798,6 +2795,7 @@ const updateRegexSimulator = () => {
     }
 
     const status = readLegacyRegexValidation(regexSource).status;
+    retry.prop('hidden', status !== 'unavailable');
     if (status !== 'valid') {
         result.removeClass('match no-match error').toggleClass('error', status !== 'pending').text(formatLegacyRegexValidation(status));
         meta.text('');
@@ -3081,6 +3079,13 @@ const initEditorChrome = () => {
     activeEditorSection = normalizeActiveEditorSection(activeEditorSection, editorMode);
     advancedSectionCollapsedState = loadAdvancedCollapseState();
     $('#fvRegexSimulatorInput').off('input').on('input', updateRegexSimulator);
+    $('#fvRetryLegacyRegexValidation').off('click.fvRegexValidation').on('click.fvRegexValidation', () => {
+        const regexField = getForm().regex;
+        regexField.focus();
+        legacyRegexValidator.clear();
+        updateRegex(regexField, { immediate: true });
+        validateForm();
+    });
     $('#fvSuggestDefaults').off('click').on('click', suggestDefaultsFromMembers);
     $('#fvRestoreSavedValues').off('click').on('click', () => {
         resetUnsavedChanges();

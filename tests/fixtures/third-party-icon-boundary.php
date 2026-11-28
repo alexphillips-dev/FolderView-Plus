@@ -8,9 +8,11 @@ $linkedBase = ($argv[1] ?? '') === 'linked';
 $actualBase = $linkedBase ? "$root/pack/third-party-icons" : $base;
 mkdir("$actualBase/Allowed", 0700, true);
 mkdir("$actualBase/Allowed-sibling", 0700);
+mkdir("$actualBase/Allowed/Collection/png", 0700, true);
 mkdir($actualBase . '-sibling', 0700);
 if ($linkedBase) symlink($actualBase, $base);
 $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
+file_put_contents("$actualBase/Allowed/Collection/png/first.svg", $svg);
 file_put_contents("$actualBase/Allowed/inside.svg", $svg);
 file_put_contents("$actualBase/Allowed-sibling/sibling.svg", $svg);
 file_put_contents($actualBase . '-sibling/private.svg', '<svg>outside fixture bytes</svg>');
@@ -49,6 +51,25 @@ try {
     $rows['folders'] = array_column(listThirdPartyFolders(), 'name');
     $index = listThirdPartyIconIndex();
     $rows['indexPaths'] = array_column($index['icons'], 'relativePath');
+    file_put_contents("$actualBase/Allowed/Collection/png/addition.svg", $svg);
+    touch("$actualBase/Allowed/Collection/png", time() + 2);
+    clearstatcache();
+    $rows['nestedIndexRefresh'] = in_array('Allowed/Collection/png/addition.svg',
+        array_column(listThirdPartyIconIndex()['icons'], 'relativePath'), true);
+    $deepestFolder = 'Depth/Two/Three/Four/Five/Six';
+    $overLimitFolder = "$deepestFolder/Seven";
+    mkdir("$actualBase/$overLimitFolder", 0700, true);
+    file_put_contents("$actualBase/$deepestFolder/six.svg", $svg);
+    file_put_contents("$actualBase/$overLimitFolder/seven.svg", $svg);
+    clearstatcache();
+    $deepFolders = array_column(listThirdPartyFolders(), 'name');
+    $deepIndex = array_column(listThirdPartyIconIndex()['icons'], 'relativePath');
+    $rows['atDepthLimit'] = in_array($deepestFolder, $deepFolders, true)
+        && in_array("$deepestFolder/six.svg", $deepIndex, true)
+        && file_get_contents(resolveThirdPartyIconFilePath($deepestFolder, 'six.svg')) === $svg;
+    $rows['pastDepthLimit'] = !in_array($overLimitFolder, $deepFolders, true)
+        && !in_array("$overLimitFolder/seven.svg", $deepIndex, true)
+        && $rejected(static fn() => resolveThirdPartyIconFilePath($overLimitFolder, 'seven.svg'));
     // A cache written by the old implementation must never override safe enumeration.
     file_put_contents("$root/cache/folders.json", json_encode([
         'signature' => thirdPartyFolderListSignature($base), 'data' => [['name' => 'poisoned-old-cache', 'iconCount' => 1]]

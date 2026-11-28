@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "uk",
         "namespace": "common",
-        "content-revision": "479b75a3333eda4a77a5e8e586e6a774b5fbb2b01995bc8ada71678c8c471ccf"
+        "content-revision": "f03dc4f9e278d2c28c8b6696d7c30fc0df250ac8f19b63709e3ae155f2299916"
     },
     "common.unassigned-group.title": "Непризначені елементи",
     "runtime.action.requests-result": "Прийнято: $1 · Помилок: $2",
@@ -265,6 +265,7 @@
     "common.server.folderview3-invalid-folderview3-autostart-sequence-name-6326e7": "Недійсна назва послідовності автозапуску FolderView3.",
     "common.server.folderview3-folderview3-folder-boolean-setting-is-invalid-1c0182": "Логічний параметр папки FolderView3 недійсний.",
     "common.server.runtime-action-preview-stale": "Стан папки змінено. Перегляньте дію ще раз перед її застосуванням.",
+    "common.server.theme-limit": "Досягнуто ліміту керованих тем. Спочатку видаліть невикористовувану тему.",
     "common.download.sent": "Файл експорту передано браузеру",
     "common.download.check": "Перевірте теку «Завантаження».",
     "common.download.help": "Файл не знайдено? Отримати допомогу",

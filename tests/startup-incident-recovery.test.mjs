@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import test from 'node:test';
 import vm from 'node:vm';
 
@@ -9,6 +10,9 @@ const sourcePath = path.join(
     'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folderviewplus.fatal-banner.js'
 );
 const source = fs.readFileSync(sourcePath, 'utf8');
+const { createApi: createThemeWorkspace } = createRequire(import.meta.url)(
+    '../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folderviewplus.theme-workspace.js'
+);
 
 const createStorage = () => {
     const values = new Map();
@@ -148,6 +152,29 @@ const createHarness = () => {
     }, { filename: sourcePath });
     return { window, root, shell, nodes, globalListeners, sessionStorage };
 };
+
+test('a reported Appearance failure skips fatal presentation and unexpected rejections still display it', async () => {
+    const { root, globalListeners, nodes } = createHarness();
+    root.classList.remove('fv-settings-bootstrap-pending');
+    const failures = [];
+    const operationError = new Error('FolderView Plus synthetic Appearance save conflict');
+    const appearance = createThemeWorkspace({
+        apiPostJson: async () => { throw operationError; },
+        showError: (_title, error) => failures.push(error)
+    });
+    appearance.setWorkspace({});
+    await assert.rejects(appearance.saveCustomize(), error => error === operationError);
+    assert.deepEqual(failures, [operationError]);
+    let prevented = false;
+    globalListeners.unhandledrejection({ reason: operationError, preventDefault: () => { prevented = true; } });
+    assert.equal(prevented, true);
+    assert.equal(root.classList.contains('fv-settings-bootstrap-failed'), false);
+    assert.equal(nodes.has('fvplus-fatal-banner'), false);
+
+    globalListeners.unhandledrejection({ reason: new Error('FolderView Plus unexpected runtime error') });
+    assert.equal(root.classList.contains('fv-settings-bootstrap-failed'), true);
+    assert.equal(nodes.has('fvplus-fatal-banner'), true);
+});
 
 test('fatal incidents keep technical evidence while sanitizing copied startup reports', () => {
     const { window, root, shell, nodes, sessionStorage } = createHarness();

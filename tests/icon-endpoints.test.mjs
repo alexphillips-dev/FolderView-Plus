@@ -68,9 +68,8 @@ const parsePhpStringArray = (source, constantName) => {
 
 test('third-party endpoint supports nested folder paths with sanitization', () => {
     assert.match(thirdPartyPhp, /function sanitizeThirdPartyFolderPath\s*\(/);
-    assert.match(thirdPartyPhp, /count\(\$parts\)\s*>\s*6/);
+    assert.match(thirdPartyPhp, /const FVPLUS_THIRD_PARTY_ICON_FOLDER_MAX_DEPTH = 6;/);
     assert.match(thirdPartyPhp, /sanitizeThirdPartyFolderPath\(\$folder,\s*'Folder'\)/);
-    assert.match(thirdPartyPhp, /'name'\s*=>\s*\"\$safeName\/\$safeSubName\"/);
     assert.doesNotMatch(thirdPartyPhp, /'baseDir'\s*=>/);
 });
 

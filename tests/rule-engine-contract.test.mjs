@@ -236,6 +236,20 @@ test('browser and PHP keep legacy VM membership and diagnostics regex matching i
     assert.deepEqual(server.byFolder.bom.liveMembers, ['with\uFEFFbom']);
 });
 
+test('saved legacy folder backreferences include empty captures in browser, PHP and Docker Startup', () => {
+    const names = ['backup', 'archive-backuparchive-', 'archive-backup'];
+    const info = Object.fromEntries(names.map(name => [name, {}]));
+    for (const pattern of ['^(archive-)?backup\\1$', '^(?<prefix>archive-)?backup\\k<prefix>$']) {
+        const input = { type: 'docker', folders: { media: { name: 'Media', regex: pattern } }, rules: [], info };
+        const browser = utils.buildMembershipSnapshot({ ...input, infoByName: info, names });
+        const backend = runPhp({ ...input, operation: 'membership' });
+        const order = runPhp({ ...input, operation: 'startup' });
+        assert.deepEqual(browser.byFolder.media.liveMembers, names.slice(0, 2));
+        assert.deepEqual(backend.byFolder.media.liveMembers, names.slice(0, 2));
+        assert.deepEqual(order.members['folder-media'].toSorted(), names.slice(0, 2).toSorted());
+    }
+});
+
 test('template preview evaluates the exact candidate sequence saved before catch-all', () => {
     const catchAll = templates.buildCatchAllRule({ folderId: 'fallback', id: 'catch-all-fixture' });
     const candidate = rule();

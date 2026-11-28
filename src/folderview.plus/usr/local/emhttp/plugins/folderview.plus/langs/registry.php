@@ -77,18 +77,19 @@ if (!function_exists('fvplus_i18n_registry_key')) {
 if (!function_exists('fvplus_i18n_locale_candidates')) {
     function fvplus_i18n_locale_candidates(string $requestedLocale): array {
         $requested = fvplus_i18n_normalize_locale($requestedLocale);
-        $language = strtolower((string)(explode('-', $requested)[0] ?? 'en'));
-        $requestedLower = strtolower($requested);
+        $parts = explode('-', strtolower($requested));
+        $language = $parts[0];
+        $subtag = $parts[1] ?? '';
         $regionalAlias = null;
         if ($language === 'zh') {
-            if (in_array($requestedLower, ['zh', 'zh-cn', 'zh-sg', 'zh-my', 'zh-hans'], true)) {
+            if (in_array($subtag, ['', 'cn', 'sg', 'my', 'hans'], true)) {
                 $regionalAlias = 'zh-Hans';
-            } elseif (in_array($requestedLower, ['zh-tw', 'zh-hk', 'zh-mo', 'zh-hant'], true)) {
+            } elseif (in_array($subtag, ['tw', 'hk', 'mo', 'hant'], true)) {
                 $regionalAlias = 'zh-Hant';
             }
         } elseif ($language === 'no') {
             $regionalAlias = 'nb';
-        } elseif ($requestedLower === 'pt') {
+        } elseif ($requested === 'pt') {
             $regionalAlias = 'pt-PT';
         }
         $baseCandidate = in_array($language, ['no', 'zh'], true) ? null : $language;

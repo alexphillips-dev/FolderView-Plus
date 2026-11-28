@@ -655,17 +655,14 @@
                 const response = await apiPostJson('/plugins/folderview.plus/server/theme_workspace.php', { action: 'save_profile', ...guarded });
                 const drafts = draftLayersByProfile.get(profileId);
                 const latestDraft = drafts?.[scope];
+                const saved = normalizeWorkspace(response.workspace).profiles.find(profile => profile.id === profileId)?.layers[scope];
+                if (saved) base.layer = saved;
                 if (submittedDraft && latestDraft === submittedDraft) {
                     delete drafts[scope];
                     if (!Object.keys(drafts).length) draftLayersByProfile.delete(profileId);
-                } else if (latestDraft?.base === base) {
-                    const saved = normalizeWorkspace(response.workspace).profiles.find(profile => profile.id === profileId)?.layers[scope];
-                    if (saved) {
-                        base.layer = saved;
-                        if (latestDraft.presetBeforeLayer && latestDraft.presetBeforeLayer === submittedDraft?.presetBeforeLayer) {
-                            latestDraft.presetBeforeLayer = saved;
-                        }
-                    }
+                } else if (saved && latestDraft?.base === base && latestDraft.presetBeforeLayer
+                    && latestDraft.presetBeforeLayer === submittedDraft?.presetBeforeLayer) {
+                    latestDraft.presetBeforeLayer = saved;
                 }
                 return setWorkspace(response.workspace || {}, { preserveDrafts: true });
             });
@@ -883,6 +880,9 @@
                 const message = translate("legacy.surface.2517b2dd9baadf0e", '$1 failed', globalThis.FolderViewPlusI18n?.message?.(title) || title);
                 setStatus(message);
                 showError(message, error);
+                if (typeof deps.showError === 'function' && error && typeof error === 'object') {
+                    Reflect.set(error, 'fvplusOperationErrorShown', true);
+                }
                 throw error;
             }
         };

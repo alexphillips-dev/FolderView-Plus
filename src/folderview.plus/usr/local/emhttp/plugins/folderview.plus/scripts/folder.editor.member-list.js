@@ -118,6 +118,15 @@
 
         const getChildFolderOrderIds = () => sortChildFolderEntries(getDirectChildFolderEntries()).map((entry) => entry.id);
 
+        const commitChildFolderOrder = () => {
+            syncChildFolderOrderFromTable();
+            updateLiveSummary();
+            if (isFormInitialized()) {
+                updateUnsavedIndicator();
+                deps.onChildFolderOrderChange?.();
+            }
+        };
+
         const moveChildFolderRow = (button, direction) => {
             const row = jq(button).closest('tr');
             if (!row.length) {
@@ -134,11 +143,7 @@
                     next.after(row);
                 }
             }
-            syncChildFolderOrderFromTable();
-            updateLiveSummary();
-            if (isFormInitialized()) {
-                updateUnsavedIndicator();
-            }
+            commitChildFolderOrder();
         };
 
         const bindChildFolderDragReorder = () => {
@@ -177,11 +182,7 @@
                         jq(draggedRow).removeClass('is-dragging');
                     }
                     draggedRow = null;
-                    syncChildFolderOrderFromTable();
-                    updateLiveSummary();
-                    if (isFormInitialized()) {
-                        updateUnsavedIndicator();
-                    }
+                    commitChildFolderOrder();
                 });
         };
 

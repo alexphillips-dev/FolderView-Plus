@@ -2,71 +2,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createDockerBadgeHost } from '../helpers/folder-badges-host.mjs';
+import { installTooltipsterFixture } from '../helpers/tooltipster-fixture.mjs';
 
 const scripts = 'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts';
 const endpoint = '**/plugins/folderview.plus/server/docker_runtime_preview.php';
 const id = 'a'.repeat(64);
 
-function installTooltipsterFixture() {
-    const $ = window.jQuery;
-    $.fn.tabs ??= function () { return this; };
-    if (typeof $.fn.tooltipster === 'function') return;
-    const instances = new Map();
-    $.fn.tooltipster = function (options) {
-        if (typeof options === 'string') {
-            const instance = instances.get(this[0]);
-            return options === 'instance' ? instance : (instance?.[options]?.(), this);
-        }
-        return this.each(function () {
-            const origin = this;
-            let tooltip;
-            let state = 'closed';
-            let content = options.content;
-            const listeners = new Set();
-            const setState = next => {
-                state = next;
-                listeners.forEach(listener => listener({ state }));
-            };
-            const instance = {
-                status: () => ({ state, open: state === 'stable' }),
-                on: (_event, listener) => listeners.add(listener),
-                off: (_event, listener) => listeners.delete(listener),
-                content(next) {
-                    content = next;
-                    tooltip?.find('.tooltipster-content').empty().append(next);
-                },
-                open() {
-                    if (state !== 'closed' || options.functionBefore?.(instance, { origin }) === false) return;
-                    setState('appearing');
-                    tooltip = $('<div class="tooltipster-docker-folder"><div class="tooltipster-box"><div class="tooltipster-content"></div></div></div>').appendTo(document.body);
-                    tooltip.find('.tooltipster-content').append(content);
-                    options.functionReady?.(instance, { origin, tooltip: tooltip[0] });
-                    setState('stable');
-                },
-                close() {
-                    if (state === 'closed') return;
-                    const node = tooltip[0];
-                    setState('disappearing');
-                    tooltip.find('.tooltipster-content').children().detach();
-                    tooltip.remove();
-                    tooltip = null;
-                    setState('closed');
-                    options.functionAfter?.(instance, { origin, tooltip: node });
-                },
-                destroy() {
-                    instance.close();
-                    instances.delete(origin);
-                    $(origin).removeClass('tooltipstered').off('.fixtureTooltip');
-                }
-            };
-            instances.set(origin, instance);
-            $(origin).addClass('tooltipstered').on('click.fixtureTooltip', () => instance.open());
-        });
-    };
-    $.tooltipster = { instances: () => [...instances.values()] };
-}
-
-async function installDashboardEntry(page, baseUrl) {
+async function installDashboardEntry(page, baseUrl, { stopped = false } = {}) {
     await page.route('**/plugins/dynamix.docker.manager/images/question.png',
         route => route.fulfill({ path: path.join(scripts, '../images/folder-icon.png') }));
     await page.goto(`${baseUrl}/dashboard-layout`, { waitUntil: 'load' });
@@ -77,7 +19,7 @@ async function installDashboardEntry(page, baseUrl) {
     });
     for (const name of [
         'folderviewplus.request-diagnostics.js', 'folderviewplus.request-transport.js', 'folderviewplus.request.js',
-        'runtime.preview-summary.js', 'dashboard.advanced-preview.js'
+        'runtime.preview-summary.js', 'docker.runtime.preview-data.js', 'dashboard.advanced-preview.js'
     ]) await page.addScriptTag({ url: `${baseUrl}/plugin/scripts/${name}` });
     const source = fs.readFileSync(path.join(scripts, 'dashboard.js'), 'utf8');
     const start = source.indexOf('const attachDashboardAdvancedPreviewIfEnabled =');
@@ -88,7 +30,7 @@ async function installDashboardEntry(page, baseUrl) {
     await page.addScriptTag({ content: `(() => {
         const $ = window.jQuery;
         const dashboardAdvancedPreviewApi = window.FolderViewPlusDashboardAdvancedPreview.createApi({window, document, $});
-        const getDashboardRuntimeStateMeta = () => ({active: true, paused: false});
+        const getDashboardRuntimeStateMeta = () => ({active: ${!stopped}, paused: false});
         ${source.slice(normalizeStart, normalizeEnd)}
         const dashboardRuntimeInfoByType = {docker: normalizeDashboardRuntimeInfoMap('docker', {fixture: {
             id: '${id.slice(0, 12)}', fullContainerId: '${id}'
@@ -98,7 +40,15 @@ async function installDashboardEntry(page, baseUrl) {
         const resolveDashboardPreviewActionPrefs = () => ({});
         ${source.slice(start, end)}
         const $member = $('#fixture-preview-member');
-        attachDashboardAdvancedPreviewIfEnabled($member, dashboardRuntimeInfoByType.docker.fixture, {}, 'fixture');
+        const origin = $member.children('.hand')[0];
+        origin.setAttribute('onclick', 'window.fixtureNativeClicks = (window.fixtureNativeClicks || 0) + 1');
+        window.eventControl = ({ action }) => { (window.fixtureActions ||= []).push(action); };
+        attachDashboardAdvancedPreviewIfEnabled($member, dashboardRuntimeInfoByType.docker.fixture, {});
+        window.fixtureSetPreviewState = (state, refresh = false) => {
+            dashboardRuntimeInfoByType.docker.fixture.info.State = { Running: state !== 'stopped', Paused: state === 'paused' };
+            if (refresh) dashboardAdvancedPreviewApi.refreshAdvancedPreview(origin);
+        };
+        window.fixtureDetachPreview = () => dashboardAdvancedPreviewApi.detachAll();
         window.fixtureChangeRuntimeIdentity = () => {
             dashboardRuntimeInfoByType.docker.fixture = {fullContainerId: 'b'.repeat(64)};
             $member.attr('data-fv-runtime-state', 'replaced');
@@ -247,5 +197,27 @@ export const registerRuntimePreviewSummaryCases = ({ test, baseUrl }) => {
         ]));
         assert.doesNotMatch(diagnostics, /PUBLIC_NAME|current-project|fixture-dashboard-request-token/);
         assert.ok(!diagnostics.includes(id));
+    }, { skipAccessibility: true });
+
+    test('Runtime preview summary follows Dashboard lifecycle and restores its native trigger', async ({ page }) => {
+        const trigger = await installDashboardEntry(page, baseUrl, { stopped: true });
+        const preview = page.locator('.fv-dashboard-advanced-preview');
+        await page.evaluate(() => window.fixtureSetPreviewState('running'));
+        await trigger.click();
+        await preview.getByText('started', { exact: true }).waitFor();
+        const stop = preview.getByRole('link', { name: 'Stop', exact: true });
+        await stop.waitFor();
+        await page.evaluate(() => window.fixtureSetPreviewState('stopped'));
+        await stop.click();
+        assert.deepEqual(await page.evaluate(() => window.fixtureActions || []), []);
+        await page.evaluate(() => window.fixtureSetPreviewState('paused', true));
+        await preview.getByText('paused', { exact: true }).waitFor();
+        await preview.getByRole('link', { name: 'Resume', exact: true }).click();
+        await page.waitForFunction(() => window.fixtureActions?.join(',') === 'resume');
+        assert.equal(await page.evaluate(() => window.fixtureNativeClicks || 0), 0);
+        await page.evaluate(() => window.fixtureDetachPreview());
+        await preview.waitFor({ state: 'detached' });
+        await trigger.click();
+        assert.equal(await page.evaluate(() => window.fixtureNativeClicks), 1);
     }, { skipAccessibility: true });
 };

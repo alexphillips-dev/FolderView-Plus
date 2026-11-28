@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
+import { createRequire } from 'node:module';
 
 const repoRoot = path.resolve(process.cwd());
 const read = (relativePath) => fs.readFileSync(path.join(repoRoot, relativePath), 'utf8');
@@ -14,6 +16,37 @@ const folderMemberListJs = read('src/folderview.plus/usr/local/emhttp/plugins/fo
 const folderCss = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/styles/folder.css');
 const folderPage = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/Folder.page');
 const folderChromeJs = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folder.editor.chrome.js');
+const loadEditorFunctions = (...names) => names.map(name => {
+    const start = folderJs.indexOf(`const ${name} = `);
+    assert.ok(start >= 0, name);
+    const lineEnd = folderJs.indexOf('\n', start);
+    const line = folderJs.slice(start, lineEnd).trimEnd();
+    return line.endsWith('{') ? folderJs.slice(start, folderJs.indexOf('\n};', lineEnd) + 3) : line;
+}).join('\n');
+
+test('the VM editor filters by inventory state and never treats an unavailable member as running', () => {
+    const require = createRequire(import.meta.url);
+    const adapter = require('../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folder.editor.type-vm.js');
+    const { mapRuntimeMember } = adapter.createApi();
+    const classify = vm.runInNewContext(
+        loadEditorFunctions('resolveMemberRuntimeStateKey', 'getMemberStateKey') + '\ngetMemberStateKey'
+    );
+    for (const [state, expected] of Object.entries({ running: 'running', paused: 'paused', pmsuspended: 'paused',
+        stopped: 'stopped', shutoff: 'stopped', 'shut off': 'stopped', shutdown: 'stopped',
+        'shut down': 'stopped', crashed: 'stopped', unknown: 'unknown' })) {
+        assert.equal(classify(mapRuntimeMember({ name: 'vm-fixture', state })), expected, state);
+    }
+    assert.equal(classify({ Name: 'saved', Unavailable: true, state: 'running' }), 'unknown');
+});
+
+test('a child-only reorder is an unsaved Members section change', () => {
+    const compare = vm.runInNewContext(
+        loadEditorFunctions('normalizeComparableValue', 'areComparableValuesEqual', 'getSectionChangeItems') + '\ngetSectionChangeItems'
+    );
+    const before = { members: ['member'], hiddenPreviewMembers: [], childFolders: ['a', 'b'] };
+    assert.equal(compare('members', before, before).length, 0);
+    assert.equal(compare('members', before, { ...before, childFolders: ['b', 'a'] }).length, 1);
+});
 
 test('folder editor live preview renders members in current checked-table order', () => {
     assert.match(folderPreviewJs, /const memberNames = getIncludedMemberNames\(\);/);

@@ -38,8 +38,12 @@ const checkDockerPageStartOrder = async (page, dockerRowPlacement) => {
         await page.goto(`${origin}/docker`, { waitUntil: 'load' });
         await page.waitForFunction(() => document.querySelectorAll('#docker_list > tr.folder').length === 5);
         for (const id of ['parent', 'second', 'first', 'solo', 'new']) {
-            await page.locator(`tr.folder-id-${id} button.folder-dropdown`).click();
+            const selector = `tr.folder-id-${id} button.folder-dropdown`;
+            const button = page.locator(selector);
+            if (await button.getAttribute('aria-expanded') !== 'true') await button.press('Enter');
+            await page.waitForFunction((selector) => document.querySelector(selector)?.getAttribute('aria-expanded') === 'true', selector);
         }
+        await page.waitForFunction((count) => document.querySelectorAll('#docker_list > tr[data-name]').length >= count, names.length);
         const displayed = await page.locator('#docker_list > tr[data-name]').evaluateAll(rows => rows.map(row => row.dataset.name));
         assert.deepEqual(displayed, plan.sequence.map(entry => entry.name));
     } finally {

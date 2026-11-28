@@ -25,6 +25,8 @@ mkdir -p "${ROOT_DIR}/tmp"
 TMP_DIR="$(mktemp -d "${ROOT_DIR}/tmp/release-notes-guard.XXXXXX")"
 trap 'rm -rf "${TMP_DIR}"' EXIT
 OUTPUT_FILE="${TMP_DIR}/release_notes.md"
+CHANGES_FILE="${TMP_DIR}/changes.md"
+fvplus::read_plg_changes_block "${ROOT_DIR}/folderview.plus.plg" "${VERSION}" > "${CHANGES_FILE}"
 
 if env_truthy "${FVPLUS_REQUIRE_EXPLICIT_RELEASE_NOTES:-0}"; then
   FVPLUS_TARGET_RELEASE_VERSION="${VERSION}" \
@@ -34,14 +36,14 @@ fi
 
 bash scripts/build_release_notes.sh --version "${VERSION}" --output "${OUTPUT_FILE}"
 
-"${NODE_BIN}" - "${VERSION}" "$(fvplus::path_for_command "${NODE_BIN}" "${OUTPUT_FILE}")" "$(fvplus::path_for_command "${NODE_BIN}" "${ROOT_DIR}")" <<'NODE'
+"${NODE_BIN}" - "${VERSION}" "$(fvplus::path_for_command "${NODE_BIN}" "${OUTPUT_FILE}")" "$(fvplus::path_for_command "${NODE_BIN}" "${ROOT_DIR}")" "$(fvplus::path_for_command "${NODE_BIN}" "${CHANGES_FILE}")" <<'NODE'
 const fs = require('node:fs');
 const path = require('node:path');
 
 const version = process.argv[2];
 const outputFile = process.argv[3];
 const root = process.argv[4];
-const plg = fs.readFileSync(path.join(root, 'folderview.plus.plg'), 'utf8');
+const notesBlock = fs.readFileSync(process.argv[5], 'utf8').trim();
 const releaseOnMain = fs.readFileSync(path.join(root, '.github/workflows/release-on-main.yml'), 'utf8');
 const publisher = fs.readFileSync(path.join(root, 'scripts/publish_github_release.sh'), 'utf8');
 const rendered = fs.readFileSync(outputFile, 'utf8');
@@ -54,13 +56,6 @@ const fail = (message) => {
   process.exit(1);
 };
 
-const versionHeading = '^###[\\t ]*[0-9]{4}\\.[0-9]{2}\\.[0-9]{2}(?:\\.[0-9]+)?[\\t \\r]*$';
-const escapedVersion = version.replaceAll('.', '\\.');
-const blockMatch = plg.match(new RegExp(`^###${escapedVersion}\\s*$([\\s\\S]*?)(?=${versionHeading}|\\]\\]>|</CHANGES>|(?![\\s\\S]))`, 'm'));
-if (!blockMatch) {
-  fail(`Missing CHANGES block for version ${version}.`);
-}
-const notesBlock = blockMatch[1].replace(/^\s+|\s+$/g, '');
 if (!notesBlock) {
   fail(`CHANGES block for version ${version} is empty.`);
 }

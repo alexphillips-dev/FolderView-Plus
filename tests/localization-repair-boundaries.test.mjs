@@ -10,6 +10,7 @@ import { applyChannelMessages } from '../scripts/package_channel_messages.mjs';
 
 const require = createRequire(import.meta.url);
 const { babelParse, traverse } = require('../node_modules/playwright/lib/transform/babelBundle.js');
+const { catalogContentRevision, localeContentRevision } = require('../scripts/lib/i18n_surface_tools.cjs');
 const plugin = path.resolve('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus');
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 const locales = fs.readdirSync(path.join(plugin, 'langs/namespaces')).sort();
@@ -177,6 +178,7 @@ test('dev packaging preserves the README bootstrap and uses each locale for both
     const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'fvplus-language-package-'));
     try {
         fs.mkdirSync(path.join(temp, 'langs'));
+        fs.cpSync(path.join(plugin, 'langs/namespaces'), path.join(temp, 'langs/namespaces'), { recursive: true });
         for (const locale of locales) fs.copyFileSync(path.join(plugin, `langs/${locale}.json`), path.join(temp, `langs/${locale}.json`));
         fs.copyFileSync(path.join(plugin, 'README.md'), path.join(temp, 'README.md'));
         const original = fs.readFileSync(path.join(temp, 'README.md'), 'utf8');
@@ -188,6 +190,13 @@ test('dev packaging preserves the README bootstrap and uses each locale for both
         assert.equal((packaged.match(/<script/g) || []).length, (original.match(/<script/g) || []).length);
         for (const locale of locales) {
             const messages = read(path.join(temp, `langs/${locale}.json`));
+            const rootRevision = catalogContentRevision(messages);
+            assert.equal(messages['@metadata']['content-revision'], rootRevision, locale);
+            const namespaceDir = path.join(temp, `langs/namespaces/${locale}`);
+            const revisions = [['legacy', rootRevision], ...fs.readdirSync(namespaceDir).map(name => [
+                name, catalogContentRevision(read(path.join(namespaceDir, name)))
+            ])];
+            assert.equal(messages['@metadata']['locale-content-revision'], localeContentRevision(revisions), locale);
             assert.equal(messages['folderviewplus-desc'], messages['folderviewplus-dev-desc']);
             assert.equal(messages['folderviewplus-quickstart'], messages['folderviewplus-dev-quickstart']);
             if (locale !== 'en') assert.notEqual(messages['folderviewplus-desc'], catalog('en')['folderviewplus-dev-desc']);

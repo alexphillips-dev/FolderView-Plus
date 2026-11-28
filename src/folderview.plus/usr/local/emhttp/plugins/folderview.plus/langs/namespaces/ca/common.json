@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ca",
         "namespace": "common",
-        "content-revision": "ce503a1ee3b840d6ab5b8113aa9c74226646d9da8cd9cff8d987963dc12797f5"
+        "content-revision": "a09746f65c438e3c4e88eaac3790ea2898f1a08d0da5ab4d4b0d4491b010571c"
     },
     "common.unassigned-group.title": "Elements sense assignar",
     "runtime.action.requests-result": "$1 acceptades · $2 fallides",
@@ -265,6 +265,7 @@
     "common.server.folderview3-invalid-folderview3-autostart-sequence-name-6326e7": "Nom de la seqüència d'inici automàtic de FolderView3 no vàlid.",
     "common.server.folderview3-folderview3-folder-boolean-setting-is-invalid-1c0182": "La configuració booleana de la carpeta FolderView3 no és vàlida.",
     "common.server.runtime-action-preview-stale": "L'estat de la carpeta ha canviat. Previsualitza de nou l'acció abans d'aplicar-la.",
+    "common.server.theme-limit": "S’ha assolit el límit de temes gestionats. Suprimeix primer un tema que no facis servir.",
     "common.download.sent": "L’exportació s’ha enviat al navegador",
     "common.download.check": "Comproveu la carpeta de baixades.",
     "common.download.help": "No trobeu el fitxer? Obteniu ajuda",

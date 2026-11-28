@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "de",
         "namespace": "common",
-        "content-revision": "bb4c5b83f4f8424e6124620067a0ded4ca6c4d97a0bd40de6704dbd2d8fb5e1e"
+        "content-revision": "dc26da1bffc06ae8b200ec0829ede4decff9293102a2f6a25ed84b4f2bae674a"
     },
     "common.unassigned-group.title": "Nicht zugeordnete Elemente",
     "runtime.action.requests-result": "$1 angenommen · $2 fehlgeschlagen",
@@ -265,6 +265,7 @@
     "common.server.folderview3-invalid-folderview3-autostart-sequence-name-6326e7": "Ungültiger Name der FolderView3-Autostartsequenz.",
     "common.server.folderview3-folderview3-folder-boolean-setting-is-invalid-1c0182": "Die boolesche Einstellung des FolderView3-Ordners ist ungültig.",
     "common.server.runtime-action-preview-stale": "Ordnerstatus geändert. Sehen Sie sich die Aktion noch einmal in der Vorschau an, bevor Sie sie anwenden.",
+    "common.server.theme-limit": "Die Höchstzahl verwalteter Designs ist erreicht. Entfernen Sie zuerst ein nicht verwendetes Design.",
     "common.download.sent": "Export an Ihren Browser gesendet",
     "common.download.check": "Prüfen Sie Ihren Download-Ordner.",
     "common.download.help": "Datei fehlt? Hilfe erhalten",

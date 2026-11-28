@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "it",
         "namespace": "common",
-        "content-revision": "80633d8e31c84140063ffab6a7747fc4e2fc47793010ecd8e864a621ee8ba4f4"
+        "content-revision": "bbc90016d3179cc25a633870945de767b0d2d572758e516a3ed40eee174c7c84"
     },
     "common.unassigned-group.title": "Elementi non assegnati",
     "runtime.action.requests-result": "$1 accettate · $2 non riuscite",
@@ -265,6 +265,7 @@
     "common.server.folderview3-invalid-folderview3-autostart-sequence-name-6326e7": "Nome della sequenza di avvio automatico FolderView3 non valido.",
     "common.server.folderview3-folderview3-folder-boolean-setting-is-invalid-1c0182": "L'impostazione booleana della cartella FolderView3 non è valida.",
     "common.server.runtime-action-preview-stale": "Lo stato della cartella è cambiato. Visualizza nuovamente l'anteprima dell'azione prima di applicarla.",
+    "common.server.theme-limit": "È stato raggiunto il limite dei temi gestiti. Rimuovi prima un tema inutilizzato.",
     "common.download.sent": "Esportazione inviata al browser",
     "common.download.check": "Controlla la cartella Download.",
     "common.download.help": "File non trovato? Ricevi assistenza",

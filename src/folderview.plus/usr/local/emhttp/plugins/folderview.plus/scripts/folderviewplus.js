@@ -1653,6 +1653,14 @@ const getSettingsSearchApi = (() => {
 })();
 const tokenizeSettingsSearchQuery = (...args) => getSettingsSearchApi().tokenize(...args);
 const invalidateSettingsSearchIndex = () => getSettingsSearchApi().invalidateIndex();
+const refreshSettingsSearchAfterSourceChange = () => {
+    invalidateSettingsSearchIndex();
+    if (settingsUiState.query) {
+        applySettingsSectionVisibility();
+        syncSectionJumpOptions();
+        refreshSectionHealthBadges();
+    }
+};
 const invalidateSettingsSearchResults = () => getSettingsSearchApi().invalidateResults();
 const getSettingsSearchEvaluation = () => getSettingsSearchApi().evaluate();
 const syncSettingsSearchMatchPresentation = () => getSettingsSearchApi().syncPresentation();
@@ -3467,6 +3475,7 @@ const getSettingsWorkspacesApi = (() => {
             refreshType,
             refreshBackups,
             refreshThemeWorkspace: () => getThemeWorkspaceApi().readWorkspace(),
+            onWorkspaceSourceChange: refreshSettingsSearchAfterSourceChange,
             openImportApplyProgressDialog,
             updateImportApplyProgressDialog,
             closeImportApplyProgressDialog,
@@ -8365,32 +8374,35 @@ const isAdvancedModuleStale = (moduleKey, force = false) => {
 };
 
 const backupRefreshSequence = { docker: 0, vm: 0 };
-const refreshBackups = async (type, { quiet = false } = {}) => {
+const backupRefreshRequests = { docker: null, vm: null };
+const refreshBackups = (type, { quiet = false } = {}) => {
     const resolvedType = normalizeManagedType(type);
     const sequence = ++backupRefreshSequence[resolvedType];
     const moduleKey = `${resolvedType}_backups`;
     setAdvancedModuleStatus(moduleKey, 'loading');
-    try {
-        const backups = await fetchBackups(resolvedType);
-        if (sequence !== backupRefreshSequence[resolvedType]) return false;
-        backupsByType[resolvedType] = backups.backups;
-        backupScheduleByType[resolvedType] = backups.schedule;
-        markAdvancedModuleLoadSuccess(moduleKey);
-    } catch (error) {
-        if (sequence !== backupRefreshSequence[resolvedType]) return false;
-        markAdvancedModuleLoadError(moduleKey, error);
-        if (!quiet) {
-            showError(surfaceT("legacy.surface.e383df7f2914879e", 'Failed to load $1 backups', resolvedType === 'docker' ? 'Docker' : 'VM'), error);
+    const request = (async () => {
+        let succeeded = true;
+        try {
+            const backups = await fetchBackups(resolvedType);
+            if (sequence !== backupRefreshSequence[resolvedType]) return backupRefreshRequests[resolvedType];
+            backupsByType[resolvedType] = backups.backups;
+            backupScheduleByType[resolvedType] = backups.schedule;
+            markAdvancedModuleLoadSuccess(moduleKey);
+        } catch (error) {
+            if (sequence !== backupRefreshSequence[resolvedType]) return backupRefreshRequests[resolvedType];
+            succeeded = false;
+            markAdvancedModuleLoadError(moduleKey, error);
+            if (!quiet) {
+                showError(surfaceT("legacy.surface.e383df7f2914879e", 'Failed to load $1 backups', resolvedType === 'docker' ? 'Docker' : 'VM'), error);
+            }
         }
         renderBackupRows(resolvedType);
         renderBackupScheduleControls(resolvedType);
         refreshSettingsUx();
-        return false;
-    }
-    renderBackupRows(resolvedType);
-    renderBackupScheduleControls(resolvedType);
-    refreshSettingsUx();
-    return true;
+        return succeeded;
+    })();
+    backupRefreshRequests[resolvedType] = request;
+    return request;
 };
 
 const refreshTemplates = async (type, { quiet = false } = {}) => {
@@ -10304,7 +10316,7 @@ const applyTemplateToFolder = (type, templateId, selectId) => {
         await withAdvancedOperationLock(type, 'templates', `${type.toUpperCase()} template apply`, async () => {
             try {
                 const backup = await createBackup(type, 'before-template-apply');
-                await applyTemplate(type, templateId, folderId);
+                const result = await applyTemplate(type, templateId, folderId);
                 await Promise.all([refreshType(type), refreshBackups(type)]);
                 const targetFolderName = folderNameForId(type, folderId);
                 showActionSummaryToast({
@@ -10314,6 +10326,7 @@ const applyTemplateToFolder = (type, templateId, selectId) => {
                     type,
                     focusFolderId: folderId
                 });
+                await offerRecoveryDockerOrderRetry(result.dockerOrderSync, { title: 'Template applied' });
                 await offerUndoAction(type, backup, 'Template apply');
             } catch (error) {
                 showError(surfaceT("common.repair.template-apply-failed-e0f788", "Template apply failed"), error);

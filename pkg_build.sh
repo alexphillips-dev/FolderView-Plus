@@ -573,19 +573,40 @@ fvplus::require_commands node git realpath
 NODE_BIN="$(fvplus::resolve_platform_command node)"
 
 mkdir -p "$CWD/tmp"
-mkdir -p "$archive_dir"
 tmpdir="$(mktemp -d "$CWD/tmp/build.XXXXXX")"
+staged_plg="$tmpdir/folderview.plus.plg"
+cp -p "$plgfile" "$staged_plg"
 
-fvplus::copy_indexed_package_source "$CWD" "$tmpdir" should_package_file
+# Render and validate the exact changelog before writing any release artifacts.
+changes_args=(--manifest "$staged_plg" --version "$version")
+changes_entry_status=0
+if [ "$changes_entry_timeout" -gt 0 ]; then
+    timeout "${changes_entry_timeout}s" bash "$ensure_changes_entry_script" "${changes_args[@]}" || changes_entry_status=$?
+else
+    bash "$ensure_changes_entry_script" "${changes_args[@]}" || changes_entry_status=$?
+fi
+if [ "$changes_entry_status" -ne 0 ]; then
+    if [ "$changes_entry_status" -eq 124 ] || [ "$changes_entry_status" -eq 137 ]; then
+        echo "ERROR: CHANGES helper timed out after ${changes_entry_timeout}s. Add a ###${version} block to folderview.plus.plg or docs/releases/${version}.md, then rerun pkg_build.sh." >&2
+    else
+        echo "ERROR: CHANGES helper failed with status ${changes_entry_status}." >&2
+    fi
+    exit "$changes_entry_status"
+fi
 
-plugin_package_root="$tmpdir/usr/local/emhttp/plugins/folderview.plus"
+mkdir -p "$archive_dir"
+package_dir="$tmpdir/package"
+mkdir "$package_dir"
+fvplus::copy_indexed_package_source "$CWD" "$package_dir" should_package_file
+
+plugin_package_root="$package_dir/usr/local/emhttp/plugins/folderview.plus"
 "${NODE_BIN}" "$(fvplus::path_for_command "${NODE_BIN}" "$CWD/scripts/package_page_format.mjs")" \
     --normalize "$(fvplus::path_for_command "${NODE_BIN}" "$plugin_package_root")"
-apply_branch_channel_messaging "$tmpdir" "$branch"
+apply_branch_channel_messaging "$package_dir" "$branch"
 
-build_metadata_path="$tmpdir/usr/local/emhttp/plugins/folderview.plus/build-metadata.json"
+build_metadata_path="$plugin_package_root/build-metadata.json"
 build_source_content_sha256="$(
-    cd "$tmpdir"
+    cd "$package_dir"
     while IFS= read -r -d '' source_file; do
         sha256sum --text "$source_file"
     done < <(find . -type f -print0 | sort -z) | sha256sum | awk '{print $1}'
@@ -627,11 +648,11 @@ EOF
     --output "$(fvplus::path_for_command "${NODE_BIN}" "$plugin_package_root/runtime-integrity.json")"
 
 # Set permissions for Unraid (only in temp dir, not the repo)
-if ! chmod -R 0755 "$tmpdir"; then
-    echo "WARN: chmod -R 0755 failed for $tmpdir; continuing with existing filesystem permissions." >&2
+if ! chmod -R 0755 "$package_dir"; then
+    echo "WARN: chmod -R 0755 failed for $package_dir; continuing with existing filesystem permissions." >&2
 fi
 
-cd "$tmpdir"
+cd "$package_dir"
 tar_status=0
 if tar --sort=name \
     --mtime='UTC 1970-01-01' \
@@ -659,43 +680,27 @@ cd "$CWD"
 md5=$(md5sum "$filename" | awk '{print $1}')
 sha256=$(sha256sum "$filename" | awk '{print $1}')
 sha256_file="${filename}.sha256"
-printf '%s  %s\n' "$sha256" "$(basename "$filename")" > "$sha256_file"
 
 # Update version and package digests in plg file
-sed -i "s/<!ENTITY version.*>/<!ENTITY version \"$version\">/" "$plgfile"
-sed -i "s/<!ENTITY md5.*>/<!ENTITY md5 \"$md5\">/" "$plgfile"
-if grep -q '^<!ENTITY sha256 ' "$plgfile"; then
-    sed -i "s/<!ENTITY sha256.*>/<!ENTITY sha256 \"$sha256\">/" "$plgfile"
+sed -i "s/<!ENTITY version.*>/<!ENTITY version \"$version\">/" "$staged_plg"
+sed -i "s/<!ENTITY md5.*>/<!ENTITY md5 \"$md5\">/" "$staged_plg"
+if grep -q '^<!ENTITY sha256 ' "$staged_plg"; then
+    sed -i "s/<!ENTITY sha256.*>/<!ENTITY sha256 \"$sha256\">/" "$staged_plg"
 else
-    sed -i "/^<!ENTITY md5 /a <!ENTITY sha256 \"$sha256\">" "$plgfile"
+    sed -i "/^<!ENTITY md5 /a <!ENTITY sha256 \"$sha256\">" "$staged_plg"
 fi
+rewrite_manifest_branch_metadata "$staged_plg" "$version" "$branch"
+validate_manifest_branch_matrix "$staged_plg" "$version"
+fvplus::validate_plg_xml "$staged_plg"
 
+printf '%s  %s\n' "$sha256" "$(basename "$filename")" > "$sha256_file"
 # Keep CA template date aligned with the release version date.
 if [ -n "$xml_date" ]; then
     sync_ca_template_metadata "$xmlfile" "$xml_date" "$branch"
 fi
 
-# Update branch references in plg file (URLs use XML entities like &github;).
-rewrite_manifest_branch_metadata "$plgfile" "$version" "$branch"
-validate_manifest_branch_matrix "$plgfile" "$version"
+mv "$staged_plg" "$plgfile"
 "${NODE_BIN}" "$(fvplus::path_for_command "${NODE_BIN}" "$CWD/scripts/generate_sbom.mjs")"
-
-# Ensure a CHANGES block exists for the computed version so release validation
-# cannot fail after bumping version metadata.
-changes_entry_status=0
-if [ "$changes_entry_timeout" -gt 0 ]; then
-    timeout "${changes_entry_timeout}s" bash "$ensure_changes_entry_script" || changes_entry_status=$?
-else
-    bash "$ensure_changes_entry_script" || changes_entry_status=$?
-fi
-if [ "$changes_entry_status" -ne 0 ]; then
-    if [ "$changes_entry_status" -eq 124 ] || [ "$changes_entry_status" -eq 137 ]; then
-        echo "ERROR: CHANGES helper timed out after ${changes_entry_timeout}s. Add a ###${version} block to folderview.plus.plg or docs/releases/${version}.md, then rerun pkg_build.sh." >&2
-    else
-        echo "ERROR: CHANGES helper failed with status ${changes_entry_status}." >&2
-    fi
-    exit "$changes_entry_status"
-fi
 
 if [ "$archive_prune_keep" -gt 0 ]; then
     if [ ! -f "$prune_archives_script" ]; then

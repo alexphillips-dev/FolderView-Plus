@@ -166,7 +166,7 @@ test('release-note guard rejects disagreement between curated notes and the publ
     assert.throws(check, error => String(error.stderr).includes('CHANGES and curated release notes disagree'));
 });
 
-test('curated notes preserve Markdown paragraph breaks and literal backslashes through release validation', { skip: process.platform === 'win32' }, t => {
+test('curated notes round-trip XML characters, paragraphs and backslashes through manifest validation', { skip: process.platform === 'win32' }, t => {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'fvplus-notes-roundtrip-'));
     t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
     fs.mkdirSync(path.join(directory, 'scripts'));
@@ -178,7 +178,7 @@ test('curated notes preserve Markdown paragraph breaks and literal backslashes t
     fs.copyFileSync(path.join(process.cwd(), '.github/workflows/release-on-main.yml'), path.join(directory, '.github/workflows/release-on-main.yml'));
     const manifest = path.join(directory, 'folderview.plus.plg');
     const notes = path.join(directory, 'docs/releases/2026.10.05.03.md');
-    const original = '<!ENTITY version "2026.10.05.03">\n<CHANGES>\n###2026.10.05.02\n- Fix: Previous release.\n</CHANGES>\n';
+    const original = '<?xml version="1.0"?>\n<!DOCTYPE PLUGIN [\n<!ENTITY version "2026.10.05.03">\n]>\n<PLUGIN>\n<CHANGES>\n###2026.10.05.02\n- Fix: Previous release.\n</CHANGES>\n</PLUGIN>\n';
     const git = (...args) => execFileSync('git', args, { cwd: directory, encoding: 'utf8', stdio: 'pipe' });
     git('init'); git('config', 'user.name', 'Fixture'); git('config', 'user.email', 'fixture@example.com');
     git('commit', '--allow-empty', '--no-verify', '-m', 'Notes fixture');
@@ -187,15 +187,19 @@ test('curated notes preserve Markdown paragraph breaks and literal backslashes t
     });
     for (const body of [
         '- Fix: Preserve the first Markdown bullet.\n\n- Test: Preserve the next paragraph.',
-        String.raw`- Fix: Explain the literal path C:\temp and the text \n.`
+        String.raw`- Fix: Explain C:\temp, \n, Docker & VM, <value> and the literal string &amp;.`
     ]) {
         fs.writeFileSync(manifest, original);
         fs.writeFileSync(notes, `${body}\n`);
         assert.match(bash('scripts/ensure_plg_changes_entry.sh', '--check-only'), /Validated curated release notes/);
         assert.equal(fs.readFileSync(manifest, 'utf8'), original);
         assert.match(bash('scripts/ensure_plg_changes_entry.sh'), /Inserted CHANGES entry/);
-        assert.ok(fs.readFileSync(manifest, 'utf8').includes(body));
+        const encodedBody = body.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+        assert.ok(fs.readFileSync(manifest, 'utf8').includes(encodedBody));
         assert.match(bash('scripts/release_notes_consistency_guard.sh'), /guard passed/);
+        fs.unlinkSync(notes);
+        bash('scripts/build_release_notes.sh', '--version', '2026.10.05.03', '--output', 'notes.md');
+        assert.ok(fs.readFileSync(path.join(directory, 'notes.md'), 'utf8').includes(body));
     }
     fs.writeFileSync(manifest, original);
     for (const delimiter of ['###2026.10.05.01', '### 2026.10.05.01', '</CHANGES>', ']]>']) {
@@ -203,6 +207,48 @@ test('curated notes preserve Markdown paragraph breaks and literal backslashes t
         assert.throws(() => bash('scripts/ensure_plg_changes_entry.sh', '--check-only'), /reserved manifest delimiter/);
         assert.equal(fs.readFileSync(manifest, 'utf8'), original);
     }
+    fs.writeFileSync(notes, '- Fix: Reject an XML control character.\u0001\n');
+    assert.throws(() => bash('scripts/ensure_plg_changes_entry.sh', '--check-only'), /character forbidden in XML/);
+    assert.equal(fs.readFileSync(manifest, 'utf8'), original);
+
+    // A real package invocation must stop before any archive, checksum, or metadata can be written.
+    fs.copyFileSync(path.join(process.cwd(), 'pkg_build.sh'), path.join(directory, 'pkg_build.sh'));
+    fs.mkdirSync(path.join(directory, 'src/folderview.plus'), { recursive: true });
+    fs.mkdirSync(path.join(directory, 'archive'));
+    fs.writeFileSync(path.join(directory, 'scripts/generate_runtime_integrity_manifest.mjs'), '');
+    fs.writeFileSync(path.join(directory, 'scripts/icon_asset_pack_guard.sh'), 'exit 0\n');
+    const caManifest = path.join(directory, 'folderview.plus.xml');
+    const publishedArchive = path.join(directory, 'archive/folderview.plus-2026.10.05.02.txz');
+    fs.writeFileSync(caManifest, '<FILE/>\n');
+    fs.writeFileSync(publishedArchive, 'fixture archive');
+    fs.writeFileSync(publishedArchive + '.sha256', 'fixture checksum\n');
+    assert.throws(() => execFileSync('bash', ['pkg_build.sh', '--branch', 'dev', '--no-validate'], {
+        cwd: directory, encoding: 'utf8', stdio: 'pipe', env: {
+            ...process.env, FVPLUS_VERSION_OVERRIDE: '2026.10.05.03', FVPLUS_HISTORICAL_REBUILD: '1'
+        }
+    }), /character forbidden in XML/);
+    assert.equal(fs.readFileSync(manifest, 'utf8'), original);
+    assert.equal(fs.readFileSync(caManifest, 'utf8'), '<FILE/>\n');
+    assert.equal(fs.readFileSync(publishedArchive, 'utf8'), 'fixture archive');
+    assert.equal(fs.readFileSync(publishedArchive + '.sha256', 'utf8'), 'fixture checksum\n');
+    assert.equal(fs.readdirSync(path.join(directory, 'archive')).length, 2);
+
+    git('add', 'folderview.plus.plg');
+    git('commit', '--no-verify', '-m', 'Original fixture manifest');
+    const withStaleNotes = original.replace('###2026.10.05.02', '###2026.10.05.04\n- Fix: Stale retry.\n###2026.10.05.02');
+    fs.writeFileSync(manifest, withStaleNotes);
+    assert.throws(() => execFileSync('bash', ['scripts/ensure_plg_changes_entry.sh'], {
+        cwd: directory, encoding: 'utf8', stdio: 'pipe', env: { ...process.env, FVPLUS_PRUNE_STALE_CHANGES: '1' }
+    }), /character forbidden in XML/);
+    assert.equal(fs.readFileSync(manifest, 'utf8'), withStaleNotes);
+
+    const cdataManifest = original.replace('<CHANGES>', '<CHANGES>\n<![CDATA[').replace('</CHANGES>', ']]></CHANGES>');
+    const cdataNote = '- Fix: Preserve Docker & VM and the literal string &amp;.';
+    fs.writeFileSync(manifest, cdataManifest);
+    fs.writeFileSync(notes, cdataNote + '\n');
+    assert.match(bash('scripts/ensure_plg_changes_entry.sh'), /Inserted CHANGES entry/);
+    assert.ok(fs.readFileSync(manifest, 'utf8').includes(cdataNote));
+    assert.match(bash('scripts/release_notes_consistency_guard.sh'), /guard passed/);
 });
 
 test('historical shell release notes stop at unpadded version headings and the end of CHANGES', { skip: process.platform === 'win32' }, t => {
@@ -214,7 +260,7 @@ test('historical shell release notes stop at unpadded version headings and the e
     }
     fs.writeFileSync(path.join(directory, 'folderview.plus.plg'), [
         '<CHANGES><![CDATA[', '###2026.10.05.10', '### Section heading', '- Fix: Recent release.',
-        '###2026.10.05.9', '- Fix: Last historical release.', ']]></CHANGES>', '<FILE Run="/bin/bash">',
+        '###2026.10.05.9', '- Fix: Last historical release with literal &amp;.', ']]></CHANGES>', '<FILE Run="/bin/bash">',
         '###2026.10.05.08', 'Installer-only detail.', '</FILE>', ''
     ].join('\n'));
     const git = (...args) => execFileSync('git', args, { cwd: directory, stdio: 'pipe' });
@@ -228,7 +274,7 @@ test('historical shell release notes stop at unpadded version headings and the e
     assert.match(recent, /Recent release/);
     assert.doesNotMatch(recent, /Last historical release|Installer-only detail|<\/CHANGES>/);
     const historical = render('2026.10.05.9');
-    assert.match(historical, /Last historical release/);
+    assert.match(historical, /Last historical release with literal &amp;/);
     assert.doesNotMatch(historical, /Recent release|Installer-only detail|<\/CHANGES>/);
     assert.throws(() => render('2026.10.05.08'), /Missing CHANGES block/);
 });

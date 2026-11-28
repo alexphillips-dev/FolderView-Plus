@@ -73,12 +73,23 @@ function getDockerTemplateCachePath(): string {
         return $allXmlTemplates;
     }
 
+    function fvplusReadDockerAutostartSet(): array {
+        global $dockerManPaths;
+        $path = $dockerManPaths['autostart-file'] ?? "/var/lib/docker/unraid-autostart";
+        $set = [];
+        foreach (@file($path, FILE_IGNORE_NEW_LINES) ?: [] as $line) {
+            $parts = preg_split('/\s+/', trim($line), 2);
+            $name = (string)($parts[0] ?? '');
+            if ($name !== '') $set[$name] = true;
+        }
+        return $set;
+    }
+
     function readInfoState(string $type, bool $preferLiveUpdateStatus = false, bool $requireComplete = false): array {
         $type = ensureType($type);
         $info = [];
 
         if ($type === 'docker') {
-            global $dockerManPaths;
             $dockerClient = new DockerClient();
             $dockerUpdate = $preferLiveUpdateStatus ? new DockerUpdate() : null;
             $containers = fvplusReadRuntimeEntityList('docker', $dockerClient, $requireComplete);
@@ -86,22 +97,9 @@ function getDockerTemplateCachePath(): string {
                 return [];
             }
 
-            $autoStartFile = $dockerManPaths['autostart-file'] ?? "/var/lib/docker/unraid-autostart";
-            $autoStartLines = @file($autoStartFile, FILE_IGNORE_NEW_LINES) ?: [];
+            $autoStartSet = fvplusReadDockerAutostartSet();
             $dockerWebuiInfo = readDockerWebuiInfoCache();
             $rebuildById = fvplusDockerNamespaceRebuildStates($containers, $dockerClient, $requireComplete);
-            $autoStartSet = [];
-            foreach ($autoStartLines as $line) {
-                $trimmed = trim((string)$line);
-                if ($trimmed === '') {
-                    continue;
-                }
-                $parts = preg_split('/\s+/', $trimmed, 2);
-                $name = trim((string)($parts[0] ?? ''));
-                if ($name !== '') {
-                    $autoStartSet[$name] = true;
-                }
-            }
 
             foreach ($containers as $container) {
                 $name = ltrim((string)($container['Names'][0] ?? ''), '/');
@@ -181,7 +179,7 @@ function getDockerTemplateCachePath(): string {
         fv3_debug_log("readInfo called for type: $type");
         $info = [];
         if ($type == "docker") {
-            global $dockerManPaths, $documentRoot;
+            global $documentRoot;
             global $driver, $host;
             if (!isset($driver) || !is_array($driver)) { $driver = DockerUtil::driver(); fv3_debug_log("Initialized \$driver: " . json_encode($driver)); }
             if (!isset($host)) { $host = DockerUtil::host(); fv3_debug_log("Initialized \$host: " . $host); }
@@ -195,9 +193,7 @@ function getDockerTemplateCachePath(): string {
                 fv3_debug_log("readInfo: Docker container list unavailable.");
                 return [];
             }
-            $autoStartFile = $dockerManPaths['autostart-file'] ?? "/var/lib/docker/unraid-autostart";
-            $autoStartLines = @file($autoStartFile, FILE_IGNORE_NEW_LINES) ?: [];
-            $autoStart = array_map('var_split', $autoStartLines);
+            $autoStartSet = fvplusReadDockerAutostartSet();
             $dockerWebuiInfo = readDockerWebuiInfoCache();
             $rebuildById = fvplusDockerNamespaceRebuildStates($cts, $dockerClient);
 
@@ -221,7 +217,7 @@ function getDockerTemplateCachePath(): string {
                 $ct['info']['Name'] = $containerName;
                 fv3_debug_log("Processing Container: $containerName (ID: " . ($ct['Id'] ?? 'N/A') . ")");
 
-                $ct['info']['State']['Autostart'] = in_array($containerName, $autoStart);
+                $ct['info']['State']['Autostart'] = isset($autoStartSet[$containerName]);
                 $configuredImage = trim((string)($ct['info']['Config']['Image'] ?? ''));
                 $containerImage = $configuredImage === '' ? '' : DockerUtil::ensureImageTag($configuredImage);
                 $ct['info']['Config']['Image'] = $containerImage;
@@ -500,70 +496,50 @@ function getDockerTemplateCachePath(): string {
         return $info;
     }
 
+    function fvplusReadRuntimeActionTargetState(string $type, string $name, string $identity): ?string {
+        if ($type === 'docker') {
+            if (!preg_match('/^[a-f0-9]{64}$/D', $identity)) return null;
+            $client = new DockerClient();
+            $details = fvplusReadDockerHostValue(static fn() => $client->getContainerDetails($identity));
+            if (!is_array($details) || ($details['Id'] ?? '') !== $identity
+                || ltrim((string)($details['Name'] ?? ''), '/') !== $name || !is_array($details['State'] ?? null)) {
+                return null;
+            }
+            return diagnosticsStateKindForDockerItem(['info' => $details]);
+        }
+        if (!preg_match('/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/iD', $identity)) return null;
+        global $lv;
+        $domain = $lv?->get_domain_by_name($name);
+        if (!$domain || strcasecmp((string)$lv->domain_get_uuid($domain), $identity) !== 0) return null;
+        $details = $lv->domain_get_info($domain);
+        if (!isset($details['state'])) return null;
+        return diagnosticsStateKindForVmItem(['state' => $lv->domain_state_translate($details['state'])]);
+    }
+
     function readUnraidOrder(string $type): array {
         fv3_debug_log("readUnraidOrder called for type: $type");
         $user_prefs_path = "/boot/config/plugins";
-        $order = [];
         if ($type == "docker") {
             $dockerClient = new DockerClient();
             $containersFromUnraid = fvplusReadDockerHostValue(static fn() => $dockerClient->getDockerContainers(), true);
             $prefs_file = "$user_prefs_path/dockerMan/userprefs.cfg";
-
-            if (file_exists($prefs_file)) {
-                $prefs_ini = @parse_ini_file($prefs_file);
-                if ($prefs_ini) {
-                    $prefs_array = array_values($prefs_ini);
-                    $sort = [];
-                    $count_containers = count($containersFromUnraid);
-                    foreach ($containersFromUnraid as $ct_item)  {
-                        $search = array_search($ct_item['Name'], $prefs_array);
-                        $sort[] = ($search === false) ? ($count_containers + count($sort) + 1) : $search;
-                    }
-                    if (!empty($sort)) {
-                         @array_multisort($sort,SORT_NUMERIC,$containersFromUnraid);
-                    } else {
-                         @usort($containersFromUnraid, function($a, $b) { return strnatcasecmp($a['Name'], $b['Name']); });
-                    }
-                } else {
-                    @usort($containersFromUnraid, function($a, $b) { return strnatcasecmp($a['Name'], $b['Name']); });
-                }
-            } else {
-                 @usort($containersFromUnraid, function($a, $b) { return strnatcasecmp($a['Name'], $b['Name']); });
-            }
-            $order = array_column($containersFromUnraid, 'Name');
-
+            $order = array_column((array)$containersFromUnraid, 'Name');
         } elseif ($type == "vm") {
             global $lv;
             if (!isset($lv)) { $lv = new Libvirt(); if (!$lv->connect()) { fv3_debug_log("VM Order: Libvirt connection failed."); return []; } }
-
             $prefs_file = "$user_prefs_path/dynamix.vm.manager/userprefs.cfg";
-            $vms = $lv->get_domains();
-
-            if (!empty($vms)) {
-                if (file_exists($prefs_file)) {
-                    $prefs_ini = @parse_ini_file($prefs_file);
-                     if ($prefs_ini) {
-                        $prefs_array = array_values($prefs_ini);
-                        $sort = [];
-                        $count_vms = count($vms);
-                        foreach ($vms as $vm_name) {
-                            $search = array_search($vm_name, $prefs_array);
-                            $sort[] = ($search === false) ? ($count_vms + count($sort) + 1) : $search;
-                        }
-                        if (!empty($sort)) {
-                            @array_multisort($sort, SORT_NUMERIC, $vms);
-                        } else {
-                             natcasesort($vms);
-                        }
-                    } else {
-                       natcasesort($vms);
-                    }
-                } else {
-                    natcasesort($vms);
-                }
-                $order = array_values($vms);
-            }
+            $order = $lv->get_domains() ?: [];
+        } else {
+            return [];
         }
+        $saved = is_file($prefs_file) ? @parse_ini_file($prefs_file, false, INI_SCANNER_RAW) : false;
+        if ($saved) {
+            require_once __DIR__ . '/lib.runtime-snapshot.php';
+            $order = fvplusOrderRuntimeNames($order, $saved);
+        } else {
+            natcasesort($order);
+        }
+        $order = array_values($order);
         fv3_debug_log("readUnraidOrder for type: $type completed. Order: " . json_encode($order));
         return $order;
     }

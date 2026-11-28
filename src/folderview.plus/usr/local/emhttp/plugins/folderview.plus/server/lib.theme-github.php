@@ -324,6 +324,9 @@ require_once __DIR__ . '/lib.theme-css.php';
             $themes[] = $existingTheme;
         }
         if (!$replaced) {
+            if (count($themes) >= FVPLUS_THEME_WORKSPACE_MAX_THEMES) {
+                throw new RuntimeException('The managed theme limit has been reached. Remove an unused theme first.');
+            }
             $themes[] = $themeRecord;
         }
         $workspace['themes'] = $themes;

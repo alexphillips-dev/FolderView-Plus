@@ -6,7 +6,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "en",
         "namespace": "common",
-        "content-revision": "ba66c6e76261cf0dbf2ed83b233af225d51e8c13611b9c5265c23c0c44e06d81"
+        "content-revision": "2b0f45a76cee7a83a98e4c918c3c307792e78527b3f6e6c2b785e7a0fc2dde80"
     },
     "common.labels.optional": "Optional",
     "common.badges.recommended": "Recommended",
@@ -265,6 +265,7 @@
     "common.server.folderview3-invalid-folderview3-autostart-sequence-name-6326e7": "Invalid FolderView3 autostart sequence name.",
     "common.server.folderview3-folderview3-folder-boolean-setting-is-invalid-1c0182": "FolderView3 folder boolean setting is invalid.",
     "common.server.runtime-action-preview-stale": "Folder state changed. Preview the action again before applying it.",
+    "common.server.theme-limit": "The managed theme limit has been reached. Remove an unused theme first.",
     "common.download.sent": "Export sent to your browser",
     "common.download.check": "Check your Downloads folder.",
     "common.download.help": "File missing? Get help",

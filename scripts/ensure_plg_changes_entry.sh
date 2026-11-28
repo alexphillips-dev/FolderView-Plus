@@ -18,6 +18,7 @@ print_usage() {
   cat <<'EOF'
 Usage: ensure_plg_changes_entry.sh [options]
   --version VERSION      Validate or insert notes for VERSION instead of the manifest version
+  --manifest FILE        Use a staged manifest instead of folderview.plus.plg
   --check-only           Validate note availability/content without modifying folderview.plus.plg
   --require-explicit     Require curated or explicit non-generic release notes instead of auto-generated notes
   -h, --help             Show this help
@@ -28,6 +29,10 @@ while [[ $# -gt 0 ]]; do
   case "${1:-}" in
     --version)
       VERSION_OVERRIDE="${2:-}"
+      shift
+      ;;
+    --manifest)
+      PLG_FILE="${2:-}"
       shift
       ;;
     --check-only)
@@ -53,6 +58,15 @@ fi
 
 VERSION="${VERSION_OVERRIDE:-$(fvplus::read_plg_version "${PLG_FILE}")}"
 OVERRIDE_FILE="${ROOT_DIR}/docs/releases/${VERSION}.md"
+MANIFEST_TARGET="${PLG_FILE}"
+PRUNED_MANIFEST=""
+TMP_FILE=""
+trap '[[ -z "${TMP_FILE}" ]] || rm -f -- "${TMP_FILE}"; [[ -z "${PRUNED_MANIFEST}" ]] || rm -f -- "${PRUNED_MANIFEST}"' EXIT
+
+replace_manifest() {
+  chmod --reference="${MANIFEST_TARGET}" "$1"
+  mv -- "$1" "${MANIFEST_TARGET}"
+}
 
 normalize_changes_block() {
   local raw="${1:-}"
@@ -60,22 +74,7 @@ normalize_changes_block() {
 }
 
 changes_block_for_version() {
-  local target_version="${1:-}"
-  awk -v version="${target_version}" '
-    BEGIN { capture = 0 }
-    /^###[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]{2}[[:space:]]*$/ {
-      if (capture) {
-        exit
-      }
-      if ($0 ~ "^###" version "[[:space:]]*$") {
-        capture = 1
-        next
-      }
-    }
-    capture {
-      print
-    }
-  ' "${PLG_FILE}" | sed '/^[[:space:]]*$/d'
+  fvplus::read_plg_changes_block "${PLG_FILE}" "$1"
 }
 
 previous_changes_version() {
@@ -138,6 +137,7 @@ remove_changes_block_for_version() {
   tmp_file="$(mktemp)"
   awk -v version="${target_version}" '
     BEGIN { skip = 0 }
+    /^[[:blank:]]*(<\/CHANGES[[:blank:]]*>|\]\]>)/ { skip = 0 }
     /^###[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]{2}[[:space:]]*$/ {
       if ($0 ~ "^###" version "[[:space:]]*$") {
         skip = 1
@@ -207,6 +207,9 @@ block_is_metadata_only() {
 }
 
 if [[ "${CHECK_ONLY}" != "1" && "${PRUNE_STALE_CHANGES}" == "1" ]]; then
+  PRUNED_MANIFEST="$(mktemp "${PLG_FILE}.pruned.XXXXXX")"
+  cp -- "${PLG_FILE}" "${PRUNED_MANIFEST}"
+  PLG_FILE="${PRUNED_MANIFEST}"
   prune_unreleased_retry_blocks "${VERSION}"
 fi
 
@@ -224,11 +227,19 @@ if [[ -n "${current_block}" ]]; then
       fi
     fi
   fi
+  fvplus::validate_plg_xml "${PLG_FILE}"
+  if [[ -n "${PRUNED_MANIFEST}" ]]; then
+    replace_manifest "${PRUNED_MANIFEST}"
+  fi
   echo "CHANGES entry already present for ${VERSION}"
   exit 0
 fi
 
 if [[ -f "${OVERRIDE_FILE}" ]]; then
+  # Bash cannot preserve NUL in a command substitution. Reject XML control bytes before reading the notes.
+  # shellcheck disable=SC2016
+  perl -ne 'exit 1 if /[\x00-\x08\x0b\x0c\x0e-\x1f]/' "${OVERRIDE_FILE}" \
+    || fvplus::fail "Curated release notes contain a character forbidden in XML: docs/releases/${VERSION}.md"
   OVERRIDE_NOTES="$(cat "${OVERRIDE_FILE}")"
   if [[ ! "${OVERRIDE_NOTES}" =~ [^[:space:]] ]]; then
     fvplus::fail "Curated release note override is empty: docs/releases/${VERSION}.md"
@@ -237,18 +248,9 @@ if [[ -f "${OVERRIDE_FILE}" ]]; then
     grep -Eq '^###[[:space:]]*[0-9][0-9A-Za-z._-]*[[:space:]]*$' <<< "${OVERRIDE_NOTES}"; then
     fvplus::fail "Curated release notes contain a reserved manifest delimiter: docs/releases/${VERSION}.md"
   fi
-  if [[ "${CHECK_ONLY}" == "1" ]]; then
-    echo "Validated curated release notes for ${VERSION} from docs/releases/${VERSION}.md"
-    exit 0
-  fi
   AUTO_NOTES="${OVERRIDE_NOTES}"
 elif [[ "${REQUIRE_EXPLICIT}" == "1" ]]; then
   fvplus::fail "Explicit release notes are required for ${VERSION}. Add docs/releases/${VERSION}.md or a non-generic CHANGES block before packaging."
-fi
-
-if [[ "${CHECK_ONLY}" == "1" ]]; then
-  echo "Validated auto-generated CHANGES plan for ${VERSION}"
-  exit 0
 fi
 
 normalize_subject() {
@@ -781,21 +783,32 @@ if [[ -z "${AUTO_NOTES:-}" ]]; then
   fi
 fi
 
-TMP_FILE="$(mktemp)"
-trap 'rm -f "${TMP_FILE}"' EXIT
-
-FVPLUS_RELEASE_NOTES_TEXT="${AUTO_NOTES}" awk -v version="${VERSION}" '
-  {
-    print
-    if (!inserted && $0 ~ /<CHANGES>/) {
-      print ""
-      print "###" version
-      print ENVIRON["FVPLUS_RELEASE_NOTES_TEXT"]
-      print ""
-      inserted = 1
-    }
-  }
+if [[ "${CHECK_ONLY}" == "1" ]]; then
+  TMP_FILE="$(mktemp)"
+else
+  TMP_FILE="$(mktemp "${PLG_FILE}.changes.XXXXXX")"
+fi
+# shellcheck disable=SC2016
+FVPLUS_RELEASE_NOTES_TEXT="${AUTO_NOTES}" FVPLUS_RELEASE_NOTES_VERSION="${VERSION}" perl -0777 -ne '
+  my %xml = ("&" => "&amp;", "<" => "&lt;", ">" => "&gt;");
+  my $notes = $ENV{FVPLUS_RELEASE_NOTES_TEXT};
+  my $found = s{(^[\t ]*<CHANGES\b[^>\r\n]*>(?:[\t \r\n]*<!\[CDATA\[)?)}{
+    my $opening = $1;
+    $notes =~ s/([&<>])/$xml{$1}/g unless substr($opening, -9) eq "<![CDATA[";
+    "$opening\n\n###$ENV{FVPLUS_RELEASE_NOTES_VERSION}\n$notes\n\n"
+  }me;
+  die "ERROR: Missing CHANGES element in plugin manifest\n" unless $found;
+  print;
 ' "${PLG_FILE}" > "${TMP_FILE}"
 
-mv "${TMP_FILE}" "${PLG_FILE}"
+fvplus::validate_plg_xml "${TMP_FILE}"
+if [[ "${CHECK_ONLY}" == "1" ]]; then
+  if [[ -f "${OVERRIDE_FILE}" ]]; then
+    echo "Validated curated release notes for ${VERSION} from docs/releases/${VERSION}.md"
+  else
+    echo "Validated auto-generated CHANGES plan for ${VERSION}"
+  fi
+  exit 0
+fi
+replace_manifest "${TMP_FILE}"
 echo "Inserted CHANGES entry for ${VERSION}"

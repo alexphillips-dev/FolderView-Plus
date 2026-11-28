@@ -47,7 +47,14 @@ function fvplusThemeWorkspaceApplyAtomic(array $workspace, bool $persistWorkspac
             writeThemeWorkspaceManagedAssetsUnprotected($normalized);
             return $normalized;
         } catch (Throwable $error) {
-            fvplusTransactionRestoreAfterFailure($snapshots, $error, static function(array $files): void { fvplusThemeUpdateRestoreFiles($files); });
+            $changed = array_filter($snapshots, static function (array $snapshot): bool {
+                try {
+                    return fvplusThemeUpdateCaptureFile($snapshot['path']) !== $snapshot;
+                } catch (Throwable $_error) {
+                    return true;
+                }
+            });
+            fvplusTransactionRestoreAfterFailure($changed, $error, static function(array $files): void { fvplusThemeUpdateRestoreFiles($files); });
             throw $error;
         }
     });

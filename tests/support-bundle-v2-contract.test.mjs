@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -173,8 +174,8 @@ $diagnostics = [
         ]
     ],
     'importExportHistory' => [
-        'retained' => 1,
-        'returned' => 1,
+        'retained' => 2,
+        'returned' => 2,
         'events' => [
             [
                 'id' => 'evt-1',
@@ -193,6 +194,14 @@ $diagnostics = [
                     'url' => 'https://tower-main.local/Docker',
                     'userAgent' => 'Mozilla/5.0 SecretHost-Agent'
                 ]
+            ],
+            [
+                'id' => 'evt-2',
+                'timestamp' => '2026-04-04T12:01:00+00:00',
+                'action' => 'prefs_update',
+                'type' => 'docker',
+                'status' => 'ok',
+                'traceId' => 'fv-mtzgc6sh-11223344'
             ]
         ]
     ],
@@ -498,6 +507,14 @@ $payload = [
     )
 ];
 
+$payload['sanitized'] = diagnosticsCompleteSupportBundleV3(
+    $payload['sanitized'], $sanitizedRedactor, $diagnostics['importExportHistory']['events']
+);
+$payload['full'] = diagnosticsCompleteSupportBundleV3(
+    $payload['full'], $fullRedactor, $diagnostics['importExportHistory']['events']
+);
+$payload['preview'] = getSupportBundlePreviewSnapshot();
+
 echo json_encode($payload, JSON_UNESCAPED_SLASHES);
 `;
 
@@ -573,10 +590,13 @@ const loadSupportBundleFixture = () => {
 
 const fixture = loadSupportBundleFixture();
 
-test('support bundle v2 fixture exposes the exact top-level contract', () => {
+test('support bundle v3 fixture exposes the exact top-level contract', () => {
     const expectedTopLevelKeys = [
         'bundleMeta',
+        'captureStatus',
         'healthAndHistory',
+        'incidentSummary',
+        'incidentTimeline',
         'pluginState',
         'redactionManifest',
         'runtimeState',
@@ -587,7 +607,7 @@ test('support bundle v2 fixture exposes the exact top-level contract', () => {
         const bundle = fixture[mode];
         assert.deepEqual(Object.keys(bundle).sort(), expectedTopLevelKeys);
         assert.equal(bundle.bundleMeta.bundleType, 'FolderViewPlusSupportBundle');
-        assert.equal(bundle.bundleMeta.bundleVersion, 2);
+        assert.equal(bundle.bundleMeta.bundleVersion, 3);
         assert.equal(bundle.bundleMeta.schemaVersion, 7);
         assert.equal(bundle.bundleMeta.pluginVersion, '2026.04.04.10');
         assert.equal(bundle.bundleMeta.channel, 'dev');
@@ -618,6 +638,11 @@ test('support bundle v2 fixture exposes the exact top-level contract', () => {
         assert.equal(bundle.bundleMeta.buildIdentity.iconAssetPackSha256, '992f6c3544a8a3c1db80b861472fdd8b3d499f20f81796ed71405a10beb750bd');
         assert.equal(bundle.bundleMeta.buildIdentity.iconAssetPackUrl, 'https://raw.githubusercontent.com/alexphillips-dev/FolderView-Plus/dev/asset-packs/folderview.plus-icons-1.0.0.txz');
         assert.equal(bundle.redactionManifest.mode, mode);
+        assert.equal(bundle.incidentSummary.pluginVersion, bundle.bundleMeta.pluginVersion);
+        assert.deepEqual(bundle.incidentSummary.latestOperation, bundle.incidentTimeline.events[0]);
+        assert.equal(bundle.incidentTimeline.retainedCount, bundle.incidentTimeline.events.length);
+        assert.equal(bundle.captureStatus.server.status, 'captured');
+        assert.equal(bundle.captureStatus.browser.status, 'pending');
         assert.equal(bundle.uiTelemetry && typeof bundle.uiTelemetry, 'object');
         assert.ok(bundle.system && typeof bundle.system === 'object');
         assert.ok(bundle.pluginState?.docker && bundle.pluginState?.vm);
@@ -722,6 +747,29 @@ test('support bundle v2 fixture exposes the exact top-level contract', () => {
     }
 });
 
+test('support bundle v3 preview reports pending capture without collecting host evidence', () => {
+    const preview = fixture.preview;
+    assert.equal(preview.bundleMeta.bundleVersion, 3);
+    assert.equal(preview.bundleMeta.previewOnly, true);
+    assert.deepEqual(preview.system, { previewOnly: true });
+    assert.deepEqual(preview.captureStatus.server, { status: 'pending', capturedAt: null });
+    assert.deepEqual(preview.incidentTimeline, { events: [], retainedCount: 0, omittedCount: 0 });
+    assert.equal(preview.incidentSummary.latestOperation, null);
+});
+
+test('support bundle v3 keeps server timeline request links scoped to the bundle', () => {
+    const { sanitized } = fixture;
+    const [event] = sanitized.incidentTimeline.events;
+    const trace = 'fv-mtzgc6sh-11223344';
+    assert.equal(event.source, 'server');
+    assert.equal(event.operation, 'prefs_update');
+    assert.equal(event.traceId, sanitized.healthAndHistory.recentMutations.events[1].traceId);
+    const expected = createHash('sha256')
+        .update('fvplus-support-v3:' + sanitized.bundleMeta.bundleSaltHash + ':' + trace).digest('hex').slice(0, 32);
+    assert.equal(event.correlationId, 'link-' + expected);
+    assert.equal(JSON.stringify(sanitized).includes(trace), false);
+});
+
 test('sanitized support bundle fixture redacts paths, names, URLs, IPs, and user agents while recording the manifest', () => {
     const bundle = fixture.sanitized;
     const serialized = JSON.stringify(bundle);
@@ -739,7 +787,9 @@ test('sanitized support bundle fixture redacts paths, names, URLs, IPs, and user
         'Mozilla/5.0 SecretHost-Agent',
         '192.168.6.25',
         'PrivateRuntimeName.js',
-        'PrivateMissingRuntimeName.js'
+        'PrivateMissingRuntimeName.js',
+        'PlexSecretIcon.png',
+        '/usr/local/emhttp/plugins/folder.view3'
     ]) {
         assert.equal(serialized.includes(forbidden), false, `sanitized bundle leaked ${forbidden}`);
     }
@@ -759,7 +809,7 @@ test('sanitized support bundle fixture redacts paths, names, URLs, IPs, and user
         originStatus: 'forwarded',
         refererStatus: 'forwarded'
     });
-    assert.equal(bundle.system.pathHealth.customIcons.path.path, 'PlexSecretIcon.png');
+    assert.equal(bundle.system.pathHealth.customIcons.path.path, '[redacted]');
     assert.match(bundle.system.pathHealth.customIcons.path.pathHash, /^[0-9a-f]{16}$/);
     assert.equal(bundle.system.pathHealth.customIcons.topReferences[0].name, null);
     assert.match(bundle.system.pathHealth.customIcons.topReferences[0].nameHash, /^[0-9a-f]{16}$/);
@@ -802,10 +852,10 @@ test('sanitized support bundle fixture redacts paths, names, URLs, IPs, and user
     assert.match(bundle.healthAndHistory.recentActions[0].targetHash, /^[0-9a-f]{16}$/);
     assert.equal(bundle.healthAndHistory.serverLogTail.path, 'folderview.plus.api-error.log');
     assert.match(bundle.healthAndHistory.serverLogTail.pathHash, /^[0-9a-f]{16}$/);
-    assert.equal(bundle.healthAndHistory.serverLogTail.lines[0].includes('docker.folder.json'), true);
-    assert.equal(bundle.healthAndHistory.serverLogTail.lines[0].includes('[path-hash:'), true);
-    assert.equal(bundle.healthAndHistory.serverLogTail.lines[0].includes('192.168.x.x'), true);
-    assert.equal(bundle.healthAndHistory.serverLogTail.lines[1].includes('[url-hash:'), true);
+    assert.match(bundle.healthAndHistory.serverLogTail.lines[0], /^\[2026-04-04T12:00:00\+00:00\].+\[message omitted\]$/);
+    assert.match(bundle.healthAndHistory.serverLogTail.lines[1], /^\[2026-04-04T12:01:00\+00:00\].+\[message omitted\]$/);
+    assert.equal(bundle.redactionManifest.serverPrivacySelfCheck.status, 'redacted');
+    assert.ok(bundle.redactionManifest.serverPrivacySelfCheck.violationCount > 0);
     assert.equal(
         bundle.healthAndHistory.recentMutations.events[0].details.url,
         null
@@ -832,6 +882,7 @@ test('sanitized support bundle fixture redacts paths, names, URLs, IPs, and user
     assert.equal(bundle.redactionManifest.omittedFields.includes('healthAndHistory.recentActions.*.target'), true);
     assert.equal(bundle.redactionManifest.omittedFields.includes('healthAndHistory.serverLogTail.lines.*.url'), true);
     assert.equal(bundle.redactionManifest.omittedFields.includes('healthAndHistory.serverLogTail.lines.*.path'), true);
+    assert.equal(bundle.redactionManifest.omittedFields.includes('healthAndHistory.serverLogTail.lines.*.message'), true);
     assert.equal(
         bundle.redactionManifest.omittedFields.includes('runtimeState.docker.folderHierarchySummary.folders.*.members.items'),
         true

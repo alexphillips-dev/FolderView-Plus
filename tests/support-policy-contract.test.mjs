@@ -34,10 +34,11 @@ test('readme and troubleshooting docs link to support policy for legacy migratio
     assert.match(troubleshooting, /SUPPORT_POLICY\.md/);
 });
 
-test('readme and troubleshooting docs document v2 support bundle preview and sanitized redaction defaults', () => {
-    assert.match(readme, /copyable issue report, and a v2 support bundle export preview/);
+test('readme and troubleshooting docs document v3 support bundle preview and sanitized redaction defaults', () => {
+    assert.match(readme, /v3 support bundle preview and download/);
     assert.match(readme, /Sanitized support bundles redact names, paths, URLs, IPs, and user-agent values by default/);
     assert.match(troubleshooting, /review the support bundle preview before export\./i);
-    assert.match(troubleshooting, /v2 `redactionManifest`/);
-    assert.match(troubleshooting, /exact build\/package identity, loaded plugin script\/style URLs and version queries, recent plugin actions, a bounded FolderView Plus API error-log tail, and browser-side JS error snapshots/);
+    assert.match(troubleshooting, /v3 `redactionManifest`/);
+    assert.match(troubleshooting, /incidentSummary.*build identity.*health counts.*latest server operation/);
+    assert.match(troubleshooting, /browser request history to 30 entries.*each Docker trace to 24 entries/);
 });

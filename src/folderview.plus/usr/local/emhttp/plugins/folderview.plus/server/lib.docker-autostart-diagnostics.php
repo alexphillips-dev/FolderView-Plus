@@ -11,8 +11,12 @@ function dockerAutostartDiagnosticsEntryCount(array $snapshot): ?int {
         : count($snapshot['autoStartMap']) + count($snapshot['staleAutostart']);
 }
 
-function readDockerAutostartDiagnosticsHistory(): array {
-    $history = array_slice(readJsonObjectFile(dockerAutostartDiagnosticsHistoryPath()) ?? [], -FVPLUS_DOCKER_AUTOSTART_HISTORY_LIMIT);
+function readDockerAutostartDiagnosticsHistory(?string &$status = null, bool $includeTrace = false): array {
+    $path = dockerAutostartDiagnosticsHistoryPath();
+    $bytes = is_file($path) && !is_link($path) ? @file_get_contents($path, false, null, 0, 65537) : false;
+    $stored = is_string($bytes) && strlen($bytes) <= 65536 && str_starts_with(ltrim($bytes), '[')
+        ? json_decode($bytes, true) : null;
+    $history = is_array($stored) && array_is_list($stored) ? array_slice($stored, -FVPLUS_DOCKER_AUTOSTART_HISTORY_LIMIT) : [];
     $safe = [];
     foreach ($history as $entry) {
         if (!is_array($entry)) continue;
@@ -28,7 +32,15 @@ function readDockerAutostartDiagnosticsHistory(): array {
             $value = $entry[$key] ?? null;
             $row[$key] = is_int($value) && $value >= 0 ? $value : null;
         }
+        if ($includeTrace && ($trace = diagnosticsBundleV3ClientTrace($entry['traceId'] ?? null)) !== null) {
+            $row['traceId'] = $trace;
+        }
         $safe[] = $row;
+    }
+    $status = $safe !== [] ? 'captured' : 'empty';
+    if (($stored === null && (file_exists($path) || is_link($path) || !is_readable(dirname($path))))
+        || ($stored !== null && $stored !== [] && $safe === [])) {
+        $status = 'unavailable';
     }
     return $safe;
 }
@@ -36,11 +48,13 @@ function readDockerAutostartDiagnosticsHistory(): array {
 function recordDockerAutostartDiagnostics(array $entry): void {
     try {
         // Callers hold the configuration mutation lock while recording the outcome.
-        $history = readDockerAutostartDiagnosticsHistory();
+        $history = readDockerAutostartDiagnosticsHistory(includeTrace: true);
         $latest = end($history);
         if ($entry['outcome'] === 'no-change' || $entry['outcome'] === 'unmanaged' || $entry['outcome'] === 'queued') {
             if (is_array($latest) && array_diff_assoc($entry, $latest) === []) return;
         }
+        $trace = diagnosticsBundleV3ClientTrace(diagnosticsCurrentTraceId());
+        if ($trace !== null) $entry['traceId'] = $trace;
         $history[] = ['timestamp' => gmdate('Y-m-d\TH:i:s\Z')] + $entry;
         writeDurableFileAtomic(dockerAutostartDiagnosticsHistoryPath(),
             json_encode(array_slice($history, -FVPLUS_DOCKER_AUTOSTART_HISTORY_LIMIT), JSON_THROW_ON_ERROR), ['mode' => 0600]);
@@ -71,11 +85,19 @@ function completeDockerAutostartDiagnostics(array &$entry, ?string $failure, int
     $entry['afterEntryCount'] = $afterEntryCount;
 }
 
-function buildDockerAutostartDiagnostics(): array {
+function buildDockerAutostartDiagnostics(?array &$traces = null): array {
     $snapshot = fvplusReadDockerAutostartSnapshot([]);
+    $history = array_reverse(readDockerAutostartDiagnosticsHistory($historyStatus, true));
+    $traces = [];
+    foreach ($history as $index => &$entry) {
+        if (isset($entry['traceId'])) $traces[$index] = $entry['traceId'];
+        unset($entry['traceId']);
+    }
+    unset($entry);
     return [
         'state' => $snapshot['autoStartState'],
         'entryCount' => dockerAutostartDiagnosticsEntryCount($snapshot),
-        'recentOperations' => array_reverse(readDockerAutostartDiagnosticsHistory())
+        'historyStatus' => $historyStatus,
+        'recentOperations' => $history
     ];
 }

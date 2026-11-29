@@ -55,7 +55,7 @@
   "runtime-peer-persistence": ["^Docker and VM regroup after a committed peer rule", "^Docker and VM preserve folder expansion", "^Dashboard expansion (commits|memory)", "^VM lifecycle", "^Docker hide-empty keeps populated ancestors", "^Docker row placement"],
   "folder-menu": ["Docker folder menu", "Docker child-folder preview", "Docker folder feedback"],
   "folder-effects": ["Dashboard folder effects", "Docker folder hover animations"],
-  "privacy-diagnostics": ["^Runtime privacy", "^Docker Privacy toggle", "^Privacy classifier"],
+  "privacy-diagnostics": ["^Runtime privacy", "^Docker Privacy toggle", "^Privacy classifier", "^Diagnostics workspace"],
   "smoke": [
     "Settings alerts", "Dashboard.*expansion", "Manage Folders keeps populated ancestors", "Docker hide-empty", "Docker Move to root",
     "Lifecycle reconciliation", "Folder action sheet traps focus", "Snapshot comparison opens"

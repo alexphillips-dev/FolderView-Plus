@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FolderView Plus Support Bundle v3",
+  "type": "object",
+  "required": [
+    "bundleMeta", "incidentSummary", "incidentTimeline", "captureStatus", "system",
+    "pluginState", "runtimeState", "uiTelemetry", "healthAndHistory", "redactionManifest"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "bundleMeta": {
+      "type": "object",
+      "required": ["bundleType", "bundleVersion", "schemaVersion", "pluginVersion", "privacyMode", "generatedAt"],
+      "properties": {
+        "bundleType": { "const": "FolderViewPlusSupportBundle" },
+        "bundleVersion": { "const": 3 },
+        "schemaVersion": { "type": "integer", "minimum": 0 },
+        "pluginVersion": { "type": "string" },
+        "privacyMode": { "enum": ["sanitized", "full"] },
+        "generatedAt": { "type": "string", "format": "date-time" },
+        "previewOnly": { "type": "boolean" }
+      }
+    },
+    "incidentSummary": {
+      "type": "object",
+      "required": ["pluginVersion", "channel", "buildIdentity", "status", "errorCount", "warningCount", "totalIssues", "latestOperation"],
+      "additionalProperties": false,
+      "properties": {
+        "pluginVersion": { "type": "string" },
+        "channel": { "enum": ["dev", "main"] },
+        "buildIdentity": {
+          "type": "object",
+          "required": ["packageVersion", "manifestSha256", "sourceContentFingerprint"],
+          "additionalProperties": false,
+          "properties": {
+            "packageVersion": { "type": ["string", "null"] },
+            "manifestSha256": { "type": ["string", "null"] },
+            "sourceContentFingerprint": { "type": ["string", "null"] }
+          }
+        },
+        "status": { "enum": ["healthy", "info", "warning", "error", "unknown"] },
+        "errorCount": { "$ref": "#/$defs/count" },
+        "warningCount": { "$ref": "#/$defs/count" },
+        "totalIssues": { "$ref": "#/$defs/count" },
+        "latestOperation": { "anyOf": [{ "$ref": "#/$defs/event" }, { "type": "null" }] }
+      }
+    },
+    "incidentTimeline": {
+      "type": "object",
+      "required": ["events", "retainedCount", "omittedCount"],
+      "additionalProperties": false,
+      "properties": {
+        "events": { "type": "array", "maxItems": 60, "items": { "$ref": "#/$defs/event" } },
+        "retainedCount": { "type": "integer", "minimum": 0, "maximum": 60 },
+        "omittedCount": { "$ref": "#/$defs/count" }
+      }
+    },
+    "captureStatus": {
+      "type": "object",
+      "required": ["server", "browser", "autostartHistory", "timeline"],
+      "properties": {
+        "server": { "$ref": "#/$defs/capture" },
+        "browser": { "$ref": "#/$defs/capture" },
+        "autostartHistory": { "$ref": "#/$defs/capture" },
+        "timeline": { "$ref": "#/$defs/capture" }
+      },
+      "additionalProperties": { "$ref": "#/$defs/capture" }
+    },
+    "system": { "type": "object" },
+    "pluginState": { "type": "object" },
+    "runtimeState": {
+      "type": "object",
+      "properties": {
+        "docker": {
+          "type": "object",
+          "properties": {
+            "autostart": {
+              "type": "object",
+              "required": ["state", "entryCount", "historyStatus", "recentOperations"],
+              "additionalProperties": false,
+              "properties": {
+                "state": { "enum": ["ready", "empty", "missing", "unreadable"] },
+                "entryCount": { "$ref": "#/$defs/optionalCount" },
+                "historyStatus": { "enum": ["captured", "empty", "unavailable"] },
+                "recentOperations": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/autostartOperation" } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "uiTelemetry": { "type": "object" },
+    "healthAndHistory": { "type": "object" },
+    "redactionManifest": {
+      "type": "object",
+      "required": ["mode", "serverPrivacySelfCheck"],
+      "properties": {
+        "mode": { "enum": ["sanitized", "full"] },
+        "serverPrivacySelfCheck": { "$ref": "#/$defs/privacyCheck" },
+        "browserPrivacySelfCheck": { "$ref": "#/$defs/privacyCheck" },
+        "privacySelfCheck": { "$ref": "#/$defs/privacyCheck" }
+      }
+    }
+  },
+  "$defs": {
+    "count": { "type": "integer", "minimum": 0 },
+    "optionalCount": { "type": ["integer", "null"], "minimum": 0 },
+    "capture": {
+      "type": "object",
+      "required": ["status", "capturedAt"],
+      "additionalProperties": false,
+      "properties": {
+        "status": { "enum": ["pending", "captured", "empty", "unavailable", "stale", "truncated"] },
+        "capturedAt": { "type": ["string", "null"], "format": "date-time" },
+        "omittedCount": { "$ref": "#/$defs/count" }
+      }
+    },
+    "event": {
+      "type": "object",
+      "required": ["timestamp", "source", "surface", "operation", "outcome"],
+      "additionalProperties": false,
+      "properties": {
+        "timestamp": { "type": "string", "format": "date-time" },
+        "source": { "enum": ["autostart", "server", "browser"] },
+        "surface": { "enum": ["docker", "vm", "dashboard", "settings", null] },
+        "operation": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,79}$" },
+        "outcome": { "type": "string", "pattern": "^[a-z][a-z-]{0,31}$" },
+        "correlationId": { "type": "string", "pattern": "^link-[a-f0-9]{32}$" },
+        "traceId": { "type": "string" },
+        "transactionId": { "type": "string" },
+        "requestedCount": { "$ref": "#/$defs/optionalCount" },
+        "affectedCount": { "$ref": "#/$defs/optionalCount" },
+        "beforeEntryCount": { "$ref": "#/$defs/optionalCount" },
+        "afterEntryCount": { "$ref": "#/$defs/optionalCount" }
+      }
+    },
+    "autostartOperation": {
+      "type": "object",
+      "required": ["timestamp", "operation", "outcome", "requestedCount", "affectedCount", "beforeEntryCount", "afterEntryCount"],
+      "additionalProperties": false,
+      "properties": {
+        "timestamp": { "type": "string", "format": "date-time" },
+        "operation": { "enum": ["enable-folder", "disable-folder", "enable-container", "disable-container", "cleanup", "order-sync"] },
+        "outcome": { "enum": ["verified", "transaction-write-verified", "no-change", "rejected", "unavailable", "busy", "conflict", "write-failed", "unmanaged", "queued"] },
+        "requestedCount": { "$ref": "#/$defs/optionalCount" },
+        "affectedCount": { "$ref": "#/$defs/optionalCount" },
+        "beforeEntryCount": { "$ref": "#/$defs/optionalCount" },
+        "afterEntryCount": { "$ref": "#/$defs/optionalCount" }
+      }
+    },
+    "privacyCheck": {
+      "type": "object",
+      "required": ["scope", "status", "violationCount"],
+      "properties": {
+        "scope": { "enum": ["server", "uiTelemetry", "bundle"] },
+        "status": { "enum": ["passed", "redacted", "failed", "not-applicable"] },
+        "violationCount": { "$ref": "#/$defs/count" }
+      }
+    }
+  }
+}

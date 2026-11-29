@@ -592,11 +592,25 @@ const getDiagnostics = async (privacy = 'sanitized') => {
 };
 
 const getSupportBundle = async (privacy = 'sanitized') => {
-    const response = await apiGetJson(`/plugins/folderview.plus/server/diagnostics.php?action=support_bundle&privacy=${encodeURIComponent(privacy || 'sanitized')}`);
+    const response = await apiGetJson(`/plugins/folderview.plus/server/diagnostics.php?action=support_bundle&privacy=${encodeURIComponent(privacy || 'sanitized')}`, { headers: { 'X-FV-Support-Bundle-Client': '3' } });
     if (!response.ok) {
         throw new Error(response.error || 'Support bundle failed.');
     }
     return normalizeSupportBundleV2Payload(response.bundle || {}, privacy);
+};
+
+const finalizeSupportBundleExport = async (mode) => {
+    const bundle = await getSupportBundle(mode);
+    if (bundle.bundleMeta.privacyMode !== mode || bundle.bundleMeta.previewOnly === true) throw new Error('Support bundle failed.');
+    if (bundle.bundleMeta.bundleVersion === 2) return collectSupportBundleUiTelemetry(bundle);
+    if (bundle.bundleMeta.bundleVersion !== 3 || !Array.isArray(bundle.incidentTimeline?.events) || !bundle.captureStatus) throw new Error('Support bundle failed.');
+    const telemetry = getSupportBundleTelemetryApi();
+    if (typeof telemetry?.finalizeV3SupportBundle === 'function') return telemetry.finalizeV3SupportBundle(collectSupportBundleUiTelemetry(bundle), bundle.redactionManifest);
+    const check = bundle.redactionManifest.serverPrivacySelfCheck;
+    if (mode === 'sanitized' && (check?.scope !== 'server' || !['passed', 'redacted'].includes(check.status))) throw new Error('Support bundle failed.');
+    const payload = mode === 'full' ? collectSupportBundleUiTelemetry(bundle) : { ...bundle, uiTelemetry: {} };
+    payload.captureStatus = { ...bundle.captureStatus, browser: { status: 'unavailable', capturedAt: null } };
+    return payload;
 };
 
 const getSupportBundlePreview = async (privacy = 'sanitized') => {
@@ -1764,7 +1778,7 @@ const repairDiagnostics = async (action, type = '') => {
 const exportDiagnosticsByMode = async (privacy = 'sanitized') => {
     const mode = privacy === 'full' ? 'full' : 'sanitized';
     try {
-        const payload = collectSupportBundleUiTelemetry(await getSupportBundle(mode));
+        const payload = await finalizeSupportBundleExport(mode);
         diagnosticsDownloadFile('FolderView Plus Diagnostics.json', diagnosticsToPrettyJson(payload));
         await trackDiagnosticsEvent({
             eventType: 'diagnostics_export',
@@ -1791,7 +1805,7 @@ const exportFullDiagnostics = () => {
 const exportSupportBundleByMode = async (privacy = 'sanitized') => {
     const mode = privacy === 'full' ? 'full' : 'sanitized';
     try {
-        const bundle = collectSupportBundleUiTelemetry(await getSupportBundle(mode));
+        const bundle = await finalizeSupportBundleExport(mode);
         const generatedAt = String(bundle?.bundleMeta?.generatedAt || '').replace(/[:]/g, '-');
         const suffix = generatedAt ? `-${generatedAt}` : '';
         diagnosticsDownloadFile(`FolderView Plus Support Bundle${suffix}.json`, diagnosticsToPrettyJson(bundle));
@@ -1909,7 +1923,7 @@ const issueReportFromDiagnostics = (diagnostics) => {
     }
     lines.push('');
     lines.push('## Notes');
-    lines.push('- Attach the v2 support bundle export if available.');
+    lines.push('- Attach the v2 support bundle export if available.'.replace('v2', 'v' + report.bundleMeta.bundleVersion));
     return lines.join('\n');
 };
 
@@ -1950,7 +1964,7 @@ window.copyFolderEditorDebugDiagnostics = copyFolderEditorDebugDiagnostics;
 
 const copyIssueReport = async () => {
     try {
-        const bundle = collectSupportBundleUiTelemetry(await getSupportBundle('sanitized'));
+        const bundle = await finalizeSupportBundleExport('sanitized');
         const text = issueReportFromDiagnostics(bundle);
 
         if (navigator.clipboard && navigator.clipboard.writeText) {

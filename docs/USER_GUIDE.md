@@ -248,7 +248,7 @@ The Docker-page Privacy toggle hides selected values without changing the stored
 
 **Advanced -> Logs** shows completed actions, issues, skipped scheduled checks, and selected recovery events in a newest-first feed with a localized date and time. Skipped checks explain whether configuration was unchanged or empty, the check interval, and the retained backup time when available. The current browser keeps up to 100 entries for 30 days. **Clear** removes the saved feed and prevents cleared server events from reappearing; it does not undo configuration changes. Routine background diagnostic successes are omitted.
 
-Open `Advanced -> Diagnostics` to run health checks, inspect core and advisory results, copy an issue report, and preview or export a support bundle. Use a sanitized bundle for public reports unless raw values are explicitly required.
+Open `Advanced -> Diagnostics` to run health checks, inspect core and advisory results, and preview the sanitized support bundle. Select **Export support bundle** to download it.
 
 **Report issue on GitHub**, beside **Export support bundle**, opens the GitHub issue forms in a separate tab and keeps Diagnostics available. Review the sanitized preview and export a bundle before attaching it to your report. Opening the shortcut does not create an issue or upload diagnostic data automatically.
 

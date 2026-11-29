@@ -151,6 +151,7 @@ namespace {
     if (isset($request['docker'])) $GLOBALS['inventory_docker'] = $request['docker'];
     if (isset($request['uiCache'])) file_put_contents("$root/config/docker-ui.json", json_encode($request['uiCache']));
     $_SERVER['DOCUMENT_ROOT'] = "$root/host";
+    if (isset($request['requestTraceId'])) $_SERVER['HTTP_X_FV_TRACE'] = $request['requestTraceId'];
     putenv("FVPLUS_TEST_SECURITY_STATE_PATH=$root/config/fixture-security.json");
     require "$server/lib.php"; require "$server/lib.i18n.php";
     $storageSource = str_replace('__DIR__', var_export($server, true), file_get_contents("$server/lib.custom-icon-storage.php"));
@@ -325,13 +326,14 @@ namespace {
         $GLOBALS['inventory_request']['scenario'] = 'healthy';
         $retry = \InventoryRepairFixture\fvplusRepairOrphanedMemberReferences($type);
     }
-    $autostartDiagnostics = empty($request['bundleAfter']) ? null
-        : getSupportBundleV2Snapshot($request['bundleAfter'])['runtimeState']['docker']['autostart'];
+    $bundle = empty($request['bundleAfter']) ? null : getSupportBundleV3Snapshot($request['bundleAfter']);
+    $autostartDiagnostics = $bundle['runtimeState']['docker']['autostart'] ?? null;
     echo json_encode(['before' => $before, 'after' => $after, 'error' => $error, 'repair' => $repair,
         'calls' => $GLOBALS['inventory_calls'], 'orderCalls' => $GLOBALS['inventory_order_calls'],
         'localized' => $localized, 'legacy' => $legacy, 'retry' => $retry,
         'response' => $response, 'responseStatus' => $responseStatus, 'syncPending' => hasDockerSyncOrderPending(),
-        'autostartDiagnostics' => $autostartDiagnostics,
+        'autostartDiagnostics' => $autostartDiagnostics, 'incidentTimeline' => $bundle['incidentTimeline'] ?? null,
+        'bundleSaltHash' => $bundle['bundleMeta']['bundleSaltHash'] ?? null,
         'batchWaitState' => readJsonObjectFile(dockerBatchWaitStatePath()), 'waitMapIsObject' => $waitMapIsObject,
         'nativeBefore' => $nativeBefore, 'hostWritten' => $GLOBALS['inventory_host_written'] ?? null,
         'nativePageOrder' => is_file("$root/config/native-userprefs") ? file_get_contents("$root/config/native-userprefs") : null,

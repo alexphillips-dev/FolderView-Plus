@@ -388,7 +388,7 @@ test('Diagnostics workspace renders stable health states without desktop or mobi
     assert.match(layout.supportOverviewDescription, /diagnostic data prepared for support/);
     assert.match(layout.supportOverviewDescription, /sanitized privacy profile before download/);
     assert.deepEqual(layout.supportOverviewMeta, [
-        'Bundle schema: v2',
+        'Bundle schema: v3',
         'Section coverage: 7 of 7 included',
         'Preview generated: 2026-07-24T22:05:24Z'
     ]);

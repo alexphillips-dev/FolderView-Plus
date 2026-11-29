@@ -43,7 +43,8 @@ const libDiagnosticsPhp = readServerGraph([
     'lib.diagnostics-projections.php',
     'lib.diagnostics-integrity.php',
     'lib.diagnostics-summary.php',
-    'lib.diagnostics-support-bundle.php'
+    'lib.diagnostics-support-bundle.php',
+    'lib.diagnostics-bundle-v3.php'
 ]);
 const readInfoPhp = fs.readFileSync(readInfoPath, 'utf8');
 const diagnosticsEndpointPath = path.join(
@@ -280,7 +281,7 @@ test('lib.php no longer carries retired folder editor mode preference resolution
     assert.doesNotMatch(libPrefsPhp, /folderEditorMode(?:Explicit)?/);
 });
 
-test('diagnostics endpoint emits support bundle v2 shape only', () => {
+test('diagnostics endpoint emits support bundle v3 by default', () => {
     assert.match(libDiagnosticsPhp, /function diagnosticsCreateSupportBundleRedactor\(string \$privacyMode\): array/);
     assert.match(libDiagnosticsPhp, /function diagnosticsSupportBundleMarkRedaction\(array &\$redactor, string \$bucket, string \$fieldPath\): void/);
     assert.match(libDiagnosticsPhp, /function diagnosticsSupportBundleHashValue\(array &\$redactor, string \$fieldPath, string \$value\): \?string/);
@@ -298,11 +299,11 @@ test('diagnostics endpoint emits support bundle v2 shape only', () => {
     assert.match(libDiagnosticsPhp, /function diagnosticsBuildSupportBundleHealthAndHistorySection\(array \$diagnostics, array \$integrityFindings, array &\$redactor\): array/);
     assert.match(libDiagnosticsPhp, /function diagnosticsBuildSupportBundleRedactionManifestSection\(array \$redactor\): array/);
     assert.match(libDiagnosticsPhp, /function getSupportBundlePreviewSnapshot\(string \$privacyMode = FVPLUS_DIAGNOSTICS_DEFAULT_PRIVACY\): array/);
-    assert.match(libDiagnosticsPhp, /function getSupportBundleV2Snapshot\(string \$privacyMode = FVPLUS_DIAGNOSTICS_DEFAULT_PRIVACY\): array/);
+    assert.match(libDiagnosticsPhp, /function getSupportBundleV3Snapshot\(string \$privacyMode = FVPLUS_DIAGNOSTICS_DEFAULT_PRIVACY\): array/);
     assert.match(diagnosticsEndpointPhp, /if \(\$action === 'support_bundle_preview'\) \{/);
     assert.match(diagnosticsEndpointPhp, /'bundle'\s*=>\s*getSupportBundlePreviewSnapshot\(\$privacyMode\)/);
     assert.match(diagnosticsEndpointPhp, /if \(\$action === 'support_bundle'\) \{/);
-    assert.match(diagnosticsEndpointPhp, /'bundle'\s*=>\s*getSupportBundleV2Snapshot\(\$privacyMode\)/);
+    assert.match(diagnosticsEndpointPhp, /'bundle'\s*=>\s*getSupportBundleV3Snapshot\(\$privacyMode\)/);
     assert.match(libDiagnosticsPhp, /'bundleMeta'\s*=>\s*diagnosticsBuildSupportBundleMetaSection\(\$diagnostics, \$redactor\)/);
     assert.match(libDiagnosticsPhp, /'pluginState'\s*=>\s*diagnosticsBuildSupportBundlePluginStateSection\(\$diagnostics, \$redactor\)/);
     assert.match(libDiagnosticsPhp, /\$runtimeState = diagnosticsBuildSupportBundleRuntimeStateSection\(\$diagnostics, \$redactor\);/);
@@ -311,7 +312,8 @@ test('diagnostics endpoint emits support bundle v2 shape only', () => {
     assert.match(libDiagnosticsPhp, /'uiTelemetry'\s*=>\s*new stdClass\(\)/);
     assert.match(libDiagnosticsPhp, /'healthAndHistory'\s*=>\s*diagnosticsBuildSupportBundleHealthAndHistorySection\(\$diagnostics, \$integrityFindings, \$redactor\)/);
     assert.match(libDiagnosticsPhp, /'redactionManifest'\s*=>\s*diagnosticsBuildSupportBundleRedactionManifestSection\(\$redactor\)/);
-    assert.match(libDiagnosticsPhp, /'bundleVersion'\s*=>\s*2/);
+    assert.match(libDiagnosticsPhp, /const FVPLUS_SUPPORT_BUNDLE_VERSION = 3/);
+    assert.match(libDiagnosticsPhp, /'bundleVersion'\s*=>\s*FVPLUS_SUPPORT_BUNDLE_VERSION/);
     assert.match(libDiagnosticsPhp, /'bundleSaltScope'\s*=>\s*normalizeDiagnosticsPrivacyMode\(/);
     assert.match(libDiagnosticsPhp, /'bundleSaltHash'\s*=>\s*\$redactor\['saltFingerprint'\] \?\? null/);
     assert.match(libDiagnosticsPhp, /'saltScope'\s*=>\s*\$privacyMode === 'full' \? 'none' : 'per-bundle'/);

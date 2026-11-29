@@ -104,6 +104,20 @@ if ($request['operation'] === 'report-privacy') {
     exit;
 }
 
+if ($request['operation'] === 'bundle-endpoint') {
+    $_SERVER['SCRIPT_FILENAME'] = $server . '/diagnostics.php';
+    $_SERVER['REQUEST_METHOD'] = 'GET';
+    if (isset($request['trace'])) $_SERVER['HTTP_X_FV_TRACE'] = $request['trace'];
+    if (isset($request['client'])) $_SERVER['HTTP_X_FV_SUPPORT_BUNDLE_CLIENT'] = $request['client'];
+    $_GET = $_REQUEST = ['action' => 'support_bundle', 'privacy' => 'sanitized'];
+    $endpoint = file_get_contents($_SERVER['SCRIPT_FILENAME']);
+    ob_start();
+    eval(substr($endpoint, strpos($endpoint, 'fvplus_json_try')));
+    $response = json_decode(ob_get_clean(), true, 512, JSON_THROW_ON_ERROR);
+    echo json_encode(['status' => http_response_code() ?: 200, 'response' => $response], JSON_THROW_ON_ERROR);
+    exit;
+}
+
 if ($request['operation'] === 'bundle') {
     writeRawFolderMap('vm', ['PRIVATE_ID' => ['name' => 'PRIVATE_FOLDER',
         'icon' => '/plugins/folderview.plus/images/custom/PRIVATE_ICON.png', 'containers' => []]]);
@@ -118,8 +132,8 @@ if ($request['operation'] === 'bundle') {
         'folderCount' => 3, 'verified' => true, 'phase' => 'verified'
     ], 'ok', 'server');
     appendDiagnosticsHistoryEvent('PRIVATE_ACTION', 'vm', ['sourceName' => 'PRIVATE_ENVELOPE.json'], 'PRIVATE_STATUS', 'PRIVATE_SOURCE_KIND');
-    echo json_encode(['sanitized' => getSupportBundleV2Snapshot('sanitized'),
-        'full' => getSupportBundleV2Snapshot('full'), 'another' => getSupportBundleV2Snapshot('sanitized')], JSON_THROW_ON_ERROR);
+    echo json_encode(['sanitized' => getSupportBundleV3Snapshot('sanitized'),
+        'full' => getSupportBundleV3Snapshot('full'), 'another' => getSupportBundleV3Snapshot('sanitized')], JSON_THROW_ON_ERROR);
     exit;
 }
 throw new RuntimeException('Unsupported fixture operation.');

@@ -6103,6 +6103,7 @@ const saveDockerRuntimeAutostart = async (input, scope, folderId, targets, previ
     restoreSwitch(previousEnabled);
     if (dockerAutostartPending || dockerRuntimePageDisposed) return;
     dockerAutostartPending = true;
+    let requestTraceId = '';
     try {
         const result = await runDockerGuardedAction('autostart', async () => {
             const failure = dockerT('common.repair.docker-start-order-sync-failed-5c0ab5', 'Docker start order sync failed');
@@ -6115,11 +6116,18 @@ const saveDockerRuntimeAutostart = async (input, scope, folderId, targets, previ
                 enabled: enabled ? '1' : '0'
             }, { retries: 0 });
             if (response?.enabled !== enabled) throw new Error(failure);
+            requestTraceId = response.traceId || '';
         });
         if (dockerRuntimePageDisposed) return;
         if (result.ok) restoreSwitch(enabled);
-        await refreshDockerRuntimeStateInPlace({ apiFirst: false });
+        const refreshed = await refreshDockerRuntimeStateInPlace({ apiFirst: false });
         if (result.ok) {
+            const observed = refreshed && targets.every(target => {
+                const current = readDockerAutostartTarget(target.name, getDockerRuntimeContainerInfo(target.name));
+                return current?.id === target.id && current.autostart === enabled;
+            });
+            appendDockerBulkUpdateTrace('autostartUiVerification', { id: requestTraceId,
+                requestedCount: targets.length, outcome: refreshed ? (observed ? 'confirmed' : 'mismatch') : 'unavailable' });
             // Reload the native wait inputs along with the saved checkbox states.
             queueLoadlistRefresh({ suppressLoadingUi: true, reloadSource: 'plugin-action-followup' });
         }

@@ -107,12 +107,19 @@ test('explicit first enable can create autostart, while a missing disable and an
 });
 
 test('support bundle persists scoped autostart outcomes with verified counts only', () => {
-    const changed = run({ bundleAfter: 'sanitized' });
-    const { state, entryCount, recentOperations } = changed.autostartDiagnostics;
+    const requestTraceId = 'fv-mtzgc6sh-11223344';
+    const changed = run({ bundleAfter: 'sanitized', requestTraceId });
+    const { state, entryCount, historyStatus, recentOperations } = changed.autostartDiagnostics;
     assert.equal(state, 'ready');
     assert.equal(entryCount, 4);
+    assert.equal(historyStatus, 'captured');
     assert.deepEqual(recentOperations.map(withoutTimestamp), [{ operation: 'disable-folder', outcome: 'verified',
         requestedCount: 2, affectedCount: 2, beforeEntryCount: 6, afterEntryCount: 4 }]);
+    assert.deepEqual(changed.incidentTimeline.events.find(event => event.source === 'autostart'), {
+        ...recentOperations[0], source: 'autostart', surface: 'docker',
+        correlationId: 'link-' + createHash('sha256')
+            .update('fvplus-support-v3:' + changed.bundleSaltHash + ':' + requestTraceId).digest('hex').slice(0, 32)
+    });
     assert.ok(Object.keys(changed.after).some(name => name.endsWith('docker-autostart-history.json')));
 
     for (const [overrides, outcome, affectedCount, beforeEntryCount, afterEntryCount] of [
@@ -139,7 +146,12 @@ test('support bundle persists scoped autostart outcomes with verified counts onl
     const unavailableHistory = run({ failAutostartHistory: true, bundleAfter: 'sanitized' });
     assert.equal(unavailableHistory.response?.changedCount, 2);
     assert.equal(unavailableHistory.native, outsideScope);
+    assert.equal(unavailableHistory.autostartDiagnostics.historyStatus, 'unavailable');
     assert.deepEqual(unavailableHistory.autostartDiagnostics.recentOperations, []);
+
+    const malformedHistory = run({ operation: 'preview', autostartHistory: { invalid: true }, bundleAfter: 'sanitized' });
+    assert.equal(malformedHistory.autostartDiagnostics.historyStatus, 'unavailable');
+    assert.deepEqual(malformedHistory.autostartDiagnostics.recentOperations, []);
 });
 
 test('support bundle reports cleanup and sync separately and distinguishes missing, empty and unreadable files', () => {
@@ -174,7 +186,7 @@ test('support bundle reports cleanup and sync separately and distinguishes missi
         [{ nativeAutostartUnreadable: true }, 'unreadable', null]
     ]) {
         const preview = run({ ...overrides, operation: 'preview', bundleAfter: 'sanitized' });
-        assert.deepEqual(preview.autostartDiagnostics, { state, entryCount, recentOperations: [] });
+        assert.deepEqual(preview.autostartDiagnostics, { state, entryCount, historyStatus: 'empty', recentOperations: [] });
     }
 });
 

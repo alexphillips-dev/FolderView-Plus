@@ -29,6 +29,20 @@ const run = request => {
     }
 };
 
+test('v3 endpoint accepts current Settings and direct exports and fences a stale Settings tab', () => {
+    const args = { operation: 'bundle-endpoint', trace: 'fv-mkcbc3dy-ae376fe0' };
+    const stale = run(args);
+    assert.equal(stale.status, 409);
+    assert.equal(stale.response.ok, false);
+    assert.equal(stale.response.bundle, undefined);
+    for (const request of [{ ...args, client: '3' }, { operation: args.operation }]) {
+        const result = run(request);
+        assert.equal(result.status, 200);
+        assert.equal(result.response.bundle.bundleMeta.bundleVersion, 3);
+        assert.deepEqual(Object.keys(result.response.bundle.uiTelemetry), []);
+    }
+});
+
 test('guarded legacy conversion refuses unsupported managed predicates without changing state or backups', () => {
     for (const pattern of ['\\Qabc\\E', '(?>abc)', '[', '\\u{1F600}', '^\\p{L}+$']) {
         const result = run({ operation: 'convert', pattern });

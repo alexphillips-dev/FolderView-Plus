@@ -16,13 +16,22 @@ if (args.length !== 2) {
     process.exit(2);
 }
 
-const readBundle = (input) => {
-    const file = path.resolve(input);
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
+const readBundle = (input, label) => {
+    let contents;
+    try {
+        contents = fs.readFileSync(path.resolve(input), 'utf8');
+    } catch {
+        throw new Error(`${label} support bundle could not be read.`);
+    }
+    try {
+        return JSON.parse(contents);
+    } catch {
+        throw new Error(`${label} support bundle contains invalid JSON.`);
+    }
 };
 
 try {
-    const report = compareSanitizedSupportBundles(readBundle(args[0]), readBundle(args[1]));
+    const report = compareSanitizedSupportBundles(readBundle(args[0], 'Left'), readBundle(args[1], 'Right'));
     process.stdout.write(jsonMode
         ? `${JSON.stringify(report, null, 2)}\n`
         : renderSupportBundleComparisonMarkdown(report));

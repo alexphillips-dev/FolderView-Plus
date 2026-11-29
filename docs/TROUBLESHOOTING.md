@@ -236,13 +236,15 @@ Disable custom CSS and JavaScript overrides temporarily and retest. Include fold
 
 Open `Settings -> FolderView Plus -> Advanced -> Diagnostics`, then review the support bundle preview before export.
 
-Use the sanitized export by default. It omits or hashes names, paths, URLs, IPs, and user-agent values and records what was redacted in the v2 `redactionManifest`.
+Use the sanitized export by default. It omits or hashes names, paths, URLs, IPs, and user-agent values and records what was redacted in the v3 `redactionManifest`.
 
-The v2 bundle also includes exact build/package identity, loaded plugin script/style URLs and version queries, recent plugin actions, a bounded FolderView Plus API error-log tail, and browser-side JS error snapshots. Browser errors keep full details for the current session and the retained last-30-day window; older retained entries are reduced to aggregate counts by category.
+Start with `incidentSummary` for build identity, health counts, and the latest server operation. The `incidentTimeline` shows up to 60 recent actions and observations, with counts for retained and omitted events. Matching correlation IDs connect a request, its server outcome, and a browser confirmation when those records share a trace. `captureStatus` records the capture time and identifies pending, empty, unavailable, stale, or truncated evidence. A browser privacy check can omit unverified browser evidence while preserving the server capture.
+
+The detailed sections include loaded asset versions, recent plugin actions, and browser-side JS error snapshots. Sanitized API log evidence keeps timestamps and redacted correlation IDs. Sanitized exports limit the detailed browser request history to 30 entries and each Docker trace to 24 entries, with omitted counts recorded alongside the captures.
 
 Docker support evidence includes recent session summaries, reload-source counts, the refresh-loop verdict, native busy-cycle recovery, and aggregate API identity mismatches. API mismatches record counts and first/last timestamps only. They never include container names or IDs, and they state the `native-structure-authoritative` policy and that an API mismatch did not request a host reload.
 
-The Docker autostart section reports the current native file state as `ready`, `empty`, `missing`, or `unreadable`, with a count of distinct entries when available. It also includes up to 20 recent FolderView Plus toggle, stale-entry cleanup, and order-sync outcomes. These records survive browser navigation and include timestamps, operation and outcome labels, and aggregate counts. An affected count reflects changed switches for a toggle, removed entries for a cleanup, and known entries that moved or changed for an order sync. Unknown counts are `null`. A `transaction-write-verified` outcome records a verified native write that could still be rolled back by its parent transaction. A change made directly in Unraid may appear in the current state without a corresponding FolderView Plus operation.
+The Docker autostart section reports the current native file state as `ready`, `empty`, `missing`, or `unreadable`, with a count of distinct entries when available. Its history status distinguishes an empty history from an unavailable history. It includes up to 20 recent FolderView Plus toggle, stale-entry cleanup, and order-sync outcomes. These records survive browser navigation and include timestamps, operation and outcome labels, and aggregate counts. An affected count reflects changed switches for a toggle, removed entries for a cleanup, and known entries that moved or changed for an order sync. Unknown counts are `null`. A `transaction-write-verified` outcome records a verified native write that could still be rolled back by its parent transaction. A change made directly in Unraid may appear in the current state without a corresponding FolderView Plus operation.
 
 Docker preview-context evidence adds bounded bridge-binding, row-finalization, handler-integrity, and dispatch counters. Row modes distinguish `1`, `2`, `3`, `4`, and `Unlimited`; row positions are numeric buckets, and the most recent event contains only an outcome, bounded failure reason, trigger category, input method, row mode, row index, and timestamp.
 
@@ -252,11 +254,9 @@ To compare two systems without exposing their identities, export sanitized bundl
 npm run compare:support-bundles -- first-bundle.json second-bundle.json
 ```
 
-The comparator refuses full bundles and reports only allowlisted versions, counts, health/status, rendering geometry, modes, and other bounded troubleshooting fields. It compares Docker reload sources, session counts, busy passes, API mismatch counts, refresh verdicts, DOM mutation records, and transferred resource bytes so a recurrence or performance regression is visible without exposing workload identities.
+The comparator accepts sanitized v2 and v3 downloads, including mixed-version pairs. It reports allowlisted versions, counts, health states, rendering geometry, modes, and other bounded troubleshooting fields. It reports autostart state changes even when the entry count stays the same.
 
 It also includes bounded Dashboard visual-layout snapshots. Its troubleshooting-domain summary keeps layout/rendering evidence separate from configuration, runtime/request, storage, icon, theme, localization, and update findings.
-
-Share the full export only if you intentionally need raw troubleshooting fields.
 
 Runtime privacy masking and support-bundle sanitization are separate systems. Enabling Privacy does not sanitize a configuration export, and disabling Privacy does not make a sanitized support bundle raw. See [Privacy Guide](PRIVACY.md).
 

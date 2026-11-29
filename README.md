@@ -168,7 +168,7 @@ FolderView Plus keeps everyday controls in Basic mode and moves larger maintenan
 
 Everyday settings changes save automatically, while workflows that can replace or remove data show their own review and confirmation step. Use Advanced > Logs, restore controls, and backups to confirm what changed and recover when needed. Logs keep up to 100 useful entries in this browser for 30 days, with the newest at the top. Clear removes the saved history; clearing browser site data also removes it. Entries can include folder names or error details, so use Clear on a shared browser.
 
-The diagnostics workspace includes health checks, a copyable issue report, and a v2 support bundle export preview. Sanitized support bundles redact names, paths, URLs, IPs, and user-agent values by default so reports can be shared without exposing unnecessary personal details.
+The diagnostics workspace includes health checks and a v3 support bundle preview and download. Sanitized support bundles redact names, paths, URLs, IPs, and user-agent values by default so reports can be shared without exposing unnecessary personal details.
 
 Legacy CSS/JS migration and stable selector policy are documented in [docs/SUPPORT_POLICY.md](docs/SUPPORT_POLICY.md). That policy covers compatibility expectations for older folder.view migrations, stable selector/tag contracts, and the deprecation window used before removing legacy override support.
 
@@ -182,7 +182,7 @@ Empty backups are skipped by restore workflows so a blank snapshot does not repl
 
 ## Troubleshooting
 
-Start with [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) when a page does not render correctly, a folder action fails, or a setting appears out of sync. FolderView Plus includes Settings diagnostics, runtime diagnostics, Folder editor bootstrap diagnostics, support bundle preview, and copyable issue reports to make support requests easier to diagnose.
+Start with [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) when a page does not render correctly, a folder action fails, or a setting appears out of sync. FolderView Plus includes Settings diagnostics, runtime diagnostics, Folder editor bootstrap diagnostics, and support bundle preview and download.
 
 If the UI shows a diagnostics panel, copy the report text or export a sanitized support bundle before refreshing the page. Include screenshots for visual issues and mention whether the problem is on Docker, VMs, Dashboard, Settings, or the folder editor.
 

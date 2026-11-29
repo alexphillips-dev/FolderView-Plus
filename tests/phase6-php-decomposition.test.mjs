@@ -46,13 +46,13 @@ test('Phase 6 preserves the complete public endpoint manifest', () => {
 });
 
 test('facades load every contracted PHP module without retaining extracted implementations', () => {
-    assert.equal(architecture.serverModuleContracts.length, 80);
+    assert.equal(architecture.serverModuleContracts.length, 81);
     for (const contract of architecture.serverModuleContracts) {
         const loader = fs.readFileSync(path.join(pluginRoot, contract.loadedBy), 'utf8');
         assert.match(loader, new RegExp(contract.file.replace('server/', '').replaceAll('.', '\\.')));
     }
     assert.doesNotMatch(coreFacade, /function (?:readInstalledVersion|writeDurableFileAtomic|getThemeWorkspacePath|createBackupSnapshot|bulkAssignItemsToFolders|syncContainerOrder|updateFolder|normalizeBatchFolderOperations|fvplusCustomIconDirPath|readInfo)\s*\(/);
-    assert.doesNotMatch(diagnosticsFacade, /function (?:diagnosticsHashShort|diagnosticsBuildIntegrityChecks|diagnosticsBuildOverviewSummary|getSupportBundleV2Snapshot)\s*\(/);
+    assert.doesNotMatch(diagnosticsFacade, /function (?:diagnosticsHashShort|diagnosticsBuildIntegrityChecks|diagnosticsBuildOverviewSummary|getSupportBundleV3Snapshot)\s*\(/);
     assert.doesNotMatch(iconEndpoint, /^function\s+[A-Za-z_][A-Za-z0-9_]*\s*\(/m);
 });
 
@@ -138,10 +138,14 @@ test('decomposition preserves every historical public PHP function name', () => 
         for (const name of ['dockerAutostartDiagnosticsHistoryPath', 'dockerAutostartDiagnosticsEntryCount',
             'readDockerAutostartDiagnosticsHistory', 'recordDockerAutostartDiagnostics', 'withDockerAutostartDiagnostics',
             'completeDockerAutostartDiagnostics', 'buildDockerAutostartDiagnostics']) additions.add(name);
+        for (const name of ['diagnosticsBundleV3Timestamp', 'diagnosticsBundleV3ClientTrace', 'diagnosticsBundleV3CorrelationId',
+            'diagnosticsBuildSupportBundleV3Timeline', 'diagnosticsBundleV3ServerLogLine', 'diagnosticsBundleV3PrivateServerString',
+            'diagnosticsVerifySupportBundleV3ServerValue', 'diagnosticsCompleteSupportBundleV3']) additions.add(name);
         const functions = graphFiles.flatMap((file) => {
             const source = fs.readFileSync(path.join(pluginRoot, file), 'utf8');
             return [...source.matchAll(/^\s*function\s+([A-Za-z_][A-Za-z0-9_]*)/gm)].map((match) => match[1]);
-        }).filter(name => !additions.has(name));
+        }).filter(name => !additions.has(name))
+            .map(name => name === 'getSupportBundleV3Snapshot' ? 'getSupportBundleV2Snapshot' : name);
         if (facade === 'server/lib.php') {
             // This historical helper moved into an existing required module outside the extraction graph.
             const profiles = fs.readFileSync(path.join(serverRoot, 'lib.webui-profiles.php'), 'utf8');
@@ -178,7 +182,7 @@ test('requiring the compatibility facade publishes representative functions from
         'createBackupSnapshot', 'bulkAssignItemsToFolders', 'syncContainerOrder', 'updateFolder',
         'preserveUnchangedFolderParentLinks', 'normalizeBatchFolderOperations',
         'fvplusCustomIconDirPath', 'readInfo', 'diagnosticsHashShort', 'diagnosticsBuildIntegrityChecks',
-        'diagnosticsBuildOverviewSummary', 'getSupportBundleV2Snapshot', 'truncateUtf8String',
+        'diagnosticsBuildOverviewSummary', 'getSupportBundleV3Snapshot', 'truncateUtf8String',
         'fvplusRuleUsesLegacyRegex', 'fvplusTranslateRuleBackreferences', 'readDockerBatchWaitOwnership'
     ];
     const body = `require_once ${phpString(path.join(serverRoot, 'lib.php'))}; echo json_encode(array_map('function_exists', ${JSON.stringify(functions)}));`;

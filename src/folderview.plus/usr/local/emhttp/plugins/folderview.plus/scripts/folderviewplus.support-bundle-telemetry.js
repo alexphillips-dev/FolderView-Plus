@@ -31,6 +31,8 @@
         'bootstrapRouteId',
         'bootstrapEffectiveId',
         'incidentId',
+        'traceId',
+        'transactionId',
         'stateSignature'
     ]));
 
@@ -75,6 +77,25 @@
         `(^|[^\\w.])((?:10\\.${IPV4_OCTET}|172\\.(?:1[6-9]|2\\d|3[01])|192\\.168)(?:\\.${IPV4_OCTET}){2})(?!\\w|\\.\\d)`,
         'g'
     );
+    const CLIENT_TRACE = /^fv-[a-z0-9]{6,12}-[a-f0-9]{1,8}$/;
+    const RAW_CORRELATION = /\b(?:fv|tx)-(?:[a-z0-9]{6,12}-[a-f0-9]{1,8}|[a-f0-9]{16,32})\b/gi;
+    const SECRET_TEXT = /(?:[?&](?:token|access_token|api[_-]?key|password|_fv_nonce)=\S+|\b(?:authorization:\s*bearer\s+|(?:set-)?cookie:\s*)\S+)/i;
+    const PRIVATE_PATH = /(?:^|[\s"'(])(?:[A-Za-z]:[\\/]|\/(?:boot|mnt|home|root|Users)\/)/;
+    const PRIVATE_FIELD = /^(?:password|authorization|cookie|requesttoken|accesstoken|hostname|useragent)$/i;
+    const PUBLIC_URL = /^https:\/\/(?:raw\.githubusercontent\.com\/alexphillips-dev\/FolderView-Plus\/(?:main|dev|[a-f0-9]{40})\/(?:folderview\.plus\.plg|archive\/folderview\.plus-[0-9.]+\.txz|asset-packs\/folderview\.plus-icons-[0-9.]+\.txz)|github\.com\/alexphillips-dev\/FolderView-Plus(?:\/releases(?:\/tag\/v[0-9.]+)?|\/issues(?:\/[0-9]+)?)?)$/;
+    const ABSOLUTE_URL = /(?:https?|ftp|file):\/\//i;
+    const SAFE_PAGE_ROUTE = /^\/(?:Docker\/?|VMs\/?|Dashboard\/?|Plugins\/?|Settings(?:\/FolderViewPlus)?\/?)?$/;
+    const SAFE_PLUGIN_ENDPOINT = /^\/plugins\/folderview\.plus\/server\/(?:apply_folder_settings|backup|batch|bulk_assign|bulk_folder_action|cpu|create|delete|diagnostics|docker_runtime_preview|docker_start_order|environment_snapshot|migrate_legacy_regex|prefs|read|read_info|read_order|read_unraid_order|reconcile_member_identities|reorder|rule_preview|runtime_snapshot|security|sync_order|templates|theme_workspace|third_party_icons|update|update_check|update_notes|upload_custom_icon|version)\.php$/;
+    const EVENT_TIMESTAMP = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?(?:Z|\+00:00)$/;
+    const INCIDENT_TIMELINE_LIMIT = 60;
+    const MUTATION_OPERATIONS = Object.freeze({
+        'docker_start_order.php': 'docker-startup-request',
+        'sync_order.php': 'docker-startup-request',
+        'bulk_folder_action.php': 'folder-action-request',
+        'batch.php': 'folder-batch-request',
+        'prefs.php': 'preferences-request',
+        'environment_snapshot.php': 'environment-request'
+    });
 
     const normalizePrivacyMode = (value) => (String(value || '').trim().toLowerCase() === 'full' ? 'full' : 'sanitized');
 
@@ -102,10 +123,7 @@
             return;
         }
         const list = Array.isArray(manifest[safeBucket]) ? manifest[safeBucket] : [];
-        if (!list.includes(safePath)) {
-            list.push(safePath);
-        }
-        manifest[safeBucket] = list;
+        manifest[safeBucket] = list.includes(safePath) ? list : [...list, safePath];
     };
 
     const buildUiTelemetryPrivacySelfCheck = (uiTelemetry, privacy = 'sanitized') => {
@@ -173,7 +191,7 @@
             if (value.match(PRIVATE_IPV4_PATTERN)) {
                 counters.rawPrivateNetworkAddressViolations += 1;
             }
-            if (/(?:^|[\s"'(])(?:[A-Za-z]:[\\/]|\/(?:boot|mnt|home|root|Users)\/)/.test(value)) {
+            if (PRIVATE_PATH.test(value)) {
                 counters.rawSensitivePathViolations += 1;
             }
         };
@@ -188,6 +206,171 @@
             privacyMode: mode,
             ...counters,
             violationCount
+        };
+    };
+
+    const validateFinalBundlePrivacy = (bundle) => {
+        const mode = normalizePrivacyMode(bundle.bundleMeta?.privacyMode);
+        if (mode === 'full') return { scope: 'bundle', status: 'not-applicable', violationCount: 0 };
+        let checkedFieldCount = 0;
+        let violationCount = 0;
+        const visit = (value, key = '') => {
+            if (typeof value === 'string') {
+                checkedFieldCount += 1;
+                if (value === '' || value === '[redacted]' || PUBLIC_URL.test(value)) return;
+                if (value.match(RAW_CORRELATION) || value.match(PRIVATE_IPV4_PATTERN) || ABSOLUTE_URL.test(value)
+                    || PRIVATE_PATH.test(value) || SECRET_TEXT.test(value) || PRIVATE_FIELD.test(key)) violationCount += 1;
+            } else if (value && typeof value === 'object') {
+                Object.entries(value).forEach(([entry, child]) => {
+                    if (ABSOLUTE_URL.test(entry) || PRIVATE_PATH.test(entry) || SECRET_TEXT.test(entry)
+                        || entry.match(RAW_CORRELATION) || entry.match(PRIVATE_IPV4_PATTERN)) violationCount += 1;
+                    visit(child, entry);
+                });
+            }
+        };
+        visit(bundle);
+        return { scope: 'bundle', status: violationCount === 0 ? 'passed' : 'failed', checkedFieldCount, violationCount };
+    };
+
+    const getTimelineTimestamp = (value) => typeof value === 'string' && EVENT_TIMESTAMP.test(value)
+        && Number.isFinite(Date.parse(value)) ? value : null;
+
+    // FIPS 180-4 SHA-256 for correlation on plain HTTP, where SubtleCrypto is unavailable.
+    const sha256Prefix = (input) => {
+        const constants = [
+            0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+            0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+            0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+            0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+            0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+            0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+            0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+            0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+        ];
+        const state = new Uint32Array([0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]);
+        const padded = new Uint8Array(Math.ceil((input.length + 9) / 64) * 64);
+        padded.set(input);
+        padded[input.length] = 0x80;
+        const view = new DataView(padded.buffer);
+        view.setUint32(padded.length - 4, input.length * 8);
+        const words = new Uint32Array(64);
+        const rotate = (word, bits) => (word >>> bits) | (word << (32 - bits));
+        for (let offset = 0; offset < padded.length; offset += 64) {
+            for (let i = 0; i < 16; i++) words[i] = view.getUint32(offset + 4 * i);
+            for (let i = 16; i < 64; i++) {
+                const x = words[i - 15];
+                const y = words[i - 2];
+                words[i] = words[i - 16] + (rotate(x, 7) ^ rotate(x, 18) ^ (x >>> 3))
+                    + words[i - 7] + (rotate(y, 17) ^ rotate(y, 19) ^ (y >>> 10));
+            }
+            let [a, b, c, d, e, f, g, h] = state;
+            for (let i = 0; i < 64; i++) {
+                const first = h + (rotate(e, 6) ^ rotate(e, 11) ^ rotate(e, 25))
+                    + ((e & f) ^ (~e & g)) + constants[i] + words[i];
+                const second = (rotate(a, 2) ^ rotate(a, 13) ^ rotate(a, 22)) + ((a & b) ^ (a & c) ^ (b & c));
+                [a, b, c, d, e, f, g, h] = [(first + second) >>> 0, a, b, c, (d + first) >>> 0, e, f, g];
+            }
+            [a, b, c, d, e, f, g, h].forEach((value, index) => { state[index] += value; });
+        }
+        return Array.from(state.slice(0, 4), word => word.toString(16).padStart(8, '0')).join('');
+    };
+
+    const correlationIdForTrace = async (trace, seed) => {
+        if (!CLIENT_TRACE.test(trace || '')) return null;
+        const input = Uint8Array.from('fvplus-support-v3:' + seed + ':' + trace, character => character.charCodeAt(0));
+        if (root.crypto?.subtle) {
+            try {
+                const digest = await root.crypto.subtle.digest('SHA-256', input);
+                return 'link-' + Array.from(new Uint8Array(digest, 0, 16), byte => byte.toString(16).padStart(2, '0')).join('');
+            } catch (_error) { /* Use the same digest on older browsers. */ }
+        }
+        return 'link-' + sha256Prefix(input);
+    };
+
+    const browserCaptureUnavailable = (bundle) => {
+        bundle.captureStatus = { ...bundle.captureStatus,
+            browser: { status: 'unavailable', capturedAt: null },
+            browserRequests: { status: 'unavailable', capturedAt: null },
+            dockerBulkTrace: { status: 'unavailable', capturedAt: null },
+            dockerRequestTrace: { status: 'unavailable', capturedAt: null },
+            dashboardDocker: { status: 'unavailable', capturedAt: null },
+            dashboardVm: { status: 'unavailable', capturedAt: null }
+        };
+    };
+
+    const boundBrowserEvidence = (bundle) => {
+        const telemetry = bundle.uiTelemetry;
+        const captures = [
+            ['browserRequests', telemetry.requestActivity, 'uiTelemetry.requestActivity.entries', 30],
+            ['dockerBulkTrace', telemetry.dockerDiagnostics?.bulkUpdateTrace, 'uiTelemetry.dockerDiagnostics.bulkUpdateTrace.entries', 24],
+            ['dockerRequestTrace', telemetry.dockerDiagnostics?.requestBundleTrace, 'uiTelemetry.dockerDiagnostics.requestBundleTrace.entries', 24]
+        ];
+        for (const [key, record, field, limit] of captures) {
+            const entries = record?.entries;
+            if (!Array.isArray(entries)) {
+                bundle.captureStatus[key] = { status: 'unavailable', capturedAt: null };
+                continue;
+            }
+            const omittedCount = Math.max(0, entries.length - limit);
+            if (omittedCount) {
+                record.entries = entries.slice(-limit);
+                appendRedactionManifestField(bundle.redactionManifest, 'truncatedFields', field);
+            }
+            bundle.captureStatus[key] = {
+                status: omittedCount ? 'truncated' : (entries.length ? 'captured' : 'empty'),
+                capturedAt: getTimelineTimestamp(record.updatedAt || entries.at(-1)?.at),
+                omittedCount
+            };
+        }
+    };
+
+    const appendBrowserIncidentEvidence = async (bundle, requestActivity, dockerTrace) => {
+        const telemetry = bundle.uiTelemetry;
+        const serverTimeline = bundle.incidentTimeline;
+        const events = serverTimeline.events.slice();
+        const serverLinks = new Set(events.map(event => event.correlationId).filter(Boolean));
+        const seed = /^[a-f0-9]{16}$/.test(bundle.bundleMeta.bundleSaltHash) ? bundle.bundleMeta.bundleSaltHash : '';
+        for (const type of ['docker', 'vm']) {
+            const capture = telemetry.dashboardVisual?.[type];
+            const key = type === 'docker' ? 'dashboardDocker' : 'dashboardVm';
+            bundle.captureStatus[key] = {
+                status: capture?.available !== true ? 'unavailable' : (capture.freshness === 'fresh' ? 'captured' : 'stale'),
+                capturedAt: getTimelineTimestamp(capture?.capturedAt)
+            };
+        }
+        const endpointEvent = async (request) => {
+            const timestamp = getTimelineTimestamp(request?.at);
+            if (!timestamp || request.phase !== 'request') return null;
+            const correlation = serverLinks.size ? await correlationIdForTrace(request.traceId, seed) : null;
+            const endpoint = typeof request.endpoint === 'string' ? request.endpoint.split('/').pop() : '';
+            const operation = Object.hasOwn(MUTATION_OPERATIONS, endpoint) ? MUTATION_OPERATIONS[endpoint] : 'request';
+            const outcome = ['ok', 'error', 'rejected', 'unavailable', 'aborted'].includes(request.outcome) ? request.outcome : 'unknown';
+            if (!serverLinks.has(correlation) && (operation === 'request' || !['error', 'rejected', 'unavailable'].includes(outcome))) return null;
+            return { timestamp, source: 'browser', surface: operation === 'docker-startup-request' ? 'docker' : null,
+                operation, outcome, ...(serverLinks.has(correlation) ? { correlationId: correlation } : {}) };
+        };
+        const dockerEvent = async (entry) => {
+            const timestamp = getTimelineTimestamp(entry?.at);
+            if (!timestamp) return null;
+            const details = entry.details || {};
+            if (entry.eventType === 'autostartUiVerification' && ['confirmed', 'mismatch', 'unavailable'].includes(details.outcome)) {
+                const correlation = serverLinks.size ? await correlationIdForTrace(details.id, seed) : null;
+                return { timestamp, source: 'browser', surface: 'docker', operation: 'autostart-ui-verification', outcome: details.outcome,
+                    ...(serverLinks.has(correlation) ? { correlationId: correlation } : {}) };
+            }
+            if (entry.eventType !== 'lifecycleSurfaceFinalized') return null;
+            const outcome = details.settled === true ? 'confirmed' : (details.success === true ? 'unsettled' : 'failed');
+            return { timestamp, source: 'browser', surface: 'docker', operation: 'docker-lifecycle-refresh', outcome };
+        };
+        const requests = (Array.isArray(requestActivity?.entries) ? requestActivity.entries : []).slice(-100);
+        const observations = (Array.isArray(dockerTrace?.entries) ? dockerTrace.entries : []).slice(-100);
+        const browserEvents = await Promise.all([...requests.map(endpointEvent), ...observations.map(dockerEvent)]);
+        events.push(...browserEvents.filter(Boolean));
+        events.sort((left, right) => Date.parse(right.timestamp) - Date.parse(left.timestamp));
+        const omittedCount = serverTimeline.omittedCount + Math.max(0, events.length - INCIDENT_TIMELINE_LIMIT);
+        bundle.incidentTimeline = { events: events.slice(0, INCIDENT_TIMELINE_LIMIT), retainedCount: Math.min(events.length, INCIDENT_TIMELINE_LIMIT), omittedCount };
+        bundle.captureStatus.timeline = {
+            ...bundle.captureStatus.timeline, status: omittedCount ? 'truncated' : (events.length ? 'captured' : 'empty')
         };
     };
 
@@ -244,6 +427,7 @@
             ? payload.redactionManifest
             : {};
         payload.redactionManifest = manifest;
+        const stripMessages = payload.bundleMeta?.bundleVersion === 3;
         const saltSeed = String(payload.bundleMeta?.bundleSaltHash || manifest.saltHash || payload.bundleMeta?.generatedAt || Date.now()).trim();
 
         return {
@@ -273,20 +457,29 @@
                     return raw;
                 }
                 appendRedactionManifestField(manifest, 'maskedFields', fieldPath);
+                let route;
                 try {
                     const parsed = new URL(raw, root?.location?.origin || 'http://fvplus.local');
-                    return parsed.pathname || '/';
+                    route = parsed.pathname || '/';
                 } catch (_error) {
-                    return raw.replace(/^https?:\/\/[^/?#]+/i, '').replace(/[?#].*$/, '') || '/';
+                    route = raw.replace(/^https?:\/\/[^/?#]+/i, '').replace(/[?#].*$/, '') || '/';
                 }
+                if (!stripMessages || SAFE_PAGE_ROUTE.test(route) || SAFE_PLUGIN_ENDPOINT.test(route)) return route;
+                appendRedactionManifestField(manifest, 'omittedFields', fieldPath);
+                return '[route omitted]';
             },
             redactDebugText(fieldPath, value) {
                 const raw = String(value || '');
                 if (mode === 'full' || !raw) {
                     return raw;
                 }
+                if (stripMessages) {
+                    appendRedactionManifestField(manifest, 'omittedFields', fieldPath);
+                    return '[message omitted]';
+                }
                 appendRedactionManifestField(manifest, 'maskedFields', fieldPath);
                 return raw
+                    .replace(RAW_CORRELATION, '[request-id-redacted]')
                     .replace(/https?:\/\/[^\s"')]+/gi, (match) => {
                         try {
                             const parsed = new URL(match);
@@ -351,7 +544,7 @@
                 if (typeof value !== 'string') {
                     return value;
                 }
-                if (SUPPORT_BUNDLE_UI_URL_KEYS.has(key)) {
+                if (SUPPORT_BUNDLE_UI_URL_KEYS.has(key) || (stripMessages && ['endpoint', 'pathname'].includes(key))) {
                     return this.redactUrl(fieldPath, value);
                 }
                 if (SUPPORT_BUNDLE_UI_ID_KEYS.has(key) || /(?:^|[A-Z])(?:Id|Ref)$/.test(key)) {
@@ -369,7 +562,7 @@
                 if (key === 'notes') {
                     return this.redactHookNote(fieldPath, value);
                 }
-                return value;
+                return value.replace(RAW_CORRELATION, '[request-id-redacted]');
             }
         };
     };
@@ -592,8 +785,12 @@
             );
             existingUiTelemetry.clientStorage.requestFailures = root?.FolderViewPlusRequest?.failureDiagnostics?.() || [];
             existingUiTelemetry.currentPage = collectCurrentPageTelemetry(uiRedactor);
+            if (payload.bundleMeta?.bundleVersion === 3 && privacyMode === 'sanitized') {
+                existingUiTelemetry.currentPage.path = uiRedactor.redactUrl('uiTelemetry.currentPage.path', existingUiTelemetry.currentPage.path);
+            }
             existingUiTelemetry.loadedAssets = collectLoadedAssetTelemetry(uiRedactor, {
-                pluginVersion: payload.bundleMeta?.pluginVersion || ''
+                pluginVersion: payload.bundleMeta?.pluginVersion || '',
+                sanitizedV3: payload.bundleMeta?.bundleVersion === 3 && privacyMode === 'sanitized'
             });
             existingUiTelemetry.performance = uiRedactor.sanitizeValue(
                 'uiTelemetry.performance',
@@ -668,8 +865,52 @@
             return payload;
         };
 
+        const finalizeV3SupportBundle = async (payload, serverManifest) => {
+            const sanitized = payload.bundleMeta.privacyMode === 'sanitized';
+            const manifest = payload.redactionManifest;
+            const serverCheck = manifest.serverPrivacySelfCheck;
+            if (sanitized && (serverCheck?.scope !== 'server' || !['passed', 'redacted'].includes(serverCheck.status))) {
+                throw new Error('Support bundle privacy validation failed.');
+            }
+            const originalTimeline = payload.incidentTimeline;
+            const originalTimelineCapture = payload.captureStatus.timeline;
+            const browserCheck = buildUiTelemetryPrivacySelfCheck(payload.uiTelemetry, payload.bundleMeta.privacyMode);
+            const omitBrowser = () => {
+                payload.uiTelemetry = {};
+                payload.incidentTimeline = originalTimeline;
+                payload.captureStatus.timeline = originalTimelineCapture;
+                browserCaptureUnavailable(payload);
+                payload.healthAndHistory.diagnosticDomains = buildDiagnosticDomains(payload);
+                for (const domain of ['runtimeRequests', 'theme', 'localization']) {
+                    payload.healthAndHistory.diagnosticDomains.domains[domain] = { status: 'unavailable' };
+                }
+                for (const key of ['hashedFields', 'maskedFields', 'omittedFields', 'truncatedFields']) {
+                    manifest[key] = serverManifest?.[key] || [];
+                }
+                appendRedactionManifestField(manifest, 'omittedFields', 'uiTelemetry');
+            };
+            if (browserCheck.status === 'failed') {
+                omitBrowser();
+            } else {
+                payload.captureStatus.browser = { status: 'captured', capturedAt: new Date().toISOString() };
+                await appendBrowserIncidentEvidence(payload, getStandardRequestDiagnosticsSnapshot(),
+                    readClientDiagnosticsStorageRecord(storageKeys.dockerBulkUpdateTrace || ''));
+                if (sanitized) boundBrowserEvidence(payload);
+            }
+            let bundleCheck = validateFinalBundlePrivacy(payload);
+            if (bundleCheck.status === 'failed' && payload.captureStatus.browser.status === 'captured') {
+                omitBrowser();
+                bundleCheck = validateFinalBundlePrivacy(payload);
+            }
+            if (bundleCheck.status === 'failed') throw new Error('Support bundle privacy validation failed.');
+            manifest.browserPrivacySelfCheck = browserCheck;
+            manifest.privacySelfCheck = { ...bundleCheck, browserStatus: payload.captureStatus.browser.status };
+            return payload;
+        };
+
         return Object.freeze({
             collectSupportBundleUiTelemetry,
+            finalizeV3SupportBundle,
             collectBrowserCapabilities,
             collectClientStorageDiagnostics,
             collectCurrentPageTelemetry,

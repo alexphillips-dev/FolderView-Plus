@@ -108,6 +108,10 @@ export async function exerciseDockerRuntimeAutostart({ page }) {
             action: 'runtime_autostart', scope: 'container', folderId: 'direct',
             review: [{ name: previewMember, id: host.runtime[previewMember].fullContainerId, autostart: true }], enabled: false
         });
+        const recentVerification = await page.evaluate(() => JSON.parse(localStorage.getItem('fv.support.bundle.docker.bulkUpdateTrace.v1') || '{}')
+            .entries?.filter(entry => entry.eventType === 'autostartUiVerification').slice(-2).map(entry => entry.details.outcome));
+        assert.ok(recentVerification?.length === 2 && recentVerification[0] === 'confirmed'
+            && ['confirmed', 'unavailable'].includes(recentVerification[1]));
         await parentSwitch.click();
         await page.waitForFunction(() => window.fixtureAutostartError?.includes('Synthetic review conflict'));
         assert.deepEqual(writes[2], {

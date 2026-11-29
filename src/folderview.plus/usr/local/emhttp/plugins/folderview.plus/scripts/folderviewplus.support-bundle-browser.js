@@ -154,6 +154,9 @@
             const entries = [];
             const seen = new Set();
             const fallbackVersionToken = normalizeAssetVersionToken(options?.pluginVersion || '');
+            const sanitizedV3 = options.sanitizedV3 === true;
+            const safeAssetPath = /^\/plugins\/folderview\.plus\/(?:scripts\/(?:docker|vm|dashboard|folder|folderviewplus|folderviewplus\.(?:activity-diagnostics|support-bundle-(?:browser|preview|telemetry)|settings-loader))\.js|styles\/(?:folderviewplus|folderviewplus\.diagnostics|dashboard)\.css)$/;
+            const safeAssetVersion = /^(?:[0-9]{1,16}|[0-9]{4}(?:\.[0-9]{2}){2,3})$/;
             doc.querySelectorAll('script[src*="/plugins/folderview.plus/"], link[href*="/plugins/folderview.plus/"]').forEach((node) => {
                 const rawUrl = String(node?.src || node?.href || '').trim();
                 if (!rawUrl || seen.has(rawUrl)) {
@@ -174,15 +177,21 @@
                 } catch (_error) {
                     pathname = rawUrl.replace(/^https?:\/\/[^/?#]+/i, '').replace(/[?#].*$/, '') || rawUrl;
                 }
+                if (sanitizedV3) {
+                    if (!safeAssetPath.test(pathname)) pathname = uiRedactor.redactName('uiTelemetry.loadedAssets.entries.*.path', pathname);
+                    rawVersionQuery = safeAssetVersion.test(rawVersionQuery) ? rawVersionQuery : '';
+                    versionQuery = normalizeAssetVersionToken(rawVersionQuery);
+                    bootQuery = /^[0-9]{1,16}$/.test(bootQuery) ? bootQuery : '';
+                }
                 if (versionQuery) {
                     versionSource = 'query';
-                } else if (fallbackVersionToken) {
+                } else if (fallbackVersionToken && (!sanitizedV3 || safeAssetVersion.test(fallbackVersionToken))) {
                     versionQuery = fallbackVersionToken;
                     versionSource = 'bundleMeta.pluginVersion';
                 }
                 entries.push({
                     tag: String(node?.tagName || '').toLowerCase() || 'asset',
-                    url: uiRedactor ? uiRedactor.redactUrl(`uiTelemetry.loadedAssets.entries.${entries.length}.url`, rawUrl) : pathname,
+                    url: sanitizedV3 || !uiRedactor ? pathname : uiRedactor.redactUrl(`uiTelemetry.loadedAssets.entries.${entries.length}.url`, rawUrl),
                     path: pathname,
                     rawVersionQuery,
                     versionQuery,
@@ -190,8 +199,8 @@
                     bootQuery,
                     async: node?.async === true,
                     defer: node?.defer === true,
-                    rel: String(node?.rel || ''),
-                    media: String(node?.media || ''),
+                    rel: sanitizedV3 && !['stylesheet', 'preload', 'modulepreload', 'prefetch'].includes(node?.rel) ? '' : String(node?.rel || ''),
+                    media: sanitizedV3 && !['all', 'screen', 'print'].includes(node?.media) ? '' : String(node?.media || ''),
                     loaded: node?.tagName === 'LINK' ? Boolean(node.sheet) : true
                 });
             });

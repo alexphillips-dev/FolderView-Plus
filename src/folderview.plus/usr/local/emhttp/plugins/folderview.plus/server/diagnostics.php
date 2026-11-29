@@ -46,8 +46,16 @@ fvplus_json_try(function (): ?array {
     }
 
     if ($action === 'support_bundle') {
+        // A stale webGUI tab would append browser evidence without the v3 privacy check.
+        if ($privacyMode === 'sanitized' && getRequestHeaderValue('X-FV-Trace') !== ''
+            && getRequestHeaderValue('X-FV-Support-Bundle-Client') !== '3') {
+            fvplus_json_error('The secured download client is unavailable. Refresh the page and try again.', 409, [
+                'errorKey' => 'common.repair.the-secured-download-client-is-unavailable-refresh-the-page-and-t-e1ff23'
+            ]);
+            return null;
+        }
         return [
-            'bundle' => getSupportBundleV2Snapshot($privacyMode)
+            'bundle' => getSupportBundleV3Snapshot($privacyMode)
         ];
     }
 

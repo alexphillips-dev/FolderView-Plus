@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/lib.update-channel.php';
 require_once __DIR__ . '/lib.diagnostics-report-privacy.php';
+require_once __DIR__ . '/lib.diagnostics-bundle-v3.php';
 function diagnosticsResolveSupportBundleChannel(): string {
         return resolveInstalledPluginChannel();
     }
@@ -176,7 +177,7 @@ function diagnosticsResolveSupportBundleChannel(): string {
         $localeCoverage = is_array($catalogReport['locales'] ?? null) ? $catalogReport['locales'] : [];
         return diagnosticsProjectCorrelationIds([
             'bundleType' => 'FolderViewPlusSupportBundle',
-            'bundleVersion' => 2,
+            'bundleVersion' => FVPLUS_SUPPORT_BUNDLE_VERSION,
             'schemaVersion' => (int)($diagnostics['schemaVersion'] ?? 0),
             'generatedAt' => gmdate('c'),
             'traceId' => diagnosticsCurrentTraceId(),
@@ -580,10 +581,10 @@ function diagnosticsResolveSupportBundleChannel(): string {
     function getSupportBundlePreviewSnapshot(string $privacyMode = FVPLUS_DIAGNOSTICS_DEFAULT_PRIVACY): array {
         $mode = normalizeDiagnosticsPrivacyMode($privacyMode);
         $redactor = diagnosticsCreateSupportBundleRedactor($mode);
-        return [
+        return diagnosticsCompleteSupportBundleV3([
             'bundleMeta' => diagnosticsProjectCorrelationIds([
                 'bundleType' => 'FolderViewPlusSupportBundle',
-                'bundleVersion' => 2,
+                'bundleVersion' => FVPLUS_SUPPORT_BUNDLE_VERSION,
                 'schemaVersion' => FVPLUS_DIAGNOSTICS_SCHEMA_VERSION,
                 'generatedAt' => gmdate('c'),
                 'traceId' => diagnosticsCurrentTraceId(),
@@ -616,10 +617,10 @@ function diagnosticsResolveSupportBundleChannel(): string {
                 'truncatedFields' => [],
                 'previewOnly' => true
             ]
-        ];
+        ], $redactor);
     }
 
-    function getSupportBundleV2Snapshot(string $privacyMode = FVPLUS_DIAGNOSTICS_DEFAULT_PRIVACY): array {
+    function getSupportBundleV3Snapshot(string $privacyMode = FVPLUS_DIAGNOSTICS_DEFAULT_PRIVACY): array {
         $redactor = diagnosticsCreateSupportBundleRedactor($privacyMode);
         $diagnostics = getDiagnosticsSnapshot('full');
         $types = is_array($diagnostics['types'] ?? null) ? $diagnostics['types'] : [];
@@ -628,9 +629,9 @@ function diagnosticsResolveSupportBundleChannel(): string {
             'vm' => is_array($types['vm']['integrityChecks'] ?? null) ? $types['vm']['integrityChecks'] : []
         ];
         $runtimeState = diagnosticsBuildSupportBundleRuntimeStateSection($diagnostics, $redactor);
-        $runtimeState['docker']['autostart'] = buildDockerAutostartDiagnostics();
+        $runtimeState['docker']['autostart'] = buildDockerAutostartDiagnostics($autostartTraces);
 
-        return [
+        return diagnosticsCompleteSupportBundleV3([
             'bundleMeta' => diagnosticsBuildSupportBundleMetaSection($diagnostics, $redactor),
             'system' => diagnosticsBuildSupportBundleSystemSection($diagnostics, $integrityFindings, $redactor),
             'pluginState' => diagnosticsBuildSupportBundlePluginStateSection($diagnostics, $redactor),
@@ -638,5 +639,5 @@ function diagnosticsResolveSupportBundleChannel(): string {
             'uiTelemetry' => new stdClass(),
             'healthAndHistory' => diagnosticsBuildSupportBundleHealthAndHistorySection($diagnostics, $integrityFindings, $redactor),
             'redactionManifest' => diagnosticsBuildSupportBundleRedactionManifestSection($redactor)
-        ];
+        ], $redactor, (array)($diagnostics['importExportHistory']['events'] ?? []), $autostartTraces);
     }

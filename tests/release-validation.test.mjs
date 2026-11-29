@@ -125,7 +125,7 @@ test('ordinary evidence lookup skips unreadable receipts and explicit verificati
     assert.deepEqual(calls, [45, 44, 43, 42, 43, 45]);
 });
 
-test('candidate identity uses committed canonical inputs and rejects altered package bytes', t => {
+test('candidate identity binds committed bytes above the Git subprocess buffer limit', t => {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'fvplus-evidence-fixture-'));
     t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
     const git = (...args) => execFileSync('git', args, { cwd: directory, encoding: 'utf8', stdio: 'pipe' });
@@ -134,11 +134,13 @@ test('candidate identity uses committed canonical inputs and rejects altered pac
     fs.writeFileSync(path.join(directory, 'folderview.plus.plg'), '<!ENTITY version "2026.10.05.03">\n<!ENTITY pluginURL "https://example.com/main/folderview.plus.plg">\n');
     fs.writeFileSync(path.join(directory, 'package-lock.json'), '{}\n');
     const archive = path.join(directory, 'archive/folderview.plus-2026.10.05.03.txz');
-    fs.writeFileSync(archive, 'committed package');
+    const packageBytes = Buffer.alloc(16 * 1024 * 1024 + 1, 0x61);
+    fs.writeFileSync(archive, packageBytes);
     git('add', '.'); git('commit', '--no-verify', '-m', 'Fixture candidate');
     const first = releaseIdentity(directory);
     assert.equal(first.version, identity.version);
-    fs.writeFileSync(archive, 'different package');
+    packageBytes[packageBytes.length - 1] = 0x62;
+    fs.writeFileSync(archive, packageBytes);
     assert.throws(() => releaseIdentity(directory), /differs from committed/);
 });
 
@@ -175,6 +177,9 @@ test('curated notes round-trip XML characters, paragraphs and backslashes throug
     for (const name of ['lib.sh', 'build_release_notes.sh', 'ensure_plg_changes_entry.sh', 'release_note_categories.sh', 'release_notes_consistency_guard.sh', 'publish_github_release.sh']) {
         fs.copyFileSync(path.join(process.cwd(), 'scripts', name), path.join(directory, 'scripts', name));
     }
+    const categories = 'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/release-note-categories.json';
+    fs.mkdirSync(path.join(directory, path.dirname(categories)), { recursive: true });
+    fs.copyFileSync(categories, path.join(directory, categories));
     fs.copyFileSync(path.join(process.cwd(), '.github/workflows/release-on-main.yml'), path.join(directory, '.github/workflows/release-on-main.yml'));
     const manifest = path.join(directory, 'folderview.plus.plg');
     const notes = path.join(directory, 'docs/releases/2026.10.05.03.md');
@@ -197,11 +202,19 @@ test('curated notes round-trip XML characters, paragraphs and backslashes throug
         const encodedBody = body.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
         assert.ok(fs.readFileSync(manifest, 'utf8').includes(encodedBody));
         assert.match(bash('scripts/release_notes_consistency_guard.sh'), /guard passed/);
+        assert.match(bash('scripts/ensure_plg_changes_entry.sh', '--check-only'), /already present/);
+        const rendered = fs.readFileSync(manifest, 'utf8');
+        fs.writeFileSync(notes, '- Fix: Different updated notes.\n');
+        assert.throws(() => bash('scripts/ensure_plg_changes_entry.sh', '--check-only'), /CHANGES and curated release notes disagree/);
+        assert.equal(fs.readFileSync(manifest, 'utf8'), rendered);
         fs.unlinkSync(notes);
         bash('scripts/build_release_notes.sh', '--version', '2026.10.05.03', '--output', 'notes.md');
         assert.ok(fs.readFileSync(path.join(directory, 'notes.md'), 'utf8').includes(body));
     }
     fs.writeFileSync(manifest, original);
+    fs.writeFileSync(notes, '- Unsupported tag: Rejected before compression.\n');
+    assert.throws(() => bash('scripts/ensure_plg_changes_entry.sh'), /contains unsupported category tag/);
+    assert.equal(fs.readFileSync(manifest, 'utf8'), original);
     for (const delimiter of ['###2026.10.05.01', '### 2026.10.05.01', '</CHANGES>', ']]>']) {
         fs.writeFileSync(notes, `- Fix: Delimiter.\n${delimiter}\n`);
         assert.throws(() => bash('scripts/ensure_plg_changes_entry.sh', '--check-only'), /reserved manifest delimiter/);
@@ -249,6 +262,84 @@ test('curated notes round-trip XML characters, paragraphs and backslashes throug
     assert.match(bash('scripts/ensure_plg_changes_entry.sh'), /Inserted CHANGES entry/);
     assert.ok(fs.readFileSync(manifest, 'utf8').includes(cdataNote));
     assert.match(bash('scripts/release_notes_consistency_guard.sh'), /guard passed/);
+});
+
+test('package validation and promotion failures preserve the published release and archive retention', { skip: process.platform === 'win32' }, t => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'fvplus-package-staging-'));
+    t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+    const write = (file, content) => fs.writeFileSync(path.join(directory, file), content);
+    const read = file => fs.readFileSync(path.join(directory, file), 'utf8');
+    const copy = file => {
+        fs.mkdirSync(path.join(directory, path.dirname(file)), { recursive: true });
+        fs.copyFileSync(file, path.join(directory, file));
+    };
+    const plugin = 'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus';
+    for (const file of ['pkg_build.sh', 'folderview.plus.plg', 'folderview.plus.xml',
+        'scripts/lib.sh', 'scripts/ensure_plg_changes_entry.sh', 'scripts/release_note_categories.sh',
+        `${plugin}/release-note-categories.json`]) copy(file);
+    const version = '2000.01.01.02';
+    const archived = 'folderview.plus-2000.01.01.01.txz';
+    for (const root of ['archive', 'docs/releases']) fs.mkdirSync(path.join(directory, root), { recursive: true });
+    write(`docs/releases/${version}.md`, '- Fix: Validate the entire staged package before publishing.\n');
+    write('docs/sbom.cdx.json', 'published SBOM\n');
+    write(`archive/${archived}`, 'published archive\n');
+    write(`archive/${archived}.sha256`, 'published checksum\n');
+    write('scripts/icon_asset_pack_guard.sh', 'exit 0\n');
+    write('scripts/package_page_format.mjs', '');
+    write('scripts/generate_runtime_integrity_manifest.mjs', '');
+    write('scripts/generate_sbom.mjs', `import fs from 'node:fs';\nfs.writeFileSync(process.env.FVPLUS_SBOM_FILE, 'staged SBOM\\n');\n`);
+    write('scripts/prune_archives.sh', 'touch retention-ran\n');
+    write('scripts/release_guard.sh', `set -euo pipefail
+archive=folderview.plus-${version}.txz
+[[ "$FVPLUS_PLG_FILE" != "$PWD/folderview.plus.plg" && "$FVPLUS_CA_TEMPLATE_FILE" != "$PWD/folderview.plus.xml" ]]
+grep -q 'version "${version}"' "$FVPLUS_PLG_FILE"
+grep -q '2000-01-01' "$FVPLUS_CA_TEMPLATE_FILE"
+test "$(cat "$(dirname "$FVPLUS_PLG_FILE")/sbom.cdx.json")" = 'staged SBOM'
+(
+    cd "$FVPLUS_ARCHIVE_DIR"
+    sha256sum -c "$archive.sha256"
+    tar -tf "$archive" > archive-list
+    grep -q release-note-categories.json archive-list
+    rm archive-list
+)
+if [[ "$FIXTURE_REJECT_RELEASE" == 1 ]]; then echo 'fixture release rejection' >&2; exit 1; fi
+`);
+    write('scripts/install_smoke.sh', `set -euo pipefail
+grep -q 'version "${version}"' "$FVPLUS_PLG_FILE"
+test -f "$FVPLUS_ARCHIVE_DIR/folderview.plus-${version}.txz"
+echo 'fixture smoke rejection' >&2
+exit 1
+`);
+    const published = ['folderview.plus.plg', 'folderview.plus.xml', 'docs/sbom.cdx.json',
+        `archive/${archived}`, `archive/${archived}.sha256`];
+    const prior = published.map(read);
+    const git = (...args) => execFileSync('git', args, { cwd: directory, stdio: 'pipe' });
+    git('init'); git('add', 'src');
+    const fixtureBin = path.join(directory, 'bin');
+    fs.mkdirSync(fixtureBin);
+    write('bin/mv', `#!/usr/bin/env bash
+if [[ "$3" == "$PWD"/tmp/build.*/folderview.plus.plg && "$4" == "$PWD/folderview.plus.plg" ]]; then
+    echo 'fixture promotion rejection' >&2
+    exit 1
+fi
+exec /usr/bin/mv "$@"
+`);
+    fs.chmodSync(path.join(fixtureBin, 'mv'), 0o755);
+    for (const [extraArgs, rejectRelease, message] of [
+        [['--install-smoke'], '1', /fixture release rejection/],
+        [['--install-smoke'], '0', /fixture smoke rejection/],
+        [[], '0', /fixture promotion rejection/]
+    ]) {
+        assert.throws(() => execFileSync('bash', ['pkg_build.sh', '--branch', 'main', '--keep-archives', '1', ...extraArgs], {
+            cwd: directory, encoding: 'utf8', stdio: 'pipe', env: {
+                ...process.env, PATH: `${fixtureBin}${path.delimiter}${process.env.PATH || ''}`,
+                FVPLUS_VERSION_OVERRIDE: version, FVPLUS_HISTORICAL_REBUILD: '1', FIXTURE_REJECT_RELEASE: rejectRelease
+            }
+        }), message);
+        assert.deepEqual(published.map(read), prior);
+        assert.deepEqual(fs.readdirSync(path.join(directory, 'archive')).sort(), [archived, `${archived}.sha256`]);
+        assert.equal(fs.existsSync(path.join(directory, 'retention-ran')), false);
+    }
 });
 
 test('historical shell release notes stop at unpadded version headings and the end of CHANGES', { skip: process.platform === 'win32' }, t => {

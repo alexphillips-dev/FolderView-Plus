@@ -22,7 +22,7 @@ test('entrypoints and contracted modules declare ownership boundaries', () => {
     assert.equal(architecture.schemaVersion, 2);
     assert.equal(architecture.entrypointContracts.length, 11);
     assert.equal(architecture.moduleContracts.length, 94);
-    assert.equal(architecture.serverModuleContracts.length, 74);
+    assert.equal(architecture.serverModuleContracts.length, 76);
     const allowedConsumers = new Set(architecture.consumerScopes);
     for (const contract of [...architecture.entrypointContracts, ...architecture.moduleContracts, ...architecture.serverModuleContracts]) {
         assert.ok(contract.file, 'boundary contract must name its file');
@@ -59,6 +59,10 @@ test('PHP facades have contracted Phase 6 domain boundaries', () => {
     for (const file of [...contracts.keys()].filter((file) => contracts.get(file).loadedBy === 'server/upload_custom_icon.php')) {
         assert.ok(iconContract?.dependsOn.includes(file), `${file} must be required by the custom-icon endpoint`);
     }
+    const backupLifecycle = contracts.get('server/lib.backup-lifecycle.php');
+    assert.equal(backupLifecycle.loadedBy, 'server/backup.php');
+    assert.ok(backupLifecycle.consumers.includes('scheduled-backup-cli'));
+    assert.match(fs.readFileSync(path.join(pluginRoot, 'scripts/scheduled_backup.php'), 'utf8'), /require_once[^;]+lib\.backup-lifecycle\.php/);
 });
 
 test('declarative actions are registry-owned with a ratcheted compatibility ceiling', () => {

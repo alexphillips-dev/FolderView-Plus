@@ -1,9 +1,14 @@
 <?php
-require_once __DIR__ . '/../server/lib.php';
+require_once __DIR__ . '/../server/lib.backup-lifecycle.php';
 
 header('Content-Type: application/json');
 
 try {
+    $backupLifecycleLock = fvplusAcquireBackupLifecycleLock();
+    if ($backupLifecycleLock === null) {
+        throw new RuntimeException('FolderView Plus configuration is busy. Please retry the action.');
+    }
+    require_once __DIR__ . '/../server/lib.php';
     $type = isset($argv[1]) ? trim((string)$argv[1]) : '';
     $report = runScheduledBackups($type !== '' ? $type : null);
     $complete = $report['failedTypes'] === [];

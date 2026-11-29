@@ -54,6 +54,8 @@ test('folder actions require a current eligible preview before opening confirmat
     const dialogs = [];
     const outputs = [];
     const executions = [];
+    const identity = 'a'.repeat(64);
+    const inventory = { 'container-one': { fullContainerId: identity } };
     let itemState = 'stopped';
     const $ = (selector) => ({
         val: () => values.get(selector),
@@ -69,11 +71,15 @@ test('folder actions require a current eligible preview before opening confirmat
             eligible: [{ name: 'container-one', state: itemState }],
             skipped: []
         }),
+        getRuntimeInfo: () => inventory,
         buildRuntimePreviewHtml: (_type, _folder, _action, _plan, result) => result ? 'result' : 'preview',
         setRuntimePreviewOutput: (_type, html) => outputs.push(html),
-        refreshType: async () => ({ runtimeFetched: true }),
-        executeFolderRuntimeAction: async (type, folderId, action, names) => {
-            executions.push({ type, folderId, action, names });
+        refreshType: async (_type, options) => {
+            assert.equal(options.forceRuntimeRefresh, true);
+            return { runtimeInfo: inventory };
+        },
+        executeFolderRuntimeAction: async (type, folderId, action, targets) => {
+            executions.push({ type, folderId, action, targets });
             return { executed: 1, succeeded: 1, failed: 0, skipped: [] };
         }
     });
@@ -109,17 +115,20 @@ test('folder actions require a current eligible preview before opening confirmat
     api.previewFolderRuntimeAction('docker');
     await api.applyFolderRuntimeAction('docker');
     assert.equal(dialogs.length, 1);
-    assert.deepEqual(executions, [{ type: 'docker', folderId: 'media', action: 'start', names: ['container-one'] }]);
+    assert.deepEqual(executions, [{ type: 'docker', folderId: 'media', action: 'start', targets: [{ name: 'container-one', identity }] }]);
     assert.equal(outputs.at(-1), 'result');
 });
 
 test('folder action reports command results independently of refresh and observed state', async () => {
     const fetched = async () => ({ runtimeFetched: true });
     const unconfirmed = 'Current runtime status could not be confirmed.';
-    for (const [name, refreshType, state, failed, warningText, type = 'docker', action = 'start'] of [
+    for (const [name, refreshType, state, failed, warningText, type = 'docker', action = 'start', hostState] of [
         ['verified', fetched, 'started', 0, ''],
         ['not observed', fetched, 'stopped', 0, unconfirmed],
         ['missing item', fetched, null, 0, unconfirmed, 'docker', 'stop'],
+        ['same-name replacement', fetched, 'started', 0, unconfirmed, 'docker', 'start'],
+        ['restarting container', fetched, 'stopped', 0, unconfirmed, 'docker', 'stop', 'restarting'],
+        ['no VM state', fetched, 'stopped', 0, unconfirmed, 'vm', 'stop', ''],
         ['unknown VM', fetched, 'unknown', 0, unconfirmed, 'vm', 'pause'],
         ['degraded', async () => ({ hasErrors: true, runtimeFetched: true }), 'started', 0, 'Refresh failed.'],
         ['omitted inventory', async () => ({ hasErrors: false }), 'started', 0, 'Refresh failed.'],
@@ -127,19 +136,30 @@ test('folder action reports command results independently of refresh and observe
         ['partial', fetched, 'started', 1, '']
     ]) {
         const alerts = [], errors = [], outputs = [], events = [];
+        const ids = type === 'vm' ? { uuid: '12345678-1234-1234-1234-123456789abc' } : { fullContainerId: 'a'.repeat(64) };
+        const previewInfo = { 'item-a': ids, 'item-b': ids };
+        const observed = state ? {
+            'item-a': { ...ids, state, hostState, ...(name === 'same-name replacement' ? { fullContainerId: 'b'.repeat(64) } : {}) },
+            'item-b': { ...ids, state, hostState }
+        } : {};
         const api = createApi({
             $: selector => ({ val: () => selector.endsWith('-folder') ? 'media' : action }),
             window: { FolderViewPlusUI: { confirm: async () => true, alert: options => alerts.push(options) } },
             getRuntimePlanForFolder: () => ({
                 requestedCount: 2, eligible: [{ name: 'item-a', state: 'stopped' }, { name: 'item-b', state: 'stopped' }], skipped: []
             }),
-            getRuntimeInfo: () => state ? { 'item-a': { state }, 'item-b': { state } } : {},
+            getRuntimeInfo: () => previewInfo,
             executeFolderRuntimeAction: async () => {
                 return { executed: 2, succeeded: 2 - failed, failed, results: [
                     { item: 'item-a', ok: true }, { item: 'item-b', ok: !failed }
                 ] };
             },
-            refreshType: async (_type, options) => options?.render === false ? fetched() : refreshType(),
+            refreshType: async (_type, options) => {
+                assert.equal(options.forceRuntimeRefresh, true);
+                if (options.render === false) return { runtimeInfo: previewInfo };
+                const result = await refreshType();
+                return { ...result, runtimeInfo: result.runtimeFetched ? observed : undefined };
+            },
             getFolderNameForId: () => 'Media',
             buildRuntimePreviewHtml: (_type, _folder, _action, _plan, result) => result || 'preview',
             setRuntimePreviewOutput: (_type, html, status) => outputs.push({ html, status }),
@@ -156,16 +176,18 @@ test('folder action reports command results independently of refresh and observe
     }
 });
 
-test('a stale confirmation cannot dispatch after membership or selection changes', async () => {
-    for (const change of ['member', 'selection', 'refresh', 'cancel']) {
-        let member = 'before', folder = 'media', callback, confirmations = 0, dispatched = 0, output;
+test('a stale confirmation cannot dispatch after membership, identity or selection changes', async () => {
+    for (const change of ['member', 'identity', 'selection', 'refresh', 'cancel']) {
+        let member = 'before', identity = 'a'.repeat(64), folder = 'media', callback, confirmations = 0, dispatched = 0, output;
+        const inventory = () => ({ [member]: { fullContainerId: identity } });
         const api = createApi({
             $: selector => ({ val: () => selector.endsWith('-folder') ? folder : 'stop' }),
             escapeHtml: String,
             window: { FolderViewPlusUI: { confirm: () => new Promise(resolve => { confirmations++; callback = resolve; }) } },
             getRuntimePlanForFolder: () => ({ requestedCount: 1, eligible: [{ name: member, state: 'started' }], skipped: [] }),
             setRuntimePreviewOutput: (_type, html) => { output = html; },
-            refreshType: async () => ({ runtimeFetched: change !== 'refresh' }),
+            getRuntimeInfo: inventory,
+            refreshType: async () => ({ runtimeInfo: change === 'refresh' ? undefined : inventory() }),
             executeFolderRuntimeAction: async () => { dispatched++; }
         });
         api.previewFolderRuntimeAction('docker');
@@ -173,6 +195,7 @@ test('a stale confirmation cannot dispatch after membership or selection changes
         await api.applyFolderRuntimeAction('docker');
         assert.equal(confirmations, 1, change);
         if (change === 'member') member = 'after';
+        if (change === 'identity') identity = 'b'.repeat(64);
         if (change === 'selection') folder = 'another';
         callback(change !== 'cancel');
         await pending;

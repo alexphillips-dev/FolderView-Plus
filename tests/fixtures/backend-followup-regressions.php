@@ -37,6 +37,10 @@ namespace ThemeRemovalFixture {
     function unlink(string $path): bool {
         return $path !== ($GLOBALS['blockedCss'] ?? '') && \unlink($path);
     }
+    function writeDurableFileAtomic(string $path, string $contents): array {
+        $GLOBALS['themeFixtureWrites'][] = $path;
+        return \writeDurableFileAtomic($path, $contents);
+    }
 }
 namespace BulkEndpointFixture {
     function fvplus_json_try(callable $handler): void {
@@ -163,19 +167,48 @@ namespace {
             'mode' => $second['publicMode'], 'ready' => $second['publicReady'], 'persistentWins' => $persistentWins,
             'legacyAdopted' => $legacyAdopted, 'legacyPruned' => !is_file("$runtime/legacy.svg") && !is_file("$persistent/legacy.svg"),
             'equalSizeRepaired' => file_get_contents("$persistent/icon.svg") === file_get_contents("$runtime/icon.svg")]);
-    } elseif ($mode === 'theme-removal') {
-        $before = defaultThemeWorkspace();
-        $before['profiles'][0]['layers']['global']['customCss'] = '.fixture { opacity: .8; }';
-        $before = writeThemeWorkspace($before);
+    } elseif (in_array($mode, ['theme-removal', 'theme-bootstrap'], true)) {
+        $active = defaultThemeWorkspace();
+        $active['profiles'][0]['layers']['global']['customCss'] = '.fixture { opacity: .8; }';
         $cssFiles = array_map('fvplusThemeWorkspaceGeneratedCssPath', ['docker', 'vm', 'dashboard']);
         $files = array_merge($cssFiles, [getThemeWorkspacePath(), getLastGoodJsonPath(getThemeWorkspacePath())]);
-        $snapshots = array_map('fvplusTransactionCaptureFile', $files);
-        $GLOBALS['blockedCss'] = $cssFiles[1];
         $source = '';
         foreach (['lib.theme-workspace.php', 'lib.theme-update-plan.php'] as $file) {
             $source .= "\n" . substr(file_get_contents("$server/$file"), 5);
         }
         eval('namespace ThemeRemovalFixture; use \FVPlusStorageException; use \Throwable;' . $source);
+        if ($mode === 'theme-bootstrap') {
+            // Model an inactive workspace with obsolete, readable generated CSS.
+            writeDurableFileAtomic($cssFiles[1], '.fixture { opacity: .8; }');
+            $snapshots = array_map('fvplusTransactionCaptureFile', $files);
+            $GLOBALS['blockedCss'] = $cssFiles[1];
+            $storage = file_get_contents("$server/lib.custom-icon-storage.php");
+            $entry = substr($storage, strpos($storage, "    if ((!defined('FVPLUS_THEME_WORKSPACE_REQUEST')"));
+            $bootstrap = static function () use ($entry): void {
+                eval('namespace ThemeRemovalFixture; use \Throwable;' . $entry);
+            };
+            $bootstrap();
+            $unchanged = $snapshots === array_map('fvplusTransactionCaptureFile', $files);
+            $issues = diagnosticsBuildPathHealth('vm', 'sanitized')['issues'];
+            unset($GLOBALS['blockedCss']);
+            $bootstrap();
+            $recovered = !is_file($cssFiles[1]) && empty($GLOBALS['fvplus_theme_bootstrap_repair_failed']);
+
+            writeThemeWorkspace($active);
+            $GLOBALS['themeFixtureWrites'] = [];
+            $bootstrap();
+            $steadyStateWrites = count($GLOBALS['themeFixtureWrites']);
+            $expected = file_get_contents($cssFiles[0]);
+            writeDurableFileAtomic($cssFiles[0], '.fixture { opacity: .4; }');
+            $bootstrap();
+            echo json_encode(['unchanged' => $unchanged, 'issues' => $issues, 'recovered' => $recovered,
+                'steadyStateWrites' => $steadyStateWrites, 'repairWrites' => array_map('basename', $GLOBALS['themeFixtureWrites']),
+                'repairedBytes' => file_get_contents($cssFiles[0]) === $expected]);
+            return;
+        }
+        writeThemeWorkspace($active);
+        $snapshots = array_map('fvplusTransactionCaptureFile', $files);
+        $GLOBALS['blockedCss'] = $cssFiles[1];
         $rejected = false;
         try { \ThemeRemovalFixture\writeThemeWorkspace(defaultThemeWorkspace()); }
         catch (FVPlusStorageException $error) { $rejected = true; }

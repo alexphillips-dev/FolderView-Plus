@@ -133,9 +133,9 @@ Usage: pkg_build.sh [options]
   --no-prune-archives
                   Disable archive pruning for this build
   --output-dir D  Write .txz/.sha256 to directory D (default: ./archive)
-  --install-smoke Run scripts/install_smoke.sh after successful build
-  --validate      Run scripts/release_guard.sh after build (default: enabled)
-  --no-validate   Skip post-build release guard validation
+  --install-smoke Run scripts/install_smoke.sh on the staged package
+  --validate      Run scripts/release_guard.sh before publishing (default: enabled)
+  --no-validate   Skip the release guard for this build
   -h, --help      Show this help
 EOF
 }
@@ -158,6 +158,38 @@ cleanup_tmpdir() {
     if [ -n "${tmpdir:-}" ] && [ -d "${tmpdir}" ]; then
         rm -rf "${tmpdir}"
     fi
+}
+
+promote_build_artifacts() {
+    local -a sources=("$staged_archive" "$staged_sha256_file" "$staged_sbom" "$staged_xml" "$staged_plg")
+    local -a targets=("$filename" "$sha256_file" "$CWD/docs/sbom.cdx.json" "$xmlfile" "$plgfile")
+    local previous="$tmpdir/previous"
+    local index restore failed_restore=0
+    mkdir -- "$previous"
+    for index in "${!targets[@]}"; do
+        if [[ -e "${targets[index]}" || -L "${targets[index]}" ]]; then
+            if [[ ! -f "${targets[index]}" || -L "${targets[index]}" || "$index" == 0 ]]; then
+                fvplus::fail "Cannot replace release artifact: ${targets[index]}"
+            fi
+            cp -p -- "${targets[index]}" "$previous/$index"
+        fi
+    done
+    for index in "${!sources[@]}"; do
+        if ! mv -fT -- "${sources[index]}" "${targets[index]}"; then
+            for ((restore=index; restore>=0; restore--)); do
+                if [[ -f "$previous/$restore" ]]; then
+                    mv -fT -- "$previous/$restore" "${targets[restore]}" || failed_restore=1
+                else
+                    rm -f -- "${targets[restore]}" || failed_restore=1
+                fi
+            done
+            if (( failed_restore )); then
+                echo "ERROR: Previous artifacts could not all be restored. Recovery copies: $previous" >&2
+                tmpdir=""
+            fi
+            fvplus::fail "Could not publish release artifact: ${targets[index]}"
+        fi
+    done
 }
 
 parse_nonnegative_integer() {
@@ -560,7 +592,7 @@ if [ "$dry_run" = true ]; then
     fi
     echo "Archive retention keep count: $archive_prune_keep"
     echo "CHANGES helper timeout seconds: $changes_entry_timeout"
-    echo "Post-build validation: $validate_after_build"
+    echo "Release guard validation: $validate_after_build"
     echo "Install smoke: $run_install_smoke"
     exit 0
 fi
@@ -575,7 +607,13 @@ NODE_BIN="$(fvplus::resolve_platform_command node)"
 mkdir -p "$CWD/tmp"
 tmpdir="$(mktemp -d "$CWD/tmp/build.XXXXXX")"
 staged_plg="$tmpdir/folderview.plus.plg"
+staged_xml="$tmpdir/folderview.plus.xml"
+staged_sbom="$tmpdir/sbom.cdx.json"
+staged_archive_dir="$tmpdir/archive"
+staged_archive="$staged_archive_dir/$(basename "$filename")"
+staged_sha256_file="${staged_archive}.sha256"
 cp -p "$plgfile" "$staged_plg"
+cp -p "$xmlfile" "$staged_xml"
 
 # Render and validate the exact changelog before writing any release artifacts.
 changes_args=(--manifest "$staged_plg" --version "$version")
@@ -593,10 +631,13 @@ if [ "$changes_entry_status" -ne 0 ]; then
     fi
     exit "$changes_entry_status"
 fi
+if [ "$archive_prune_keep" -gt 0 ] && [ ! -f "$prune_archives_script" ]; then
+    echo "ERROR: Missing archive prune script: $prune_archives_script" >&2
+    exit 1
+fi
 
-mkdir -p "$archive_dir"
 package_dir="$tmpdir/package"
-mkdir "$package_dir"
+mkdir "$package_dir" "$staged_archive_dir"
 fvplus::copy_indexed_package_source "$CWD" "$package_dir" should_package_file
 
 plugin_package_root="$package_dir/usr/local/emhttp/plugins/folderview.plus"
@@ -661,14 +702,14 @@ if tar --sort=name \
     --numeric-owner \
     --mode=0755 \
     --use-compress-program='xz --threads=1' \
-    -cf "$filename" ./*; then
+    -cf "$staged_archive" ./*; then
     tar_status=0
 else
     tar_status=$?
 fi
 
 if [ "$tar_status" -ne 0 ]; then
-    if [ -f "$filename" ] && tar -tf "$filename" >/dev/null 2>&1; then
+    if [ -f "$staged_archive" ] && tar -tf "$staged_archive" >/dev/null 2>&1; then
         echo "WARN: tar exited with status $tar_status but produced a readable archive; continuing." >&2
     else
         echo "ERROR: tar failed to create a readable archive (status: $tar_status)." >&2
@@ -677,8 +718,8 @@ if [ "$tar_status" -ne 0 ]; then
 fi
 
 cd "$CWD"
-md5=$(md5sum "$filename" | awk '{print $1}')
-sha256=$(sha256sum "$filename" | awk '{print $1}')
+md5=$(md5sum "$staged_archive" | awk '{print $1}')
+sha256=$(sha256sum "$staged_archive" | awk '{print $1}')
 sha256_file="${filename}.sha256"
 
 # Update version and package digests in plg file
@@ -693,29 +734,32 @@ rewrite_manifest_branch_metadata "$staged_plg" "$version" "$branch"
 validate_manifest_branch_matrix "$staged_plg" "$version"
 fvplus::validate_plg_xml "$staged_plg"
 
-printf '%s  %s\n' "$sha256" "$(basename "$filename")" > "$sha256_file"
+printf '%s  %s\n' "$sha256" "$(basename "$staged_archive")" > "$staged_sha256_file"
 # Keep CA template date aligned with the release version date.
 if [ -n "$xml_date" ]; then
-    sync_ca_template_metadata "$xmlfile" "$xml_date" "$branch"
+    sync_ca_template_metadata "$staged_xml" "$xml_date" "$branch"
 fi
 
-mv "$staged_plg" "$plgfile"
-"${NODE_BIN}" "$(fvplus::path_for_command "${NODE_BIN}" "$CWD/scripts/generate_sbom.mjs")"
-
-if [ "$archive_prune_keep" -gt 0 ]; then
-    if [ ! -f "$prune_archives_script" ]; then
-        echo "ERROR: Missing archive prune script: $prune_archives_script" >&2
-        exit 1
-    fi
-    bash "$prune_archives_script" --archive-dir "$archive_dir" --keep "$archive_prune_keep" --current-version "$version"
+if [ -f "$CWD/docs/sbom.cdx.json" ]; then
+    cp -p -- "$CWD/docs/sbom.cdx.json" "$staged_sbom"
 fi
+FVPLUS_PLG_FILE="$(fvplus::path_for_command "${NODE_BIN}" "$staged_plg")" \
+    FVPLUS_SBOM_FILE="$(fvplus::path_for_command "${NODE_BIN}" "$staged_sbom")" \
+    "${NODE_BIN}" "$(fvplus::path_for_command "${NODE_BIN}" "$CWD/scripts/generate_sbom.mjs")"
 
 if [ "$validate_after_build" = true ]; then
     FVPLUS_EXPECT_PLUGIN_BRANCH="$branch" FVPLUS_ICON_ASSET_PACK_GUARDED=1 \
-        FVPLUS_ARCHIVE_DIR="$archive_dir" bash "$release_guard_script"
+        FVPLUS_PLG_FILE="$staged_plg" FVPLUS_CA_TEMPLATE_FILE="$staged_xml" \
+        FVPLUS_ARCHIVE_DIR="$staged_archive_dir" bash "$release_guard_script"
 fi
 if [ "$run_install_smoke" = true ]; then
-    FVPLUS_ARCHIVE_DIR="$archive_dir" bash "$install_smoke_script"
+    FVPLUS_PLG_FILE="$staged_plg" FVPLUS_ARCHIVE_DIR="$staged_archive_dir" bash "$install_smoke_script"
+fi
+
+mkdir -p -- "$archive_dir" "$CWD/docs"
+promote_build_artifacts
+if [ "$archive_prune_keep" -gt 0 ]; then
+    bash "$prune_archives_script" --archive-dir "$archive_dir" --keep "$archive_prune_keep" --current-version "$version"
 fi
 
 echo "Package created: $filename"

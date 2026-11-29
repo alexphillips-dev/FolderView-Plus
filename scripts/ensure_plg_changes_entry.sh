@@ -213,8 +213,32 @@ if [[ "${CHECK_ONLY}" != "1" && "${PRUNE_STALE_CHANGES}" == "1" ]]; then
   prune_unreleased_retry_blocks "${VERSION}"
 fi
 
+if [[ -f "${OVERRIDE_FILE}" ]]; then
+  # Bash cannot preserve NUL in a command substitution. Reject XML control bytes before reading the notes.
+  # shellcheck disable=SC2016
+  perl -ne 'exit 1 if /[\x00-\x08\x0b\x0c\x0e-\x1f]/' "${OVERRIDE_FILE}" \
+    || fvplus::fail "Curated release notes contain a character forbidden in XML: docs/releases/${VERSION}.md"
+  OVERRIDE_NOTES="$(cat "${OVERRIDE_FILE}")"
+  if [[ ! "${OVERRIDE_NOTES}" =~ [^[:space:]] ]]; then
+    fvplus::fail "Curated release note override is empty: docs/releases/${VERSION}.md"
+  fi
+  if [[ "${OVERRIDE_NOTES}" == *']]>'* || "${OVERRIDE_NOTES}" == *'<CHANGES>'* || "${OVERRIDE_NOTES}" == *'</CHANGES>'* ]] ||
+    grep -Eq '^###[[:space:]]*[0-9][0-9A-Za-z._-]*[[:space:]]*$' <<< "${OVERRIDE_NOTES}"; then
+    fvplus::fail "Curated release notes contain a reserved manifest delimiter: docs/releases/${VERSION}.md"
+  fi
+  fvplus::validate_release_note_categories "${VERSION}" "${OVERRIDE_NOTES}"
+fi
+
 current_block="$(changes_block_for_version "${VERSION}")"
 if [[ -n "${current_block}" ]]; then
+  if [[ -f "${OVERRIDE_FILE}" ]]; then
+    # read_plg_changes_block trims the outside of the block. Match that rule
+    # and preserve line/paragraph structure while ignoring platform line endings.
+    curated_block="$(printf '%s' "${OVERRIDE_NOTES}" | perl -0777 -pe 's/\r\n/\n/g; s/\A\s+|\s+\z//g')"
+    if [[ "${current_block//$'\r\n'/$'\n'}" != "${curated_block}" ]]; then
+      fvplus::fail "CHANGES and curated release notes disagree for ${VERSION}."
+    fi
+  fi
   if [[ "${REQUIRE_EXPLICIT}" == "1" ]]; then
     if block_is_metadata_only "${current_block}"; then
       fvplus::fail "CHANGES entry for ${VERSION} contains only generic release-metadata boilerplate. Add explicit release notes or docs/releases/${VERSION}.md."
@@ -236,18 +260,6 @@ if [[ -n "${current_block}" ]]; then
 fi
 
 if [[ -f "${OVERRIDE_FILE}" ]]; then
-  # Bash cannot preserve NUL in a command substitution. Reject XML control bytes before reading the notes.
-  # shellcheck disable=SC2016
-  perl -ne 'exit 1 if /[\x00-\x08\x0b\x0c\x0e-\x1f]/' "${OVERRIDE_FILE}" \
-    || fvplus::fail "Curated release notes contain a character forbidden in XML: docs/releases/${VERSION}.md"
-  OVERRIDE_NOTES="$(cat "${OVERRIDE_FILE}")"
-  if [[ ! "${OVERRIDE_NOTES}" =~ [^[:space:]] ]]; then
-    fvplus::fail "Curated release note override is empty: docs/releases/${VERSION}.md"
-  fi
-  if [[ "${OVERRIDE_NOTES}" == *']]>'* || "${OVERRIDE_NOTES}" == *'<CHANGES>'* || "${OVERRIDE_NOTES}" == *'</CHANGES>'* ]] ||
-    grep -Eq '^###[[:space:]]*[0-9][0-9A-Za-z._-]*[[:space:]]*$' <<< "${OVERRIDE_NOTES}"; then
-    fvplus::fail "Curated release notes contain a reserved manifest delimiter: docs/releases/${VERSION}.md"
-  fi
   AUTO_NOTES="${OVERRIDE_NOTES}"
 elif [[ "${REQUIRE_EXPLICIT}" == "1" ]]; then
   fvplus::fail "Explicit release notes are required for ${VERSION}. Add docs/releases/${VERSION}.md or a non-generic CHANGES block before packaging."

@@ -19,6 +19,10 @@ const dashboardRuntimeSurfaceSource = fs.readFileSync(path.join(
     repoRoot,
     'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/dashboard.runtime-surface.js'
 ), 'utf8');
+const dashboardRuntimeSurfaceModule = require(path.join(
+    repoRoot,
+    'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/dashboard.runtime-surface.js'
+));
 const dashboardPage = fs.readFileSync(path.join(
     repoRoot,
     'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/folderview.plus.Dashboard.page'
@@ -439,6 +443,7 @@ test('Dashboard runtime refresh ignores superseded generations, lifecycle action
             diffRuntimeRows: () => ({ changed: ['app'], structuralChanged: false, hasChanges: true })
         },
         dashboardRuntimeInfoByType: { docker: { app: { state: 'running' } } },
+        dashboardRuntimeSurfaceModule,
         dashboardRuntimeSnapshotConfigMatches: () => true,
         normalizeDashboardRuntimeInfoMap: (_type, data) => data,
         folderTypePrefs: { docker: {} },
@@ -449,7 +454,7 @@ test('Dashboard runtime refresh ignores superseded generations, lifecycle action
         syncDashboardRuntimeRows: (_type, _names, nextRows) => patchedStates.push(nextRows.app.state)
     };
     const refresh = vm.runInNewContext(dashboardSource.slice(start, end) + '\nrefreshDashboardTypeRuntimeStateInPlace;', scope);
-    const reply = (state) => ({ runtime: { app: { state } } });
+    const reply = (state) => ({ runtime: { app: { state, info: { State: { WebUi: '' } } } } });
 
     scope.dashboardPendingFullRenders.set(scope.folderReq.docker, {});
     assert.equal(await refresh('docker'), null);
@@ -475,6 +480,33 @@ test('Dashboard runtime refresh ignores superseded generations, lifecycle action
     resolveOlder(reply('stopped'));
     assert.equal(await olderRead, null);
     assert.deepEqual(patchedStates, ['paused']);
+});
+
+test('Dashboard WebUI hydration rejects stale generations and mismatched runtime identities', async () => {
+    const { resolveDockerWebUi, hydrateDockerWebUi } = dashboardRuntimeSurfaceModule;
+    const fullId = 'a'.repeat(64);
+    const prior = { Id: fullId, info: { State: { Running: false, WebUi: 'http://fixture.test/' } } };
+    const lightweight = { id: fullId.slice(0, 12), fullContainerId: fullId, running: true, WebUi: '',
+        TSWebUi: 'https://example.invalid/', webuiHydrationPending: false };
+    const state = { Running: true, ...resolveDockerWebUi(lightweight, prior) };
+    const runtime = { example: { ...lightweight, info: { State: state } } };
+    const details = { example: { Id: fullId, info: { State: { Running: true, WebUi: 'http://runtime.test/' } } } };
+    const changes = [];
+    assert.equal(state.WebUi, '');
+    assert.equal(state.WebUiHydrationPending, true);
+    await hydrateDockerWebUi(runtime, async () => details, () => false, names => changes.push(...names));
+    await hydrateDockerWebUi(runtime, async () => ({ example: { ...details.example, Id: fullId.slice(0, 12) + 'b'.repeat(52) } }),
+        () => true, names => changes.push(...names));
+    assert.equal(state.WebUi, '');
+    assert.equal(state.WebUiHydrationPending, true);
+    assert.deepEqual(changes, []);
+    await hydrateDockerWebUi(runtime, async () => details, () => true, names => changes.push(...names));
+    assert.equal(state.WebUi, 'http://runtime.test/');
+    assert.equal(state.WebUiHydrationPending, false);
+    assert.deepEqual(changes, ['example']);
+    assert.deepEqual(resolveDockerWebUi(lightweight, runtime.example), { WebUi: 'http://runtime.test/', WebUiHydrationPending: false });
+    assert.deepEqual(resolveDockerWebUi({ ...lightweight, WebUi: 'https://direct.test/' }, prior),
+        { WebUi: 'https://direct.test/', WebUiHydrationPending: false });
 });
 
 test('Dashboard runtime reconciliation clears host lifecycle spinner classes', () => {

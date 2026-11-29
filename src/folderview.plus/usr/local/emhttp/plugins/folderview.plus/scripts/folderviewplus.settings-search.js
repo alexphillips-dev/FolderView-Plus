@@ -33,9 +33,9 @@
         '.rules-header',
         'summary'
     ].join(',');
-    const SETTINGS_SEARCH_INACTIVE_SOURCE_SELECTOR = '[data-fv-rules-type][hidden], [data-fv-operations-panel][hidden]';
     const SETTINGS_SEARCH_PRIVATE_SELECTOR = [
-        SETTINGS_SEARCH_INACTIVE_SOURCE_SELECTOR,
+        '[hidden]',
+        '[inert]',
         'tbody',
         'option',
         'pre',
@@ -79,6 +79,9 @@
         const HtmlButtonConstructor = runtimeWindow?.HTMLButtonElement;
         const HtmlDetailsConstructor = runtimeWindow?.HTMLDetailsElement;
         const isElement = (value) => typeof ElementConstructor === 'function' && value instanceof ElementConstructor;
+        const canFocus = (element) => element.isConnected && !element.closest('[hidden], [inert], [aria-hidden="true"]')
+            && !element.matches(':disabled') && element.getClientRects().length > 0
+            && runtimeWindow.getComputedStyle(element).visibility === 'visible';
 
         let index = [];
         let indexRevision = 0;
@@ -227,7 +230,6 @@
                 return empty;
             }
             const scopedSections = getScopedSections();
-            const scopedKeys = new Set(scopedSections.map((section) => section.key));
             const entries = buildIndex();
             const matches = [];
             for (const section of scopedSections) {
@@ -244,7 +246,6 @@
             }
             const uniqueMatches = matches.filter((entry, matchIndex) => (
                 matches.findIndex((candidate) => candidate.target === entry.target) === matchIndex
-                && scopedKeys.has(entry.sectionKey)
             ));
             const value = {
                 tokens,
@@ -315,35 +316,27 @@
             const evaluation = evaluate();
             for (const entry of evaluation.matches.filter((entry) => entry.target?.isConnected)) {
                 entry.target.classList.add('fv-setting-search-match');
-                const details = entry.target.closest('details');
-                if (typeof HtmlDetailsConstructor === 'function' && details instanceof HtmlDetailsConstructor && !details.open) {
-                    details.open = true;
-                    details.dataset.fvSearchOpened = '1';
+                for (let details = entry.target.closest('details'); typeof HtmlDetailsConstructor === 'function' && details instanceof HtmlDetailsConstructor;
+                    details = details.parentElement?.closest('details')) {
+                    if (!details.open) {
+                        details.open = true;
+                        details.dataset.fvSearchOpened = '1';
+                    }
                 }
             }
             renderFeedback(evaluation);
         };
 
         const focusFirstMatch = () => {
-            const firstMatch = evaluate().matches.find((entry) => entry.target?.isConnected
-                && !entry.target.closest(SETTINGS_SEARCH_INACTIVE_SOURCE_SELECTOR));
-            if (!firstMatch) {
-                return false;
-            }
-            const target = firstMatch.target;
-            target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            const focusTarget = target.matches('input, select, textarea, button, summary')
-                ? target
-                : target.querySelector('input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), summary');
-            if (typeof HtmlElementConstructor === 'function' && target instanceof HtmlElementConstructor) {
-                const focusNode = focusTarget instanceof HtmlElementConstructor ? focusTarget : target;
-                if (focusNode !== focusTarget) target.tabIndex = -1;
-                runtimeWindow.setTimeout(() => {
-                    if (focusNode.isConnected && !focusNode.closest(SETTINGS_SEARCH_INACTIVE_SOURCE_SELECTOR)) {
-                        focusNode.focus({ preventScroll: true });
-                    }
-                }, 180);
-            }
+            if (typeof HtmlElementConstructor !== 'function') return false;
+            const target = evaluate().matches.find(({ target }) => target instanceof HtmlElementConstructor && canFocus(target))?.target;
+            if (!target) return false;
+            const controls = 'input, select, textarea, button, summary';
+            const control = target.matches(controls) ? target : Array.from(target.querySelectorAll(controls)).find(canFocus);
+            if (!control) target.tabIndex = -1;
+            (control || target).focus({ preventScroll: true });
+            const behavior = runtimeWindow.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+            target.scrollIntoView({ behavior, block: 'center' });
             return true;
         };
 

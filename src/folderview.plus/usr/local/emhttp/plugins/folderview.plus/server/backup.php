@@ -1,4 +1,15 @@
 <?php
+if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST' && ($_REQUEST['action'] ?? '') === 'run_schedule') {
+    require_once __DIR__ . '/lib.backup-lifecycle.php';
+    $backupLifecycleLock = fvplusAcquireBackupLifecycleLock();
+    if ($backupLifecycleLock === null) {
+        http_response_code(503);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo json_encode(['ok' => false, 'error' => 'FolderView Plus configuration is busy. Please retry the action.']);
+        return;
+    }
+}
 require_once("/usr/local/emhttp/plugins/folderview.plus/server/lib.php");
 
 fvplus_json_try(function (): array {

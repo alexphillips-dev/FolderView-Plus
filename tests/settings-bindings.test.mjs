@@ -431,7 +431,7 @@ test('fresh install fallback sanitizes error-shaped API payloads and shows empty
     assert.match(script, /if \(response\.ok === false && typeof response\.error === 'string'\) \{/);
     assert.match(script, /const sanitizeTypeInfoMap = \(value\) =>/);
     assert.match(script, /const fetchFolders = async \(type\) =>/);
-    assert.match(script, /const fetchTypeInfo = async \(type\) =>/);
+    assert.match(script, /const fetchTypeInfo = async \(type, forceRuntimeRefresh = false\) => sanitizeTypeInfoMap\(await apiGetJson\(/);
     assert.match(script, /No Docker folders yet\./);
     assert.match(script, /No VM folders yet\./);
     assert.match(script, /All folders are currently hidden by "Hide empty folders"\./);

@@ -240,7 +240,7 @@ test('external links and popup actions enforce noopener protections', () => {
     assert.match(dockerJs, /openWebuiInNewTab\(folderData\.settings\.folder_webui_url\)/);
     assert.match(dashboardJs, /const openWebUiInNewTab = \(url\) =>/);
     assert.match(dashboardJs, /target="_blank" rel="noopener noreferrer" title="WebUI" aria-label="WebUI"/);
-    assert.match(dashboardJs, /openWebUiInNewTab\(webUiUrl\)/);
+    assert.match(dashboardJs, /openWebUiInNewTab\(\$web\.attr\('href'\)\)/);
     assert.match(folderViewPlusJs, /window\.open\(UPDATE_NOTES_CHANGELOG_URL, '_blank', 'noopener,noreferrer'\)/);
     assert.match(folderViewPlusJs, /popup\.opener = null;/);
 });
@@ -304,7 +304,9 @@ test('dashboard expanded docker members include guarded quick actions', () => {
     assert.match(dashboardJs, /const allowLogsAction = actionPrefs\.preview_logs === true;/);
     assert.match(dashboardJs, /fv-dashboard-member-actions/);
     assert.match(dashboardJs, /target="_blank" rel="noopener noreferrer"/);
-    assert.match(dashboardJs, /if \(allowWebUiAction && webUiUrl\) \{/);
+    assert.match(dashboardJs, /if \(allowWebUiAction\) \{/);
+    assert.match(dashboardJs, /dashboardRuntimeSurfaceApi\.syncDockerWebUiAction\(\$containerEl, ct, getSafeWebUiUrl\)/);
+    assert.match(dashboardJs, /openWebUiInNewTab\(\$web\.attr\('href'\)\)/);
     assert.match(dashboardJs, /if \(allowConsoleAction\) \{/);
     assert.match(dashboardJs, /if \(allowLogsAction\) \{/);
     assert.match(dashboardJs, /window\.openTerminal\('docker', containerName, containerShell\)/);

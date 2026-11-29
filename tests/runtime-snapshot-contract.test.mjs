@@ -93,7 +93,7 @@ test('bulk runtime dispatch rejects stale membership and stale eligibility befor
         }
         ${implementation}
         $results = [];
-        foreach (['docker', 'vm'] as $type) foreach (['valid','removed','new-member','already-stopped','missing-folder','changed-after-plan','replaced-after-plan'] as $scenario) {
+        foreach (['docker', 'vm'] as $type) foreach (['valid','removed','new-member','already-stopped','missing-folder','replaced-before-plan','missing-identity','changed-after-plan','replaced-after-plan'] as $scenario) {
             $GLOBALS['scenario'] = $scenario;
             $GLOBALS['calls'] = [];
             $GLOBALS['members'] = $scenario === 'removed' ? ['other'] : ($scenario === 'new-member' ? ['original','other'] : ['original']);
@@ -103,8 +103,13 @@ test('bulk runtime dispatch rejects stale membership and stale eligibility befor
                 'other' => ['info' => ['State' => ['Running' => true, 'Paused' => true]]]
             ] : ['original' => ['uuid' => '12345678-1234-1234-1234-123456789abc', 'state' => $running ? 'running' : 'shutoff'],
                 'other' => ['state' => 'running']];
+            $reviewed = $type === 'docker' ? str_repeat('a', 64) : '12345678-1234-1234-1234-123456789abc';
+            if ($scenario === 'replaced-before-plan') {
+                $GLOBALS['inventory']['original'][$type === 'docker' ? 'Id' : 'uuid'] = $type === 'docker' ? str_repeat('b', 64) : '12345678-1234-1234-1234-123456789def';
+            }
+            $targets = $scenario === 'missing-identity' ? ['original'] : [['name' => 'original', 'identity' => $reviewed]];
             try {
-                $result = executeFolderRuntimeAction($type, 'stop', ['original'], $scenario === 'missing-folder' ? 'absent' : 'media');
+                $result = executeFolderRuntimeAction($type, 'stop', $targets, $scenario === 'missing-folder' ? 'absent' : 'media');
                 $results[] = [$type, $scenario, $result['succeeded'], $GLOBALS['calls'],
                     count($result['skipped']), $result['failed'], $result['results'][0]['output'] ?? []];
             } catch (FVPlusConfigConflictException $error) {
@@ -463,7 +468,8 @@ test('runtime pages patch state changes incrementally and retain structural fall
     assert.match(vmJs, /syncVmRuntimeRows\(rowDiff\.changed\)/);
     assert.match(dashboardJs, /const refreshDashboardTypeRuntimeStateInPlace = async \(type, \{ isCurrent = \(\) => true \} = \{\}\) =>/);
     assert.match(dashboardJs, /runtimeSnapshotApi\.diffRuntimeRows\(resolvedType,\s*dashboardRuntimeInfoByType\[resolvedType\],\s*nextRuntimeInfo\)/);
-    assert.match(dashboardJs, /syncDashboardRuntimeRows\(resolvedType,\s*rowDiff\.changed,\s*nextRuntimeInfo\)/);
+    assert.match(dashboardJs, /const changedNames = new Set\(rowDiff\.changed\)/);
+    assert.match(dashboardJs, /syncDashboardRuntimeRows\(resolvedType,\s*\[\.\.\.changedNames\],\s*nextRuntimeInfo\)/);
 });
 
 test('runtime bootstraps use coherent snapshots while Docker polling is API-first', () => {
@@ -487,7 +493,7 @@ test('Settings bootstrap paints config first and hydrates Docker and VM runtime 
     assert.match(settingsJs, /runtimeSnapshotApi\.parsePayload\(await apiGetJson\(url\)\)/);
     assert.match(settingsJs, /folderRevision: readSettingsFolderRevision\(snapshot\.metadata\)/);
     assert.match(settingsJs, /folderSnapshotsByType\[type\] = \{ folders, revision: folderRevision, sequence \};[\s\S]*diagnosticsPrefsCoordinator\.reconcile\(type, normalizedPrefs/);
-    assert.match(settingsJs, /const fallbackRequests = \[fetchFolders\(type\), fetchPrefs\(type\)\];[\s\S]*if \(!configOnly\) \{\s*fallbackRequests\.push\(fetchTypeInfo\(type\)\);/);
+    assert.match(settingsJs, /const fallbackRequests = \[fetchFolders\(type\), fetchPrefs\(type\)\];[\s\S]*if \(!configOnly\) \{\s*fallbackRequests\.push\(fetchTypeInfo\(type, forceRuntimeRefresh\)\);/);
     assert.match(settingsJs, /fetchSettingsCombinedConfigSnapshots\(\)[\s\S]*snapshot: combined\.snapshots\.docker[\s\S]*snapshot: combined\.snapshots\.vm[\s\S]*per-type-config-fallback/);
     assert.match(settingsJs, /const runtimeHydrationPromise = hydrateSettingsRuntime\(options\.initialBootstrap === true\);/);
     assert.match(settingsJs, /window\.FolderViewPlusSettingsRuntimeHydrationPromise = runtimeHydrationPromise;/);

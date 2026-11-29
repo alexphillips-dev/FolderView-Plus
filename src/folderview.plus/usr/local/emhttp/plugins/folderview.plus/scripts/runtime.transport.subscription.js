@@ -52,7 +52,6 @@
             let pollActive = false;
             let transport = 'none';
             let status = 'idle';
-
             const setStatus = (nextStatus, details = {}) => {
                 status = nextStatus;
                 onStatus({ status, transport, reconnectCount, ...details });
@@ -103,7 +102,6 @@
                         if (message.type === 'connection_ack') {
                             if (socketAckTimer !== null) win.clearTimeout(socketAckTimer);
                             socketAckTimer = null;
-                            reconnectCount = 0;
                             socket.send(JSON.stringify({
                                 id: subscriptionId,
                                 type: 'subscribe',
@@ -114,7 +112,9 @@
                             }));
                             setStatus('active');
                         } else if (message.type === 'next') {
-                            onData(message.payload?.data || message.payload);
+                            const data = message.payload?.data;
+                            if (message.id === subscriptionId && data && typeof data === 'object' && !Array.isArray(data)) reconnectCount = 0;
+                            onData(data || message.payload);
                         } else if (message.type === 'error') {
                             onError(new RuntimeTransportError('The GraphQL subscription reported an error.', {
                                 category: 'subscription-error',

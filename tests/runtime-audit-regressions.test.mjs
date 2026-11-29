@@ -192,6 +192,49 @@ test('a retired socket cannot deliver data or close its replacement', () => {
     assert.equal(timers.timeouts.size, 0);
 });
 
+test('acknowledged WebSocket retries are exhausted until operation data arrives', () => {
+    const { api, sockets, timers } = createSubscriptionFixture();
+    const statuses = [];
+    const subscriptionId = 'fixture-operation';
+    const dispose = api.subscribe({
+        webSocketUrl: 'wss://fixture.test/graphql',
+        subscriptionId,
+        maxReconnects: 1,
+        onStatus: event => statuses.push(event)
+    });
+    const acknowledge = socket => {
+        socket.emit('open');
+        socket.emit('message', { data: JSON.stringify({ type: 'connection_ack' }) });
+    };
+    const reconnect = () => {
+        assert.equal(timers.timeouts.size, 1);
+        const [id, run] = timers.timeouts.entries().next().value;
+        timers.timeouts.delete(id);
+        run();
+    };
+    acknowledge(sockets[0]);
+    sockets[0].emit('close', { code: 1006 });
+    reconnect();
+    acknowledge(sockets[1]);
+    assert.equal(dispose.snapshot().reconnectCount, 1);
+    const next = (socket, id, data) => socket.emit('message', { data: JSON.stringify({ type: 'next', id, payload: { data } }) });
+    next(sockets[1], 'other-operation', { stats: [] });
+    next(sockets[1], subscriptionId, 'invalid');
+    next(sockets[1], subscriptionId, []);
+    assert.equal(dispose.snapshot().reconnectCount, 1);
+    next(sockets[1], subscriptionId, { stats: [] });
+    assert.equal(dispose.snapshot().reconnectCount, 0);
+    sockets[1].emit('close', { code: 1006 });
+    reconnect();
+    acknowledge(sockets[2]);
+    next(sockets[2], subscriptionId, null);
+    sockets[2].emit('close', { code: 1006 });
+    assert.equal(dispose.snapshot().status, 'failed');
+    assert.equal(timers.timeouts.size, 0);
+    assert.deepEqual(statuses.filter(event => event.delayMs).map(event => event.delayMs), [500, 500]);
+    dispose();
+});
+
 test('Docker bootstrap does not load runtime after leaving during custom-script loading', async () => {
     let pagehide, finishCustom, appended = 0;
     const window = {

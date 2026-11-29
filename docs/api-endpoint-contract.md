@@ -14,3 +14,8 @@ The shared `lib.api-contract.php` runtime resolves the current endpoint and acti
 
 When adding an endpoint or action, update the registry first, use `fvplus_json_try()` where possible, add endpoint-specific behavioral tests, and run `bash scripts/api_contract_guard.sh`.
 
+## Settings folder runtime actions
+
+`bulk_folder_action.php` accepts `items` as a JSON list of reviewed targets. Each target contains the exact inventory `name` and the `identity` from the review, which is a full Docker container ID or a VM UUID. The server checks review membership, eligibility, and identities as a set before issuing any commands, then rechecks each native target immediately before dispatch. An older open Settings page must reload to submit the identity-bound request.
+
+Settings uses uncached inventory for confirmation and verification. Verification confirms the observed state for the reviewed identity. Ordinary Settings hydration continues to reuse the runtime cache.

@@ -206,7 +206,7 @@ function getThemeWorkspacePath(): string {
         $lines[] = '}';
         return implode("\n", $lines);
     }
-    function writeThemeWorkspaceManagedAssetsUnprotected(array $workspace): void {
+    function writeThemeWorkspaceManagedAssetsUnprotected(array $workspace, array $snapshots): void {
         $normalized = normalizeThemeWorkspacePayload($workspace);
         $activeTheme = null;
         foreach ((array)($normalized['themes'] ?? []) as $theme) {
@@ -250,19 +250,17 @@ function getThemeWorkspacePath(): string {
                 return trim((string)$chunk) !== '';
             })));
             $path = fvplusThemeWorkspaceGeneratedCssPath($type);
+            $before = $snapshots[$path];
             if ($output === '' || $output === '/* FolderView Plus generated Theme Workspace asset. Do not edit manually. */') {
-                if (file_exists($path) && !@unlink($path)) {
+                if ($before['exists'] && !@unlink($path)) {
                     throw new FVPlusStorageException('Request failed.');
                 }
                 continue;
             }
-            writeJsonObjectAtomic(dirname($path) . '/.theme-workspace.touch', ['updatedAt' => gmdate('c')]);
-            @unlink(dirname($path) . '/.theme-workspace.touch');
-            $parent = dirname($path);
-            if (!is_dir($parent)) {
-                @mkdir($parent, 0770, true);
+            $contents = $output . "\n";
+            if (!$before['exists'] || $before['content'] !== $contents || $before['mode'] === 0) {
+                writeDurableFileAtomic($path, $contents);
             }
-            writeDurableFileAtomic($path, $output . "\n");
         }
     }
 
@@ -272,7 +270,9 @@ function getThemeWorkspacePath(): string {
     }
 
     function ensureThemeWorkspaceManagedAssets(): array {
-        return readThemeWorkspace();
+        $workspace = readThemeWorkspace();
+        unset($GLOBALS['fvplus_theme_bootstrap_repair_failed']);
+        return $workspace;
     }
 
     function readThemeWorkspace(bool $repair = true): array {

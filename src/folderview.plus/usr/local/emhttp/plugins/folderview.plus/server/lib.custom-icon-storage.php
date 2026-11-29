@@ -486,5 +486,9 @@ const FVPLUS_CUSTOM_ICON_MIRROR_MARKER = '.fvplus-mirror';
     if ((!defined('FVPLUS_THEME_WORKSPACE_REQUEST') || FVPLUS_THEME_WORKSPACE_REQUEST !== true)
         && (!defined('FVPLUS_READ_ONLY_REQUEST') || FVPLUS_READ_ONLY_REQUEST !== true)) {
         fvplusBootstrapCustomIconStorage();
-        ensureThemeWorkspaceManagedAssets();
+        try {
+            ensureThemeWorkspaceManagedAssets();
+        } catch (Throwable $error) {
+            $GLOBALS['fvplus_theme_bootstrap_repair_failed'] = true;
+        }
     }

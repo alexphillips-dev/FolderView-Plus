@@ -44,7 +44,7 @@ function fvplusThemeWorkspaceApplyAtomic(array $workspace, bool $persistWorkspac
             if ($persistWorkspace) {
                 writeJsonObjectWithLastGood(getThemeWorkspacePath(), $normalized);
             }
-            writeThemeWorkspaceManagedAssetsUnprotected($normalized);
+            writeThemeWorkspaceManagedAssetsUnprotected($normalized, array_column($snapshots, null, 'path'));
             return $normalized;
         } catch (Throwable $error) {
             $changed = array_filter($snapshots, static function (array $snapshot): bool {

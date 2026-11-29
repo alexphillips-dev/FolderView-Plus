@@ -23,8 +23,8 @@ namespace CaptureFault {
         }
         return \writeDurableFileAtomic($path, $content, $options);
     }
-    function writeThemeWorkspaceManagedAssetsUnprotected(array $workspace): void {
-        \writeThemeWorkspaceManagedAssetsUnprotected($workspace);
+    function writeThemeWorkspaceManagedAssetsUnprotected(array $workspace, array $snapshots): void {
+        \writeThemeWorkspaceManagedAssetsUnprotected($workspace, $snapshots);
         if (!empty($GLOBALS['capture_faults']['apply'])) throw new \RuntimeException('Synthetic original theme failure.');
     }
 }

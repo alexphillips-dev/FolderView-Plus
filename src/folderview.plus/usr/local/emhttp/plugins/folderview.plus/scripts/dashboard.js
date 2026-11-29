@@ -490,19 +490,18 @@ const appendDashboardDockerMemberQuickActions = ($containerEl, ct, settings = {}
         $actionBar.empty();
     }
 
-    const webUiUrl = getSafeWebUiUrl(ct?.info?.State?.WebUi);
-    if (allowWebUiAction && webUiUrl) {
+    if (allowWebUiAction) {
         const $web = $(
             '<a class="fv-dashboard-member-action fv-dashboard-member-webui" target="_blank" rel="noopener noreferrer" title="WebUI" aria-label="WebUI">' +
                 '<i class="fa fa-globe" aria-hidden="true"></i>' +
             '</a>'
         );
-        $web.attr('href', webUiUrl);
         $web.on('click', (event) => {
             event.preventDefault();
-            openWebUiInNewTab(webUiUrl);
+            openWebUiInNewTab($web.attr('href'));
         });
         $actionBar.append($web);
+        dashboardRuntimeSurfaceApi.syncDockerWebUiAction($containerEl, ct, getSafeWebUiUrl);
     }
 
     const containerName = String(ct?.info?.Name || '').trim();
@@ -2568,6 +2567,7 @@ const normalizeDashboardRuntimeInfoMap = (type, source, previousMap = null) => {
                 State: {
                     ...priorState,
                     ...sourceState,
+                    ...dashboardRuntimeSurfaceModule.resolveDockerWebUi(entry, prior),
                     Running: runtimeState.active,
                     Paused: runtimeState.paused,
                     Autostart: Object.prototype.hasOwnProperty.call(entry, 'autostart') ? entry.autostart === true : sourceState.Autostart === true,
@@ -2662,7 +2662,10 @@ const syncDashboardRuntimeRows = (type, changedNames, runtimeMap) => {
             return stampedName === name || renderedName === name;
         }).each((_, node) => {
             syncDashboardRuntimeSurface(resolvedType, $(node), entry);
-            if (resolvedType === 'docker') dashboardAdvancedPreviewApi?.refreshAdvancedPreview($(node).children('span.hand').get(0) || node);
+            if (resolvedType === 'docker') {
+                dashboardRuntimeSurfaceApi.syncDockerWebUiAction($(node), entry, getSafeWebUiUrl);
+                dashboardAdvancedPreviewApi?.refreshAdvancedPreview($(node).children('span.hand').get(0) || node);
+            }
         });
     });
     const folderMap = resolvedType === 'vm' ? (globalFolders.vms || {}) : (globalFolders.docker || {});
@@ -2726,12 +2729,22 @@ const refreshDashboardTypeRuntimeStateInPlace = async (type, { isCurrent = () =>
             };
             return false;
         }
+        const previous = dashboardRuntimeInfoByType[resolvedType];
+        const changedNames = new Set(rowDiff.changed);
+        if (resolvedType === 'docker') Object.entries(nextRuntimeInfo).forEach(([name, entry]) => {
+            if (entry.info.State.WebUi !== previous[name]?.info?.State?.WebUi) changedNames.add(name);
+        });
         dashboardRuntimeInfoByType[resolvedType] = nextRuntimeInfo;
-        if (rowDiff.hasChanges) syncDashboardRuntimeRows(resolvedType, rowDiff.changed, nextRuntimeInfo);
+        if (changedNames.size) syncDashboardRuntimeRows(resolvedType, [...changedNames], nextRuntimeInfo);
         lastDashboardStateSignatures[resolvedType] = resolvedType === 'docker'
             ? buildDockerStateSignature(parsed, true)
             : buildVmStateSignature(parsed, true);
         if (snapshot) rememberDashboardRuntimeSnapshot(resolvedType, snapshot);
+        if (resolvedType === 'docker') await dashboardRuntimeSurfaceModule.hydrateDockerWebUi(nextRuntimeInfo,
+            () => requestClient.getJson('/plugins/folderview.plus/server/read_info.php',
+                { data: { type: 'docker', mode: 'full', nocache: 1 }, cache: false }),
+            () => isActive() && dashboardRuntimeInfoByType.docker === nextRuntimeInfo,
+            (changed) => syncDashboardRuntimeRows('docker', changed, nextRuntimeInfo));
         return true;
     } catch (_error) {
         return isActive() ? false : null;
@@ -2901,7 +2914,8 @@ const dashboardLiveRefreshController = runtimeLiveRefreshModule.createController
             queueLoadlistRefresh();
             return false;
         }
-        if (check.notModified !== true) {
+        if (check.notModified !== true || (resolvedType === 'docker'
+            && dashboardRuntimeSurfaceModule.needsDockerWebUiDetails(dashboardRuntimeInfoByType.docker))) {
             if (!dashboardFolderRenderCompleteByType[resolvedType] && !isDashboardLegacyLayoutForType(resolvedType)) {
                 queueLoadlistRefresh();
                 return false;
@@ -2951,6 +2965,8 @@ const applyDashboardRuntimePrefs = () => {
     const vmPrivacyMode = vmPrefs?.dashboard?.privacyMode === true;
     $('body').toggleClass('fvplus-privacy-docker-dashboard', dockerPrivacyMode);
     $('body').toggleClass('fvplus-privacy-docker-dashboard-mask-names', dockerPrivacyMode && dockerPrefs?.dashboard?.privacyMaskNames !== false);
+    $('body').toggleClass('fvplus-privacy-docker-dashboard-mask-local-ips', dockerPrivacyMode && dockerPrefs?.dashboard?.privacyMaskLocalIps !== false);
+    $('body').toggleClass('fvplus-privacy-docker-dashboard-mask-ports', dockerPrivacyMode && dockerPrefs?.dashboard?.privacyMaskPorts !== false);
     $('body').toggleClass('fvplus-privacy-vm-dashboard', vmPrivacyMode);
     $('body').toggleClass('fvplus-privacy-vm-dashboard-mask-names', vmPrivacyMode && vmPrefs?.dashboard?.privacyMaskNames !== false);
     window.FolderViewPlusRuntimePrivacy?.apply('docker', dockerPrivacyMode, dockerPrefs?.dashboard || {});

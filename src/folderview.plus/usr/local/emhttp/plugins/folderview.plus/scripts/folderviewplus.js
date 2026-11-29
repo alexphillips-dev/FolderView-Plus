@@ -2258,8 +2258,10 @@ const initSettingsControls = () => {
                 clearSettingsSearch();
                 return;
             }
-            if (event.key === 'Enter' && settingsUiState.query) {
+            const query = event.currentTarget.value;
+            if (event.key === 'Enter' && !event.originalEvent?.isComposing && normalizedFilter(query)) {
                 event.preventDefault();
+                scheduleSettingsSearchQuery(query, { immediate: true });
                 focusFirstSettingsSearchMatch();
             }
         });
@@ -3766,7 +3768,7 @@ const getEffectiveMemberSnapshot = (type, folders, displayFolderIds = []) => {
     return snapshot;
 };
 
-const getRuntimePlanForFolder = (type, folderId, action) => {
+const getRuntimePlanForFolder = (type, folderId, action, info = infoByType[type] || {}) => {
     const folders = getFolderMap(type);
     const folder = folders[folderId];
     if (!folder) {
@@ -3777,8 +3779,8 @@ const getRuntimePlanForFolder = (type, folderId, action) => {
         folderId,
         folder,
         folders,
-        names: Object.keys(infoByType[type] || {}),
-        infoByName: infoByType[type] || {},
+        names: Object.keys(info),
+        infoByName: info,
         rules: prefsByType[type]?.autoRules || [],
         action
     });
@@ -4745,7 +4747,9 @@ const fetchFolders = async (type) => {
         folderRevision: snapshot ? readSettingsFolderRevision(response.metadata) : null
     };
 };
-const fetchTypeInfo = async (type) => sanitizeTypeInfoMap(await apiGetJson(`/plugins/folderview.plus/server/read_info.php?type=${type}&mode=state`));
+const fetchTypeInfo = async (type, forceRuntimeRefresh = false) => sanitizeTypeInfoMap(await apiGetJson(
+    `/plugins/folderview.plus/server/read_info.php?type=${type}&mode=state${forceRuntimeRefresh ? `&nocache=1&_=${Date.now()}` : ''}`
+));
 
 const fetchBackups = async (type) => {
     const resolvedType = normalizeManagedType(type);
@@ -6623,12 +6627,19 @@ const renderRuntimeControls = (type) => {
     syncRuntimeDependentFields(type);
     renderPerformancePolicySummary(type, prefs);
     applySettingsResolvedThemeTokens(`render-runtime-${type}`);
-    if (type === 'docker') dockerPageTitleSettings.sync();
+    if (type === 'docker') syncDockerPageTitleSettings();
 };
 const dockerPageTitleSettings = window.FolderViewPlusFoundationModules.pageTitle.createSettingsController({
     window, document, getPrefs: () => utils.normalizePrefs(prefsByType.docker).pageTitle,
     onChange: (key, value) => changePageTitlePref('docker', key, value), onReset: () => resetDockerPageTitleAppearance()
 });
+const syncDockerPageTitleSettings = () => {
+    const previousFields = document.getElementById('docker-page-title-fields');
+    const wasHidden = previousFields?.hidden;
+    dockerPageTitleSettings.sync();
+    const fields = document.getElementById('docker-page-title-fields');
+    if (fields !== previousFields || fields?.hidden !== wasHidden) refreshSettingsSearchAfterSourceChange();
+};
 const viewSettingsRangeLifecycle = viewSettingsModule?.createRangeControlLifecycle?.({ window, document, $ }) || null;
 const setViewNumberValue = (id, value) => viewSettingsRangeLifecycle?.setNumberValue ? viewSettingsRangeLifecycle.setNumberValue(id, value) : $(`#${id}`).val(String(value));
 const syncViewSettingsRangeControls = (type = '') => viewSettingsRangeLifecycle?.refresh?.(type);
@@ -8172,6 +8183,7 @@ const fetchSettingsCoreSnapshot = async (type, options = {}) => {
         const requestOptions = { cacheBust: Date.now() };
         if (!configOnly) {
             requestOptions.ttl = 12;
+            requestOptions.forceRefresh = options?.forceRuntimeRefresh === true;
         }
         const url = runtimeSnapshotApi.buildUrl(resolvedType, mode, requestOptions);
         snapshot = runtimeSnapshotApi.parsePayload(await apiGetJson(url));
@@ -8205,6 +8217,7 @@ const refreshType = async (type, options = {}) => {
     const coldLoad = settingsUiState.initialized !== true;
     const render = options?.render !== false;
     const configOnly = options?.configOnly === true;
+    const forceRuntimeRefresh = !configOnly && options?.forceRuntimeRefresh === true;
     recordFatalBannerAction(`Refresh ${type.toUpperCase()} Settings data`);
     setFatalBannerPhase('prefs-fetch');
     markFatalBannerStep(`Fetching ${type} folders and preferences`);
@@ -8215,11 +8228,11 @@ const refreshType = async (type, options = {}) => {
     let info = configOnly ? (infoByType[type] || {}) : {};
     let prefsFetched = false;
     let runtimeFetched = false;
-    const suppliedSnapshot = options?.snapshot || null;
+    const suppliedSnapshot = forceRuntimeRefresh ? null : options?.snapshot || null;
     let dataSource = suppliedSnapshot ? 'combined-config-snapshot' : (configOnly ? 'config-snapshot' : 'runtime-snapshot');
     let requestCount = suppliedSnapshot ? 0 : 1;
     try {
-        const snapshot = await fetchSettingsCoreSnapshot(type, { configOnly, snapshot: suppliedSnapshot });
+        const snapshot = await fetchSettingsCoreSnapshot(type, { configOnly, snapshot: suppliedSnapshot, forceRuntimeRefresh });
         folders = snapshot.folders;
         folderRevision = snapshot.folderRevision;
         rawPrefs = snapshot.prefs;
@@ -8234,7 +8247,7 @@ const refreshType = async (type, options = {}) => {
         recordFatalBannerAction(`${type.toUpperCase()} Settings snapshot unavailable; using compatibility requests`);
         const fallbackRequests = [fetchFolders(type), fetchPrefs(type)];
         if (!configOnly) {
-            fallbackRequests.push(fetchTypeInfo(type));
+            fallbackRequests.push(fetchTypeInfo(type, forceRuntimeRefresh));
         }
         const results = await Promise.allSettled(fallbackRequests);
         const foldersResult = results[0];
@@ -8326,6 +8339,7 @@ const refreshType = async (type, options = {}) => {
     return {
         hasErrors: degradedReasons.length > 0,
         runtimeFetched,
+        ...(forceRuntimeRefresh && runtimeFetched ? { runtimeInfo: info } : {}),
         degradedReasons
     };
 };
@@ -9455,7 +9469,7 @@ const changePageTitlePref = async (type, key, value) => {
     const change = resolveViewSettingsChange('changePageTitlePref', type, key, value, current[key]);
     if (!change || type !== 'docker') return;
     try {
-        await updatePrefsPartial('docker', { pageTitle: { [change.storageKey]: change.value } }, { render: () => dockerPageTitleSettings.sync() });
+        await updatePrefsPartial('docker', { pageTitle: { [change.storageKey]: change.value } }, { render: syncDockerPageTitleSettings });
     } catch (error) {
         showError(surfaceT('common.repair.runtime-preference-sync-pending-fa357c', 'Runtime preference sync pending'), error);
     }
@@ -9463,7 +9477,7 @@ const changePageTitlePref = async (type, key, value) => {
 const resetDockerPageTitleAppearance = async () => {
     const { font, size, bold, italic, underline, strikethrough, color } = utils.normalizePageTitle({});
     try {
-        await updatePrefsPartial('docker', { pageTitle: { font, size, bold, italic, underline, strikethrough, color } }, { render: () => dockerPageTitleSettings.sync() });
+        await updatePrefsPartial('docker', { pageTitle: { font, size, bold, italic, underline, strikethrough, color } }, { render: syncDockerPageTitleSettings });
     } catch (error) {
         showError(surfaceT('common.repair.runtime-preference-sync-pending-fa357c', 'Runtime preference sync pending'), error);
     }

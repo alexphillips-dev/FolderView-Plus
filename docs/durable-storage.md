@@ -6,6 +6,12 @@ The service writes a sibling temporary file, flushes it, atomically renames it o
 
 Every durable write records the current request trace and transaction IDs in its in-process storage result. Configuration metadata, backup and rollback payloads, diagnostics activity, API responses, and support bundles carry the same IDs so a mutation can be followed end to end.
 
+Cron and the web Run Now action acquire the shared plugin install lock before
+loading configuration and hold it for the entire scheduled run. The installer
+and uninstaller acquire the same lock exclusively. A scheduled run skips a busy
+or removed installation before it can create configuration directories. Any
+configuration mutation lock is acquired after the install lock.
+
 ## Direct-write classification
 
 The remaining direct `file_put_contents` calls are deliberately outside the durable transaction service:

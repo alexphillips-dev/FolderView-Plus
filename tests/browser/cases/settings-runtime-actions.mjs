@@ -6,22 +6,25 @@ export const registerSettingsRuntimeActionCase = ({ test }) => {
         const { server, folders, names } = createProductionPerfFixture(process.cwd(), { members: 3, folders: 1 });
         const states = ['running', 'paused', 'stopped'];
         const requests = [], snapshotModes = [];
-        const runtime = Object.fromEntries(names.map((name, index) => [name, { name, state: states[index], running: index < 2, paused: index === 1 }]));
+        const runtime = Object.fromEntries(names.map((name, index) => [name, { name, fullContainerId: String(index + 1).repeat(64), state: states[index], running: index < 2, paused: index === 1 }]));
+        let cachedRuntime = structuredClone(runtime);
         await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
         await page.route('**/server/templates.php?*', route => route.fulfill({ json: { ok: true, templates: [] } }));
         await page.route('**/server/diagnostics.php', route => route.fulfill({ json: { ok: true } }));
         await page.route('**/server/runtime_snapshot.php?*', async route => {
             const response = await route.fetch(), body = await response.json();
-            snapshotModes.push(new URL(route.request().url()).searchParams.get('mode'));
-            const patch = snapshot => Object.assign(snapshot, { folders, runtime, runtimeIncluded: true });
+            const query = new URL(route.request().url()).searchParams;
+            snapshotModes.push(query.get('mode'));
+            const patch = snapshot => Object.assign(snapshot, { folders, runtime: query.get('nocache') === '1' ? runtime : cachedRuntime, runtimeIncluded: true });
             if (body.snapshots) patch(body.snapshots.docker); else if (body.type === 'docker') patch(body);
             await route.fulfill({ response, json: body });
         });
         await page.route('**/server/bulk_folder_action.php', async route => {
             const body = new URLSearchParams(route.request().postData());
-            const items = JSON.parse(body.get('items'));
+            const targets = JSON.parse(body.get('items'));
+            const items = targets.map(({ name }) => name);
             const action = body.get('runtimeAction');
-            requests.push({ method: route.request().method(), type: body.get('type'), folderId: body.get('folderId'), action, items });
+            requests.push({ method: route.request().method(), type: body.get('type'), folderId: body.get('folderId'), action, targets });
             for (const name of items) {
                 runtime[name].state = { start: 'running', stop: 'stopped', pause: 'paused', resume: 'running' }[action];
                 runtime[name].running = action !== 'stop';
@@ -39,14 +42,15 @@ export const registerSettingsRuntimeActionCase = ({ test }) => {
             const sectionPicker = page.locator('#fv-advanced-section-picker');
             if (await sectionPicker.isVisible()) await sectionPicker.selectOption('operations');
             else await page.locator('[data-fv-advanced-tab="operations"]').click();
-            await page.evaluate(async () => {
+            await page.evaluate(() => {
                 document.title = 'FolderView Plus Settings action fixture';
-                await refreshType('docker');
+                return refreshType('docker');
             });
             await page.locator('#docker-runtime-folder').selectOption('fixture-folder-0');
             const expected = { start: [names[2]], stop: names.slice(0, 2), pause: [names[0]], resume: [names[1]] };
             for (const [action, items] of Object.entries(expected)) {
                 names.forEach((name, index) => Object.assign(runtime[name], { state: states[index], running: index < 2, paused: index === 1 }));
+                cachedRuntime = structuredClone(runtime);
                 await page.evaluate(() => refreshType('docker'));
                 await page.locator('#docker-runtime-action').selectOption(action);
                 await page.locator('[data-fv-onclick="previewFolderRuntimeAction(\'docker\')"]').click();
@@ -67,7 +71,8 @@ export const registerSettingsRuntimeActionCase = ({ test }) => {
                 }
                 await confirmation.getByRole('button', { name: 'Apply' }).click();
                 await page.waitForFunction(() => document.getElementById('docker-runtime-preview-status').textContent === 'Action complete');
-                assert.deepEqual(requests.at(-1), { method: 'POST', type: 'docker', folderId: 'fixture-folder-0', action, items });
+                assert.deepEqual(requests.at(-1), { method: 'POST', type: 'docker', folderId: 'fixture-folder-0', action,
+                    targets: items.map(name => ({ name, identity: runtime[name].fullContainerId })) });
                 await page.getByRole('dialog').locator('[data-fv-ui-action="modal-acknowledge"]').click();
             }
             assert.equal(requests.length, 4);

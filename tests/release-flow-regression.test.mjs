@@ -156,7 +156,7 @@ test('pkg_build tolerates non-zero tar exit when the archive remains readable', 
     const pkgBuild = fs.readFileSync(path.join(repoRoot, 'pkg_build.sh'), 'utf8');
     assert.match(pkgBuild, /tar_status=0/);
     assert.match(pkgBuild, /if \[ "\$tar_status" -ne 0 \]; then/);
-    assert.match(pkgBuild, /if \[ -f "\$filename" \] && tar -tf "\$filename" >\/dev\/null 2>&1; then/);
+    assert.match(pkgBuild, /if \[ -f "\$staged_archive" \] && tar -tf "\$staged_archive" >\/dev\/null 2>&1; then/);
     assert.match(pkgBuild, /WARN: tar exited with status \$tar_status but produced a readable archive; continuing\./);
     assert.match(pkgBuild, /ERROR: tar failed to create a readable archive \(status: \$tar_status\)\./);
 });
@@ -176,10 +176,10 @@ for (const scenario of [
         writeFile(path.join(tempRoot, 'archive-step.sh'), `#!/usr/bin/env bash
 set -euo pipefail
 exec 2>&1
-filename=fixture.txz
+staged_archive=fixture.txz
 tar() {
     if [[ "$1" == --sort=name ]]; then
-        ${scenario.missing ? ':' : 'printf partial > "$filename"'}
+        ${scenario.missing ? ':' : 'printf partial > "$staged_archive"'}
         return ${scenario.createStatus}
     fi
     [[ "$1" == -tf ]] || exit 99
@@ -214,7 +214,7 @@ test('package compression is identical with single and multi-threaded XZ default
     const archives = [];
     for (const threads of ['1', '2']) {
         const archive = path.join(tempRoot, `threads-${threads}.txz`);
-        writeFile(path.join(tempRoot, 'compress.sh'), `filename="../threads-${threads}.txz"\n${command}\n`);
+        writeFile(path.join(tempRoot, 'compress.sh'), `staged_archive="../threads-${threads}.txz"\n${command}\n`);
         runBash(['../compress.sh'], path.join(tempRoot, 'input'), {
             XZ_DEFAULTS: `--threads=${threads}`,
             XZ_OPT: `--threads=${threads}`

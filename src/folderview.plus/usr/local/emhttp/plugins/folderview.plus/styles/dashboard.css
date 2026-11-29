@@ -182,6 +182,7 @@ tbody:where([data-fv-dashboard-layout]:not(.fv-dashboard-layout-legacy)) .folder
 body.fvplus-privacy-docker-dashboard-mask-names tbody#docker_view .folder-img-docker,
 body.fvplus-privacy-docker-dashboard-mask-names tbody#docker_view > tr.updated > td > span.outer:not(.folder-docker) img.img,
 body.fvplus-privacy-docker-dashboard-mask-names tbody#docker_view .folder-showcase > span.outer:not(.folder-docker) img.img,
+body.fvplus-privacy-docker-dashboard-mask-names .fv-dashboard-advanced-preview .folder-img,
 body.fvplus-privacy-vm-dashboard-mask-names tbody#vm_view .folder-img-vm,
 body.fvplus-privacy-vm-dashboard-mask-names tbody#vm_view > tr.updated > td > span.outer:not(.folder-vm) img.img,
 body.fvplus-privacy-vm-dashboard-mask-names tbody#vm_view .folder-showcase > span.outer:not(.folder-vm) img.img {
@@ -191,9 +192,15 @@ body.fvplus-privacy-vm-dashboard-mask-names tbody#vm_view .folder-showcase > spa
 body.fvplus-privacy-docker-dashboard-mask-names tbody#docker_view .folder-appname-docker,
 body.fvplus-privacy-docker-dashboard-mask-names tbody#docker_view > tr.updated > td > span.outer:not(.folder-docker) .appname,
 body.fvplus-privacy-docker-dashboard-mask-names tbody#docker_view .folder-showcase > span.outer:not(.folder-docker) .appname,
+body.fvplus-privacy-docker-dashboard-mask-names .fv-dashboard-advanced-preview .appname,
 body.fvplus-privacy-vm-dashboard-mask-names tbody#vm_view .folder-appname-vm,
 body.fvplus-privacy-vm-dashboard-mask-names tbody#vm_view > tr.updated > td > span.outer:not(.folder-vm) .appname,
 body.fvplus-privacy-vm-dashboard-mask-names tbody#vm_view .folder-showcase > span.outer:not(.folder-vm) .appname {
+    filter: blur(0.28rem);
+}
+
+body.fvplus-privacy-docker-dashboard-mask-local-ips .fv-dashboard-advanced-preview .fvplus-privacy-lan-ip-value,
+body.fvplus-privacy-docker-dashboard-mask-ports .fv-dashboard-advanced-preview .fvplus-privacy-lan-port-value {
     filter: blur(0.28rem);
 }
 

@@ -18,6 +18,7 @@ const origin = 'http://127.0.0.1:18470';
 const plugin = path.join(root, 'usr/local/emhttp/plugins/folderview.plus');
 const config = path.join(root, 'boot/config/plugins/folderview.plus');
 const bootManifest = path.join(root, 'boot/config/plugins/folderview.plus.plg');
+const cronFile = path.join(root, 'etc/cron.d/folderview.plus');
 const orderFile = path.join(root, 'boot/config/plugins/dockerMan/userprefs.cfg');
 const autostartFile = path.join(root, 'var/lib/docker/unraid-autostart');
 const manifest = fs.readFileSync(path.join(repo, 'folderview.plus.plg'), 'utf8');
@@ -91,6 +92,11 @@ try {
     await open('Docker');
     await waitText('#docker_list tr.folder', 'Fixture Media');
     assert.ok(await page.locator('#docker_containers').count());
+    const scheduleReport = await page.evaluate(() => window.FolderViewPlusRequest.postJson('/plugins/folderview.plus/server/backup.php', {
+        action: 'run_schedule', type: 'docker'
+    }));
+    assert.equal(scheduleReport.ok, true);
+    assert.ok(scheduleReport.schedules.docker);
     await page.locator(`#folder-preview-${fixtureContainer.Id.slice(0, 12)}`).first().click();
     const details = page.locator('.fv-runtime-preview-summary');
     await details.waitFor();
@@ -171,12 +177,16 @@ try {
     console.log('PASS Docker catch-all and native UserPrefs preview, save, autostart, and reload');
 
     await page.goto('about:blank');
+    fs.mkdirSync(path.dirname(cronFile), { recursive: true });
+    fs.writeFileSync(cronFile, '*/5 * * * * root /usr/local/bin/php /usr/local/emhttp/plugins/folderview.plus/scripts/scheduled_backup.php >/dev/null 2>&1\n');
     fs.writeFileSync(bootManifest, manifest);
     fs.symlinkSync('/boot/config/plugins/folderview.plus.plg', path.join(root, 'var/log/plugins/folderview.plus.plg'));
     shell(['php', '-d', 'short_open_tag=1', '/usr/local/emhttp/plugins/dynamix.plugin.manager/scripts/plugin', 'remove', 'folderview.plus.plg']);
     assert.throws(() => fs.statSync(plugin), { code: 'ENOENT' });
     assert.throws(() => fs.statSync(config), { code: 'ENOENT' });
     assert.throws(() => fs.statSync(bootManifest), { code: 'ENOENT' });
+    assert.throws(() => fs.statSync(cronFile), { code: 'ENOENT' });
+    assert.equal(fs.readFileSync(path.join(root, 'var/log/fvplus-cron.log'), 'utf8'), 'restart\n');
     assert.equal(fs.readFileSync(path.join(root, 'var/log/fvplus-package-removal.log'), 'utf8'), `folderview.plus-${version}\n`);
     await stockRows();
     assert.equal(fs.readFileSync(orderFile, 'utf8'), savedOrder);

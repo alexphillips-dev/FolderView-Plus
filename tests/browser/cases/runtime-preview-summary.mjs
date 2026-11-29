@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createDockerBadgeHost } from '../helpers/folder-badges-host.mjs';
 import { installTooltipsterFixture } from '../helpers/tooltipster-fixture.mjs';
+import { installDashboardLoadingFixture } from './dashboard-tile-loading.mjs';
+import { dashboardFixtureRows, membershipSnapshot, nativeMarkupFor } from '../helpers/dashboard-membership-host.mjs';
 
 const scripts = 'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts';
 const endpoint = '**/plugins/folderview.plus/server/docker_runtime_preview.php';
@@ -19,7 +21,7 @@ async function installDashboardEntry(page, baseUrl, { stopped = false } = {}) {
     });
     for (const name of [
         'folderviewplus.request-diagnostics.js', 'folderviewplus.request-transport.js', 'folderviewplus.request.js',
-        'runtime.preview-summary.js', 'docker.runtime.preview-data.js', 'dashboard.advanced-preview.js'
+        'runtime.preview-summary.js', 'docker.runtime.preview-data.js', 'dashboard.runtime-surface.js', 'dashboard.advanced-preview.js'
     ]) await page.addScriptTag({ url: `${baseUrl}/plugin/scripts/${name}` });
     const source = fs.readFileSync(path.join(scripts, 'dashboard.js'), 'utf8');
     const start = source.indexOf('const attachDashboardAdvancedPreviewIfEnabled =');
@@ -29,6 +31,7 @@ async function installDashboardEntry(page, baseUrl, { stopped = false } = {}) {
     assert.ok(start >= 0 && end > start && normalizeStart >= 0 && normalizeEnd > normalizeStart);
     await page.addScriptTag({ content: `(() => {
         const $ = window.jQuery;
+        const dashboardRuntimeSurfaceModule = window.FolderViewPlusDashboardRuntimeSurface;
         const dashboardAdvancedPreviewApi = window.FolderViewPlusDashboardAdvancedPreview.createApi({window, document, $});
         const getDashboardRuntimeStateMeta = () => ({active: ${!stopped}, paused: false});
         ${source.slice(normalizeStart, normalizeEnd)}
@@ -129,9 +132,16 @@ export const registerRuntimePreviewSummaryCases = ({ test, baseUrl }) => {
             await details.getByText('docker-project', { exact: true }).waitFor();
             assert.ok(await details.getByText('Overridden', { exact: true }).count());
             assert.doesNotMatch(await details.innerText(), /never-render-value|forbidden/);
-            await page.evaluate(name => window.fixtureDockerBadges.refresh([name]), host.folders.direct.containers[0]);
-            await page.waitForFunction(() => document.querySelector('.fv-runtime-preview-summary')?.open === false);
-            assert.doesNotMatch(await details.textContent(), /docker-project|PUBLIC_NAME/);
+            const preview = page.locator('.preview-outbox');
+            await preview.evaluate(node => {
+                window.fixturePreviewNodes = ['.status-autostart input', '.info-tabs', 'canvas', '.status-stats', '.fv-runtime-preview-summary']
+                    .map(selector => node.querySelector(selector));
+            });
+            await page.evaluate(() => window.fixtureDockerBadges.state('stopped'));
+            await preview.locator('[data-action="start"]').waitFor();
+            assert.equal(await preview.evaluate(node => window.fixturePreviewNodes.every(element => element && node.contains(element))), true);
+            assert.equal(await details.evaluate(node => node.open), true);
+            assert.match(await details.textContent(), /docker-project/);
             assert.equal(pending.count(), 1);
             await trigger.evaluate(node => window.jQuery(node).tooltipster('close'));
             await details.waitFor({ state: 'detached' });
@@ -219,5 +229,65 @@ export const registerRuntimePreviewSummaryCases = ({ test, baseUrl }) => {
         await preview.waitFor({ state: 'detached' });
         await trigger.click();
         assert.equal(await page.evaluate(() => window.fixtureNativeClicks), 1);
+    }, { skipAccessibility: true });
+    test('Runtime preview summary refreshes Dashboard template links and masks the detached preview', async ({ page }) => {
+        await page.clock.install();
+        const fixture = await installDashboardLoadingFixture(page, baseUrl, {
+            nativeMarkup: type => nativeMarkupFor(type, dashboardFixtureRows[type])
+        });
+        await page.evaluate(installTooltipsterFixture);
+        const initial = membershipSnapshot('docker', dashboardFixtureRows.docker);
+        const member = initial.runtime['fixture-docker'];
+        const fullId = member.id.padEnd(64, 'f');
+        const fallback = 'http://192.0.2.1:8080/';
+        const liveUrl = 'http://192.0.2.2:8080/';
+        Object.assign(member, { fullContainerId: fullId, state: 'stopped', running: false,
+            Labels: { 'net.unraid.docker.icon': '/plugin/images/folder-icon.png' }, info: {
+            Config: { Image: 'fixture/image:latest', DigestReference: 'fixture/image:stable@sha256:abcd' },
+            State: { Running: false, WebUi: fallback, WebUiHydrationPending: false },
+            Ports: [{ PrivateIP: '192.0.2.2', PrivatePort: 8080, PublicIP: '192.0.2.1', PublicPort: 8081 }]
+        } });
+        Object.assign(initial.prefs, { runtimePrefsSchema: 10, liveRefreshEnabled: true, liveRefreshSeconds: 10 });
+        Object.assign(initial.prefs.dashboard, { previewContext: 'advanced', previewGraph: 0, privacyMode: true,
+            privacyMaskNames: true, privacyMaskLocalIps: true, privacyMaskPorts: false });
+        initial.folders['docker-group'].settings.preview_webui = true;
+        const state = { ...initial.runtime, 'fixture-docker': {
+            id: member.id, fullContainerId: fullId, state: 'running', running: true, manager: 'dockerman',
+            Updated: true, autostart: true, WebUi: '', webuiHydrationPending: true
+        } };
+        const matchMode = mode => url => url.pathname.endsWith('/runtime_snapshot.php')
+            && url.searchParams.get('mode') === mode && url.searchParams.get('type') === 'docker';
+        const reply = { ok: true, kind: 'runtime_snapshot', schemaVersion: 1, type: 'docker',
+            snapshotToken: 'b'.repeat(64), revisions: { folder: 1, prefs: 1 } };
+        await page.route(matchMode('check'), route => route.fulfill({ json: { ...reply, notModified: false } }));
+        await page.route(matchMode('state'), route => route.fulfill({ json: { ...reply, runtime: state } }));
+        let resolveDetails;
+        const detailsRequested = new Promise(resolve => { resolveDetails = resolve; });
+        await page.route('**/server/read_info.php?**', route => resolveDetails(route));
+        await fixture.load();
+        fixture.settle('docker', 0, 1, false, initial);
+        fixture.settle('vm', 0, 1);
+        await fixture.waitForState('docker', 'ready');
+        const compactLink = fixture.widget('docker').locator('.fv-dashboard-member-webui');
+        assert.equal(await compactLink.getAttribute('href'), fallback);
+        await fixture.widget('docker').getByRole('button', { name: 'Native fixture-docker control' }).click();
+        const preview = page.locator('.fv-dashboard-advanced-preview');
+        assert.match(await preview.textContent(), /stable@sha256:abcd/);
+        assert.match(await preview.locator('.appname').evaluate(node => getComputedStyle(node).filter), /^blur\(/);
+        assert.match(await preview.locator('img').evaluate(node => getComputedStyle(node).filter), /^blur\(/);
+        const filters = selector => preview.locator(selector).evaluateAll(nodes => nodes.map(node => getComputedStyle(node).filter));
+        assert.deepEqual((await filters('.fvplus-privacy-lan-ip-value')).map(value => value.startsWith('blur(')), [true, true]);
+        assert.deepEqual(await filters('.fvplus-privacy-lan-port-value'), ['none', 'none']);
+        await page.evaluate(() => document.body.classList.add('fvplus-privacy-docker-dashboard-mask-ports'));
+        assert.deepEqual((await filters('.fvplus-privacy-lan-port-value')).map(value => value.startsWith('blur(')), [true, true]);
+        await page.clock.fastForward(11000);
+        const details = await detailsRequested;
+        assert.equal(await compactLink.getAttribute('href'), null);
+        assert.equal(await preview.locator('.fv-dashboard-advanced-preview-actions a[href="' + fallback + '"]').count(), 0);
+        await details.fulfill({ json: { 'fixture-docker': {
+            Id: fullId, info: { State: { Running: true, WebUi: liveUrl } }
+        } } });
+        await page.waitForFunction(url => document.querySelector('.fv-dashboard-member-webui')?.getAttribute('href') === url, liveUrl);
+        assert.equal(await preview.locator('.fv-dashboard-advanced-preview-actions a[href="' + liveUrl + '"]').count(), 1);
     }, { skipAccessibility: true });
 };

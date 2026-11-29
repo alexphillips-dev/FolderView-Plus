@@ -12,10 +12,10 @@ const vmJs = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/
 const require = createRequire(import.meta.url);
 const utils = require('../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folderviewplus.utils.js');
 
-test('VM action eligibility and suspended-state interpretation remain unchanged', () => {
+test('Settings VM action eligibility matches graceful bulk Stop and preserves suspended-state resume', () => {
     const names = ['running', 'paused', 'unknown', 'pmsuspended', 'stopped', 'missing'];
     const infoByName = Object.fromEntries(names.map(name => [name, name === 'missing' ? {} : { state: name }]));
-    const expected = { start: ['missing', 'stopped'], stop: ['paused', 'pmsuspended', 'running', 'unknown'],
+    const expected = { start: ['missing', 'stopped'], stop: ['running'],
         pause: ['running'], resume: ['paused', 'pmsuspended', 'unknown'] };
     for (const action of Object.keys(expected)) {
         const plan = utils.planFolderRuntimeAction({ type: 'vm', folderId: 'vms', folder: { containers: names }, names, infoByName, rules: [], action });

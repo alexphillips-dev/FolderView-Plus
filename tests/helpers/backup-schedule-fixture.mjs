@@ -7,6 +7,7 @@ const fixture = path.resolve('tests/fixtures/backup-schedule.php');
 export function createBackupScheduleFixture() {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fvplus-backup-schedule-'));
     for (const dir of ['config', 'source', 'host']) fs.mkdirSync(path.join(root, dir));
+    fs.writeFileSync(path.join(root, 'config', 'version'), '2026.11.28.01\n');
     const env = { ...process.env, FVPLUS_TEST_CONFIG_DIR: path.join(root, 'config'), FVPLUS_TEST_SOURCE_DIR: path.join(root, 'source'),
         FVPLUS_TEST_DOCUMENT_ROOT: path.join(root, 'host'), FVPLUS_TEST_STORAGE_DIR: root,
         FVPLUS_TEST_DOCKER_AUTOSTART_FILE: path.join(root, 'config', 'native-autostart') };

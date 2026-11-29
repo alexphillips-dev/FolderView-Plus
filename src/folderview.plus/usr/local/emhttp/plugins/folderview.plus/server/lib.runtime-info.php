@@ -134,6 +134,7 @@ function getDockerTemplateCachePath(): string {
                     'Labels' => $labels,
                     'Mounts' => is_array($container['Mounts'] ?? null) ? $container['Mounts'] : [],
                     'state' => $stateKind,
+                    'hostState' => $stateRaw,
                     'running' => $running,
                     'paused' => $paused,
                     'status' => $statusRaw,
@@ -220,6 +221,9 @@ function getDockerTemplateCachePath(): string {
                 $ct['info']['State']['Autostart'] = isset($autoStartSet[$containerName]);
                 $configuredImage = trim((string)($ct['info']['Config']['Image'] ?? ''));
                 $containerImage = $configuredImage === '' ? '' : DockerUtil::ensureImageTag($configuredImage);
+                if (str_contains($configuredImage, '@')) {
+                    $ct['info']['Config']['DigestReference'] = $configuredImage;
+                }
                 $ct['info']['Config']['Image'] = $containerImage;
                 $ct['info']['State']['manager'] = getNormalizedDockerManagerFromLabels($containerLabels);
                 $listMode = $ct['HostConfig']['NetworkMode'] ?? null;

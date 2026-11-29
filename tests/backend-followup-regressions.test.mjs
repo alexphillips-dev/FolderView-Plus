@@ -69,6 +69,13 @@ test('theme CSS removal failure rolls back stored and generated files and suppor
     assert.deepEqual(run('theme-removal'), { rejected: true, restored: true, removed: true, workspaceReset: true });
 });
 
+test('theme bootstrap contains a blocked cleanup and repairs only changed assets', () => {
+    assert.deepEqual(run('theme-bootstrap'), {
+        unchanged: true, issues: ['Generated Appearance styles could not be refreshed.'], recovered: true,
+        steadyStateWrites: 0, repairWrites: ['fvplus-managed.theme.docker.css'], repairedBytes: true
+    });
+});
+
 test('template mutations preserve dates on reads and report native sync outcomes after folder save', () => {
     const result = run('templates');
     assert.deepEqual(result.outcomes, ['failed', 'queued', 'synced', 'unmanaged', 'failed']);

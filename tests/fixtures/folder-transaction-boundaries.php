@@ -38,12 +38,24 @@ namespace {
         eval('namespace FolderBoundary; use \\RuntimeException; use \\Throwable; use \\FVPlusConfigConflictException;' . substr($source, 5));
     }
     $type = $request['type'];
+    if ($request['operation'] === 'template') {
+        $source = file_get_contents($server . '/lib.php');
+        $start = strpos($source, '    function applyFolderTemplateToFolder(');
+        $end = strpos($source, '    function checkRemotePluginUpdate(', $start);
+        eval('namespace FolderBoundary; use \\RuntimeException; use \\Throwable;' . substr($source, $start, $end - $start));
+        writeFolderTemplates($type, [['id' => 'template', 'name' => 'Fixture Template', 'regex' => '^after$']]);
+    }
     foreach (['docker', 'vm'] as $seedType) {
         writeRawFolderMap($seedType, ['parent' => ['name' => 'Parent'],
             'child' => ['name' => 'Child', 'parentId' => 'parent', 'containers' => ['resource']],
             'target' => ['name' => 'Target']]);
         writeTypePrefs($seedType, ['sortMode' => 'manual', 'manualOrder' => ['parent', 'child', 'target'],
             'backupSchedule' => ['enabled' => false], 'dockerStartOrder' => ['mode' => 'unmanaged']]);
+    }
+    if ($request['operation'] === 'template') {
+        $prefs = readTypePrefs($type);
+        $prefs['manualOrder'][] = 'deleted-folder';
+        writeTypePrefs($type, $prefs);
     }
     file_put_contents(fvplusEnvironmentDockerAutostartPath(), "original-native 5\n");
     $paths = fvplusTypeTransactionPaths($type);
@@ -56,7 +68,9 @@ namespace {
     $GLOBALS['folder_boundary'] = ['stage' => $request['stage'], 'written' => false];
     $error = ''; $result = null;
     try {
-        if ($request['operation'] === 'bulk') {
+        if ($request['operation'] === 'template') {
+            $result = FolderBoundary\applyFolderTemplateToFolder($type, 'template', 'target');
+        } elseif ($request['operation'] === 'bulk') {
             $result = FolderBoundary\bulkAssignItemsToFolders($type, [['folderId' => 'target', 'items' => ['resource']]], ['resource' => []]);
         } else {
             $child = readRawFolderMap($type)['child']; $child['parentId'] = 'target';

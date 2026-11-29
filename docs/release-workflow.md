@@ -20,8 +20,11 @@ the contract tests together. Keep the existing summary groups so update labels
 and translations remain compatible.
 
 Write curated notes as ordinary Markdown in `docs/releases/<version>.md`.
-The package builder serializes that Markdown as XML text and checks the staged
-manifest before producing release artifacts.
+The package builder validates the notes before compression and rejects a
+curated file that disagrees with an existing manifest entry for that version.
+The normal build validates the staged archive, manifests, and checksum before
+publishing them. When requested, install smoke also runs on the staged package.
+Archive retention runs after successful publication.
 
 Use the exact canonical spelling followed by a colon in release-note bullets.
 Choose the tag that describes the user-visible outcome, including these intents:

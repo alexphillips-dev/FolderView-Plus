@@ -37,6 +37,53 @@
         return { state: 'stopped', key: 'stopped', icon: 'fa-square', className: 'stopped', colorClass: 'red-text', active: false, paused: false };
     };
 
+    const getDockerId = (entry) => String(entry?.fullContainerId || entry?.info?.Id || entry?.Id
+        || entry?.id || entry?.shortId || '').replace(/^sha256:/i, '').trim().toLowerCase();
+
+    const sameDockerRuntime = (entry, prior) => {
+        const id = getDockerId(entry);
+        const priorId = getDockerId(prior);
+        const dockerId = /^(?:[a-f0-9]{12}|[a-f0-9]{64})$/;
+        const sameId = dockerId.test(id) && dockerId.test(priorId)
+            && (id === priorId || (id.length === 12 && priorId.startsWith(id)) || (priorId.length === 12 && id.startsWith(priorId)));
+        return sameId && getRuntimeStateMeta('docker', entry).active === getRuntimeStateMeta('docker', prior).active;
+    };
+
+    const resolveDockerWebUi = (entry, prior) => {
+        const state = entry.info?.State || {};
+        if (typeof state.WebUi === 'string') {
+            return { WebUi: state.WebUi, WebUiHydrationPending: state.WebUiHydrationPending === true };
+        }
+        const pending = entry.webuiHydrationPending === true || (!entry.WebUi && !!entry.TSWebUi);
+        if (!pending && typeof entry.WebUi === 'string') {
+            return { WebUi: entry.WebUi, WebUiHydrationPending: false };
+        }
+        // A resolved template URL belongs to the container and running state that supplied it.
+        if (sameDockerRuntime(entry, prior) && typeof prior.info?.State?.WebUi === 'string') {
+            return { WebUi: prior.info.State.WebUi, WebUiHydrationPending: prior.info.State.WebUiHydrationPending === true };
+        }
+        return { WebUi: '', WebUiHydrationPending: pending };
+    };
+
+    const needsDockerWebUiDetails = (runtime) => Object.values(runtime || {})
+        .some((entry) => entry?.info?.State?.WebUiHydrationPending === true);
+
+    const hydrateDockerWebUi = async (runtime, readDetails, isCurrent, syncRows) => {
+        if (!needsDockerWebUiDetails(runtime)) return;
+        const details = await readDetails().catch(() => null);
+        if (!details || !isCurrent()) return;
+        const changed = [];
+        Object.entries(runtime).forEach(([name, entry]) => {
+            const state = entry.info.State;
+            const detail = details[name];
+            const url = detail?.info?.State?.WebUi;
+            if (!state.WebUiHydrationPending || typeof url !== 'string' || !sameDockerRuntime(entry, detail)) return;
+            if (state.WebUi !== url) changed.push(name);
+            Object.assign(state, { WebUi: url, WebUiHydrationPending: false });
+        });
+        if (changed.length) syncRows(changed);
+    };
+
     const createApi = (deps = {}) => {
         const win = deps.window || fallbackWindow;
         const doc = deps.document || win.document || null;
@@ -127,6 +174,11 @@
             return true;
         };
 
+        const syncDockerWebUiAction = ($row, entry, sanitizeUrl) => {
+            const url = sanitizeUrl(entry.info?.State?.WebUi);
+            $row.find('.fv-dashboard-member-webui').attr('href', url || null).toggle(!!url);
+        };
+
         const syncHostSummary = (type, runtime, startedOnly) => {
             const isVm = type === 'vm';
             const host = doc.getElementById(isVm ? 'vm_view' : 'docker_view');
@@ -182,6 +234,7 @@
             captureSurface,
             restoreSurfaceIcons,
             syncSurface,
+            syncDockerWebUiAction,
             syncHostSummary,
             collectDiagnostics,
             persistDiagnostics
@@ -195,6 +248,9 @@
         HOST_ICON_CLASSES_ATTRIBUTE,
         LIFECYCLE_DIAGNOSTICS_STORAGE_KEY,
         getRuntimeStateMeta,
+        resolveDockerWebUi,
+        needsDockerWebUiDetails,
+        hydrateDockerWebUi,
         createApi
     });
 }));

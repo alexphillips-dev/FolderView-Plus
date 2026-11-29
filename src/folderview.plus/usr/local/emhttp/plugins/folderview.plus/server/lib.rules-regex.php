@@ -20,7 +20,7 @@ function serverRuleRegex(string $pattern, bool $unicode = true): string {
     $nonWhitespace = '\x{0}-\x{8}\x{e}-\x{1f}\x{21}-\x{9f}\x{a1}-\x{167f}\x{1681}-\x{1fff}'
         . '\x{200b}-\x{2027}\x{202a}-\x{202e}\x{2030}-\x{205e}\x{2060}-\x{2fff}\x{3001}-\x{fefe}\x{ff00}-\x{10ffff}';
     if (!$unicode) {
-        $pattern = fvplusLegacyRegexCodeUnits($pattern);
+        $pattern = fvplusTranslateLegacyClassRanges(fvplusLegacyRegexCodeUnits($pattern));
         $whitespace = str_replace('\x{feff}', '\x{106ff}', $whitespace);
         $nonWhitespace = str_replace(['\x{fefe}', '\x{ff00}'], ['\x{106fe}', '\x{10700}'], $nonWhitespace);
     }

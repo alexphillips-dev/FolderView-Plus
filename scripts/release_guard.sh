@@ -6,9 +6,8 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "${ROOT_DIR}/scripts/lib.sh"
 # shellcheck source=scripts/release_note_categories.sh
 source "${ROOT_DIR}/scripts/release_note_categories.sh"
-PLG_FILE="${ROOT_DIR}/folderview.plus.plg"
-PRIMARY_CA_TEMPLATE_FILE="${ROOT_DIR}/folderview.plus.xml"
-CA_TEMPLATE_FILE="${PRIMARY_CA_TEMPLATE_FILE}"
+PLG_FILE="${FVPLUS_PLG_FILE:-${ROOT_DIR}/folderview.plus.plg}"
+CA_TEMPLATE_FILE="${FVPLUS_CA_TEMPLATE_FILE:-${ROOT_DIR}/folderview.plus.xml}"
 PLUGIN_SRC_DIR="${ROOT_DIR}/src/folderview.plus/usr/local/emhttp/plugins/folderview.plus"
 SERVER_DIR="${PLUGIN_SRC_DIR}/server"
 ICON_ASSET_PACK_GUARD="${ROOT_DIR}/scripts/icon_asset_pack_guard.sh"
@@ -1100,11 +1099,6 @@ if grep -Eiq 'Action required: replace these placeholder notes' <<< "${CURRENT_C
   exit 1
 fi
 
-is_allowed_changes_category() {
-  local category_name="${1:-}"
-  fvplus::is_release_note_category "${category_name}"
-}
-
 is_metadata_only_changes_line() {
   local line="${1:-}"
   local lowered
@@ -1118,29 +1112,7 @@ normalize_changes_lines() {
   sed -E 's/^[[:space:]]*-[[:space:]]*//;s/[[:space:]]+$//' | sed '/^[[:space:]]*$/d'
 }
 
-mapfile -t CURRENT_CHANGES_CATEGORIES < <(printf '%s\n' "${CURRENT_CHANGES_LINES}" | sed -n 's/^[[:space:]]*-[[:space:]]*\([^:][^:]*\):.*/\1/p')
-if [[ ${#CURRENT_CHANGES_CATEGORIES[@]} -eq 0 ]]; then
-  echo "ERROR: CHANGES entry for ${VERSION} must include at least one category-formatted bullet (for example: '- Feature: ...')." >&2
-  exit 1
-fi
-
-INVALID_CHANGE_CATEGORIES=()
-for raw_category in "${CURRENT_CHANGES_CATEGORIES[@]}"; do
-  category="$(printf '%s' "${raw_category}" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
-  if [[ -z "${category}" ]]; then
-    continue
-  fi
-  if ! is_allowed_changes_category "${category}"; then
-    INVALID_CHANGE_CATEGORIES+=("${category}")
-  fi
-done
-
-if [[ ${#INVALID_CHANGE_CATEGORIES[@]} -gt 0 ]]; then
-  unique_invalid="$(printf '%s\n' "${INVALID_CHANGE_CATEGORIES[@]}" | sort -u | awk 'BEGIN{first=1} {if (!first) {printf ", "} printf "%s", $0; first=0}')"
-  echo "ERROR: CHANGES entry for ${VERSION} contains unsupported category tag(s): ${unique_invalid}" >&2
-  echo "Allowed categories: $(fvplus::release_note_category_list)." >&2
-  exit 1
-fi
+fvplus::validate_release_note_categories "${VERSION}" "${CURRENT_CHANGES_LINES}"
 
 METADATA_DRIFT_LINES=""
 while IFS= read -r raw_line; do

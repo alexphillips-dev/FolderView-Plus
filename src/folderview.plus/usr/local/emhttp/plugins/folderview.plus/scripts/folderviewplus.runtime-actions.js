@@ -76,11 +76,26 @@
         const getRuntimeInfo = deps.getRuntimeInfo || (() => ({}));
         const runtimePreviewByType = { docker: null, vm: null };
         const pendingRuntimeActions = new Set();
-        const runtimePlanSignature = (plan) => JSON.stringify({
-            requestedCount: plan.requestedCount,
-            eligible: plan.eligible.map((item) => [item.name, item.state]),
-            skipped: plan.skipped.map((item) => [item.name, item.state])
-        });
+        const readRuntimeIdentity = (type, item) => {
+            const value = type === 'vm' ? item?.uuid : item?.fullContainerId || item?.Id || item?.info?.Id || item?.id;
+            const identity = String(value ?? '').trim().toLowerCase();
+            const format = type === 'vm' ? /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/ : /^[a-f0-9]{64}$/;
+            return format.test(identity) ? identity : '';
+        };
+        const reviewRuntimePlan = (type, folderId, action, inventory = getRuntimeInfo(type)) => {
+            const plan = getRuntimePlanForFolder(type, folderId, action, inventory);
+            if (!plan) return null;
+            const targets = plan.eligible.map(({ name }) => ({
+                name, identity: readRuntimeIdentity(type, inventory[name])
+            }));
+            if (targets.some(target => !target.identity)) return null;
+            const signature = JSON.stringify({
+                requestedCount: plan.requestedCount,
+                eligible: plan.eligible.map(({ state }, index) => [targets[index], state]),
+                skipped: plan.skipped.map(({ name, state }) => [name, state])
+            });
+            return { plan, targets, signature };
+        };
         const invalidateFolderRuntimePreview = (type, html = '') => {
             const resolvedType = normalizeManagedType(type);
             runtimePreviewByType[resolvedType] = null;
@@ -315,12 +330,13 @@
                 invalidateFolderRuntimePreview(resolvedType, '<div class="fv-recovery-empty-state"><strong>Select a folder and action first.</strong><span>Pick the target folder and the runtime action you want to preview.</span></div>');
                 return;
             }
-            const plan = getRuntimePlanForFolder(resolvedType, folderId, action);
-            if (!plan) {
+            const review = reviewRuntimePlan(resolvedType, folderId, action);
+            if (!review) {
                 invalidateFolderRuntimePreview(resolvedType, buildRuntimePreviewHtml(resolvedType, folderId, action, null));
                 return;
             }
-            runtimePreviewByType[resolvedType] = { folderId, action, signature: runtimePlanSignature(plan) };
+            const { plan, signature } = review;
+            runtimePreviewByType[resolvedType] = { folderId, action, signature };
             const eligibleCount = plan.eligible.length;
             setRuntimePreviewOutput(resolvedType, buildRuntimePreviewHtml(resolvedType, folderId, action, plan),
                 eligibleCount ? surfaceT('settings.operations.ready-to-apply', 'Ready to apply') : surfaceT('settings.operations.no-eligible', 'No eligible items'));
@@ -338,11 +354,12 @@
                 invalidateFolderRuntimePreview(resolvedType, '<div class="fv-recovery-empty-state">Preview this action before applying it.</div>');
                 return;
             }
-            const plan = getRuntimePlanForFolder(resolvedType, folderId, action);
-            if (!plan || runtimePlanSignature(plan) !== preview.signature) {
+            const review = reviewRuntimePlan(resolvedType, folderId, action);
+            if (!review || review.signature !== preview.signature) {
                 invalidateChangedRuntimePreview(resolvedType);
                 return;
             }
+            const { plan } = review;
             if (!plan.eligible.length) {
                 invalidateFolderRuntimePreview(resolvedType, buildRuntimePreviewHtml(resolvedType, folderId, action, plan));
                 void win?.FolderViewPlusUI?.alert({
@@ -363,15 +380,15 @@
             if (!confirmed) return;
             let current;
             try {
-                const refresh = await refreshType(resolvedType, { render: false });
-                if (refresh?.runtimeFetched === true && !refresh.hasErrors) {
-                    current = getRuntimePlanForFolder(resolvedType, folderId, action);
+                const refresh = await refreshType(resolvedType, { render: false, forceRuntimeRefresh: true });
+                if (refresh?.runtimeInfo && !refresh.hasErrors) {
+                    current = reviewRuntimePlan(resolvedType, folderId, action, refresh.runtimeInfo);
                 }
             } catch {
                 // An unavailable snapshot cannot validate the preview.
             }
             if (runtimePreviewByType[resolvedType] !== preview) return;
-            if (!current || runtimePlanSignature(current) !== preview.signature
+            if (!current || current.signature !== preview.signature
                 || String($(`#${resolvedType}-runtime-folder`).val() || '') !== folderId
                 || String($(`#${resolvedType}-runtime-action`).val() || '') !== action) {
                 invalidateChangedRuntimePreview(resolvedType);
@@ -380,20 +397,21 @@
             invalidateFolderRuntimePreview(resolvedType);
             let result;
             try {
-                result = await executeFolderRuntimeAction(resolvedType, folderId, action, current.eligible.map((row) => row.name));
+                result = await executeFolderRuntimeAction(resolvedType, folderId, action, current.targets);
             } catch (error) {
                 showError(surfaceT("common.repair.folder-runtime-action-failed-8cc3b7", "Folder runtime action failed"), error);
                 return;
             }
 
-            let refreshFailed;
+            let observed;
             try {
-                const refresh = await refreshType(resolvedType);
-                refreshFailed = refresh?.hasErrors === true || refresh?.runtimeFetched !== true;
+                const refresh = await refreshType(resolvedType, { forceRuntimeRefresh: true });
+                if (!refresh?.hasErrors) observed = refresh?.runtimeInfo;
             } catch {
-                refreshFailed = true;
+                // Keep the command results when the host cannot confirm their effects.
             }
-            const observed = refreshFailed ? {} : getRuntimeInfo(resolvedType);
+            const refreshFailed = !observed;
+            const expectedIdentities = new Map(current.targets.map(({ name, identity }) => [name, identity]));
             // Planning treats unknown runtime states as eligible or stopped in some cases.
             // Verification requires a state explicitly returned by the host.
             const expected = {
@@ -403,9 +421,10 @@
                 resume: ['running', 'started']
             }[action] || [];
             const verified = (result.results || []).filter(row => {
-                const item = observed[row.item];
-                const state = resolvedType === 'docker' && item?.paused === true ? 'paused' : String(item?.state || '').trim().toLowerCase();
-                return row.ok === true && expected.includes(state);
+                const item = observed?.[row.item];
+                const state = resolvedType === 'docker' && item?.paused === true ? 'paused' : String(item?.hostState ?? item?.state ?? '').trim().toLowerCase();
+                return row.ok === true && expected.includes(state)
+                    && readRuntimeIdentity(resolvedType, item) === expectedIdentities.get(row.item);
             }).length;
             const skipped = (result.skipped || []).length;
             const unconfirmed = verified < (result.succeeded || 0);

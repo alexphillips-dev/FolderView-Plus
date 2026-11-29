@@ -48,7 +48,7 @@
 
     const vmRuntimeStateKind = (item) => {
         const source = isPlainObject(item) ? item : {};
-        const raw = String(source.state || source.State || '').toLowerCase();
+        const raw = String(source.state || source.State || '').trim().toLowerCase();
         if (raw === 'running') {
             return 'started';
         }
@@ -71,12 +71,10 @@
             return normalizedState === 'stopped';
         }
         if (normalizedAction === 'stop') {
-            return normalizedState === 'started' || normalizedState === 'paused';
+            return normalizedState === 'started' || (normalizedType === 'docker' && normalizedState === 'paused');
         }
         if (normalizedAction === 'pause') {
-            return normalizedType === 'docker'
-                ? normalizedState === 'started'
-                : normalizedState === 'started';
+            return normalizedState === 'started';
         }
         if (normalizedAction === 'resume') {
             return normalizedState === 'paused';
@@ -91,7 +89,9 @@
             return state === 'paused' ? repairT40ba899d("common.repair.item-is-paused-resume-instead-09b805", "Item is paused, resume instead.") : repairT40ba899d("settings.operations.item-already-running", "Item already started.");
         }
         if (normalizedAction === 'stop') {
-            return repairT40ba899d("settings.operations.item-already-stopped", "Item already stopped.");
+            return state === 'paused'
+                ? repairT40ba899d("settings.operations.item-action-unsupported", "Action is not supported for this item.")
+                : repairT40ba899d("settings.operations.item-already-stopped", "Item already stopped.");
         }
         if (normalizedAction === 'pause') {
             return state === 'paused'

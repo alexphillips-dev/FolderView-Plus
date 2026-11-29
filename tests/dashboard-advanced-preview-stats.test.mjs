@@ -342,5 +342,11 @@ test('both preview surfaces share image-reference parsing through a stable displ
         const html = createApi({ $: value => value }).buildContent({info: {Config: {Image: reference}}});
         assert.ok(html.includes(`>${repository}</div>`));
         assert.ok(html.includes(`class="fv-dashboard-advanced-preview-value">${version}</div>`));
+        if (reference.includes('@')) {
+            const normalized = createApi({ $: value => value }).buildContent({
+                info: { Config: { Image: `${repository}:latest`, DigestReference: reference } }
+            });
+            assert.ok(normalized.includes(`class="fv-dashboard-advanced-preview-value">${version}</div>`));
+        }
     }
 });

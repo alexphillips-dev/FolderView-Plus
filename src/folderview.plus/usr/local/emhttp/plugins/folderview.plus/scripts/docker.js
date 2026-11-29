@@ -1799,8 +1799,9 @@ const buildDockerTooltipContent = (ct) => {
     const safeContainerName = escapeHtml(containerName);
     const shellValue = String(runtimeEntry?.info?.Shell || '/bin/sh').trim() || '/bin/sh';
     const templatePath = String(runtimeEntry?.info?.template?.path || '').trim();
-    const safeImage = escapeHtml(runtimeEntry?.info?.Config?.Image || '');
-    const image = dockerPreviewData.parseImageReference(runtimeEntry?.info?.Config?.Image);
+    const configuredImage = runtimeEntry?.info?.Config?.DigestReference || runtimeEntry?.info?.Config?.Image || '';
+    const safeImage = escapeHtml(configuredImage);
+    const image = dockerPreviewData.parseImageReference(configuredImage);
     const safeImageVersion = escapeHtml(image.version);
     const safeRepositoryName = escapeHtml(image.repository);
     const registryUrl = getSafeExternalUrl(runtimeEntry?.info?.registry);
@@ -1898,7 +1899,7 @@ const buildDockerTooltipContent = (ct) => {
             </div>
         </div>
     `);
-    $content.find('a.fv-runtime-webui-link').on('click', (event) => {
+    $content.on('click', 'a.fv-runtime-webui-link', (event) => {
         event.preventDefault();
         openWebuiInNewTab(event.currentTarget?.href || '');
     });
@@ -1960,7 +1961,19 @@ const refreshDockerPreviewTooltipContent = (changedNames = null) => {
             try {
                 const instance = $trigger.tooltipster('instance');
                 if (instance && typeof instance.content === 'function') {
-                    instance.content(buildDockerTooltipContent(runtimeEntry));
+                    const $next = buildDockerTooltipContent(runtimeEntry);
+                    const $open = $(instance.elementTooltip?.()).find('.preview-outbox').first();
+                    if ($open.length) {
+                        // Retain the mounted graph, stats observer, tabs and native switch.
+                        for (const selector of ['.preview-name', '.status-version', '.action-info', '.info-ports', '.info-volumes']) {
+                            const $current = $open.find(selector);
+                            const $updated = $next.find(selector);
+                            if ($current.html() !== $updated.html()) $current.empty().append($updated.contents());
+                        }
+                        runtimeHostAdapters?.syncNativeSwitch?.($open.find('.status-autostart > input[type="checkbox"]'), runtimeEntry.info.State.Autostart);
+                    } else {
+                        instance.content($next);
+                    }
                     $trigger.data('fvTooltipLazyBuilt', true);
                 }
             } catch (_error) {
@@ -5604,7 +5617,8 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
 
                         if($(`.preview-outbox-${ct.shortId} .status-autostart`, tooltipDomEl).children().length === 1) { 
                             if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] Tooltipster (ct: ${ct.shortId}): Initializing switchButton and tabs for tooltip content.`);
-                            $(`.preview-outbox-${ct.shortId} .status-autostart > input[type='checkbox']`, tooltipDomEl).switchButton({ labels_placement: 'right', off_label: $.i18n('off'), on_label: $.i18n('on'), checked: !(ct.info.State.Autostart === false) }); 
+                            const currentState = getDockerRuntimeContainerInfo(container_name_in_folder)?.info?.State || ct.info.State;
+                            $(`.preview-outbox-${ct.shortId} .status-autostart > input[type='checkbox']`, tooltipDomEl).switchButton({ labels_placement: 'right', off_label: $.i18n('off'), on_label: $.i18n('on'), checked: currentState.Autostart === true });
                             $(`.preview-outbox-${ct.shortId} .info-section`, tooltipDomEl).tabs({ 
                                 heightStyle: 'auto',
                                 disabled: diabled,

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createPageTitleHost } from '../helpers/page-title-host.mjs';
 
 const settingsPageSource = fs.readFileSync(path.join(process.cwd(),
     'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/FolderViewPlus.page'), 'utf8');
@@ -69,6 +70,60 @@ export const verifyMultilingualSettingsSearch = async (page) => {
     assert.equal(result.cleared, true);
     assert.deepEqual([result.inactiveVmCount, result.inactiveDockerCount, result.activeVmCount], [0, 0, 1]);
     assert.ok(result.opened && result.jump && result.focused, 'an active matching control can be focused within a closed section');
+};
+
+export const verifyReachableSettingsSearch = async (page) => {
+    const host = await createPageTitleHost(page);
+    const titleFields = page.locator('#docker-page-title-fields');
+    const search = page.locator('#fv-settings-search');
+    const waitForSearchStatus = text => page.waitForFunction(
+        text => document.getElementById('fv-settings-search-status').textContent === text, text
+    );
+    try {
+        await page.goto(`${host.baseUrl}/settings`);
+        await page.waitForFunction(() => window.FolderViewPlusSettingsBootstrapState?.ready === true);
+        await page.evaluate(async () => {
+            document.title = 'FolderView Plus Settings search fixture';
+            await window.FolderViewPlusI18n.ready;
+            await window.FolderViewPlusSettingsRuntimeHydrationPromise;
+        });
+
+        await page.locator('#docker-view-settings > summary').click();
+        await page.locator('#docker-page-title-enabled').check();
+        await titleFields.waitFor({ state: 'visible' });
+        await search.fill('Title text');
+        await waitForSearchStatus('1 setting found');
+        await page.locator('#docker-page-title-enabled').uncheck();
+        await titleFields.waitFor({ state: 'hidden' });
+        await waitForSearchStatus('No settings found');
+        assert.equal(await titleFields.locator('.fv-setting-search-match').count(), 0);
+
+        await search.fill('');
+        await page.locator('#docker-page-title-enabled').check();
+        await titleFields.waitFor({ state: 'visible' });
+        await page.locator('#docker-view-settings > summary').click();
+        await search.fill('no matching settings');
+        await waitForSearchStatus('No settings found');
+        await search.evaluate(input => {
+            input.value = 'Font';
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        });
+        await page.waitForFunction(() => document.activeElement?.id === 'docker-page-title-font-picker');
+        assert.equal(await page.locator('#docker-view-settings').getAttribute('open'), '');
+        assert.equal(await page.locator('#docker-page-title-font').isVisible(), false);
+        await page.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' });
+        const violations = await page.evaluate(async () => {
+            const result = await window.axe.run({ include: [['.fv-settings-search-wrap'], ['#docker-page-title-font-picker'], ['#fv-settings-search-status']] }, {
+                runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa'] }
+            });
+            return result.violations.filter(entry => ['serious', 'critical'].includes(entry.impact));
+        });
+        assert.deepEqual(violations, [], 'Settings search and its focus destination must be accessible');
+    } finally {
+        try { await page.goto('about:blank'); }
+        finally { try { await page.unrouteAll({ behavior: 'wait' }); } finally { await host.close(); } }
+    }
 };
 
 export const verifySettingsSearchAlignment = async (page) => {

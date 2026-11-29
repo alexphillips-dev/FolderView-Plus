@@ -250,6 +250,41 @@ test('saved legacy folder backreferences include empty captures in browser, PHP 
     }
 });
 
+test('saved legacy character classes and identity escapes retain membership across runtime consumers', () => {
+    const cases = [
+        ['^[\\d-\\d]+$', ['123', '12-34'], ['media', '_']],
+        ['^[\\d-a-c]$', ['5', '-', 'a', 'c'], ['b', 'x']],
+        ['^[a-\\d-z]$', ['5', '-', 'a', 'z'], ['c', 'y']],
+        ['^[a-c-\\d]$', ['b', '-', '9'], ['d']],
+        ['^[\\8-\\9]$', ['8', '9'], ['-', '7']],
+        ['^media\\8$', ['media8'], ['media', 'media9']],
+        ['^\\9(a)\\1$', ['9aa'], ['99a', '9a']],
+        ['^\\18$', ['\u00018'], ['18', '\u0001']],
+        ['^\\400$', [' 0'], ['400', ' ']],
+        ['^media\\k<suffix>$', ['mediak<suffix>'], ['media', 'mediaksuffix']],
+        ['^[\\k]$', ['k'], ['\\', 'a']],
+        ['^\\\\d-[a-c]$', ['\\d-b'], ['9-b', '\\d-x']]
+    ];
+    for (const [index, [regex, matches, misses]] of cases.entries()) {
+        const type = index % 2 ? 'vm' : 'docker';
+        const names = [...matches, ...misses];
+        const info = Object.fromEntries(names.map(name => [name, {}]));
+        const input = { type, folders: { media: { name: 'Media', regex } }, rules: [], info };
+        const browser = utils.buildMembershipSnapshot({ ...input, infoByName: info, names });
+        const backend = runPhp({ ...input, operation: 'stored-membership' });
+        const diagnostics = runPhp({ ...input, operation: 'diagnostics' });
+        assert.deepEqual(browser.byFolder.media.liveMembers.toSorted(), matches.toSorted(), regex);
+        assert.equal(backend.folders.media.regex, regex);
+        assert.deepEqual(backend.membership.byFolder.media.liveMembers.toSorted(), matches.toSorted(), regex);
+        assert.deepEqual(backend.membership.issues, [], regex);
+        assert.equal(diagnostics.integrity.invalidFolderRegex.count, 0, regex);
+        if (type === 'docker') {
+            const startup = runPhp({ ...input, operation: 'startup' });
+            assert.deepEqual(startup.members['folder-media'].map(String).toSorted(), matches.toSorted(), regex);
+        }
+    }
+});
+
 test('template preview evaluates the exact candidate sequence saved before catch-all', () => {
     const catchAll = templates.buildCatchAllRule({ folderId: 'fallback', id: 'catch-all-fixture' });
     const candidate = rule();
@@ -562,9 +597,10 @@ test('lightweight Docker and Dashboard metadata refreshes replace images and rem
     const next = api.normalizeDockerRuntimeInfoMap(raw, previous);
     assert.equal(next.item.image, 'repo/new');
     assert.deepEqual(next.item.Labels, {});
-    const { getRuntimeStateMeta } = require(path.join(plugin, 'scripts/dashboard.runtime-surface.js'));
+    const dashboardRuntimeSurfaceModule = require(path.join(plugin, 'scripts/dashboard.runtime-surface.js'));
     const normalize = loadFunction('dashboard.js', 'normalizeDashboardRuntimeInfoMap', 'getDashboardRuntimeStateMeta', {
-        getDashboardRuntimeStateMeta: getRuntimeStateMeta
+        dashboardRuntimeSurfaceModule,
+        getDashboardRuntimeStateMeta: dashboardRuntimeSurfaceModule.getRuntimeStateMeta
     });
     const dashboard = normalize('docker', raw, previous);
     assert.equal(dashboard.item.image, 'repo/new');

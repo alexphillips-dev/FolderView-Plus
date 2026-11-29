@@ -160,18 +160,18 @@ test('pkg_build includes dependency preflight, safe temp cleanup, dry-run, and c
     assert.match(pkgBuild, /bash "\$prune_archives_script" --archive-dir "\$archive_dir" --keep "\$archive_prune_keep" --current-version "\$version"/);
     assert.match(pkgBuild, /--install-smoke/);
     assert.match(pkgBuild, /--dry-run/);
-    assert.match(pkgBuild, /Post-build validation: \$validate_after_build/);
+    assert.match(pkgBuild, /Release guard validation: \$validate_after_build/);
     assert.match(pkgBuild, /Install smoke: \$run_install_smoke/);
     assert.match(pkgBuild, /--sort=name/);
     assert.match(pkgBuild, /--mtime='UTC 1970-01-01'/);
     assert.match(pkgBuild, /--mode=0755/);
     assert.match(pkgBuild, /FVPLUS_EXPECT_PLUGIN_BRANCH="\$branch" FVPLUS_ICON_ASSET_PACK_GUARDED=1/);
-    assert.match(pkgBuild, /FVPLUS_ARCHIVE_DIR="\$archive_dir" bash "\$release_guard_script"/);
+    assert.match(pkgBuild, /FVPLUS_ARCHIVE_DIR="\$staged_archive_dir" bash "\$release_guard_script"/);
     assert.match(pkgBuild, /bash "\$install_smoke_script"/);
-    assert.match(pkgBuild, /sha256=\$\(sha256sum "\$filename" \| awk '\{print \$1\}'\)/);
+    assert.match(pkgBuild, /sha256=\$\(sha256sum "\$staged_archive" \| awk '\{print \$1\}'\)/);
     assert.match(pkgBuild, /"sourceContentSha256": "\$\{build_source_content_sha256\}"/);
     assert.match(pkgBuild, /build_git_snapshot_mode="content"/);
-    assert.match(pkgBuild, /printf '%s  %s\\n' "\$sha256" "\$\(basename "\$filename"\)" > "\$sha256_file"/);
+    assert.match(pkgBuild, /printf '%s  %s\\n' "\$sha256" "\$\(basename "\$staged_archive"\)" > "\$staged_sha256_file"/);
     assert.match(pkgBuild, /\^<!ENTITY pluginURL ".*">/);
     assert.match(pkgBuild, /<URL>https:\/\/raw\.githubusercontent\.com\/\.\*\?\/archive\/\.\*<\/URL>/);
     assert.match(pkgBuild, /rewrite_manifest_branch_metadata/);
@@ -442,18 +442,17 @@ test('release_guard validates pull-request packages against the protected base c
 test('release_guard enforces explicit changelog category contract for current version', () => {
     assert.match(releaseGuard, /CURRENT_CHANGES_BLOCK="\$\(fvplus::read_plg_changes_block/);
     assert.match(releaseGuard, /CHANGES entry for \$\{VERSION\} is empty/);
-    assert.match(releaseGuard, /CURRENT_CHANGES_CATEGORIES/);
-    assert.match(releaseGuard, /must include at least one category-formatted bullet/);
-    assert.match(releaseGuard, /is_allowed_changes_category/);
+    assert.match(releaseGuard, /fvplus::validate_release_note_categories/);
+    assert.match(releaseNoteCategoriesShell, /must include at least one category-formatted bullet/);
     assert.match(releaseGuard, /is_metadata_only_changes_line/);
     assert.match(releaseGuard, /METADATA_DRIFT_LINES/);
     assert.match(releaseGuard, /contains release-metadata boilerplate lines/);
     assert.match(releaseGuard, /duplicates the previous release notes block/);
     assert.match(releaseGuard, /contains only release-metadata boilerplate notes/);
     assert.match(releaseGuard, /source "\$\{ROOT_DIR\}\/scripts\/release_note_categories\.sh"/);
-    assert.match(releaseGuard, /fvplus::is_release_note_category/);
-    assert.match(releaseGuard, /fvplus::release_note_category_list/);
-    assert.match(ensureChanges, /fvplus::is_release_note_category/);
+    assert.match(releaseNoteCategoriesShell, /fvplus::is_release_note_category/);
+    assert.match(releaseNoteCategoriesShell, /fvplus::release_note_category_list/);
+    assert.match(ensureChanges, /fvplus::validate_release_note_categories/);
     assert.match(releaseNoteCategoriesShell, /FVPLUS_RELEASE_NOTE_CATEGORY_FILE=/);
     assert.deepEqual(releaseNoteCategoryContract.categories.map((entry) => entry.tag), [
         'Feature',

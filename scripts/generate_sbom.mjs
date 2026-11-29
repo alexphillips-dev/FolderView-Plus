@@ -6,11 +6,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const outputPath = path.join(repoRoot, 'docs', 'sbom.cdx.json');
+const outputPath = process.env.FVPLUS_SBOM_FILE || path.join(repoRoot, 'docs', 'sbom.cdx.json');
 const checkOnly = process.argv.includes('--check');
 const packageLock = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package-lock.json'), 'utf8'));
 const runtimeInventory = JSON.parse(fs.readFileSync(path.join(repoRoot, 'scripts', 'runtime_components.json'), 'utf8'));
-const manifest = fs.readFileSync(path.join(repoRoot, 'folderview.plus.plg'), 'utf8');
+const manifest = fs.readFileSync(process.env.FVPLUS_PLG_FILE || path.join(repoRoot, 'folderview.plus.plg'), 'utf8');
 const version = manifest.match(/<!ENTITY\s+version\s+"([^"]+)">/)?.[1] || 'unknown';
 
 const uuidV8 = (name) => {

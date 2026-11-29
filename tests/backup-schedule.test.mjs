@@ -207,3 +207,68 @@ test('a fresh install exposes empty-configuration skips before any persistent hi
         assert.equal(events[0].details.skipReason, 'empty-folder-map');
     } finally { fixture.close(); }
 });
+
+test('the cron run holds the install lock over both types and a removed installation cannot recreate config', { skip: process.platform === 'win32' }, async () => {
+    const fixture = setup();
+    const config = path.join(fixture.root, 'config');
+    const installLock = path.join(fixture.root, 'install.lock');
+    const runner = path.resolve('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/scheduled_backup.php');
+    const webEndpoint = path.resolve('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/server/backup.php');
+    const lockHolder = '$lock = fopen($argv[1], "c"); flock($lock, LOCK_EX); echo "locked\\n"; fflush(STDOUT); fgets(STDIN);';
+    const hold = async lockPath => {
+        const child = spawn('php', ['-r', lockHolder, lockPath]);
+        const done = new Promise(resolve => child.once('close', resolve));
+        await new Promise((resolve, reject) => {
+            child.stdout.once('data', resolve);
+            child.once('error', reject);
+            child.once('close', () => reject(new Error('Lock holder closed before readiness.')));
+        });
+        return async () => { child.stdin.end(); assert.equal(await done, 0); };
+    };
+    let release = async () => {};
+    try {
+        release = await hold(path.join(config, '.config-mutation.lock'));
+        const cron = spawn('php', [runner], { env: fixture.env });
+        let output = '';
+        cron.stdout.on('data', data => { output += data; });
+        const complete = new Promise(resolve => cron.once('close', resolve));
+        const tryRemove = () => spawnSync('php', ['-r', 'exit(flock(fopen($argv[1], "c"), LOCK_EX | LOCK_NB) ? 0 : 1);', installLock]).status;
+        let removalStatus = 0;
+        try {
+            for (let attempt = 0; attempt < 50 && removalStatus === 0; attempt++) {
+                removalStatus = tryRemove();
+                if (removalStatus === 0) await new Promise(resolve => setTimeout(resolve, 20));
+            }
+        } finally {
+            await release();
+            release = async () => {};
+        }
+        assert.equal(await complete, 0);
+        assert.equal(removalStatus, 1, 'a running scheduler must block uninstall before reaching either type');
+        assert.deepEqual(Object.keys(JSON.parse(output).schedules).sort(), ['docker', 'vm']);
+
+        release = await hold(installLock);
+        fs.renameSync(config, path.join(fixture.root, 'removed-config'));
+        const launchStaleRunner = () => {
+            const run = spawnSync('php', [runner], { env: fixture.env, encoding: 'utf8', timeout: 10000 });
+            assert.ifError(run.error);
+            assert.equal(run.status, 1);
+            assert.equal(JSON.parse(run.stdout).ok, false);
+            assert.equal(fs.existsSync(config), false);
+            const web = execFileSync('php', ['-r',
+                '$_SERVER["REQUEST_METHOD"] = "POST"; $_REQUEST["action"] = "run_schedule"; require $argv[1]; echo "\n", http_response_code();',
+                webEndpoint], { env: fixture.env, encoding: 'utf8', timeout: 10000 });
+            const [body, status] = web.trim().split('\n');
+            assert.equal(status, '503');
+            assert.equal(JSON.parse(body).ok, false);
+            assert.equal(fs.existsSync(config), false);
+        };
+        launchStaleRunner();
+        await release();
+        release = async () => {};
+        launchStaleRunner();
+    } finally {
+        await release();
+        fixture.close();
+    }
+});

@@ -35,6 +35,8 @@ if ($cliSource !== null) {
 verifyInstallFixture(is_string($source), 'Could not read plugin manifest.');
 $priorSource = isset($argv[3]) ? file_get_contents($argv[3]) : $source;
 verifyInstallFixture(is_string($priorSource), 'Could not read the previous plugin manifest.');
+// A refused removal may run either the registered manifest or its pending successor.
+$removalBusyDiagnostic = '/Another FolderView Plus (?:installation or removal|installation, removal, or scheduled backup) is in progress\./';
 $candidate = '2026.01.01.02';
 $pluginName = 'folderview.plus';
 $scriptSource = __DIR__ . '/../../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts';
@@ -1143,7 +1145,7 @@ exec /bin/mv "$@"'
         $staged = "$dir/downloads/$pluginName.plg";
         [$removeStatus, $removeOutput] = $run([PHP_BINARY, $cli, 'remove', "$pluginName.plg"]);
         clearstatcache();
-        $removeRefused = $removeStatus !== 0 && str_contains($removeOutput, 'installation or removal is in progress')
+        $removeRefused = $removeStatus !== 0 && preg_match($removalBusyDiagnostic, $removeOutput) === 1
             && !file_exists($staged) && readlink($runningLink) === $bootManifest;
         $expectedStaged = $newManifest;
         if ($case === 'update-staged-registration-conflict') {
@@ -1171,9 +1173,9 @@ exec /bin/mv "$@"'
         [$removeStatus, $removeOutput] = $run([PHP_BINARY, $cli, 'remove', "$pluginName.plg"]);
         touch("$dir/allow-version-failure");
         [$status, $output] = $finish($first);
-        verifyInstallFixture($secondStatus !== 0 && str_contains($secondOutput, 'installation or removal is in progress'),
+        verifyInstallFixture($secondStatus !== 0 && str_contains($secondOutput, 'installation, removal, or scheduled backup is in progress'),
             "$case let a second update take ownership: $secondOutput");
-        verifyInstallFixture($removeStatus !== 0 && str_contains($removeOutput, 'installation or removal is in progress'),
+        verifyInstallFixture($removeStatus !== 0 && preg_match($removalBusyDiagnostic, $removeOutput) === 1,
             "$case let removal run alongside an update: $removeOutput");
     } else {
         [$status, $output] = $run($command);

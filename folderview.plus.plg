@@ -6,9 +6,9 @@
 <!ENTITY launch "Settings/FolderViewPlus">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/dev/folderview.plus.plg">
-<!ENTITY version "2026.11.28.01">
-<!ENTITY md5 "78e8a7b6f75a257cc5872d545022333d">
-<!ENTITY sha256 "97dad4e4bee16f61b9966b2e7029a2478abe01de2741cc481bd730179a8232ee">
+<!ENTITY version "2026.11.29.01">
+<!ENTITY md5 "3cc987876cc4e9b0c2ec4e45cf55c0ec">
+<!ENTITY sha256 "5c4fbf5a20ba3ffa922d564aa1713b429eff17fbb7c4f561e1b95005b029bb9c">
 <!ENTITY iconPackVersion "1.0.0">
 <!ENTITY iconPackMd5 "a149c36b41339949bb5c1eecad550704">
 <!ENTITY iconPackSha256 "992f6c3544a8a3c1db80b861472fdd8b3d499f20f81796ed71405a10beb750bd">
@@ -17,6 +17,18 @@
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="folder-icon.png" support="https://forums.unraid.net/topic/197631-plugin-folderview-plus/" min="7.0.0">
     <CHANGES>
+
+###2026.11.29.01
+- Fix: Keep Settings and runtime endpoints available when an Appearance stylesheet cannot be repaired. Report the filesystem issue in System Health and keep explicit Appearance changes transactional.
+- Fix: Bind reviewed folder actions to exact Docker and VM identities. Match the server's paused-VM Stop policy and verify command results against fresh host state.
+- Fix: Save folder and order changes together when applying a template. Match legacy folder regex membership across the browser, diagnostics, and Docker Startup.
+- Fix: Keep Dashboard preview privacy masks active and update open previews and WebUI actions after native refreshes. Preserve configured image digest references in Docker and Dashboard previews.
+- Fix: Increase the delay between repeated runtime GraphQL connection failures and reset it after a valid subscription update.
+- Fix: Find newly available Docker title settings, open collapsed search matches, and focus an available control when Enter is pressed.
+- Fix: Stop scheduled backups from writing during or after plugin removal.
+- Maintenance: Validate candidate packages before replacing release artifacts, support release evidence for large packages, and verify cron integration in the isolated Unraid webGUI fixture.
+
+
 
 ###2026.11.28.01
 - Fix: Keep Settings open and preserve Appearance drafts after validation or save errors. Accept repeated saves of the same draft and report when the managed theme library is full.
@@ -10378,7 +10390,7 @@ This dev-channel synchronization packages the cross-browser Diagnostics correcti
             fi
             exec 9>>/run/folderview.plus-install.lock
             if ! flock "${lock_options[@]}" 9; then
-                printf 'Another FolderView Plus installation or removal is in progress. Retry after it finishes.\n' >&amp;2
+                printf 'Another FolderView Plus installation, removal, or scheduled backup is in progress. Retry after it finishes.\n' >&amp;2
                 exit 1
             fi
             removal_state="/boot/config/plugins/.folderview.plus-removal"
@@ -10875,7 +10887,7 @@ FOLDER_VIEW_PLUS_RECOVERY
             fi
             exec 9>>/run/folderview.plus-install.lock || exit 1
             if ! flock -n 9; then
-                printf 'Another FolderView Plus installation or removal is in progress. Retry after it finishes.\n' >&amp;2
+                printf 'Another FolderView Plus installation, removal, or scheduled backup is in progress. Retry after it finishes.\n' >&amp;2
                 exit 1
             fi
             if [ -d /boot/config/plugins/&name;/.native-registration ]; then

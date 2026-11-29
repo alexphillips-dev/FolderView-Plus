@@ -106,15 +106,15 @@
             if (!rows.length) {
                 return `<span class="fv-dashboard-advanced-preview-muted">${escapeHtml(i18n('none', 'None'))}</span>`;
             }
+            const formatEndpoint = (ip, port) => [
+                ip ? `<span class="fvplus-privacy-lan-ip-value">${escapeHtml(ip)}</span>` : '',
+                port ? `<span class="fvplus-privacy-lan-port-value">${escapeHtml(port)}</span>` : ''
+            ].filter(Boolean).join(':') || '-';
             return rows.map((entry) => {
-                const privateIp = escapeHtml(entry?.PrivateIP || '');
-                const publicIp = escapeHtml(entry?.PublicIP || '');
-                const privatePort = escapeHtml(entry?.PrivatePort || '');
-                const publicPort = escapeHtml(entry?.PublicPort || '');
                 const type = escapeHtml(String(entry?.Type || '').toUpperCase());
-                const left = [privateIp, privatePort].filter(Boolean).join(':');
-                const right = [publicIp, publicPort].filter(Boolean).join(':');
-                return `<span class="fv-dashboard-advanced-preview-mono">${left || '-'} <i class="fa fa-arrows-h"></i> ${right || '-'} ${type}</span>`;
+                const left = formatEndpoint(entry?.PrivateIP, entry?.PrivatePort);
+                const right = formatEndpoint(entry?.PublicIP, entry?.PublicPort);
+                return `<span class="fv-dashboard-advanced-preview-mono">${left} <i class="fa fa-arrows-h"></i> ${right} ${type}</span>`;
             }).join('<br>');
         };
 
@@ -144,7 +144,7 @@
             const labels = ct?.Labels && typeof ct.Labels === 'object' ? ct.Labels : {};
             const shortId = escapeHtml(ct?.shortId || info.Id || info.Name || 'docker');
             const name = escapeHtml(info.Name || '');
-            const image = parseImageReference(info.Config?.Image);
+            const image = parseImageReference(info.Config?.DigestReference || info.Config?.Image);
             const icon = sanitizeImageSrc(labels['net.unraid.docker.icon'], '/plugins/dynamix.docker.manager/images/question.png');
             const graphMode = clampGraphMode(settings.previewGraph);
             const graphHidden = graphMode === 0 ? ' is-hidden' : '';

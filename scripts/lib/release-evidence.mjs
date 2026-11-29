@@ -11,16 +11,18 @@ const git = (root, ...args) => execFileSync('git', args, { cwd: root, maxBuffer:
 export function releaseIdentity(root = process.cwd()) {
     const commit = git(root, 'rev-parse', 'HEAD').toString().trim();
     assert.match(commit, /^[a-f0-9]{40}$/, 'Invalid release commit');
-    const manifest = git(root, 'show', 'HEAD:folderview.plus.plg').toString();
+    const manifest = git(root, 'show', `${commit}:folderview.plus.plg`).toString();
     const version = manifest.match(/<!ENTITY version "([0-9.]+)"/)?.[1];
     const channel = manifest.match(/<!ENTITY pluginURL "[^"\n]+\/(main|dev)\/folderview.plus.plg"/)?.[1];
     assert.ok(version && channel, 'Release manifest identity is missing');
     const archive = `archive/folderview.plus-${version}.txz`;
     const bytes = fs.readFileSync(`${root}/${archive}`);
-    assert.equal(bytes.compare(git(root, 'show', `HEAD:${archive}`)), 0, 'Worktree package differs from committed package');
-    return { commit, tree: git(root, 'rev-parse', 'HEAD^{tree}').toString().trim(), version, channel,
-        archiveSha256: digest(bytes), lockSha256: digest(git(root, 'show', 'HEAD:package-lock.json')),
-        validationInputsSha256: digest(git(root, 'ls-tree', '-r', 'HEAD', '--', 'src', 'scripts', 'tests', '.github', 'package.json', 'package-lock.json')) };
+    const worktreeBlob = execFileSync('git', ['hash-object', '--stdin'], { cwd: root, input: bytes }).toString().trim();
+    const committedBlob = git(root, 'rev-parse', `${commit}:${archive}`).toString().trim();
+    assert.equal(worktreeBlob, committedBlob, 'Worktree package differs from committed package');
+    return { commit, tree: git(root, 'rev-parse', `${commit}^{tree}`).toString().trim(), version, channel,
+        archiveSha256: digest(bytes), lockSha256: digest(git(root, 'show', `${commit}:package-lock.json`)),
+        validationInputsSha256: digest(git(root, 'ls-tree', '-r', commit, '--', 'src', 'scripts', 'tests', '.github', 'package.json', 'package-lock.json')) };
 }
 
 export function requireReleaseJobs(results) {

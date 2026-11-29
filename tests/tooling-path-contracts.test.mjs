@@ -17,7 +17,7 @@ const bash = (dir, args, env = {}) => execFileSync('bash', args, {
 });
 
 for (const outputDirectory of ['archive', 'custom-output']) {
-    test(`whole synthetic package passes ${outputDirectory} to install smoke`, (t) => {
+    test(`whole synthetic package validates staged files before publishing to ${outputDirectory}`, (t) => {
         const dir = fixture(t);
         for (const file of ['pkg_build.sh', 'scripts/lib.sh', 'folderview.plus.plg', 'folderview.plus.xml']) {
             write(path.join(dir, file), fs.readFileSync(path.join(root, file), 'utf8'));
@@ -33,13 +33,14 @@ for (const outputDirectory of ['archive', 'custom-output']) {
             write(path.join(dir, `scripts/${name}.sh`), '#!/usr/bin/env bash\nexit 0\n');
         }
         write(path.join(dir, 'scripts/generate_runtime_integrity_manifest.mjs'), '');
-        write(path.join(dir, 'fake-bin/node'), '#!/usr/bin/env bash\nexit 0\n');
+        write(path.join(dir, 'fake-bin/node'), '#!/usr/bin/env bash\nif [[ -n "${FVPLUS_SBOM_FILE:-}" ]]; then printf "staged SBOM\\n" > "$FVPLUS_SBOM_FILE"; fi\n');
         fs.chmodSync(path.join(dir, 'fake-bin/node'), 0o755);
         write(path.join(dir, 'scripts/install_smoke.sh'), `#!/usr/bin/env bash
 set -euo pipefail
 source scripts/lib.sh
-archive="$(fvplus::archive_file "$PWD" "$(fvplus::read_plg_version folderview.plus.plg)")"
+archive="$(fvplus::archive_file "$PWD" "$(fvplus::read_plg_version "$FVPLUS_PLG_FILE")")"
 test -f "$archive"
+test ! -e "$PWD/${outputDirectory}/$(basename "$archive")"
 printf '%s' "$archive" > smoke-archive.txt
 tar -tf "$archive" > smoke-contents.txt
 `);
@@ -47,7 +48,10 @@ tar -tf "$archive" > smoke-contents.txt
             PATH: `${path.join(dir, 'fake-bin')}${path.delimiter}${process.env.PATH || ''}`,
             FVPLUS_HISTORICAL_REBUILD: '1', FVPLUS_VERSION_OVERRIDE: '2020.01.01.01', FVPLUS_ARCHIVE_DIR: ''
         });
-        assert.equal(fs.readFileSync(path.join(dir, 'smoke-archive.txt'), 'utf8'), path.join(dir, outputDirectory, 'folderview.plus-2020.01.01.01.txz'));
+        const stagedArchive = fs.readFileSync(path.join(dir, 'smoke-archive.txt'), 'utf8');
+        assert.match(path.relative(path.join(dir, 'tmp'), stagedArchive).split(path.sep).join('/'), /^build\.[^/]+\/archive\/folderview\.plus-2020\.01\.01\.01\.txz$/);
+        assert.equal(fs.existsSync(stagedArchive), false);
+        assert.equal(fs.existsSync(path.join(dir, outputDirectory, path.basename(stagedArchive))), true);
         const entries = fs.readFileSync(path.join(dir, 'smoke-contents.txt'), 'utf8').trim().split('\n');
         assert.ok(entries.includes('./usr/local/emhttp/plugins/folderview.plus/fixture.txt'));
         assert.ok(entries.every(entry => !entry.includes('ignored-sentinel.txt')));

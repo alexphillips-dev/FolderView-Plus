@@ -280,7 +280,8 @@ test('docker incremental lifecycle sync refreshes initialized preview menus from
     assert.match(dockerScript, /const refreshDockerPreviewTooltipContent = \(changedNames = null\) =>/);
     assert.match(dockerScript, /const runtimeEntry = getDockerRuntimeContainerInfo\(name\);/);
     assert.match(dockerScript, /const instance = \$trigger\.tooltipster\('instance'\);/);
-    assert.match(dockerScript, /instance\.content\(buildDockerTooltipContent\(runtimeEntry\)\);/);
+    assert.match(dockerScript, /const \$next = buildDockerTooltipContent\(runtimeEntry\);/);
+    assert.match(dockerScript, /if \(\$open\.length\) \{[\s\S]*?syncNativeSwitch[\s\S]*?\} else \{\s*instance\.content\(\$next\);/);
     assert.match(dockerScript, /refreshDockerPreviewTooltipContent\(changedSet\);/);
 });
 

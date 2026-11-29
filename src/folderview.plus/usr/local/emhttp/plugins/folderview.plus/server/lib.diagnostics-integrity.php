@@ -311,7 +311,7 @@ function readUnraidVersionString(): ?string {
         $prefsPath = getTypePrefsPath($type);
         $metadataPath = getConfigMetadataPath($type);
         $backupDir = getBackupsDirPath();
-        $issues = [];
+        $issues = !empty($GLOBALS['fvplus_theme_bootstrap_repair_failed']) ? ['Generated Appearance styles could not be refreshed.'] : [];
 
         $configDesc = diagnosticsPathDescriptor($configDir, $privacyMode);
         $sourceDesc = diagnosticsPathDescriptor($sourceDir, $privacyMode);

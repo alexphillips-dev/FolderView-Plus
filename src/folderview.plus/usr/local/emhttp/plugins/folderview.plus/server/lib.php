@@ -2038,7 +2038,17 @@
             throw new RuntimeException('Unsupported runtime action.');
         }
 
-        $names = normalizeRuntimeItemNames($items);
+        $reviewed = [];
+        foreach ($items as $item) {
+            if (!is_array($item) || !is_string($item['name'] ?? null) || !is_string($item['identity'] ?? null)) {
+                throw new FVPlusConfigConflictException('Folder state changed. Preview the action again before applying it.');
+            }
+            $reviewed[trim($item['name'])] = strtolower($item['identity']);
+        }
+        $names = normalizeRuntimeItemNames(array_column($items, 'name'));
+        if (!array_is_list($items) || count($names) !== count($items)) {
+            throw new FVPlusConfigConflictException('Folder state changed. Preview the action again before applying it.');
+        }
         if (count($names) === 0) {
             return [
                 'type' => $type,
@@ -2060,9 +2070,11 @@
         $current = [];
         foreach ($membership['byFolder'][$folderId]['liveMembers'] ?? [] as $name) {
             $state = $type === 'docker' ? diagnosticsStateKindForDockerItem($info[$name]) : diagnosticsStateKindForVmItem($info[$name]);
-            if (runtimeActionAllowed($type, $normalizedAction, $state)) $current[] = $name;
+            if (runtimeActionAllowed($type, $normalizedAction, $state)) {
+                $current[$name] = strtolower((string)($info[$name][$type === 'docker' ? 'Id' : 'uuid'] ?? ''));
+            }
         }
-        if (count($names) !== count($current) || array_diff($names, $current)) {
+        if (count($reviewed) !== count($current) || array_diff_assoc($reviewed, $current) || in_array('', $reviewed, true)) {
             throw new FVPlusConfigConflictException('Folder state changed. Preview the action again before applying it.');
         }
         $results = [];
@@ -2073,8 +2085,7 @@
         $executed = 0;
 
         foreach ($names as $name) {
-            $item = $info[$name] ?? [];
-            $identity = $type === 'docker' ? (string)($item['Id'] ?? '') : (string)($item['uuid'] ?? '');
+            $identity = $current[$name];
             try {
                 $stateKind = fvplusReadRuntimeActionTargetState($type, $name, $identity);
             } catch (Throwable $_error) {
@@ -2351,8 +2362,7 @@
             $folder['updatedAt'] = gmdate('c');
         }
         $folders[$folderId] = $folder;
-        writeRawFolderMap($type, $folders);
-        syncManualOrderWithFolders($type, $folders);
+        writeFolderMapAndManualOrder($type, $folders);
         $dockerOrderSync = null;
         if ($type === 'docker') {
             try {

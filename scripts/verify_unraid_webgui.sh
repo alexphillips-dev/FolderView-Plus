@@ -106,6 +106,12 @@ SH
 chmod 755 "$root/usr/local/sbin/removepkg"
 printf '#!/bin/sh\nexit 0\n' > "$root/usr/local/sbin/update_cron"
 chmod 755 "$root/usr/local/sbin/update_cron"
+cat > "$root/etc/rc.d/rc.crond" <<'SH'
+#!/bin/sh
+[ "$#" -eq 1 ] && [ "$1" = restart ] || exit 1
+printf '%s\n' "$1" >> /var/log/fvplus-cron.log
+SH
+chmod 755 "$root/etc/rc.d/rc.crond"
 
 cat > "$root/var/local/emhttp/var.ini" <<'INI'
 version="7.4.0"

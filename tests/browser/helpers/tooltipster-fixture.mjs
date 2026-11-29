@@ -20,6 +20,7 @@ export function installTooltipsterFixture() {
             };
             const instance = {
                 status: () => ({ state, open: state === 'stable' }),
+                elementTooltip: () => tooltip?.[0] || null,
                 on: (_event, listener) => listeners.add(listener),
                 off: (_event, listener) => listeners.delete(listener),
                 content(next) {

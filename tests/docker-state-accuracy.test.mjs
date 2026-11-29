@@ -25,6 +25,7 @@ const fixture = [
     ['unknown-tag', 'running', 'Up 1 minute', 'fixture/unresolved:latest', 'bridge', true, imageId],
     ['pinned-image', 'running', 'Up 1 minute', imageId, 'bridge', true, imageId],
     ['pinned-repo-digest', 'running', 'Up 1 minute', `fixture/pinned@${imageId}`, 'bridge', true],
+    ['pinned-tagged-digest', 'running', 'Up 1 minute', `fixture/pinned:stable@${imageId}`, 'bridge', true],
     ['unknown', 'running', 'Up 1 minute', 'fixture/unknown:latest', 'bridge', true]
 ];
 
@@ -50,9 +51,10 @@ test('complete Docker runtime data distinguishes paused, missing namespace, know
         assert.equal(result.error, '');
         assert.equal(result.native, result.nativeBefore);
         if (mode === 'state') {
-            fixture.forEach(([name], index) => {
+            fixture.forEach(([name, rawState], index) => {
                 assert.equal(result.response[name].id, index.toString(16).repeat(12));
                 assert.equal(result.response[name].fullContainerId, index.toString(16).repeat(64));
+                assert.equal(result.response[name].hostState, rawState);
             });
         }
         const entries = api.normalizeDockerRuntimeInfoMap(result.response);
@@ -71,6 +73,12 @@ test('complete Docker runtime data distinguishes paused, missing namespace, know
         assert.equal(entries['unknown-tag'].info.State.Updated, null);
         assert.equal(entries['pinned-image'].info.State.Updated, true);
         assert.equal(entries['pinned-repo-digest'].info.State.Updated, true);
+        assert.equal(entries['pinned-tagged-digest'].info.State.Updated, true);
+        if (mode === 'full') {
+            assert.equal(entries['pinned-repo-digest'].info.Config.DigestReference, `fixture/pinned@${imageId}`);
+            assert.equal(entries['pinned-tagged-digest'].info.Config.DigestReference, `fixture/pinned:stable@${imageId}`);
+            assert.equal(entries.ordinary.info.Config.DigestReference, undefined);
+        }
         assert.equal(entries.ordinary.info.State.Updated, true);
         assert.equal(entries.unknown.info.State.Updated, null);
         assert.equal(result.calls.filter(call => call[0] === 'docker-list').length, 2);

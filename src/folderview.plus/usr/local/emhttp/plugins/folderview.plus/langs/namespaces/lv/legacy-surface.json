@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "lv",
         "namespace": "legacy-surface",
-        "content-revision": "918a5b8b23ad83f88def1673a154a1b1c1629dc11028ba4a270ae83527451518"
+        "content-revision": "e9cfb7cbcb4e59087dbe24d31df85546c4d7d7d5b2d94bf28794b2e601322df1"
     },
     "legacy.surface.0008eb7acd3f7a56": "Lielapjoma pārvietošana nav pieejama",
     "legacy.surface.0012950979762d8c": "Izvēlieties momentuzņēmumu, ko atjaunot, lejupielādēt vai dzēst.",
@@ -2603,7 +2603,6 @@
     "legacy.surface.e0ee36381c498dc4": "Izvēlieties opcijas",
     "legacy.surface.e0ef518a1a735a11": "FolderView Plus vedņa sāknēšanas neizdevās: trūkst folderviewplus.wizard-persistence.js",
     "legacy.surface.e0f0f71446b1a0dc": "Nederīgs veids: $1",
-    "legacy.surface.e0fa109077cd03a8": "Novecojis automātiskās palaišanas ieraksts tiks noņemts: $1",
     "legacy.surface.e102a5ad89f3b950": "Ievadiet testa VM nosaukumu, lai redzētu, kura VM kārtula uzvar.",
     "legacy.surface.e10fea7b6efc8842": "Pārvietošanas soļi",
     "legacy.surface.e12af91f9e4fa8e0": "Pirms pseido lokalizācijas iespējošanas ir jāielādē angļu katalogs.",

@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ar",
         "namespace": "legacy-surface",
-        "content-revision": "e6227902fad59eadc19f2d2f2a16711a22c37b8f88a6c6a415a9954a8b8cb5a0"
+        "content-revision": "a0df2888b9aa7c04466c98cb584a7da67bf063afb14dfb05f38bc1b584b5aacd"
     },
     "legacy.surface.0008eb7acd3f7a56": "النقل المجمع غير متاح",
     "legacy.surface.0012950979762d8c": "اختر لقطة لاستعادتها أو تنزيلها أو حذفها.",
@@ -2603,7 +2603,6 @@
     "legacy.surface.e0ee36381c498dc4": "حدد الخيارات",
     "legacy.surface.e0ef518a1a735a11": "فشل تشغيل معالج FolderView Plus: يفتقد Folderviewplus.wizard-persistence.js",
     "legacy.surface.e0f0f71446b1a0dc": "نوع غير صالح: $1",
-    "legacy.surface.e0fa109077cd03a8": "ستتم إزالة إدخال التشغيل التلقائي القديم: $1",
     "legacy.surface.e102a5ad89f3b950": "أدخل اسم VM اختباريًا لمعرفة قاعدة VM التي ستفوز.",
     "legacy.surface.e10fea7b6efc8842": "خطوات النقل",
     "legacy.surface.e12af91f9e4fa8e0": "يجب تحميل الكتالوج الإنجليزي قبل تمكين لغة زائفة.",

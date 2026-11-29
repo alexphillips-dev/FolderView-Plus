@@ -181,9 +181,13 @@ namespace {
     $priorPath = $priorBackup === null ? null : getBackupSnapshotPath($type, $priorBackup['name']);
     $priorHash = $priorPath === null ? null : hash_file('sha256', $priorPath);
     if (!empty($request['failRepairHistory'])) mkdir(diagnosticsHistoryPath());
-    file_put_contents("$root/config/native-autostart", "docker-present 0\nstale-host-entry 0\n");
-    if ($operation !== 'repair') file_put_contents("$root/config/native-autostart", "docker-extra 19\r\n\r\ndocker-present 7\nstale-host-entry 31\n");
-    if (isset($request['nativeAutostart'])) file_put_contents("$root/config/native-autostart", $request['nativeAutostart']);
+    $nativePath = "$root/config/native-autostart";
+    if (!empty($request['nativeAutostartUnreadable'])) {
+        mkdir($nativePath);
+    } elseif (empty($request['nativeAutostartMissing'])) {
+        $defaultAutostart = $operation === 'repair' ? "docker-present 0\nstale-host-entry 0\n" : "docker-extra 19\r\n\r\ndocker-present 7\nstale-host-entry 31\n";
+        file_put_contents($nativePath, $request['nativeAutostart'] ?? $defaultAutostart);
+    }
     if (isset($request['batchWaitState'])) file_put_contents(dockerBatchWaitStatePath(), json_encode($request['batchWaitState'], JSON_THROW_ON_ERROR));
     if (isset($request['nativePageOrder'])) file_put_contents("$root/config/native-userprefs", $request['nativePageOrder']);
     if ($request['scenario'] === 'stale-cache') {
@@ -218,20 +222,27 @@ namespace {
             throw new RuntimeException('Fixture could not acquire the Docker order lock.');
         }
     }
+    $nativeOrderLock = null;
+    if (!empty($request['nativeOrderLockHeld'])) {
+        $nativeOrderLock = fopen($nativePath . '.lock', 'c+');
+        if (!is_resource($nativeOrderLock) || !flock($nativeOrderLock, LOCK_EX | LOCK_NB)) {
+            throw new RuntimeException('Fixture could not acquire the native Docker autostart lock.');
+        }
+    }
     $legacy = !empty($request['legacy']) ? readInfoState($type) : null;
     function fixtureInventoryFiles(string $root): array {
         $result = [];
         $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
         foreach ($iterator as $file) {
-            if (!$file->isFile() || $file->isLink() || in_array($file->getFilename(), ['.config-mutation.lock', 'docker-sync-order.lock'], true)) continue;
+            if (!$file->isFile() || $file->isLink() || in_array($file->getFilename(), ['.config-mutation.lock', 'docker-sync-order.lock', 'native-autostart.lock'], true)) continue;
             $result[$file->getPathname()] = [base64_encode(file_get_contents($file->getPathname())), $file->getPerms() & 0777];
         }
         ksort($result); return $result;
     }
     $before = fixtureInventoryFiles("$root/config"); $error = ''; $repair = null;
     $response = null; $responseStatus = null; $waitMapIsObject = null;
-    $nativeBefore = file_get_contents("$root/config/native-autostart");
-    $nativeModeBefore = fileperms("$root/config/native-autostart") & 0777;
+    $nativeBefore = is_file($nativePath) ? file_get_contents($nativePath) : null;
+    $nativeModeBefore = is_file($nativePath) ? fileperms($nativePath) & 0777 : null;
     try {
         if ($operation === 'repair') $repair = \InventoryRepairFixture\fvplusRepairOrphanedMemberReferences($type);
         elseif ($operation === 'sync-hook') syncContainerOrder($type);
@@ -239,12 +250,14 @@ namespace {
             eval('namespace InventorySyncFixture; use \\Throwable; use \\DockerClient;' . str_replace('__DIR__', var_export($server, true), substr(file_get_contents("$server/lib.docker-order.php"), 5)));
             $response = \InventorySyncFixture\syncContainerOrder('docker');
         } else {
-            $isMutationRequest = in_array($operation, ['sync', 'start-sync', 'start-toggle', 'start-save', 'diagnostics-sync', 'batch'], true);
+            $isMutationRequest = in_array($operation, ['sync', 'start-sync', 'start-toggle', 'runtime-start-toggle', 'cleanup-review', 'cleanup-apply', 'start-save', 'diagnostics-sync', 'batch'], true);
             $_SERVER['REQUEST_METHOD'] = $isMutationRequest ? 'POST' : 'GET';
             $endpoint = ['read' => 'read_info.php', 'snapshot' => 'runtime_snapshot.php',
                 'diagnostics' => 'diagnostics.php', 'diagnostics-sync' => 'diagnostics.php', 'sync' => 'sync_order.php',
                 'preview' => 'docker_start_order.php', 'start-sync' => 'docker_start_order.php',
-                'start-toggle' => 'docker_start_order.php', 'start-save' => 'prefs.php', 'batch' => 'batch.php'][$operation];
+                'start-toggle' => 'docker_start_order.php', 'runtime-start-toggle' => 'docker_start_order.php',
+                'cleanup-review' => 'docker_start_order.php', 'cleanup-apply' => 'docker_start_order.php',
+                'start-save' => 'prefs.php', 'batch' => 'batch.php'][$operation];
             $_SERVER['SCRIPT_NAME'] = "/plugins/folderview.plus/server/$endpoint";
             $_SERVER['SCRIPT_FILENAME'] = "$server/$endpoint";
             $_SERVER['REQUEST_URI'] = $_SERVER['SCRIPT_NAME'];
@@ -256,6 +269,15 @@ namespace {
             if ($operation === 'start-sync') $_POST['action'] = 'sync';
             if ($operation === 'start-toggle') {
                 $_POST += ['action' => 'autostart', 'container' => $request['container'], 'enabled' => $request['enabled']];
+            }
+            if ($operation === 'runtime-start-toggle') {
+                $_POST += ['action' => 'runtime_autostart', 'scope' => $request['scope'], 'enabled' => $request['enabled'],
+                    'targets' => $request['rawTargets'] ?? json_encode($request['targets'] ?? [])];
+                if (isset($request['folderId'])) $_POST['folderId'] = $request['folderId'];
+            }
+            if ($operation === 'cleanup-review') $_POST['action'] = 'review_autostart_cleanup';
+            if ($operation === 'cleanup-apply') {
+                $_POST += ['action' => 'cleanup_autostart', 'reviewToken' => $request['reviewToken'] ?? null];
             }
             if ($operation === 'start-save') {
                 $_POST['prefs'] = json_encode(['dockerStartOrder' => $request['planPatch']]);
@@ -287,6 +309,7 @@ namespace {
     catch (Throwable $failure) { $error = $failure->getMessage(); }
     finally {
         if (is_resource($heldOrderLock)) fclose($heldOrderLock);
+        if (is_resource($nativeOrderLock)) fclose($nativeOrderLock);
         if (!empty($request['failNativeWrite'])) putenv('FVPLUS_STORAGE_FAILURE_INJECTION=0');
     }
     $after = fixtureInventoryFiles("$root/config");
@@ -304,9 +327,9 @@ namespace {
         'batchWaitState' => readJsonObjectFile(dockerBatchWaitStatePath()), 'waitMapIsObject' => $waitMapIsObject,
         'nativeBefore' => $nativeBefore, 'hostWritten' => $GLOBALS['inventory_host_written'] ?? null,
         'nativePageOrder' => is_file("$root/config/native-userprefs") ? file_get_contents("$root/config/native-userprefs") : null,
-        'nativeModeBefore' => $nativeModeBefore, 'nativeMode' => fileperms("$root/config/native-autostart") & 0777,
+        'nativeModeBefore' => $nativeModeBefore, 'nativeMode' => is_file($nativePath) ? fileperms($nativePath) & 0777 : null,
         'folders' => readRawFolderMap($type), 'otherFolders' => readRawFolderMap($type === 'docker' ? 'vm' : 'docker'),
         'metadata' => readConfigMetadata($type, false), 'backups' => listBackupSnapshots($type),
         'priorBackupRetained' => $priorPath !== null && is_file($priorPath) && hash_file('sha256', $priorPath) === $priorHash,
-        'native' => file_get_contents("$root/config/native-autostart")], JSON_UNESCAPED_SLASHES);
+        'native' => is_file($nativePath) ? file_get_contents($nativePath) : null], JSON_UNESCAPED_SLASHES);
 }

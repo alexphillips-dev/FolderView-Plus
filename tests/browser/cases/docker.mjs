@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { exerciseDockerColumnDiagnostics } from '../helpers/docker-column-diagnostics.mjs';
 import { exerciseDockerFolderGrouping } from '../helpers/docker-folder-grouping.mjs';
+import { exerciseDockerRuntimeAutostart } from '../helpers/docker-runtime-autostart.mjs';
 import { exerciseDockerPageStartOrder } from '../helpers/docker-page-start-order.mjs';
 import { exerciseDockerMembershipRefresh } from '../helpers/docker-membership-refresh.mjs'; import { exerciseDockerDetailHydration } from '../helpers/docker-detail-hydration.mjs';
 import { exerciseDockerPreviewNameEdit, exerciseDockerPreviewNameEditLifecycle } from '../helpers/docker-preview-name-edit.mjs';
@@ -12,6 +13,10 @@ import {
 } from '../helpers/docker-preview-context.mjs';
 
 export const registerDockerFixtureCases = ({ test, baseUrl }) => {
+test('Docker autostart scopes writes to direct folder members and the previewed container', exerciseDockerRuntimeAutostart, {
+    skipAccessibility: true,
+    allowedConsoleErrors: [/409|folderview\.plus docker: autostart failed/]
+});
 test('Docker detail hydration preserves idle folders and columns with reordered equivalent facts', exerciseDockerMembershipRefresh, { skipAccessibility: true });
 test('Docker detail hydration retains native switches and accepted inventory when details disagree', exerciseDockerDetailHydration, { skipAccessibility: true });
 test('Docker column diagnostics capture idle resizing and retain evidence on page exit', async ({ page }) => {

@@ -26,7 +26,8 @@ test('every detected legacy UI phrase is represented by one stable generated key
     const retiredEditorNotices = ['legacy.surface.6170d7f8c17bdf29', 'legacy.surface.9220b4922c4fbc06', 'legacy.surface.e31aec177cb21baa'];
     const promotedRuntimeKeys = ['confirm-action', 'confirm-details', 'no-eligible-detail', 'item-already-running',
         'item-already-stopped', 'item-already-paused', 'item-pause-requires-running', 'item-stopped', 'item-action-unsupported'];
-    const retiredNotices = [...retiredImportNotices, ...retiredCheckpointNotices];
+    const retiredStartupNotices = ['Stale autostart entry will be removed: $1'];
+    const retiredNotices = [...retiredImportNotices, ...retiredCheckpointNotices, ...retiredStartupNotices];
     assert.ok(surface.byPhrase.size >= 2993 - retiredNotices.length - retiredEditorNotices.length - promotedRuntimeKeys.length - 2,
         'retain the audited surfaces after replacing legacy runtime messages and result badges');
     for (const phrase of retiredNotices) assert.equal(surface.byPhrase.has(phrase), false, phrase);
@@ -85,11 +86,15 @@ test('the extraction report and runtime enforce zero-debt initial and dynamic co
 });
 
 test('every explicit Start Order key is shipped in every locale catalog', () => {
-    const viewSource = fs.readFileSync(path.join(pluginRoot, 'scripts/folderviewplus.start-order-view.js'), 'utf8');
-    const referencedKeys = [...viewSource.matchAll(/startOrderT\(\s*['"]([^'"]+)['"]/g)].map((match) => match[1]);
+    const source = ['folderviewplus.start-order-view.js', 'folderviewplus.js']
+        .map(file => fs.readFileSync(path.join(pluginRoot, 'scripts', file), 'utf8')).join('\n');
+    const referencedKeys = new Set([...source.matchAll(/(?:startOrderT|surfaceT|translate)\(\s*['"](settings\.start-order\.[^'"]+)['"]/g)]
+        .map(match => match[1]));
     const locales = fs.readdirSync(namespacesRoot).filter((entry) => fs.statSync(path.join(namespacesRoot, entry)).isDirectory());
 
-    assert.equal(new Set(referencedKeys).size, 28);
+    assert.ok(referencedKeys.size >= 36);
+    assert.ok(referencedKeys.has('settings.start-order.warning-retained-autostart'));
+    assert.ok(referencedKeys.has('settings.start-order.cleanup-confirm'));
     for (const locale of locales) {
         const catalog = readJson(path.join(namespacesRoot, locale, 'settings.json'));
         for (const key of referencedKeys) {

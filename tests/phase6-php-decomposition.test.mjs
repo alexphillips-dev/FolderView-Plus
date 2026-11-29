@@ -41,12 +41,12 @@ test('Phase 6 preserves the complete public endpoint manifest', () => {
     assert.equal(endpoints['rule_preview.php'].methodContracts.GET.defaultAction, 'preview');
     assert.equal(
         crypto.createHash('sha256').update(manifestSource).digest('hex'),
-        '81f9ac8fb25badea808cbaf5d9bdf4becc37283a9b723c4a8758f92af011a93c'
+        'd8a3c0c7ddc2f8234a121a9ed927427179ea24a7717371bdfd78d42d1bdb32b9'
     );
 });
 
 test('facades load every contracted PHP module without retaining extracted implementations', () => {
-    assert.equal(architecture.serverModuleContracts.length, 76);
+    assert.equal(architecture.serverModuleContracts.length, 79);
     for (const contract of architecture.serverModuleContracts) {
         const loader = fs.readFileSync(path.join(pluginRoot, contract.loadedBy), 'utf8');
         assert.match(loader, new RegExp(contract.file.replace('server/', '').replaceAll('.', '\\.')));
@@ -128,7 +128,8 @@ test('decomposition preserves every historical public PHP function name', () => 
             'diagnosticsReadRuntimeReportInventory']) additions.add(name);
         for (const name of ['fvplusRuleKindIsSupported', 'dockerBatchWaitStatePath', 'readDockerBatchWaitOwnership',
             'dockerBatchWaitUnderlyingLine', 'writeTrackedDockerOrderFile', 'writeDockerStartOrderChanges',
-            'dockerAutostartToggleWaitScope']) additions.add(name);
+            'dockerAutostartToggleWaitScope', 'fvplusReadDockerAutostartSnapshot',
+            'fvplusTryDockerNativeAutostartLock']) additions.add(name);
         for (const name of ['fvplusTransactionRecordFileWrites', 'fvplusRecoveryCaptureNativeFiles', 'fvplusApplyRecoveryNativeFile',
             'fvplusRecoverySyncDockerOrder', 'fvplusApplyRecoveryNativeState', 'fvplusEncodeGlobalRollbackFile',
             'fvplusDecodeGlobalRollbackNativeFiles']) additions.add(name);

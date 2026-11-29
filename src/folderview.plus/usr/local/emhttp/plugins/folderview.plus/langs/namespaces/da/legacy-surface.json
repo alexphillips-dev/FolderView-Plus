@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "da",
         "namespace": "legacy-surface",
-        "content-revision": "2fe6679ee3e57854a8e41b746aa0ae27b4ef7ba17006eccdb5a69122090e7017"
+        "content-revision": "ce3bc9e0d512aa10bf7f40f98d330dd96729d0e4a7b47ebeffe8405b545f8ed4"
     },
     "legacy.surface.0008eb7acd3f7a56": "Masseflytning er ikke tilgængelig",
     "legacy.surface.0012950979762d8c": "Vælg en sikkerhedskopi, du vil gendanne, downloade eller slette.",
@@ -2603,7 +2603,6 @@
     "legacy.surface.e0ee36381c498dc4": "Vælg muligheder",
     "legacy.surface.e0ef518a1a735a11": "FolderView Plus-guidens bootstrap mislykkedes: folderviewplus.wizard-persistence.js mangler",
     "legacy.surface.e0f0f71446b1a0dc": "Ugyldig type: $1",
-    "legacy.surface.e0fa109077cd03a8": "Forældet autostartpost vil blive fjernet: $1",
     "legacy.surface.e102a5ad89f3b950": "Indtast et test-VM-navn for at se, hvilken VM-regel der vinder.",
     "legacy.surface.e10fea7b6efc8842": "Trin i flytningen",
     "legacy.surface.e12af91f9e4fa8e0": "Det engelske katalog skal indlæses, før en pseudo-lokalitet aktiveres.",

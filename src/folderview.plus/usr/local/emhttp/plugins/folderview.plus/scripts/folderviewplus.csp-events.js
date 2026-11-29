@@ -24,7 +24,7 @@
         'runTreeIntegrityCheck saveCurrentFolderOrderAsManual saveFolderDefaultsFromSelection saveSelectedSmartRuleSuggestions ' +
         'saveThemeWorkspaceCustomize scanSmartRuleSuggestions scanThemeWorkspaceGithub selectActiveRecoveryBackup ' +
         'selectOperationsTemplate setFilterQuery setIconAsContainer setOperationsWorkspaceType setQuickFolderFilter ' +
-        'setRecoveryWorkspaceType setRulesWorkspaceType showFolderHealthBreakdown submitForm syncDockerStartOrderNow testAutoRule ' +
+        'reviewDockerAutostartCleanup setRecoveryWorkspaceType setRulesWorkspaceType showFolderHealthBreakdown submitForm syncDockerStartOrderNow testAutoRule ' +
         'toggleAllRecoverySnapshots toggleAllRuleSelections toggleAutoRule toggleDockerUpdatesFilter ' +
         'toggleFolderPin toggleFolderTreeCollapse toggleHealthSeverityFilter toggleMobileTreeReorderMode toggleRuleKindFields ' +
         'toggleRuleSelection toggleStatusFilter undoActiveRecoveryChange updateBulkSelectedCount updateContainer ' +

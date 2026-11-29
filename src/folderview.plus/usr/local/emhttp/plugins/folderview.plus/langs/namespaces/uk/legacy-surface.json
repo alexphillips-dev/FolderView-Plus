@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "uk",
         "namespace": "legacy-surface",
-        "content-revision": "e976cd1702b99a3493e9fb3a2cee71a2a9cca5357d12d3efe47dc23c1a0eb721"
+        "content-revision": "b875d1f732be1cafffd0d52b6f4160291bf1ae886ca105094969a603f26f825e"
     },
     "legacy.surface.0008eb7acd3f7a56": "Масове переміщення недоступне",
     "legacy.surface.0012950979762d8c": "Виберіть знімок для відновлення, завантаження чи видалення.",
@@ -2603,7 +2603,6 @@
     "legacy.surface.e0ee36381c498dc4": "Виберіть параметри",
     "legacy.surface.e0ef518a1a735a11": "Помилка завантаження майстра FolderView Plus: відсутній folderviewplus.wizard-persistence.js",
     "legacy.surface.e0f0f71446b1a0dc": "Недійсний тип: $1",
-    "legacy.surface.e0fa109077cd03a8": "Застарілий запис автозапуску буде видалено: $1",
     "legacy.surface.e102a5ad89f3b950": "Введіть ім’я тестової віртуальної машини, щоб побачити, яке правило віртуальної машини виграє.",
     "legacy.surface.e10fea7b6efc8842": "Кроки переміщення",
     "legacy.surface.e12af91f9e4fa8e0": "Перш ніж увімкнути псевдомову, необхідно завантажити англійський каталог.",

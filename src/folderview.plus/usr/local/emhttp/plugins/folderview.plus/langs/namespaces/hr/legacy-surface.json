@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "hr",
         "namespace": "legacy-surface",
-        "content-revision": "3ae2814afa3fec6374f04dcfdb8e8bafa2003aad0c80cbcb286f21e9c01736dc"
+        "content-revision": "0f0555be5c190f0689121478f1b6ad0ff49e6d2ff1ca592e88aa1b38ff938642"
     },
     "legacy.surface.0008eb7acd3f7a56": "Skupno premještanje nije dostupno",
     "legacy.surface.0012950979762d8c": "Odaberite snimku za vraćanje, preuzimanje ili brisanje.",
@@ -2603,7 +2603,6 @@
     "legacy.surface.e0ee36381c498dc4": "Odaberite opcije",
     "legacy.surface.e0ef518a1a735a11": "Nije uspjelo pokretanje čarobnjaka FolderView Plus: nedostaje folderviewplus.wizard-persistence.js",
     "legacy.surface.e0f0f71446b1a0dc": "Nevažeća vrsta: $1",
-    "legacy.surface.e0fa109077cd03a8": "Zastarjeli unos automatskog pokretanja bit će uklonjen: $1",
     "legacy.surface.e102a5ad89f3b950": "Unesite testni naziv VM-a da vidite koje pravilo VM-a pobjeđuje.",
     "legacy.surface.e10fea7b6efc8842": "Koraci premještanja",
     "legacy.surface.e12af91f9e4fa8e0": "Katalog na engleskom jeziku mora se učitati prije nego što se omogući pseudo lokalizacija.",

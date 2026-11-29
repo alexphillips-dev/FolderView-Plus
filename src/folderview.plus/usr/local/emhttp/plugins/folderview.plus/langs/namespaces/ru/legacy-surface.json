@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ru",
         "namespace": "legacy-surface",
-        "content-revision": "565354bdf3efbf42085e6a37fb21a0144b55655b3f8109b652238d94279f96e3"
+        "content-revision": "3204205a35f99cdf118c8a396af90062ac4f6a0f15e12d00934da95bfab37f7c"
     },
     "legacy.surface.0008eb7acd3f7a56": "Массовое перемещение недоступно.",
     "legacy.surface.0012950979762d8c": "Выберите снимок для восстановления, загрузки или удаления.",
@@ -2603,7 +2603,6 @@
     "legacy.surface.e0ee36381c498dc4": "Выберите параметры",
     "legacy.surface.e0ef518a1a735a11": "Ошибка загрузки мастера FolderView Plus: отсутствует файлfolderviewplus.wizard-persistence.js",
     "legacy.surface.e0f0f71446b1a0dc": "Неверный тип: $1.",
-    "legacy.surface.e0fa109077cd03a8": "Устаревшая запись автозапуска будет удалена: $1.",
     "legacy.surface.e102a5ad89f3b950": "Введите имя тестовой виртуальной машины, чтобы увидеть, какое правило виртуальной машины выиграет.",
     "legacy.surface.e10fea7b6efc8842": "Этапы перемещения",
     "legacy.surface.e12af91f9e4fa8e0": "Английский каталог необходимо загрузить перед включением псевдоязыка.",

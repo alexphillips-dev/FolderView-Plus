@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "nb",
         "namespace": "legacy-surface",
-        "content-revision": "74d298f02adc6cbfef715dd836feaa6c8e9bab45e537813e29d1af4dfafc0925"
+        "content-revision": "4f17b3c13cb0df6ddc133d30be8cee6f7c154c3c6f5c1786373be36358354ba7"
     },
     "legacy.surface.0008eb7acd3f7a56": "Masseflytting er ikke tilgjengelig",
     "legacy.surface.0012950979762d8c": "Velg et øyeblikksbilde for å gjenopprette, laste ned eller slette.",
@@ -2603,7 +2603,6 @@
     "legacy.surface.e0ee36381c498dc4": "Velg alternativer",
     "legacy.surface.e0ef518a1a735a11": "Oppstartstrap av veiviseren for FolderView Plus mislyktes: mangler folderviewplus.wizard-persistence.js",
     "legacy.surface.e0f0f71446b1a0dc": "Ugyldig type: $1",
-    "legacy.surface.e0fa109077cd03a8": "Foreldet autostartoppføring vil bli fjernet: $1",
     "legacy.surface.e102a5ad89f3b950": "Skriv inn et VM-testnavn for å se hvilken VM-regel som vinner.",
     "legacy.surface.e10fea7b6efc8842": "Trinn for flytting",
     "legacy.surface.e12af91f9e4fa8e0": "Den engelske katalogen må lastes inn før du aktiverer en pseudo-lokale.",

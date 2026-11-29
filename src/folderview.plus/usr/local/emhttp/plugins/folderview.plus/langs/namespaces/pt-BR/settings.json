@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "pt-BR",
         "namespace": "settings",
-        "content-revision": "ac433e7d3c5694c503f139997d8fb0c2f989e31ffa9ed34e374a65c776e83247"
+        "content-revision": "4d25e762d7fd14ea895ce6cac49448718d7a3ca73edc208e8bb8d68a0045721c"
     },
     "settings.visibility.group-unassigned-items": "Agrupar itens não atribuídos",
     "settings.visibility.group-unassigned-items-help": "Também se aplica ao cartão correspondente no painel.",
@@ -164,6 +164,14 @@
     "settings.start-order.warning-missing-folder": "A pasta no plano inicial não existe mais: $1",
     "settings.start-order.warning-missing-container": "O contêiner no plano inicial não existe mais: $1",
     "settings.start-order.warning-autostart-off": "$1 está no plano inicial, mas a inicialização automática do Docker está desativada.",
+    "settings.start-order.warning-retained-autostart": "$1 não foi encontrado no inventário do Docker. Sua entrada de inicialização automática é preservada.",
+    "settings.start-order.warning-autostart-missing": "O arquivo de inicialização automática do Docker está ausente ou vazio. Se a inicialização automática precisar ser ativada, restaure uma cópia em bom estado para recuperar o pedido salvo e os tempos de espera.",
+    "settings.start-order.warning-autostart-unreadable": "O arquivo de inicialização automática do Docker não pôde ser lido. Verifique o armazenamento do Docker e restaure uma cópia em bom estado se o arquivo estiver danificado.",
+    "settings.start-order.cleanup-review": "Revise as entradas de inicialização automática não utilizadas",
+    "settings.start-order.cleanup-none": "Nenhuma entrada de inicialização automática não utilizada é elegível para remoção.",
+    "settings.start-order.cleanup-confirm": "Remover as entradas listadas da inicialização automática do Docker? Os tempos de espera salvos também serão removidos.",
+    "settings.start-order.cleanup-remove": "Remover entradas",
+    "settings.start-order.cleanup-complete": "Entradas de inicialização automática não utilizadas do Docker removidas.",
     "settings.navigation.bulk-assignment": "Atribuição em massa",
     "settings.navigation.rules": "Regras",
     "settings.navigation.recovery": "Recuperação",

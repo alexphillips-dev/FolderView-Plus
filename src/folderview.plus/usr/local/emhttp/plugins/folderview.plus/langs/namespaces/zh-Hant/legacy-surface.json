@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "zh-Hant",
         "namespace": "legacy-surface",
-        "content-revision": "39761ad7a5cf2e0f6da87904a21ffcc8b8976a0328860203f1afe43345f4611d"
+        "content-revision": "8a49969654eaa07ca519490e4ed76b1d9d2a54726656e408784e127aa591622d"
     },
     "legacy.surface.0008eb7acd3f7a56": "無法大量移動",
     "legacy.surface.0012950979762d8c": "選擇要還原、下載或刪除的快照。",
@@ -2603,7 +2603,6 @@
     "legacy.surface.e0ee36381c498dc4": "選擇選項",
     "legacy.surface.e0ef518a1a735a11": "FolderView Plus 精靈引導失敗：缺少folderviewplus.wizard-persistence.js",
     "legacy.surface.e0f0f71446b1a0dc": "無效型別：$1",
-    "legacy.surface.e0fa109077cd03a8": "過時的自動啟動專案將被刪除：$1",
     "legacy.surface.e102a5ad89f3b950": "輸入測試虛擬機器名稱以檢視哪條虛擬機器規則獲勝。",
     "legacy.surface.e10fea7b6efc8842": "移動步驟",
     "legacy.surface.e12af91f9e4fa8e0": "在啟用偽語言環境之前必須載入英文目錄。",

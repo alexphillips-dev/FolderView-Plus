@@ -7980,6 +7980,36 @@ const syncDockerStartOrderNow = async () => {
     }
 };
 
+const reviewDockerAutostartCleanup = async (button) => {
+    const endpoint = '/plugins/folderview.plus/server/docker_start_order.php';
+    const title = surfaceT('settings.start-order.cleanup-review', 'Review unused autostart entries');
+    button.disabled = true;
+    try {
+        await flushDockerStartOrderSaveQueue();
+        const review = await apiPostJson(endpoint, { action: 'review_autostart_cleanup' });
+        if (!review?.reviewToken || !Array.isArray(review.names) || review.names.length === 0) {
+            await refreshDockerStartOrderPreview();
+            setUpdateStatus(surfaceT('settings.start-order.cleanup-none', 'No unused autostart entries are eligible for removal.'));
+            return;
+        }
+        const confirmed = await window.FolderViewPlusUI.confirm({
+            title,
+            message: surfaceT('settings.start-order.cleanup-confirm', 'Remove the listed entries from Docker autostart? Their saved wait times will also be removed.'),
+            detail: review.names.map(name => `“${name}”`).join(', '),
+            tone: 'danger',
+            confirmLabel: surfaceT('settings.start-order.cleanup-remove', 'Remove entries')
+        });
+        if (!confirmed) return;
+        await apiPostJson(endpoint, { action: 'cleanup_autostart', reviewToken: review.reviewToken });
+        await refreshDockerStartOrderPreview();
+        setUpdateStatus(surfaceT('settings.start-order.cleanup-complete', 'Unused Docker autostart entries removed.'));
+    } catch (error) {
+        showError(title, error);
+    } finally {
+        button.disabled = false;
+    }
+};
+
 const normalizeSettingsTableRenderType = (type) => type === 'vm' ? 'vm' : 'docker';
 
 const shouldRefreshSecondaryAdvancedGroup = (group) => {
@@ -10847,6 +10877,7 @@ settingsActionSupportModule.registerActions(window, {
     removeDockerStartOrderItem,
     refreshDockerStartOrderPreview,
     syncDockerStartOrderNow,
+    reviewDockerAutostartCleanup,
     runQuickSetupWizard,
     setSettingsMode,
     exportEnvironmentSnapshot,

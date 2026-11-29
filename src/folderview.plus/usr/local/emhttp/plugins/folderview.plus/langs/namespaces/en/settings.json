@@ -9,7 +9,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "en",
         "namespace": "settings",
-        "content-revision": "62b2cf50adfd8273e9703325251d7f06d1f3e70046cdb79094b139e2d70efc28"
+        "content-revision": "44a62d1b1626c26d269a33693dd9be6c5efc8c8bbe63269d98cfde4aadf230a3"
     },
     "settings.rules.save-changes": "Save changes",
     "settings.rules.regex-placeholder": "Regex pattern (e.g. ^media-)",
@@ -164,6 +164,14 @@
     "settings.start-order.warning-missing-folder": "Folder in start plan no longer exists: $1",
     "settings.start-order.warning-missing-container": "Container in start plan no longer exists: $1",
     "settings.start-order.warning-autostart-off": "$1 is in the start plan but Docker autostart is off.",
+    "settings.start-order.warning-retained-autostart": "$1 was not found in Docker inventory. Its autostart entry is preserved.",
+    "settings.start-order.warning-autostart-missing": "Docker’s autostart file is missing or empty. If autostart should be enabled, restore a known-good copy to recover the saved order and wait times.",
+    "settings.start-order.warning-autostart-unreadable": "Docker’s autostart file could not be read. Check Docker storage and restore a known-good copy if the file is damaged.",
+    "settings.start-order.cleanup-review": "Review unused autostart entries",
+    "settings.start-order.cleanup-none": "No unused autostart entries are eligible for removal.",
+    "settings.start-order.cleanup-confirm": "Remove the listed entries from Docker autostart? Their saved wait times will also be removed.",
+    "settings.start-order.cleanup-remove": "Remove entries",
+    "settings.start-order.cleanup-complete": "Unused Docker autostart entries removed.",
     "settings.navigation.bulk-assignment": "Bulk assignment",
     "settings.navigation.rules": "Rules",
     "settings.navigation.recovery": "Recovery",

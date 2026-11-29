@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "zh-Hans",
         "namespace": "legacy-surface",
-        "content-revision": "0cff8b0cfbae465ad39c4ce0e4331c39c0e419dd0652c07a278552c91bf7c702"
+        "content-revision": "4b3550e8c8f6cbcfe3fad0708d48f0bd14a2438365e16376c2f9fe43c0e0851b"
     },
     "legacy.surface.0008eb7acd3f7a56": "无法批量移动",
     "legacy.surface.0012950979762d8c": "选择要恢复、下载或删除的快照。",
@@ -2603,7 +2603,6 @@
     "legacy.surface.e0ee36381c498dc4": "选择选项",
     "legacy.surface.e0ef518a1a735a11": "FolderView Plus 向导引导失败：缺少folderviewplus.wizard-persistence.js",
     "legacy.surface.e0f0f71446b1a0dc": "无效类型：$1",
-    "legacy.surface.e0fa109077cd03a8": "过时的自动启动条目将被删除：$1",
     "legacy.surface.e102a5ad89f3b950": "输入测试虚拟机名称以查看哪条虚拟机规则获胜。",
     "legacy.surface.e10fea7b6efc8842": "移动步骤",
     "legacy.surface.e12af91f9e4fa8e0": "在启用伪语言环境之前必须加载英文目录。",

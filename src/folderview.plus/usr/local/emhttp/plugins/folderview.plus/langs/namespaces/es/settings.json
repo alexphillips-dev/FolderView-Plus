@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "es",
         "namespace": "settings",
-        "content-revision": "dedb3cc1b3d69dda8318f446fd4c0f643fbdcf93efc76da1225d2b1360c29924"
+        "content-revision": "63cb57d12ca62fc6ff41e68ffad0bd02d80bb5dbc8d58c9390e251795372408f"
     },
     "settings.visibility.group-unassigned-items": "Agrupar elementos sin asignar",
     "settings.visibility.group-unassigned-items-help": "También se aplica al panel correspondiente del tablero.",
@@ -164,6 +164,14 @@
     "settings.start-order.warning-missing-folder": "La carpeta del plan de inicio ya no existe: $1",
     "settings.start-order.warning-missing-container": "El contenedor en el plan de inicio ya no existe: $1",
     "settings.start-order.warning-autostart-off": "$1 está en el plan de inicio pero el inicio automático de Docker está desactivado.",
+    "settings.start-order.warning-retained-autostart": "$1 no se encontró en el inventario de Docker. Se conserva su entrada de inicio automático.",
+    "settings.start-order.warning-autostart-missing": "El archivo de inicio automático de Docker falta o está vacío. Si se debe habilitar el inicio automático, restaure una copia en buen estado para recuperar el orden guardado y los tiempos de espera.",
+    "settings.start-order.warning-autostart-unreadable": "No se pudo leer el archivo de inicio automático de Docker. Verifique el almacenamiento de Docker y restaure una copia en buen estado si el archivo está dañado.",
+    "settings.start-order.cleanup-review": "Revisar las entradas de inicio automático no utilizadas",
+    "settings.start-order.cleanup-none": "No se pueden eliminar entradas de inicio automático no utilizadas.",
+    "settings.start-order.cleanup-confirm": "¿Eliminar las entradas enumeradas del inicio automático de Docker? También se eliminarán los tiempos de espera guardados.",
+    "settings.start-order.cleanup-remove": "Eliminar entradas",
+    "settings.start-order.cleanup-complete": "Se eliminaron las entradas de inicio automático de Docker no utilizadas.",
     "settings.navigation.bulk-assignment": "Asignación masiva",
     "settings.navigation.rules": "Reglas",
     "settings.navigation.recovery": "Recuperación",

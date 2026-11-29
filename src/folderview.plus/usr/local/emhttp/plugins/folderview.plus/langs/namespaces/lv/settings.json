@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "lv",
         "namespace": "settings",
-        "content-revision": "8efe7bb8c0352597736552c45021c337bf1ebb6d4c0562c97d598b00b66c86e4"
+        "content-revision": "ba3bd977b268dc96e34dc709ad628bcfd03d29950d6cec25a2467a796be5aea8"
     },
     "settings.visibility.group-unassigned-items": "Grupēt nepiešķirtos vienumus",
     "settings.visibility.group-unassigned-items-help": "Attiecas arī uz atbilstošo informācijas paneļa elementu.",
@@ -164,6 +164,14 @@
     "settings.start-order.warning-missing-folder": "Sākuma plāna mape vairs nepastāv: $1",
     "settings.start-order.warning-missing-container": "Sākuma plānā esošais konteiners vairs nepastāv: $1",
     "settings.start-order.warning-autostart-off": "$1 ir sākuma plānā, bet Docker automātiskā palaišana ir izslēgta.",
+    "settings.start-order.warning-retained-autostart": "$1 netika atrasts Docker krājumos. Tā automātiskās palaišanas ieraksts ir saglabāts.",
+    "settings.start-order.warning-autostart-missing": "Trūkst Docker automātiskās palaišanas faila vai tas ir tukšs. Ja ir jāiespējo automātiskā palaišana, atjaunojiet zināmu labu kopiju, lai atgūtu saglabāto pasūtījumu un gaidīšanas laiku.",
+    "settings.start-order.warning-autostart-unreadable": "Docker automātiskās palaišanas failu nevarēja nolasīt. Pārbaudiet Docker krātuvi un atjaunojiet zināmu labu kopiju, ja fails ir bojāts.",
+    "settings.start-order.cleanup-review": "Pārskatiet neizmantotos automātiskās palaišanas ierakstus",
+    "settings.start-order.cleanup-none": "Neviens neizmantots automātiskās palaišanas ieraksts nav piemērots noņemšanai.",
+    "settings.start-order.cleanup-confirm": "Vai noņemt uzskaitītos ierakstus no Docker automātiskās palaišanas? Tiks noņemti arī viņu saglabātie gaidīšanas laiki.",
+    "settings.start-order.cleanup-remove": "Noņemt ierakstus",
+    "settings.start-order.cleanup-complete": "Nelietotie Docker automātiskās palaišanas ieraksti ir noņemti.",
     "settings.navigation.bulk-assignment": "Lielapjoma piešķiršana",
     "settings.navigation.rules": "Noteikumi",
     "settings.navigation.recovery": "Atveseļošanās",

@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "bn",
         "namespace": "legacy-surface",
-        "content-revision": "05cda6fdd0f267d2cfffadae3ada73d96278b21121a8d837117fab40ad7a4a86"
+        "content-revision": "a60f2f8fa1d090eafc6c86aa4df824e9701422770311df20b5038719eaf6d14b"
     },
     "legacy.surface.0008eb7acd3f7a56": "বাল্ক সরানো অনুপলব্ধ",
     "legacy.surface.0012950979762d8c": "পুনরুদ্ধার করতে, ডাউনলোড করতে বা মুছতে একটি স্ন্যাপশট বেছে নিন।",
@@ -2603,7 +2603,6 @@
     "legacy.surface.e0ee36381c498dc4": "বিকল্প নির্বাচন করুন",
     "legacy.surface.e0ef518a1a735a11": "FolderView Plus উইজার্ড বুটস্ট্র্যাপ ব্যর্থ হয়েছে: ফোল্ডারviewplus.wizard-persistence.js অনুপস্থিত",
     "legacy.surface.e0f0f71446b1a0dc": "অবৈধ প্রকার: $1",
-    "legacy.surface.e0fa109077cd03a8": "পুরানো অটোস্টার্ট এন্ট্রি সরানো হবে: $1",
     "legacy.surface.e102a5ad89f3b950": "কোন VM নিয়ম জিতেছে তা দেখতে একটি পরীক্ষার VM নাম লিখুন৷",
     "legacy.surface.e10fea7b6efc8842": "সরানোর ধাপ",
     "legacy.surface.e12af91f9e4fa8e0": "একটি ছদ্ম লোকেল সক্রিয় করার আগে ইংরেজি ক্যাটালগ লোড করা আবশ্যক।",

@@ -1,7 +1,34 @@
 <?php
+require_once __DIR__ . '/lib.docker-autostart-records.php';
+
 function setDockerStartOrderAutostart(string $name, bool $enabled): array {
-    return withConfigMutationLock(static function () use ($name, $enabled): array {
-        if (!dockerStartOrderIsManaged()) {
+    fvplusSetDockerAutostartTargets([$name => ['id' => null, 'autostart' => null]], $enabled);
+    return ['enabled' => $enabled];
+}
+
+function fvplusParseDockerAutostartTargets($value): array {
+    $targets = is_string($value) ? json_decode($value) : null;
+    if (!is_array($targets) || $targets === [] || count($targets) > 5000) {
+        throw new InvalidArgumentException('Invalid Docker autostart request.');
+    }
+    $parsed = [];
+    foreach ($targets as $target) {
+        $name = $target->name ?? null;
+        $id = $target->id ?? null;
+        $current = $target->autostart ?? null;
+        if (!is_string($name) || !preg_match('/\A[a-zA-Z0-9][a-zA-Z0-9_.-]{0,254}\z/', $name)
+            || !is_string($id) || !preg_match('/\A[a-f0-9]{64}\z/', $id)
+            || (property_exists($target, 'autostart') && !is_bool($current)) || isset($parsed[$name])) {
+            throw new InvalidArgumentException('Invalid Docker autostart request.');
+        }
+        $parsed[$name] = ['id' => $id, 'autostart' => $current];
+    }
+    return $parsed;
+}
+
+function fvplusSetDockerAutostartTargets(array $targets, bool $enabled, ?string $folderId = null, bool $wholeFolder = false): array {
+    return withConfigMutationLock(static function () use ($targets, $enabled, $folderId, $wholeFolder): array {
+        if ($folderId === null && !dockerStartOrderIsManaged()) {
             throw new FVPlusConfigConflictException('Unraid owns the start order.');
         }
         $lock = @fopen(dockerSyncOrderLockPath(), 'c+');
@@ -13,57 +40,22 @@ function setDockerStartOrderAutostart(string $name, bool $enabled): array {
                 throw new FVPlusConfigConflictException('Docker start order sync failed');
             }
             $inventory = fvplusReadRepairInventory('docker');
-            if (!array_key_exists($name, $inventory)) {
-                fvplusRuntimeInventoryFailure();
-            }
             $context = buildDockerStartOrderContext($inventory);
-            $original = $context['autoStartContent'];
-            if ($original === null) {
-                throw new FVPlusConfigConflictException('Docker start order sync failed');
-            }
-            $lines = preg_split('/(?<=\n)/', $original, -1, PREG_SPLIT_NO_EMPTY) ?: [];
-            $lineName = static fn(string $line): string => preg_split('/\s+/', trim($line), 2)[0] ?? '';
-            $wasEnabled = isset($context['autoStartMap'][$name]);
-            if ($enabled === $wasEnabled) {
-                if (writeDockerStartOrderChanges($context, $original, $context['batchWaitOwnership']) !== null) {
+            if ($folderId !== null) {
+                $members = array_fill_keys($context['folderContainers']['folder-' . $folderId] ?? [], true);
+                $eligible = array_filter($members, static fn($name) => ($inventory[$name]['manager'] ?? null) === 'dockerman', ARRAY_FILTER_USE_KEY);
+                if (array_diff_key($targets, $eligible) !== [] || ($wholeFolder && array_diff_key($eligible, $targets) !== [])) {
                     throw new FVPlusConfigConflictException('Docker start order sync failed');
                 }
-                return ['enabled' => $enabled];
             }
-            $priorPlan = buildDockerStartOrderPlan($context);
-            $originalContext = $context;
-            if ($enabled) {
-                $context['autoStartMap'][$name] = $name;
-            } else {
-                unset($context['autoStartMap'][$name]);
-            }
-            $plan = buildDockerStartOrderPlan($context);
-            if ($enabled) {
-                $rank = array_search($name, $plan['autostartOrder'], true);
-                $remaining = $rank === false ? [] : array_slice($plan['autostartOrder'], $rank + 1);
-                $following = array_fill_keys($remaining, true);
-                $index = count($lines);
-                foreach ($lines as $position => $line) {
-                    if (isset($following[$lineName($line)])) {
-                        $index = $position;
-                        break;
-                    }
+            foreach ($targets as $name => $target) {
+                if (!isset($inventory[$name])) fvplusRuntimeInventoryFailure();
+                if ($target['id'] !== null && ($inventory[$name]['fullContainerId'] ?? null) !== $target['id']) {
+                    throw new FVPlusConfigConflictException('Docker start order sync failed');
                 }
-                if ($index > 0 && !str_ends_with($lines[$index - 1], "\n")) {
-                    $lines[$index - 1] .= "\n";
-                }
-                array_splice($lines, $index, 0, [$name . "\n"]);
-            } else {
-                $lines = array_filter($lines, static fn(string $line): bool => $lineName($line) !== $name);
             }
-
-            $ownership = $context['batchWaitOwnership'];
-            $affected = dockerAutostartToggleWaitScope($name, $priorPlan, $plan, $ownership);
-            $reconciled = applyDockerStartOrderSequenceWaits($lines, $plan['sequence'], $ownership, $affected);
-            if (writeDockerStartOrderChanges($originalContext, implode('', $reconciled['lines']), $reconciled['ownership']) !== null) {
-                throw new FVPlusConfigConflictException('Docker start order sync failed');
-            }
-            return ['enabled' => $enabled];
+            $changedCount = fvplusApplyDockerAutostartTargets($context, $targets, $enabled);
+            return ['enabled' => $enabled, 'changedCount' => $changedCount];
         } finally {
             fclose($lock);
         }

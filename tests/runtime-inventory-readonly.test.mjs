@@ -94,13 +94,13 @@ test('fresh and previously cached Docker details omit environment values from ru
     }
 });
 
-test('explicit managed sync uses fresh authority to remove stale records in Docker page order with native waits', () => {
+test('managed sync uses fresh inventory for order while preserving unverified native records and waits', () => {
     for (const scenario of ['healthy', 'stale-cache', 'failed-detail']) {
         const result = runInventoryRepair({ type: 'docker', operation: 'sync', scenario });
         assert.equal(result.error, '');
         assert.equal(result.response.ok, true);
         assert.equal(result.response.syncOutcome, 'synced');
-        assert.equal(result.native, 'docker-present 7\ndocker-extra 19\n');
+        assert.equal(result.native, 'docker-present 7\ndocker-extra 19\nstale-host-entry 31\n');
         assert.ok(result.calls.some(([call, count]) => call === 'docker-list' && count === 5));
         assert.ok(result.calls.every(([call]) => call !== 'docker-cached-list'));
     }
@@ -113,7 +113,7 @@ test('start-order sync preserves a numeric container and uses it once in the nat
     assert.equal(result.response.syncOutcome, 'synced');
     assert.deepEqual(result.response.preview.autostartOrder, ['12', 'docker-extra']);
     assert.deepEqual(result.response.preview.staleAutostart, ['stale-host-entry']);
-    assert.equal(result.native, '12 7\ndocker-extra 19\n');
+    assert.equal(result.native, '12 7\ndocker-extra 19\nstale-host-entry 31\n');
 });
 
 test('custom batch waits follow unique scheduled containers and the folder order toggle uses native order', () => {
@@ -126,7 +126,7 @@ test('custom batch waits follow unique scheduled containers and the folder order
     ] } });
     assert.equal(overlapping.response.syncOutcome, 'synced');
     assert.deepEqual(overlapping.response.preview.batches.map(batch => batch.containers), [['docker-extra'], ['docker-present']]);
-    assert.equal(overlapping.native, 'docker-extra 10\ndocker-present 40\n');
+    assert.equal(overlapping.native, 'docker-extra 10\ndocker-present 40\nstale-host-entry 31\n');
     for (const useFolderOrder of [true, false]) {
         const result = runInventoryRepair({ ...fixture, plan: { mode: 'custom-batches',
             batches: [{ id: 'single', useFolderOrder, items: [folderItem] }] } });
@@ -454,7 +454,7 @@ for (const operation of explicitOrderRequests) {
             assert.equal(result.response?.ok, true);
             assert.equal(result.response?.syncOutcome, 'synced');
             assert.equal(result.responseStatus, 200);
-            assert.equal(result.native, 'docker-present 7\ndocker-extra 19\n');
+            assert.equal(result.native, 'docker-present 7\ndocker-extra 19\nstale-host-entry 31\n');
         });
 
     }
@@ -474,7 +474,7 @@ test('managed sync accepts the canonical empty folder map without reviving old m
     const result = explicitOrderFixture('sync', { folderPrimary: 'empty' });
     assert.equal(result.error, '');
     assert.equal(result.response?.ok, true);
-    assert.equal(result.native, 'docker-extra 19\ndocker-present 7\n');
+    assert.equal(result.native, 'docker-extra 19\ndocker-present 7\nstale-host-entry 31\n');
 });
 
 test('post-save synchronization declines unsafe order writes without throwing', () => {
@@ -575,10 +575,65 @@ test('post-save sync preserves native records and returns its outcome for unusab
     assert.deepEqual(result.calls, [], 'unmanaged sync must skip before runtime discovery');
 });
 
-test('explicit sync may clean a confirmed empty service without treating failed reads as empty', () => {
+test('managed sync leaves the native file byte-identical when the fresh inventory is empty', () => {
     const result = runInventoryRepair({ type: 'docker', operation: 'sync', scenario: 'empty' });
     assert.equal(result.error, '');
-    assert.equal(result.native, '');
+    assert.equal(result.response.syncOutcome, 'synced');
+    assert.equal(result.native, result.nativeBefore);
+});
+
+test('managed sync preserves duplicate records and prior wait ownership for unverified entries', () => {
+    const batchWaitState = { active: { 'stale-host-entry': { applied: 'stale-host-entry 31', original: 'stale-host-entry 19' } } };
+    const result = explicitOrderFixture('start-sync', {
+        nativeAutostart: 'docker-extra 19\ndocker-present 7\nstale-host-entry 31\r\ndocker-present 22',
+        batchWaitState
+    });
+    assert.equal(result.response.syncOutcome, 'synced');
+    assert.equal(result.native, 'docker-present 7\ndocker-extra 19\nstale-host-entry 31\r\ndocker-present 22');
+    assert.deepEqual(result.batchWaitState, batchWaitState);
+});
+
+test('Docker Startup distinguishes missing, empty and unreadable native files', () => {
+    for (const [state, options, native] of [
+        ['missing', { nativeAutostartMissing: true }, null],
+        ['empty', { nativeAutostart: '' }, ''],
+        ['unreadable', { nativeAutostartUnreadable: true }, null]
+    ]) {
+        const preview = explicitOrderFixture('preview', options);
+        assert.equal(preview.response.preview.nativeAutostartState, state);
+        const sync = explicitOrderFixture('start-sync', options);
+        assert.equal(sync.response.syncOutcome, state === 'unreadable' ? 'failed' : 'synced');
+        assert.equal(sync.native, native);
+    }
+});
+
+test('explicit autostart cleanup requires a current review and preserves all other native bytes', () => {
+    const options = { nativeAutostart: 'docker-extra 19\r\n\r\nstale-host-entry 31\r\ndocker-present 7\n' };
+    const review = explicitOrderFixture('cleanup-review', options);
+    assert.equal(review.response?.ok, true);
+    assert.deepEqual(review.response.names, ['stale-host-entry']);
+    assert.equal(review.native, options.nativeAutostart);
+    const approved = { ...options, reviewToken: review.response.reviewToken };
+
+    for (const rejected of [
+        { ...options },
+        { ...approved, nativeAutostart: options.nativeAutostart.replace('19', '72') },
+        { ...approved, scenario: 'empty' },
+        { ...approved, plan: { mode: 'unmanaged' } },
+        { ...approved, withoutToken: true },
+        { ...approved, docker: ['docker-present', 'docker-extra', 'stale-host-entry'].map((name, index) =>
+            ({ Names: ['/' + name], Id: String(index + 1).repeat(64), State: 'exited' })) }
+    ]) {
+        const result = explicitOrderFixture('cleanup-apply', rejected);
+        assert.equal(result.response?.ok, false);
+        assert.equal(result.native, result.nativeBefore);
+    }
+
+    const result = explicitOrderFixture('cleanup-apply', approved);
+    assert.equal(result.response?.ok, true);
+    assert.equal(result.response.removedCount, 1);
+    assert.equal(result.native, 'docker-extra 19\r\n\r\ndocker-present 7\n');
+    assert.equal(result.nativeMode, result.nativeModeBefore);
 });
 
 test('explicit custom batches retain configured sequencing and batch/container wait precedence', () => {
@@ -587,7 +642,7 @@ test('explicit custom batches retain configured sequencing and batch/container w
             batches: [{ id: 'fixture-batch', name: 'Batch', items: [{ type: 'container', name: 'docker-present' }], delay: 11 }] } });
     assert.equal(result.error, '');
     assert.equal(result.response.ok, true);
-    assert.equal(result.native, 'docker-present 11\ndocker-extra 23\n');
+    assert.equal(result.native, 'docker-present 11\ndocker-extra 23\nstale-host-entry 31\n');
 });
 
 test('an independent native writer changing waits during sync planning is not overwritten', () => {
@@ -597,4 +652,16 @@ test('an independent native writer changing waits during sync planning is not ov
     assert.equal(result.native, result.hostWritten);
     assert.equal(result.response.syncOutcome, 'failed');
     assert.equal(result.response.errorCode, 'docker_order_native_changed');
+});
+
+test('managed sync leaves native data unchanged when a cooperating writer holds the autostart lock', () => {
+    const explicit = explicitOrderFixture('start-sync', { nativeOrderLockHeld: true });
+    assert.equal(explicit.responseStatus, 503);
+    assert.equal(explicit.response.errorCode, 'docker_order_native_lock_unavailable');
+    assert.equal(explicit.native, explicit.nativeBefore);
+    const postSave = explicitOrderFixture('sync', { nativeOrderLockHeld: true });
+    assert.equal(postSave.responseStatus, 200);
+    assert.equal(postSave.response.syncOutcome, 'failed');
+    assert.equal(postSave.response.errorCode, 'docker_order_native_lock_unavailable');
+    assert.equal(postSave.native, postSave.nativeBefore);
 });

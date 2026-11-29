@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ko",
         "namespace": "settings",
-        "content-revision": "2ad497390d652df001d3537431d3a55500b843e4aaf42ce2a42d6e9afc3121ad"
+        "content-revision": "cdb4614348919f38911858c887183bfded4a84e07e723fd3dbb498e53404d9e4"
     },
     "settings.visibility.group-unassigned-items": "미할당 항목 그룹화",
     "settings.visibility.group-unassigned-items-help": "대시보드의 해당 타일에도 적용됩니다.",
@@ -164,6 +164,14 @@
     "settings.start-order.warning-missing-folder": "시작 계획의 폴더가 더 이상 존재하지 않습니다: $1",
     "settings.start-order.warning-missing-container": "시작 계획의 컨테이너가 더 이상 존재하지 않습니다: $1",
     "settings.start-order.warning-autostart-off": "$1이 시작 계획에 있지만 Docker 자동 시작이 꺼져 있습니다.",
+    "settings.start-order.warning-retained-autostart": "$1을(를) Docker 인벤토리에서 찾을 수 없습니다. 자동 시작 항목은 유지됩니다.",
+    "settings.start-order.warning-autostart-missing": "Docker의 자동 시작 파일이 누락되었거나 비어 있습니다. 자동 시작을 활성화해야 하는 경우 알려진 양호한 복사본을 복원하여 저장된 순서와 대기 시간을 복구하십시오.",
+    "settings.start-order.warning-autostart-unreadable": "Docker의 자동 시작 파일을 읽을 수 없습니다. Docker 저장소를 확인하고 파일이 손상된 경우 알려진 양호한 복사본을 복원하세요.",
+    "settings.start-order.cleanup-review": "사용하지 않은 자동 시작 항목 검토",
+    "settings.start-order.cleanup-none": "사용되지 않은 자동 시작 항목은 제거할 수 없습니다.",
+    "settings.start-order.cleanup-confirm": "Docker 자동 시작에서 나열된 항목을 제거하시겠습니까? 저장된 대기 시간도 제거됩니다.",
+    "settings.start-order.cleanup-remove": "항목 제거",
+    "settings.start-order.cleanup-complete": "사용되지 않은 Docker 자동 시작 항목이 제거되었습니다.",
     "settings.navigation.bulk-assignment": "대량 할당",
     "settings.navigation.rules": "규칙",
     "settings.navigation.recovery": "회복",

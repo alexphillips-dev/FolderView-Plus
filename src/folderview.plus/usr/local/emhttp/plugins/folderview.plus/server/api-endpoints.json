@@ -86,7 +86,10 @@
       "actions": {
         "preview": {"methods": ["GET", "POST"], "access": "read-only", "requestToken": "none", "auditCategory": "docker.start-order.preview"},
         "sync": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "auditCategory": "docker.start-order.sync"},
-        "autostart": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": ["container", "enabled"], "auditCategory": "docker.start-order.autostart"}
+        "autostart": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": ["container", "enabled"], "auditCategory": "docker.start-order.autostart"},
+        "runtime_autostart": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": ["scope", "folderId", "targets", "enabled"], "auditCategory": "docker.start-order.autostart"},
+        "review_autostart_cleanup": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "auditCategory": "docker.start-order.cleanup.review"},
+        "cleanup_autostart": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": ["reviewToken"], "auditCategory": "docker.start-order.cleanup"}
       }
     },
     "environment_snapshot.php": {

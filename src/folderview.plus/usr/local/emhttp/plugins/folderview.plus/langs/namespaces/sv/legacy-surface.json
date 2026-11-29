@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "sv",
         "namespace": "legacy-surface",
-        "content-revision": "2e2d6e99e48275d219e389783e3c36f38b8cb1da7851d045fd52f33dfbd5fcaa"
+        "content-revision": "06d372315acc22a7b7dd5a596ccc9fd9baccbc1d95dfff00829c7f89ba1d0101"
     },
     "legacy.surface.0008eb7acd3f7a56": "Bulkflyttning är inte tillgänglig",
     "legacy.surface.0012950979762d8c": "Välj en ögonblicksbild att återställa, ladda ner eller radera.",
@@ -2603,7 +2603,6 @@
     "legacy.surface.e0ee36381c498dc4": "Välj alternativ",
     "legacy.surface.e0ef518a1a735a11": "Bootstrap för guiden FolderView Plus misslyckades: folderviewplus.wizard-persistence.js saknas",
     "legacy.surface.e0f0f71446b1a0dc": "Ogiltig typ: $1",
-    "legacy.surface.e0fa109077cd03a8": "Inaktuell autostartpost kommer att tas bort: $1",
     "legacy.surface.e102a5ad89f3b950": "Ange ett test-VM-namn för att se vilken VM-regel som vinner.",
     "legacy.surface.e10fea7b6efc8842": "Steg för flytt",
     "legacy.surface.e12af91f9e4fa8e0": "Den engelska katalogen måste laddas innan du aktiverar en pseudo-lokal.",

@@ -199,7 +199,7 @@ test('lib.php coalesces docker order sync and uses lightweight state snapshots',
     assert.match(libPhp, /userprefs\.cfg is not written here; Unraid owns drag-order persistence\./);
     assert.doesNotMatch(libPhp, /file_put_contents\(\s*(?:\$prefsFile\b|FVPLUS_DOCKER_PAGE_ORDER_PATH\b)/);
     assert.match(libPhp, /writeDockerStartOrderChanges\(\$context, \$nextAutoStartContent/);
-    assert.match(libPhp, /if \(\$next !== \$original\) \{[\s\S]*?writeTrackedDockerOrderFile\(\$nativePath, \$next, \$onWrite, 0644, \$original\)/);
+    assert.match(libPhp, /if \(\$next !== \$original\) \{[\s\S]*?writeTrackedDockerOrderFile\(\$nativePath, \$next, \$onWrite, 0644, \$original, \$expectedExists\)/);
 });
 
 test('lib.php defines runtime conflict detection and notice helpers', () => {

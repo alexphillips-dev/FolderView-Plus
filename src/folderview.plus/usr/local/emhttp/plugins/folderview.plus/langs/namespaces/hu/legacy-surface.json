@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "hu",
         "namespace": "legacy-surface",
-        "content-revision": "37fca098bf8c35b2da5768c29b4f942c98fd17dd9d8116a7688c286dee3ce9d1"
+        "content-revision": "ca86ba102fd09a5bbcf62a1aac2c440c69af01dcf7af99b56830d9900b4d10e1"
     },
     "legacy.surface.0008eb7acd3f7a56": "Tömeges áthelyezés nem érhető el",
     "legacy.surface.0012950979762d8c": "Válasszon egy pillanatképet a visszaállításhoz, letöltéshez vagy törléshez.",
@@ -2603,7 +2603,6 @@
     "legacy.surface.e0ee36381c498dc4": "Válasszon opciókat",
     "legacy.surface.e0ef518a1a735a11": "A FolderView Plus varázsló rendszerbetöltése meghiúsult: hiányzik a folderviewplus.wizard-persistence.js",
     "legacy.surface.e0f0f71446b1a0dc": "Érvénytelen típus: $1",
-    "legacy.surface.e0fa109077cd03a8": "Az elavult automatikus indítási bejegyzés eltávolításra kerül: $1",
     "legacy.surface.e102a5ad89f3b950": "Adja meg a teszt virtuális gép nevét, hogy megtudja, melyik virtuálisgép-szabály nyer.",
     "legacy.surface.e10fea7b6efc8842": "Az áthelyezés lépései",
     "legacy.surface.e12af91f9e4fa8e0": "A pszeudo területi beállítás engedélyezése előtt be kell tölteni az angol katalógust.",

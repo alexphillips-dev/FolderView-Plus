@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/lib.folder-membership.php';
 require_once __DIR__ . '/lib.docker-page-order.php';
+require_once __DIR__ . '/lib.docker-autostart-native.php';
 function dockerSyncOrderLockPath(): string {
         global $configDir;
         if (!is_dir($configDir)) {
@@ -99,26 +100,8 @@ function dockerSyncOrderLockPath(): string {
             $assignedContainers = array_merge($assignedContainers, $members);
         }
 
-        $autoStartFile = fvplusEnvironmentDockerAutostartPath();
-        $autoStartLines = file_exists($autoStartFile)
-            ? @file($autoStartFile)
-            : [];
-        $autoStartContent = is_array($autoStartLines) ? implode('', $autoStartLines) : null;
-        $autoStartMap = [];
-        $staleAutostart = [];
-        foreach ($autoStartLines ?: [] as $line) {
-            $parts = preg_split('/\s+/', trim((string)$line), 2);
-            $name = (string)($parts[0] ?? '');
-            if ($name === '') {
-                continue;
-            }
-            if (!in_array($name, $allContainerNames, true)) {
-                $staleAutostart[] = $name;
-                continue;
-            }
-            $autoStartMap[$name] = trim((string)$line);
-        }
-
+        $nativeAutostart = fvplusReadDockerAutostartSnapshot($allContainerNames);
+        $autoStartContent = $nativeAutostart['autoStartContent'];
         $batchWaitPendingRecovery = false;
         $batchWaitOwnership = $autoStartContent !== null ? readDockerBatchWaitOwnership($autoStartContent, $batchWaitPendingRecovery) : [];
         return [
@@ -133,12 +116,9 @@ function dockerSyncOrderLockPath(): string {
             'pageContainerNames' => $pageModel['names'],
             'pageFolderIds' => $pageModel['pageFolderIds'],
             'pageOrder' => $pageModel['pageOrder'],
-            'autoStartFile' => $autoStartFile,
-            'autoStartContent' => $autoStartContent,
-            'autoStartMap' => $autoStartMap,
+            ...$nativeAutostart,
             'batchWaitOwnership' => $batchWaitOwnership,
-            'batchWaitPendingRecovery' => $batchWaitPendingRecovery,
-            'staleAutostart' => $staleAutostart
+            'batchWaitPendingRecovery' => $batchWaitPendingRecovery
         ];
     }
 
@@ -301,6 +281,7 @@ function dockerSyncOrderLockPath(): string {
             'warningDetails' => array_values($warnings),
             'autostartCount' => count($autoStartMap),
             'nativeAutostartReadable' => is_string($context['autoStartContent'] ?? null),
+            'nativeAutostartState' => $context['autoStartState'] ?? 'unreadable',
             'containerCount' => count((array)($context['allContainerNames'] ?? [])),
             'staleAutostart' => (array)($context['staleAutostart'] ?? [])
         ];
@@ -326,35 +307,40 @@ function dockerSyncOrderLockPath(): string {
         }
         $plan = buildDockerStartOrderPlan($context);
         if (($plan['managed'] ?? true) !== true) { fv3_debug_log('syncContainerOrder: skipped because Docker start order is unmanaged'); return ['syncOutcome' => 'unmanaged']; }
-        // userprefs.cfg is not written here; Unraid owns drag-order persistence.
-        $autoStartFile = (string)($context['autoStartFile'] ?? "/var/lib/docker/unraid-autostart");
-        if (is_file($autoStartFile)) {
-            $autoStartMap = (array)($context['autoStartMap'] ?? []);
-            $newAutoStart = [];
-            foreach ((array)($plan['autostartOrder'] ?? []) as $name) {
-                if (isset($autoStartMap[$name])) {
-                    $newAutoStart[] = $autoStartMap[$name];
-                    unset($autoStartMap[$name]);
-                }
-            }
-            foreach ($autoStartMap as $line) {
-                $newAutoStart[] = $line;
-            }
-            $reconciled = applyDockerStartOrderSequenceWaits($newAutoStart, $plan['sequence'], $context['batchWaitOwnership']);
-            $newAutoStart = $reconciled['lines'];
-            $nextAutoStartContent = count($newAutoStart) > 0
-                ? implode("\n", $newAutoStart) . "\n"
-                : '';
-            $failure = writeDockerStartOrderChanges($context, $nextAutoStartContent, $reconciled['ownership'], $onNativeWrite);
-            if ($failure !== null) return ['syncOutcome' => 'failed', 'errorCode' => $failure];
-            if ($context['autoStartContent'] !== $nextAutoStartContent) {
-                fv3_debug_log("syncContainerOrder: wrote autostart file with " . count($newAutoStart) . " entries using " . (string)($plan['mode'] ?? 'docker-page') . " mode");
-            } else {
-                fv3_debug_log("syncContainerOrder: autostart file already up to date");
-            }
+        if ($context['autoStartState'] === 'unreadable') {
+            return ['syncOutcome' => 'failed', 'errorCode' => 'docker_order_native_unavailable'];
+        }
+        if ($plan['autostartOrder'] === []) {
+            // A missing file represents no native entries. An empty or partial inventory
+            // is never authority to remove any entries that are already present.
             return ['syncOutcome' => 'synced', 'preview' => $plan];
         }
-        return ['syncOutcome' => 'failed', 'errorCode' => 'docker_order_native_unavailable'];
+
+        $knownRecords = [];
+        $retainedLines = [];
+        foreach ($context['autoStartLines'] as $line) {
+            $name = preg_split('/\s+/', trim($line), 2)[0] ?? '';
+            if ($name === '') continue;
+            if (isset($context['autoStartMap'][$name]) && !isset($knownRecords[$name])) {
+                $knownRecords[$name] = rtrim($line, "\r\n");
+            } else {
+                // A duplicate is also native data. Preserve its wait bytes rather
+                // than silently reducing both records to the final parsed value.
+                $retainedLines[] = $line;
+            }
+        }
+        $ordered = array_map(static fn(string $name): string => $knownRecords[$name], $plan['autostartOrder']);
+        $affected = array_fill_keys($plan['autostartOrder'], true);
+        $reconciled = applyDockerStartOrderSequenceWaits($ordered, $plan['sequence'], $context['batchWaitOwnership'], $affected);
+        $nextAutoStartContent = implode("\n", $reconciled['lines']) . "\n" . implode('', $retainedLines);
+        $failure = writeDockerStartOrderChanges($context, $nextAutoStartContent, $reconciled['ownership'], $onNativeWrite);
+        if ($failure !== null) return ['syncOutcome' => 'failed', 'errorCode' => $failure];
+        if ($context['autoStartContent'] !== $nextAutoStartContent) {
+            fv3_debug_log("syncContainerOrder: wrote autostart file with " . (count($ordered) + count($retainedLines)) . " entries using " . $plan['mode'] . " mode");
+        } else {
+            fv3_debug_log("syncContainerOrder: autostart file already up to date");
+        }
+        return ['syncOutcome' => 'synced', 'preview' => $plan];
     }
 
     function syncContainerOrder(string $type, ?callable $onNativeWrite = null): array {
@@ -408,22 +394,24 @@ function dockerSyncOrderLockPath(): string {
         $failure = $result['errorCode'] ?? null;
         // Post-save callers acknowledge skipped work without invalidating the saved folder.
         if ($failure === null || ($bestEffort && in_array($failure, [
-            'docker_order_inventory_unavailable', 'docker_order_native_changed', 'docker_order_native_unavailable', 'docker_order_native_write_failed'
+            'docker_order_inventory_unavailable', 'docker_order_native_changed', 'docker_order_native_unavailable',
+            'docker_order_native_write_failed', 'docker_order_native_lock_unavailable'
         ], true))) return $result;
-        $status = $failure === 'docker_order_lock_unavailable' ? 503 : 409;
+        $status = in_array($failure, ['docker_order_lock_unavailable', 'docker_order_native_lock_unavailable'], true) ? 503 : 409;
         fvplus_json_error('Docker start order sync failed', $status, $result);
         return null;
     }
 
-    function dockerAutostartToggleWaitScope(string $name, array $priorPlan, array $plan, array $ownership): array {
-        // Reconcile only the toggled record and the affected batch tails.
-        $affected = [$name => true];
+    function dockerAutostartToggleWaitScope(array $changed, array $priorPlan, array $plan, array $ownership): array {
+        // Reconcile only the toggled records and the affected batch tails.
+        $affected = $changed;
         $previousSequence = array_column($priorPlan['sequence'], 'waitSource', 'name');
         $nextSequence = array_column($plan['sequence'], 'waitSource', 'name');
         foreach ($priorPlan['batches'] as $index => $beforeBatch) {
             $previousNames = $beforeBatch['containers'];
             $nextNames = $plan['batches'][$index]['containers'];
-            if (!in_array($name, $previousNames, true) && !in_array($name, $nextNames, true)) continue;
+            if (array_intersect_key($changed, array_fill_keys($previousNames, true)) === []
+                && array_intersect_key($changed, array_fill_keys($nextNames, true)) === []) continue;
             foreach ([[$previousNames, $previousSequence], [$nextNames, $nextSequence]] as [$names, $sources]) {
                 $tail = end($names);
                 if ($tail !== false && (($sources[$tail] ?? '') === 'batch' || isset($ownership[$tail]))) {

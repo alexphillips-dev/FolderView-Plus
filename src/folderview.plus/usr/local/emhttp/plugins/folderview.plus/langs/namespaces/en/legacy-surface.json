@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "en",
         "namespace": "legacy-surface",
-        "content-revision": "c2a41414aa3507753072c987e82184e036442929050107035c005318faf80391"
+        "content-revision": "42dd51bd63dc8d144d5bdf402dc62fe8704715ae97fea3e4e5988441d39912e2"
     },
     "legacy.surface.b33225f01af4dcb4": "- Attach the v2 support bundle export if available.",
     "legacy.surface.c6d9cdf6691c809b": "- Bootstrap banner: $1 / $2",
@@ -2471,7 +2471,6 @@
     "legacy.surface.32afaa7843336480": "Split",
     "legacy.surface.04c15df5aab4007f": "Stable toggle controller requires a document, shell id, and input id.",
     "legacy.surface.d3276ebe1c710b48": "Stable toggle markup did not create #$1.",
-    "legacy.surface.e0fa109077cd03a8": "Stale autostart entry will be removed: $1",
     "legacy.surface.ef6691545d2c5523": "Standard",
     "legacy.surface.14371bfd379c0f9e": "Standard action",
     "legacy.surface.e4bb9f1ece9af926": "Start",

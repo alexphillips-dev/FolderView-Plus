@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ca",
         "namespace": "settings",
-        "content-revision": "d9b24d289f81163fd50ee0bd55ba3024a624684cac737caf684621bcbd9f2753"
+        "content-revision": "47161d911edd653e666dec823744227c89e52cf821b4ff9175f294afb2cce60c"
     },
     "settings.visibility.group-unassigned-items": "Agrupa els elements sense assignar",
     "settings.visibility.group-unassigned-items-help": "També s’aplica al bloc corresponent del tauler.",
@@ -164,6 +164,14 @@
     "settings.start-order.warning-missing-folder": "La carpeta del pla d'inici ja no existeix: $1",
     "settings.start-order.warning-missing-container": "El contenidor del pla d'inici ja no existeix: $1",
     "settings.start-order.warning-autostart-off": "$1 està al pla d'inici, però l'inici automàtic de Docker està desactivat.",
+    "settings.start-order.warning-retained-autostart": "$1 no s'ha trobat a l'inventari de Docker. Es conserva la seva entrada d'inici automàtic.",
+    "settings.start-order.warning-autostart-missing": "Falta el fitxer d'inici automàtic de Docker o està buit. Si s'ha d'activar l'inici automàtic, restaureu una còpia en bona qualitat per recuperar l'ordre desat i els temps d'espera.",
+    "settings.start-order.warning-autostart-unreadable": "No s'ha pogut llegir el fitxer d'inici automàtic de Docker. Comproveu l'emmagatzematge de Docker i restaureu una còpia en bona qualitat si el fitxer està danyat.",
+    "settings.start-order.cleanup-review": "Reviseu les entrades d'inici automàtic no utilitzades",
+    "settings.start-order.cleanup-none": "No es pot suprimir cap entrada d'inici automàtic no utilitzada.",
+    "settings.start-order.cleanup-confirm": "Vols suprimir les entrades de la llista de l'inici automàtic de Docker? També s'eliminaran els seus temps d'espera desats.",
+    "settings.start-order.cleanup-remove": "Elimina les entrades",
+    "settings.start-order.cleanup-complete": "S'han eliminat les entrades d'inici automàtic de Docker no utilitzades.",
     "settings.navigation.bulk-assignment": "Assignació massiva",
     "settings.navigation.rules": "Normes",
     "settings.navigation.recovery": "Recuperació",

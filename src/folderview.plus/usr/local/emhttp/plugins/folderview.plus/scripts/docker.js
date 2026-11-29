@@ -5119,7 +5119,7 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
     const hoverAnimationClass = getPreviewHoverAnimationClass(folder.settings);
     const pinnedIndicator = pinned ? buildDockerFolderPinnedIndicatorHtml() : '';
     const advancedVisibleClass = advanced ? ' fv-advanced-visible' : '';
-    const fld = `<tr class="sortable folder-id-${id} ${hoverClass} ${lockedClass} ${pinnedClass} ${focusedClass} ${hoverAnimationClass} folder" data-fv-folder-id="${id}"><td class="ct-name folder-name"><div class="folder-name-sub"><i class="fa fa-arrows-v mover orange-text"></i><span class="outer folder-outer"><span id="${id}" data-fv-onclick="addDockerFolderContext('${id}')" class="hand folder-hand"><img src="${safeFolderIcon}" class="img folder-img" data-fv-onerror='this.src="/plugins/dynamix.docker.manager/images/question.png"'></span><span class="inner folder-inner"><span class="appname" data-fvplus-style="fv-u-569beu"><a>folder-${id}</a></span><span class="fv-folder-title-line"><a class="exec folder-appname" data-fv-onclick='editFolder("${id}")'>${safeFolderName}</a>${pinnedIndicator}</span><br><i id="load-folder-${id}" class="fa fa-square stopped folder-load-status"></i><span class="state folder-state fv-folder-state-stopped"> ${$.i18n('stopped')}</span></span></span><button class="dropDown-${id} folder-dropdown" type="button" aria-label="${safeFolderName}" aria-expanded="false" data-fv-onclick="dropDownButton('${id}')" ><i class="fa fa-chevron-down" aria-hidden="true"></i></button></div></td><td class="updatecolumn folder-update"><span class="green-text folder-update-text"><i class="fa fa-check fa-fw"></i> ${$.i18n('up-to-date')}</span><div class="advanced${advancedVisibleClass}"><a class="exec" data-fv-onclick="forceUpdateFolder('${id}');"><span data-fvplus-style="fv-u-6oi7h7"><i class="fa fa-cloud-download fa-fw"></i> ${$.i18n('force-update')}</span></a></div></td><td colspan="${colspan}" class="folder-preview-cell"><div class="folder-storage"></div><div class="folder-preview"></div></td><td class="advanced folder-advanced${advancedVisibleClass}"><span class="cpu-folder-${id} folder-cpu">0%</span><div class="usage-disk mm folder-load"><span id="cpu-folder-${id}" class="folder-cpu-bar" data-fvplus-style="fv-u-sfjn3c"></span><span></span></div><br><span class="mem-folder-${id} folder-mem">0 / 0</span></td><td class="folder-autostart"><input type="checkbox" id="folder-${id}-auto" class="autostart" data-fvplus-style="fv-u-uydnfn"><div data-fvplus-style="fv-u-1gl0zeh"></div></td><td></td></tr>`;
+    const fld = `<tr class="sortable folder-id-${id} ${hoverClass} ${lockedClass} ${pinnedClass} ${focusedClass} ${hoverAnimationClass} folder" data-fv-folder-id="${id}"><td class="ct-name folder-name"><div class="folder-name-sub"><i class="fa fa-arrows-v mover orange-text"></i><span class="outer folder-outer"><span id="${id}" data-fv-onclick="addDockerFolderContext('${id}')" class="hand folder-hand"><img src="${safeFolderIcon}" class="img folder-img" data-fv-onerror='this.src="/plugins/dynamix.docker.manager/images/question.png"'></span><span class="inner folder-inner"><span class="appname" data-fvplus-style="fv-u-569beu"><a>folder-${id}</a></span><span class="fv-folder-title-line"><a class="exec folder-appname" data-fv-onclick='editFolder("${id}")'>${safeFolderName}</a>${pinnedIndicator}</span><br><i id="load-folder-${id}" class="fa fa-square stopped folder-load-status"></i><span class="state folder-state fv-folder-state-stopped"> ${$.i18n('stopped')}</span></span></span><button class="dropDown-${id} folder-dropdown" type="button" aria-label="${safeFolderName}" aria-expanded="false" data-fv-onclick="dropDownButton('${id}')" ><i class="fa fa-chevron-down" aria-hidden="true"></i></button></div></td><td class="updatecolumn folder-update"><span class="green-text folder-update-text"><i class="fa fa-check fa-fw"></i> ${$.i18n('up-to-date')}</span><div class="advanced${advancedVisibleClass}"><a class="exec" data-fv-onclick="forceUpdateFolder('${id}');"><span data-fvplus-style="fv-u-6oi7h7"><i class="fa fa-cloud-download fa-fw"></i> ${$.i18n('force-update')}</span></a></div></td><td colspan="${colspan}" class="folder-preview-cell"><div class="folder-storage"></div><div class="folder-preview"></div></td><td class="advanced folder-advanced${advancedVisibleClass}"><span class="cpu-folder-${id} folder-cpu">0%</span><div class="usage-disk mm folder-load"><span id="cpu-folder-${id}" class="folder-cpu-bar" data-fvplus-style="fv-u-sfjn3c"></span><span></span></div><br><span class="mem-folder-${id} folder-mem">0 / 0</span></td><td class="folder-autostart"><input type="checkbox" id="folder-${id}-auto" data-fvplus-style="fv-u-uydnfn"><div data-fvplus-style="fv-u-1gl0zeh"></div></td><td></td></tr>`;
     if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] createFolder (id: ${id}): colspan=${colspan}. Generated folder HTML (fld).`);
 
     const $createdFolderRow = $(fld);
@@ -5618,13 +5618,15 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
                         if($(`.preview-outbox-${ct.shortId} .status-autostart`, tooltipDomEl).children().length === 1) { 
                             if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] Tooltipster (ct: ${ct.shortId}): Initializing switchButton and tabs for tooltip content.`);
                             const currentState = getDockerRuntimeContainerInfo(container_name_in_folder)?.info?.State || ct.info.State;
-                            $(`.preview-outbox-${ct.shortId} .status-autostart > input[type='checkbox']`, tooltipDomEl).switchButton({ labels_placement: 'right', off_label: $.i18n('off'), on_label: $.i18n('on'), checked: currentState.Autostart === true });
+                            const $autostart = $(`.preview-outbox-${ct.shortId} .status-autostart > input[type="checkbox"]`, tooltipDomEl);
+                            $autostart.switchButton({ labels_placement: 'right', off_label: $.i18n('off'), on_label: $.i18n('on'), checked: currentState.Autostart === true });
+                            $autostart.parent().toggle(currentState.manager === 'dockerman');
                             $(`.preview-outbox-${ct.shortId} .info-section`, tooltipDomEl).tabs({ 
                                 heightStyle: 'auto',
                                 disabled: diabled,
                                 active: active
                             });
-                            $(`.preview-outbox-${ct.shortId} table > tbody div.status-autostart > input[type="checkbox"]`, tooltipDomEl).on("change", advancedAutostart); 
+                            $autostart.on('change', (event) => advancedAutostart(event, id, container_name_in_folder, ct));
                         } else {
                              if (FOLDER_VIEW_DEBUG_MODE) console.warn(`[FV3_DEBUG] Tooltipster (ct: ${ct.shortId}): Autostart switch placeholder not found as expected in tooltip.`);
                         }
@@ -5900,21 +5902,16 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
 
     if (!managerTypes.has('dockerman')) {
         $(`tr[class~="folder-id-${id}"] td.folder-autostart`).empty();
-        if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] createFolder (id: ${id}): No dockerman containers - removed autostart toggle.`);
     } else {
-        const folderHasAutostart = autostart > 0;
-        $(`[id="folder-${id}-auto"]`).switchButton({ labels_placement: 'right', off_label: $.i18n('off'), on_label: $.i18n('on'), checked: folderHasAutostart });
-        if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] createFolder (id: ${id}): Initialized autostart switchButton with checked=${folderHasAutostart}. Autostart count: ${autostart}`);
-        $(`[id="folder-${id}-auto"]`).off("change", folderAutostart).on("change", folderAutostart);
-        if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] createFolder (id: ${id}): Attached 'change' event to folder autostart switch.`);
+        $(`[id="folder-${id}-auto"]`)
+            .switchButton({ labels_placement: 'right', off_label: $.i18n('off'), on_label: $.i18n('on'), checked: autostart > 0 })
+            .off('change', folderAutostart).on('change', folderAutostart);
     }
 
     if(autostart === 0) { $(`tr[class~="folder-id-${id}"]`).addClass('no-autostart'); }
     else if (autostart > 0 && autostartStarted === 0) { $(`tr[class~="folder-id-${id}"]`).addClass('autostart-off'); }
     else if (autostart > 0 && autostartStarted > 0 && autostart !== autostartStarted) { $(`tr[class~="folder-id-${id}"]`).addClass('autostart-partial'); }
     else if (autostart > 0 && autostartStarted > 0 && autostart === autostartStarted) { $(`tr[class~="folder-id-${id}"]`).addClass('autostart-full'); }
-    if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] createFolder (id: ${id}): Applied autostart status class. Autostart: ${autostart}, AutostartStarted: ${autostartStarted}.`);
-
     if(managed === 0) { $(`tr[class~="folder-id-${id}"]`).addClass('no-managed'); }
     else if (managed > 0 && managed < Object.values(folder.containers).length) { $(`tr[class~="folder-id-${id}"]`).addClass('managed-partial'); }
     else if (managed > 0 && managed === Object.values(folder.containers).length) { $(`tr[class~="folder-id-${id}"]`).addClass('managed-full'); }
@@ -6014,7 +6011,12 @@ const updateFolderRowStatusFromContainers = (id, folder, runtimeContainers) => {
     const hierarchyApi = getDockerRuntimeHierarchyApi();
     if (hierarchyApi && typeof hierarchyApi.updateFolderRowStatusFromContainers === 'function') {
         hierarchyApi.updateFolderRowStatusFromContainers(id, folder, runtimeContainers);
-        runtimeHostAdapters?.syncNativeSwitch?.($(`[id="folder-${id}-auto"]`), Number(folder?.status?.autostart) > 0);
+        const $switch = $(`[id="folder-${id}-auto"]`);
+        if ($switch.length) {
+            const direct = folderHasChildren(id) ? buildRuntimeContainerMapForFolder(id, false) : runtimeContainers;
+            runtimeHostAdapters?.syncNativeSwitch?.($switch,
+                Object.values(direct || {}).some(entry => entry.manager === 'dockerman' && entry.autostart === true));
+        }
     }
 };
 
@@ -6078,49 +6080,69 @@ const hideAllTips = () => {
     if (FOLDER_VIEW_DEBUG_MODE) console.log('[FV3_DEBUG] hideAllTips: Exit');
 };
 
-/**
- * Function to set the atuostart of a container in the advanced tooltip
- * @param {*} el element passed by the event caller
- */
-const advancedAutostart = (el) => {
-    if (FOLDER_VIEW_DEBUG_MODE) console.log('[FV3_DEBUG] advancedAutostart: Entry. Event target:', el.target);
-    const outbox = $(el.target).parents('.preview-outbox')[0];
-    const ctid = outbox.className.match(/preview-outbox-([a-zA-Z0-9]+)/)[1]; // Ensure ctid is captured correctly
-    if (FOLDER_VIEW_DEBUG_MODE) console.log('[FV3_DEBUG] advancedAutostart: outbox:', outbox, `ctid: ${ctid}`);
-    $(`#${ctid}`).parents('.folder-element').find('.switch-button-background').click();
-    if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] advancedAutostart: Clicked main autostart switch for container ${ctid}. Exit.`);
+const readDockerAutostartIdentity = (entry) => {
+    const normalizeId = value => String(value || '').split(':').pop().toLowerCase();
+    const shortId = normalizeId(entry?.shortId);
+    return [entry?.fullContainerId, entry?.info?.Id, entry?.Id]
+        .map(normalizeId).find(id => /^[a-f0-9]{64}$/.test(id) && id.startsWith(shortId)) || '';
 };
 
-/**
- * Hanled the click of the autostart button and changes the container to reflect the status of the folder
- * @param {*} el element passed by the event caller
- */
-const folderAutostart = async (el) => {
-    if (FOLDER_VIEW_DEBUG_MODE) console.log('[FV3_DEBUG] folderAutostart: Entry. Event target:', el.target);
-    const status = el.target.checked;
-    const id = el.target.id.slice('folder-'.length, -'-auto'.length);
-    if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] folderAutostart: Folder ID: ${id}, New Status: ${status}`);
-    const containers = getDirectMemberRowsForFolder(id);
-    if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] folderAutostart: Found ${containers.length} containers in folder ${id}.`);
-    for (const container of containers) {
-        const switchTd = $(container).children('td.advanced').next();
-        const containerAutostartCheckbox = $(switchTd).find('input.autostart')[0];
-        if (containerAutostartCheckbox) {
-            const cstatus = containerAutostartCheckbox.checked;
-            if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] folderAutostart: Container ${$(container).find('.appname a').text().trim() || 'N/A'}: current autostart=${cstatus}. Folder target status=${status}`);
-            if (status !== cstatus) {
-                if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] folderAutostart: Clicking autostart switch for container.`);
-                $(switchTd).children('.switch-button-background').click();
-                await new Promise(resolve => {
-                    const timeout = setTimeout(resolve, 3000);
-                    $(document).one('ajaxComplete', () => { clearTimeout(timeout); resolve(); });
-                });
-            }
-        } else {
-            if (FOLDER_VIEW_DEBUG_MODE) console.warn(`[FV3_DEBUG] folderAutostart: Could not find autostart checkbox for a container in folder ${id}. TD element:`, switchTd[0]);
+const readDockerAutostartTarget = (name, entry) => {
+    const id = readDockerAutostartIdentity(entry);
+    const state = entry?.info?.State;
+    if (!id || state?.manager !== 'dockerman' || typeof state.Autostart !== 'boolean') return null;
+    return { name, id, autostart: state.Autostart };
+};
+
+let dockerAutostartPending = false;
+const saveDockerRuntimeAutostart = async (input, scope, folderId, targets, previousEnabled) => {
+    const enabled = input.checked;
+    const restoreSwitch = (checked) => runtimeHostAdapters?.syncNativeSwitch?.($(input), checked);
+    // The native widget finishes its visual update after firing change.
+    await Promise.resolve();
+    restoreSwitch(previousEnabled);
+    if (dockerAutostartPending || dockerRuntimePageDisposed) return;
+    dockerAutostartPending = true;
+    try {
+        const result = await runDockerGuardedAction('autostart', async () => {
+            const failure = dockerT('common.repair.docker-start-order-sync-failed-5c0ab5', 'Docker start order sync failed');
+            if (!targets.length || targets.some(target => !target)) throw new Error(failure);
+            const response = await pluginRequestClient.postJson('/plugins/folderview.plus/server/docker_start_order.php', {
+                action: 'runtime_autostart',
+                scope,
+                folderId,
+                targets: JSON.stringify(targets),
+                enabled: enabled ? '1' : '0'
+            }, { retries: 0 });
+            if (response?.enabled !== enabled) throw new Error(failure);
+        });
+        if (dockerRuntimePageDisposed) return;
+        if (result.ok) restoreSwitch(enabled);
+        await refreshDockerRuntimeStateInPlace({ apiFirst: false });
+        if (result.ok) {
+            // Reload the native wait inputs along with the saved checkbox states.
+            queueLoadlistRefresh({ suppressLoadingUi: true, reloadSource: 'plugin-action-followup' });
         }
+    } finally {
+        dockerAutostartPending = false;
     }
-    if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] folderAutostart (id: ${id}): Exit.`);
+};
+
+const advancedAutostart = (event, folderId, name, renderedEntry) => {
+    const current = getDockerRuntimeContainerInfo(name);
+    const target = readDockerAutostartTarget(name, current);
+    const previousEnabled = current?.info?.State?.Autostart === true;
+    const reviewed = target && target.id === readDockerAutostartIdentity(renderedEntry) ? target : null;
+    return saveDockerRuntimeAutostart(event.target, 'container', folderId, [reviewed], previousEnabled);
+};
+
+const folderAutostart = (event) => {
+    const folderId = event.target.id.slice('folder-'.length, -'-auto'.length);
+    const direct = Object.entries(buildRuntimeContainerMapForFolder(folderId, false))
+        .filter(([, entry]) => entry.manager === 'dockerman');
+    const targets = direct.map(([name]) => readDockerAutostartTarget(name, getDockerRuntimeContainerInfo(name)));
+    const previousEnabled = direct.some(([, entry]) => entry.autostart === true);
+    return saveDockerRuntimeAutostart(event.target, 'folder', folderId, targets, previousEnabled);
 };
 
 /**

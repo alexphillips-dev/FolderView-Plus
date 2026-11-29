@@ -137,7 +137,7 @@ test('start-order view escapes names and rejects executable icon URLs', () => {
 test('the preview translates structured plan warnings and keeps their identifiers literal', () => {
     const translated = [];
     const view = viewModule.createApi({ translate: (key, fallback, name) => {
-        if (!key.includes('warning-') && key !== 'legacy.surface.e0fa109077cd03a8') return fallback;
+        if (!key.includes('warning-')) return fallback;
         translated.push([key, name]);
         return name + ' – localized';
     } });
@@ -148,8 +148,21 @@ test('the preview translates structured plan warnings and keeps their identifier
         ['settings.start-order.warning-missing-folder', 'folder-example'],
         ['settings.start-order.warning-missing-container', '<fixture>'],
         ['settings.start-order.warning-autostart-off', 'checked-off'],
-        ['legacy.surface.e0fa109077cd03a8', 'stale-fixture']
+        ['settings.start-order.warning-retained-autostart', 'stale-fixture']
     ]);
     assert.match(html, /&lt;fixture&gt; – localized/);
     assert.doesNotMatch(html, /<fixture>/);
+});
+
+test('Docker Startup recovery guidance distinguishes an empty list from unavailable native data', () => {
+    const view = viewModule.createApi();
+    const absent = view.buildPreviewHtml({ nativeAutostartState: 'missing', containerCount: 1 });
+    assert.match(absent, /If autostart should be enabled, restore a known-good copy/);
+    assert.doesNotMatch(view.buildPreviewHtml({ nativeAutostartState: 'missing', containerCount: 0 }), /restore a known-good copy/);
+    const unreadable = view.buildPreviewHtml({ nativeAutostartState: 'unreadable' }, { disabledNames: ['fixture'] });
+    assert.match(unreadable, /autostart file could not be read/);
+    assert.doesNotMatch(unreadable, /No autostart containers detected|toggleDockerStartOrderAutostart/);
+    const review = view.buildPreviewHtml({ nativeAutostartState: 'ready', containerCount: 1, staleAutostart: ['fixture'] });
+    assert.match(review, /reviewDockerAutostartCleanup/);
+    assert.match(review, /Its autostart entry is preserved/);
 });

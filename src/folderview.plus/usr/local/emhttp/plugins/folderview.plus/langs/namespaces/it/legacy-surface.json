@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "it",
         "namespace": "legacy-surface",
-        "content-revision": "c9d2375ac898683860f1445a5f7750b610dc0ad9441be1ba892306898bb2d7a4"
+        "content-revision": "fdd1ae26237a670db80e8833f5b18d680e49c5cf2a6c771ce58a191650b41a9c"
     },
     "legacy.surface.0008eb7acd3f7a56": "Spostamento collettivo non disponibile",
     "legacy.surface.0012950979762d8c": "Scegli uno snapshot da ripristinare, scaricare o eliminare.",
@@ -2603,7 +2603,6 @@
     "legacy.surface.e0ee36381c498dc4": "Seleziona le opzioni",
     "legacy.surface.e0ef518a1a735a11": "Il bootstrap della procedura guidata FolderView Plus non è riuscito: cartellaviewplus.wizard-persistence.js mancante",
     "legacy.surface.e0f0f71446b1a0dc": "Tipo non valido: $1",
-    "legacy.surface.e0fa109077cd03a8": "La voce di avvio automatico obsoleta verrà rimossa: $1",
     "legacy.surface.e102a5ad89f3b950": "Inserisci un nome VM di prova per vedere quale regola VM vince.",
     "legacy.surface.e10fea7b6efc8842": "Passaggi dello spostamento",
     "legacy.surface.e12af91f9e4fa8e0": "Il catalogo inglese deve essere caricato prima di abilitare una pseudo locale.",

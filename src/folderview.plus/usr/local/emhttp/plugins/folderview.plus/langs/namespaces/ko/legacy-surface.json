@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ko",
         "namespace": "legacy-surface",
-        "content-revision": "7eb78461b20b65fa1f6f03922ef83b7fe6a6fbaaa7cfb014d5988a66b53328a3"
+        "content-revision": "80c5e9f81ce2b489cdca60164497295181b96039c30f0e439590f1ffd152c94f"
     },
     "legacy.surface.0008eb7acd3f7a56": "대량이동 불가",
     "legacy.surface.0012950979762d8c": "복원, 다운로드 또는 삭제할 스냅샷을 선택하세요.",
@@ -2603,7 +2603,6 @@
     "legacy.surface.e0ee36381c498dc4": "옵션 선택",
     "legacy.surface.e0ef518a1a735a11": "FolderView Plus 마법사 부트스트랩 실패: Folderviewplus.wizard-persistence.js 누락",
     "legacy.surface.e0f0f71446b1a0dc": "잘못된 유형: $1",
-    "legacy.surface.e0fa109077cd03a8": "오래된 자동 시작 항목이 제거됩니다: $1",
     "legacy.surface.e102a5ad89f3b950": "어떤 VM 규칙이 적용되는지 확인하려면 테스트 VM 이름을 입력하세요.",
     "legacy.surface.e10fea7b6efc8842": "이동 단계",
     "legacy.surface.e12af91f9e4fa8e0": "의사 로케일을 활성화하기 전에 영어 카탈로그를 로드해야 합니다.",

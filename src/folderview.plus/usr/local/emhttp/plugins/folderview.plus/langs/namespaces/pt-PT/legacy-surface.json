@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "pt-PT",
         "namespace": "legacy-surface",
-        "content-revision": "c1358bccd9e156e15120f85b130e5531db61548eb5fccd7715f0055c12599789"
+        "content-revision": "72b7a368334fd294b1e33566be939315920182b37a76e9d74fd5e2b055cac1ee"
     },
     "legacy.surface.0008eb7acd3f7a56": "Movimentação em massa indisponível",
     "legacy.surface.0012950979762d8c": "Escolha um instantâneo para restaurar, transferir ou eliminar.",
@@ -2603,7 +2603,6 @@
     "legacy.surface.e0ee36381c498dc4": "Selecione opções",
     "legacy.surface.e0ef518a1a735a11": "Falha na inicialização do assistente do FolderView Plus: falta de folderviewplus.wizard-persistence.js",
     "legacy.surface.e0f0f71446b1a0dc": "Tipo inválido: $1",
-    "legacy.surface.e0fa109077cd03a8": "A entrada obsoleta de arranque automático será removida: $1",
     "legacy.surface.e102a5ad89f3b950": "Insira um nome de VM de teste para ver qual regra de VM vence.",
     "legacy.surface.e10fea7b6efc8842": "Passos da movimentação",
     "legacy.surface.e12af91f9e4fa8e0": "O catálogo em inglês deve ser carregado antes de ativar um pseudo código de idioma.",

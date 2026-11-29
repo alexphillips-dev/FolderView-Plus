@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "it",
         "namespace": "settings",
-        "content-revision": "631ae4022b46ec355b222707e7710a25daa863b777d983882382673098db9eab"
+        "content-revision": "acc3e2b3d488652ea744406e4d3ccbf9f61bf5ff6303e26e413efb77b5898f72"
     },
     "settings.visibility.group-unassigned-items": "Raggruppa gli elementi non assegnati",
     "settings.visibility.group-unassigned-items-help": "Si applica anche al riquadro corrispondente della dashboard.",
@@ -164,6 +164,14 @@
     "settings.start-order.warning-missing-folder": "La cartella nel piano iniziale non esiste più: $1",
     "settings.start-order.warning-missing-container": "Il contenitore nel piano iniziale non esiste più: $1",
     "settings.start-order.warning-autostart-off": "$1 è nel piano di avvio ma l'avvio automatico di Docker è disattivato.",
+    "settings.start-order.warning-retained-autostart": "$1 non è stato trovato nell'inventario Docker. La relativa voce di avvio automatico viene conservata.",
+    "settings.start-order.warning-autostart-missing": "Il file di avvio automatico di Docker è mancante o vuoto. Se l'avvio automatico deve essere abilitato, ripristina una copia sicuramente valida per recuperare l'ordine salvato e i tempi di attesa.",
+    "settings.start-order.warning-autostart-unreadable": "Impossibile leggere il file di avvio automatico di Docker. Controlla l'archiviazione Docker e ripristina una copia sicuramente funzionante se il file è danneggiato.",
+    "settings.start-order.cleanup-review": "Esaminare le voci di avvio automatico non utilizzate",
+    "settings.start-order.cleanup-none": "Nessuna voce di avvio automatico inutilizzata può essere rimossa.",
+    "settings.start-order.cleanup-confirm": "Rimuovere le voci elencate dall'avvio automatico di Docker? Verranno rimossi anche i tempi di attesa salvati.",
+    "settings.start-order.cleanup-remove": "Rimuovere le voci",
+    "settings.start-order.cleanup-complete": "Voci di avvio automatico Docker inutilizzate rimosse.",
     "settings.navigation.bulk-assignment": "Assegnazione in blocco",
     "settings.navigation.rules": "Regole",
     "settings.navigation.recovery": "Recupero",

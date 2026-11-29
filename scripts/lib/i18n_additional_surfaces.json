@@ -10131,15 +10131,6 @@
     ]
   },
   {
-    "phrase": "Stale autostart entry will be removed: $1",
-    "locations": [
-      {
-        "file": "scripts/folderviewplus.start-order-view.js",
-        "anchor": "Stale autostart entry will be removed:"
-      }
-    ]
-  },
-  {
     "phrase": "Start batch",
     "locations": [
       {

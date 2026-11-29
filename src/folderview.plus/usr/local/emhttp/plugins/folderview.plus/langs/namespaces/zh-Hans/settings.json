@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "zh-Hans",
         "namespace": "settings",
-        "content-revision": "cd95636b2e104b417eac6ddc6e1bff6bb2d17d77a07d001670da3ed03bf312ac"
+        "content-revision": "5e35b7f96aec5a7e8677cb8e328d709abd7b6824b6485f2ec1a9ed40813568f0"
     },
     "settings.visibility.group-unassigned-items": "归类未分组的项目",
     "settings.visibility.group-unassigned-items-help": "也适用于仪表板上对应的区块。",
@@ -164,6 +164,14 @@
     "settings.start-order.warning-missing-folder": "启动计划中的文件夹不再存在：$1",
     "settings.start-order.warning-missing-container": "启动计划中的容器不再存在：$1",
     "settings.start-order.warning-autostart-off": "$1 在启动计划中，但 Docker 自动启动已关闭。",
+    "settings.start-order.warning-retained-autostart": "在 Docker 库存中找不到 $1。其自动启动条目被保留。",
+    "settings.start-order.warning-autostart-missing": "Docker 的自动启动文件丢失或为空。如果应启用自动启动，请恢复已知良好的副本以恢复保存的顺序和等待时间。",
+    "settings.start-order.warning-autostart-unreadable": "无法读取 Docker 的自动启动文件。检查 Docker 存储并在文件损坏时恢复已知良好的副本。",
+    "settings.start-order.cleanup-review": "查看未使用的自动启动条目",
+    "settings.start-order.cleanup-none": "没有未使用的自动启动条目符合删除条件。",
+    "settings.start-order.cleanup-confirm": "从 Docker 自动启动中删除列出的条目？他们节省的等待时间也将被删除。",
+    "settings.start-order.cleanup-remove": "删除条目",
+    "settings.start-order.cleanup-complete": "未使用的 Docker 自动启动条目已删除。",
     "settings.navigation.bulk-assignment": "批量分配",
     "settings.navigation.rules": "规则",
     "settings.navigation.recovery": "恢复",

@@ -4,6 +4,7 @@ import { createDockerBadgeHost } from '../helpers/folder-badges-host.mjs';
 import { registerVmRuntimeRecoveryCases } from './vm-runtime-recovery.mjs';
 import { registerLocalizedSettingsPickerCase } from './vm-runtime-remediation.mjs';
 import { registerStartupDurableReplayCases } from './startup-durable-replay.mjs';
+import { registerDockerAutostartCleanupCase } from './docker-autostart-cleanup.mjs';
 
 const waitFor = async (page, predicate, message) => {
     for (let i = 0; i < 150; i++) {
@@ -40,6 +41,8 @@ export const registerFilterViewSettingsFixes = ({ test }) => {
     registerLocalizedSettingsPickerCase({ test, openSettings });
 
     registerStartupDurableReplayCases({ test, openSettings, waitFor });
+
+    registerDockerAutostartCleanupCase({ test, openSettings });
 
     test('Docker start order restores a rejected mode and reports failed native sync after a saved plan', async ({ page }) => {
         const host = await createFilterViewSettingsHost(page);

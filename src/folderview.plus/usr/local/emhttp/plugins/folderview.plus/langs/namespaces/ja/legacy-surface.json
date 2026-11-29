@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ja",
         "namespace": "legacy-surface",
-        "content-revision": "e1d5522402db8e387508f7fbf2e10b7accc66625db3831491ff075326dc6c5de"
+        "content-revision": "49b184ba4b7457aea8688c6bd7668b7fff1b46e017ebb6fd79805efcdd5f83cc"
     },
     "legacy.surface.0008eb7acd3f7a56": "一括移動は利用できません",
     "legacy.surface.0012950979762d8c": "復元、ダウンロード、または削除するスナップショットを選択します。",
@@ -2603,7 +2603,6 @@
     "legacy.surface.e0ee36381c498dc4": "オプションの選択",
     "legacy.surface.e0ef518a1a735a11": "FolderView Plus ウィザードのブートストラップが失敗しました:folderviewplus.wizard-persistence.js がありません",
     "legacy.surface.e0f0f71446b1a0dc": "無効なタイプ: $1",
-    "legacy.surface.e0fa109077cd03a8": "古い自動開始エントリが削除されます: $1",
     "legacy.surface.e102a5ad89f3b950": "テスト VM 名を入力して、どの VM ルールが優先されるかを確認します。",
     "legacy.surface.e10fea7b6efc8842": "移動の手順",
     "legacy.surface.e12af91f9e4fa8e0": "擬似ロケールを有効にする前に、英語カタログをロードする必要があります。",

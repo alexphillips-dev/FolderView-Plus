@@ -6,9 +6,9 @@
 <!ENTITY launch "Settings/FolderViewPlus">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/dev/folderview.plus.plg">
-<!ENTITY version "2026.11.29.01">
-<!ENTITY md5 "3cc987876cc4e9b0c2ec4e45cf55c0ec">
-<!ENTITY sha256 "5c4fbf5a20ba3ffa922d564aa1713b429eff17fbb7c4f561e1b95005b029bb9c">
+<!ENTITY version "2026.11.29.02">
+<!ENTITY md5 "eae6d63d00b4ef46fb66767afb109b57">
+<!ENTITY sha256 "7d87ad6150a08c9d00df446ccad0aa891466931f924fe0bcc560ecdb28d9b38f">
 <!ENTITY iconPackVersion "1.0.0">
 <!ENTITY iconPackMd5 "a149c36b41339949bb5c1eecad550704">
 <!ENTITY iconPackSha256 "992f6c3544a8a3c1db80b861472fdd8b3d499f20f81796ed71405a10beb750bd">
@@ -17,6 +17,13 @@
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="folder-icon.png" support="https://forums.unraid.net/topic/197631-plugin-folderview-plus/" min="7.0.0">
     <CHANGES>
+
+###2026.11.29.02
+- Fix: Keep Docker autostart changes within the selected folder or previewed container. Refresh Unraid's switches and wait times after saving.
+- Fix: Preserve enabled containers and their wait times when synchronizing Docker Startup order, including entries missing from the current inventory. Review stale entries before removing them.
+- Fix: Show recovery guidance when Docker Startup finds a missing, empty, or unreadable autostart file.
+
+
 
 ###2026.11.29.01
 - Fix: Keep Settings and runtime endpoints available when an Appearance stylesheet cannot be repaired. Report the filesystem issue in System Health and keep explicit Appearance changes transactional.

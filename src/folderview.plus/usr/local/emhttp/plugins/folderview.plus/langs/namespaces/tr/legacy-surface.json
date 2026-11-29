@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "tr",
         "namespace": "legacy-surface",
-        "content-revision": "27d0d6c9592096275c2dc097d4cb339165777ecee46582087369a2034b14692d"
+        "content-revision": "217b88e18b6526a132b56263329b7451b043f4386fd64fcf8feab0da8f70ae09"
     },
     "legacy.surface.0008eb7acd3f7a56": "Toplu taşıma kullanılamıyor",
     "legacy.surface.0012950979762d8c": "Geri yüklemek, indirmek veya silmek için bir anlık görüntü seçin.",
@@ -2603,7 +2603,6 @@
     "legacy.surface.e0ee36381c498dc4": "Seçenekleri seçin",
     "legacy.surface.e0ef518a1a735a11": "FolderView Plus sihirbazı önyüklemesi başarısız oldu: Folderviewplus.wizard-persistence.js eksik",
     "legacy.surface.e0f0f71446b1a0dc": "Geçersiz tür: $1",
-    "legacy.surface.e0fa109077cd03a8": "Eski otomatik başlatma girişi kaldırılacak: $1",
     "legacy.surface.e102a5ad89f3b950": "Hangi VM kuralının kazandığını görmek için bir test VM adı girin.",
     "legacy.surface.e10fea7b6efc8842": "Taşıma adımları",
     "legacy.surface.e12af91f9e4fa8e0": "Sahte yerel ayarı etkinleştirmeden önce İngilizce kataloğun yüklenmesi gerekir.",

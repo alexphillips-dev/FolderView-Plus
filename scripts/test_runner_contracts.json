@@ -288,6 +288,7 @@
         "tests/browser/cases/settings-search-unicode.mjs",
         "tests/browser/cases/settings-initial-hydration.mjs",
         "tests/browser/cases/settings.mjs",
+        "tests/browser/cases/docker-autostart-cleanup.mjs",
         "tests/browser/cases/filter-view-settings-fixes.mjs",
         "tests/browser/cases/startup-durable-replay.mjs",
         "tests/browser/cases/startup-draft-focus.mjs",
@@ -371,6 +372,7 @@
         "tests/browser/helpers/neoraid.mjs",
         "tests/browser/helpers/docker-detail-hydration.mjs",
         "tests/browser/helpers/docker-native-switch.mjs",
+        "tests/browser/helpers/docker-runtime-autostart.mjs",
         "tests/browser/helpers/docker-membership-refresh.mjs",
         "tests/browser/helpers/docker-column-diagnostics.mjs",
         "tests/browser/helpers/folder-badges-host.mjs",
@@ -417,10 +419,10 @@
         "tests/browser/helpers/icon-pack-filters.mjs",
         "tests/browser/helpers/host-theme.mjs"
       ],
-      "testCount": 254,
-      "assertionCount": 2730,
-      "pageEvaluateCount": 966,
-      "orderedTitleSha256": "22c9359bd86fa30ac939b6bf22111c12f7adbce8f432fbd1358d2ca8b7de5196"
+      "testCount": 256,
+      "assertionCount": 2745,
+      "pageEvaluateCount": 968,
+      "orderedTitleSha256": "8de7e8aec35dd000ce147061d04a03730cf22faa8bf9c11130d095c72533007d"
     }
   }
 }

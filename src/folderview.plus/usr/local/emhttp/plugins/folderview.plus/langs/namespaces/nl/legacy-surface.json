@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "nl",
         "namespace": "legacy-surface",
-        "content-revision": "9fa3d862f5ca4082bd0af8dec54bdcfffccb2c0208639b40fddb9f2bd7b5dd29"
+        "content-revision": "6fae84a017460b7af7d8e3612040f34f968ded1315339a2379e86aa1a0e7ff83"
     },
     "legacy.surface.0008eb7acd3f7a56": "Bulkverplaatsing niet beschikbaar",
     "legacy.surface.0012950979762d8c": "Kies een momentopname om te herstellen, downloaden of verwijderen.",
@@ -2603,7 +2603,6 @@
     "legacy.surface.e0ee36381c498dc4": "Selecteer opties",
     "legacy.surface.e0ef518a1a735a11": "FolderView Plus-wizard-bootstrap mislukt: ontbrekende folderviewplus.wizard-persistence.js",
     "legacy.surface.e0f0f71446b1a0dc": "Ongeldig type: $1",
-    "legacy.surface.e0fa109077cd03a8": "Verouderde autostart-invoer wordt verwijderd: $1",
     "legacy.surface.e102a5ad89f3b950": "Voer een test-VM-naam in om te zien welke VM-regel wint.",
     "legacy.surface.e10fea7b6efc8842": "Stappen voor verplaatsen",
     "legacy.surface.e12af91f9e4fa8e0": "De Engelse catalogus moet worden geladen voordat een pseudo-landinstelling wordt ingeschakeld.",

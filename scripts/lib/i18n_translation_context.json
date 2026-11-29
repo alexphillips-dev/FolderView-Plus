@@ -1486,7 +1486,6 @@
             "Shows touch-friendly move controls in the Order column.": "Mostra controlos de movimento fáceis de tocar na coluna Ordem.",
             "Some Settings data could not be loaded during bootstrap.": "Alguns dados de definições não puderam ser carregados durante a inicialização.",
             "Some settings data could not be loaded.": "Não foi possível carregar alguns dados de definições.",
-            "Stale autostart entry will be removed: $1": "A entrada obsoleta de arranque automático será removida: $1",
             "Starter folders planned: $1 (selected $2, auto-assign matches $3, review needed $4, unmatched $5)": "Pastas iniciais planeadas: $1 (selecionada $2, atribuição automática de correspondências $3, revisão necessária $4, sem correspondência $5)",
             "Starter folders: $1 (selected $2, skip existing $3, auto-assign matches $4, review needed $5, unmatched $6)": "Pastas iniciais: $1 ($2 selecionadas, $3 existentes a ignorar, $4 correspondências a atribuir automaticamente, $5 a rever, $6 sem correspondência)",
             "Starter rules planned: $1": "Regras iniciais planeadas: $1",

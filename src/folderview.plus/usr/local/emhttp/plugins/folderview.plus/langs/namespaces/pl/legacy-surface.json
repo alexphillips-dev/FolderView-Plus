@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "pl",
         "namespace": "legacy-surface",
-        "content-revision": "0b4f8076e58dd38b0b175ce4bf218ff1783de65b18b5c0f7782692ab595464f0"
+        "content-revision": "1e1a803fefdb8b2ac9ed23b22a54de03409b633661413a947efbe2aaf39d6aea"
     },
     "legacy.surface.0008eb7acd3f7a56": "Przenoszenie zbiorcze niedostępne",
     "legacy.surface.0012950979762d8c": "Wybierz migawkę, którą chcesz przywrócić, pobrać lub usunąć.",
@@ -2603,7 +2603,6 @@
     "legacy.surface.e0ee36381c498dc4": "Wybierz opcje",
     "legacy.surface.e0ef518a1a735a11": "Nie udało się uruchomić kreatora FolderView Plus: brak pliku folderviewplus.wizard-persistence.js",
     "legacy.surface.e0f0f71446b1a0dc": "Nieprawidłowy typ: $1",
-    "legacy.surface.e0fa109077cd03a8": "Nieaktualny wpis autostartu zostanie usunięty: $1",
     "legacy.surface.e102a5ad89f3b950": "Wprowadź nazwę testowej maszyny wirtualnej, aby zobaczyć, która reguła maszyny wirtualnej zwycięży.",
     "legacy.surface.e10fea7b6efc8842": "Etapy przenoszenia",
     "legacy.surface.e12af91f9e4fa8e0": "Przed włączeniem pseudolokalnych ustawień należy załadować katalog w języku angielskim.",

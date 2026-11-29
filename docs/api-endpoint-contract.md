@@ -19,3 +19,11 @@ When adding an endpoint or action, update the registry first, use `fvplus_json_t
 `bulk_folder_action.php` accepts `items` as a JSON list of reviewed targets. Each target contains the exact inventory `name` and the `identity` from the review, which is a full Docker container ID or a VM UUID. The server checks review membership, eligibility, and identities as a set before issuing any commands, then rechecks each native target immediately before dispatch. An older open Settings page must reload to submit the identity-bound request.
 
 Settings uses uncached inventory for confirmation and verification. Verification confirms the observed state for the reviewed identity. Ordinary Settings hydration continues to reuse the runtime cache.
+
+## Docker runtime autostart
+
+`docker_start_order.php` accepts `action=runtime_autostart` with `scope=folder` or `scope=container`, the source `folderId`, and `enabled=1` or `enabled=0`. The `targets` JSON list contains each reviewed container's exact `name`, full Docker `id`, and current `autostart` boolean. A folder request covers all direct members eligible for Unraid Docker Manager autostart. A container request covers one eligible direct member.
+
+The server checks current folder membership, inventory identities, and native autostart state before applying the change. The response reports the confirmed `enabled` value and `changedCount`. The Docker page then reloads native switches and wait fields.
+
+Routine startup-order synchronization preserves records that are absent from Docker inventory. The guarded `review_autostart_cleanup` action returns the absent names and a review token bound to the current native file and candidate list. After operator confirmation, `cleanup_autostart` checks the token against a fresh review under the write lock before removing only the reviewed records. Cleanup requires a verified, nonempty Docker inventory.

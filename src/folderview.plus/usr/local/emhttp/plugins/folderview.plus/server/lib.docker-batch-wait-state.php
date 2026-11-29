@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/lib.docker-autostart-native.php';
+
 function dockerBatchWaitStatePath(): string {
     global $configDir;
     return $configDir . '/docker-batch-waits.json';
@@ -33,12 +35,12 @@ function dockerBatchWaitUnderlyingLine(string $line, $owned): string {
     return $line;
 }
 
-function writeTrackedDockerOrderFile(string $path, string $content, ?callable $onWrite, int $mode = 0644, ?string $expected = null): void {
-    $before = $onWrite !== null ? fvplusTransactionCaptureFile($path) : null;
+function writeTrackedDockerOrderFile(string $path, string $content, ?callable $onWrite, int $mode = 0644, ?string $expected = null, ?bool $expectedExists = null): void {
+    $before = $onWrite !== null || $expected !== null ? fvplusTransactionCaptureFile($path) : null;
     if ($expected !== null) {
-        clearstatcache(true, $path);
-        $actual = $before['content'] ?? (is_file($path) ? @file_get_contents($path) : '');
-        if ($actual !== $expected) throw new FVPlusConfigConflictException('Docker start order sync failed');
+        if ($before['content'] !== $expected || ($expectedExists !== null && $before['exists'] !== $expectedExists)) {
+            throw new FVPlusConfigConflictException('Docker start order sync failed');
+        }
     }
     writeDurableFileAtomic($path, $content, ['mode' => $mode]);
     if ($onWrite !== null) {
@@ -52,13 +54,19 @@ function writeDockerStartOrderChanges(array $context, string $next, array $owner
     $previous = $context['batchWaitOwnership'] ?? [];
     $statePath = dockerBatchWaitStatePath();
     $changesOwnership = $previous !== $ownership;
-    clearstatcache(true, $nativePath);
-    if (!is_string($original) || (is_file($nativePath) ? @file_get_contents($nativePath) : '') !== $original) {
-        return 'docker_order_native_changed';
-    }
+    $expectedExists = $context['autoStartFileExists'] ?? null;
+    if (!is_string($original) || !is_bool($expectedExists)) return 'docker_order_native_changed';
 
+    $lock = null;
     $nativeChangedAfterWrite = false;
     try {
+        $lock = fvplusTryDockerNativeAutostartLock($nativePath);
+        if ($lock === null) return 'docker_order_native_lock_unavailable';
+
+        $current = fvplusTransactionCaptureFile($nativePath);
+        if ($current['exists'] !== $expectedExists || $current['content'] !== $original) {
+            return 'docker_order_native_changed';
+        }
         if (!$changesOwnership && !empty($context['batchWaitPendingRecovery'])) {
             writeTrackedDockerOrderFile($statePath, json_encode(['active' => $previous], JSON_THROW_ON_ERROR), $onWrite, 0600);
         }
@@ -67,16 +75,18 @@ function writeDockerStartOrderChanges(array $context, string $next, array $owner
                 $pending = ['digest' => hash('sha256', $next), 'ownership' => $ownership];
                 writeTrackedDockerOrderFile($statePath, json_encode(['active' => $previous, 'pending' => $pending], JSON_THROW_ON_ERROR), $onWrite, 0600);
             }
-            writeTrackedDockerOrderFile($nativePath, $next, $onWrite, 0644, $original);
+            writeTrackedDockerOrderFile($nativePath, $next, $onWrite, 0644, $original, $expectedExists);
             $nativeChangedAfterWrite = @file_get_contents($nativePath) !== $next;
         }
         if ($changesOwnership) {
             writeTrackedDockerOrderFile($statePath, json_encode(['active' => $ownership], JSON_THROW_ON_ERROR), $onWrite, 0600);
         }
-    } catch (FVPlusConfigConflictException $error) {
+    } catch (FVPlusConfigConflictException | FVPlusTransactionCaptureException $error) {
         return 'docker_order_native_changed';
     } catch (Throwable $error) {
         return 'docker_order_native_write_failed';
+    } finally {
+        if (is_resource($lock)) fclose($lock);
     }
     return $nativeChangedAfterWrite ? 'docker_order_native_changed' : null;
 }

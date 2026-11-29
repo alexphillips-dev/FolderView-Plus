@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "fr",
         "namespace": "legacy-surface",
-        "content-revision": "99adb660a94b19b3b8276177bdc8ee08e8f8b6f0992e4d31e5bdf565ed5c2783"
+        "content-revision": "2ff20e1618ef3d096e18b285b668e0c776d36216c8c7cb97e74539c5ce8a55ac"
     },
     "legacy.surface.0008eb7acd3f7a56": "Déplacement groupé indisponible",
     "legacy.surface.0012950979762d8c": "Choisissez un instantané à restaurer, télécharger ou supprimer.",
@@ -2603,7 +2603,6 @@
     "legacy.surface.e0ee36381c498dc4": "Sélectionnez les options",
     "legacy.surface.e0ef518a1a735a11": "Échec de l'amorçage de l'assistant FolderView Plus : dossierviewplus.wizard-persistence.js manquant",
     "legacy.surface.e0f0f71446b1a0dc": "Type non valide : $1",
-    "legacy.surface.e0fa109077cd03a8": "L'entrée de démarrage automatique obsolète sera supprimée : $1",
     "legacy.surface.e102a5ad89f3b950": "Entrez un nom de VM de test pour voir quelle règle de VM gagne.",
     "legacy.surface.e10fea7b6efc8842": "Étapes du déplacement",
     "legacy.surface.e12af91f9e4fa8e0": "Le catalogue anglais doit être chargé avant d'activer une pseudo locale.",

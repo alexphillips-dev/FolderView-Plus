@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "de",
         "namespace": "settings",
-        "content-revision": "a37548332a5d44cf10b549eda0f7f6bf797ea10046d5d40c723d2dd72f746ef8"
+        "content-revision": "351ea741f428254e561ad7b5b2e39977695c330e7238f75c7ba597181bebf28a"
     },
     "settings.visibility.group-unassigned-items": "Nicht zugeordnete Elemente gruppieren",
     "settings.visibility.group-unassigned-items-help": "Gilt auch für die zugehörige Dashboard-Kachel.",
@@ -164,6 +164,14 @@
     "settings.start-order.warning-missing-folder": "Ordner im Startplan existiert nicht mehr: $1",
     "settings.start-order.warning-missing-container": "Container im Startplan existiert nicht mehr: $1",
     "settings.start-order.warning-autostart-off": "$1 ist im Startplan, aber der Docker-Autostart ist deaktiviert.",
+    "settings.start-order.warning-retained-autostart": "$1 wurde nicht im Docker-Inventar gefunden. Sein Autostart-Eintrag bleibt erhalten.",
+    "settings.start-order.warning-autostart-missing": "Die Autostart-Datei von Docker fehlt oder ist leer. Wenn Autostart aktiviert sein sollte, stellen Sie eine nachweislich funktionierende Kopie wieder her, um die gespeicherte Reihenfolge und Wartezeiten wiederherzustellen.",
+    "settings.start-order.warning-autostart-unreadable": "Die Autostart-Datei von Docker konnte nicht gelesen werden. Überprüfen Sie den Docker-Speicher und stellen Sie eine zweifelsfrei funktionierende Kopie wieder her, wenn die Datei beschädigt ist.",
+    "settings.start-order.cleanup-review": "Überprüfen Sie nicht verwendete Autostart-Einträge",
+    "settings.start-order.cleanup-none": "Es können keine ungenutzten Autostart-Einträge entfernt werden.",
+    "settings.start-order.cleanup-confirm": "Die aufgelisteten Einträge aus dem Docker-Autostart entfernen? Ihre gespeicherten Wartezeiten werden ebenfalls entfernt.",
+    "settings.start-order.cleanup-remove": "Einträge entfernen",
+    "settings.start-order.cleanup-complete": "Nicht verwendete Docker-Autostart-Einträge entfernt.",
     "settings.navigation.bulk-assignment": "Massenzuweisung",
     "settings.navigation.rules": "Regeln",
     "settings.navigation.recovery": "Wiederherstellung",

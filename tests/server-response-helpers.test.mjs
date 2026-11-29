@@ -187,11 +187,11 @@ test('lib.php coalesces docker order sync and uses lightweight state snapshots',
     assert.match(libPhp, /function markDockerSyncOrderPending\(\): bool/);
     assert.match(libPhp, /function clearDockerSyncOrderPending\(\): void/);
     assert.match(libPhp, /function hasDockerSyncOrderPending\(\): bool/);
-    assert.match(libPhp, /function syncContainerOrderUnlocked\(\?callable \$onNativeWrite = null\): array/);
+    assert.match(libPhp, /function syncContainerOrderUnlocked\(array &\$evidence, \?callable \$onNativeWrite = null\): array/);
     assert.match(libPhp, /\$infoByName = \$verifiedInventory \?\? readInfoState\('docker'\);/);
     assert.match(libPhp, /@flock\(\$lockHandle, LOCK_EX \| LOCK_NB, \$wouldBlock\)/);
     assert.match(libPhp, /markDockerSyncOrderPending\(\)[\s\S]*?return \['syncOutcome' => 'queued'\];/);
-    assert.match(libPhp, /clearDockerSyncOrderPending\(\);[\s\S]*?syncContainerOrderUnlocked\(\$onNativeWrite\);/);
+    assert.match(libPhp, /clearDockerSyncOrderPending\(\);[\s\S]*?syncContainerOrderUnlocked\(\$evidence, \$onNativeWrite\);/);
     assert.match(libPhp, /while \(\$shouldRerun && \$attempt < 3\)/);
     assert.match(libPhp, /function buildDockerStartOrderContext\([^)]*\): array \{[\s\S]*?\$currentOrder = readDockerNativePageOrder\(\);/);
     assert.match(libPhp, /const FVPLUS_DOCKER_PAGE_ORDER_PATH = '\/boot\/config\/plugins\/dockerMan\/userprefs\.cfg';/);
@@ -305,7 +305,8 @@ test('diagnostics endpoint emits support bundle v2 shape only', () => {
     assert.match(diagnosticsEndpointPhp, /'bundle'\s*=>\s*getSupportBundleV2Snapshot\(\$privacyMode\)/);
     assert.match(libDiagnosticsPhp, /'bundleMeta'\s*=>\s*diagnosticsBuildSupportBundleMetaSection\(\$diagnostics, \$redactor\)/);
     assert.match(libDiagnosticsPhp, /'pluginState'\s*=>\s*diagnosticsBuildSupportBundlePluginStateSection\(\$diagnostics, \$redactor\)/);
-    assert.match(libDiagnosticsPhp, /'runtimeState'\s*=>\s*diagnosticsBuildSupportBundleRuntimeStateSection\(\$diagnostics, \$redactor\)/);
+    assert.match(libDiagnosticsPhp, /\$runtimeState = diagnosticsBuildSupportBundleRuntimeStateSection\(\$diagnostics, \$redactor\);/);
+    assert.match(libDiagnosticsPhp, /'runtimeState'\s*=>\s*\$runtimeState/);
     assert.match(libDiagnosticsPhp, /'system'\s*=>\s*diagnosticsBuildSupportBundleSystemSection\(\$diagnostics, \$integrityFindings, \$redactor\)/);
     assert.match(libDiagnosticsPhp, /'uiTelemetry'\s*=>\s*new stdClass\(\)/);
     assert.match(libDiagnosticsPhp, /'healthAndHistory'\s*=>\s*diagnosticsBuildSupportBundleHealthAndHistorySection\(\$diagnostics, \$integrityFindings, \$redactor\)/);

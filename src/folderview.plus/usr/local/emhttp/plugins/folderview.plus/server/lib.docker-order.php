@@ -2,6 +2,7 @@
 require_once __DIR__ . '/lib.folder-membership.php';
 require_once __DIR__ . '/lib.docker-page-order.php';
 require_once __DIR__ . '/lib.docker-autostart-native.php';
+require_once __DIR__ . '/lib.docker-autostart-diagnostics.php';
 function dockerSyncOrderLockPath(): string {
         global $configDir;
         if (!is_dir($configDir)) {
@@ -292,9 +293,10 @@ function dockerSyncOrderLockPath(): string {
         return buildDockerStartOrderPlan($context);
     }
 
-    function syncContainerOrderUnlocked(?callable $onNativeWrite = null): array {
+    function syncContainerOrderUnlocked(array &$evidence, ?callable $onNativeWrite = null): array {
         // Rewrites the autostart file to match the configured FolderView Plus start order.
         // Docker userprefs.cfg is owned by Unraid and is only read here.
+        $evidence['outcome'] = 'unavailable';
         try {
             $context = buildDockerStartOrderContext(fvplusReadRepairInventory('docker'));
         } catch (\UnexpectedValueException $error) {
@@ -306,22 +308,31 @@ function dockerSyncOrderLockPath(): string {
             return ['syncOutcome' => 'failed', 'errorCode' => 'docker_order_inventory_unavailable'];
         }
         $plan = buildDockerStartOrderPlan($context);
-        if (($plan['managed'] ?? true) !== true) { fv3_debug_log('syncContainerOrder: skipped because Docker start order is unmanaged'); return ['syncOutcome' => 'unmanaged']; }
-        if ($context['autoStartState'] === 'unreadable') {
+        $evidence['beforeEntryCount'] = $entryCount = dockerAutostartDiagnosticsEntryCount($context);
+        if (($plan['managed'] ?? true) !== true) {
+            $evidence['outcome'] = 'unmanaged';
+            fv3_debug_log('syncContainerOrder: skipped because Docker start order is unmanaged');
+            return ['syncOutcome' => 'unmanaged'];
+        }
+        if ($entryCount === null) {
             return ['syncOutcome' => 'failed', 'errorCode' => 'docker_order_native_unavailable'];
         }
+        $evidence['requestedCount'] = count($plan['autostartOrder']);
         if ($plan['autostartOrder'] === []) {
             // A missing file represents no native entries. An empty or partial inventory
             // is never authority to remove any entries that are already present.
+            completeDockerAutostartDiagnostics($evidence, null, 0, $entryCount, false);
             return ['syncOutcome' => 'synced', 'preview' => $plan];
         }
 
         $knownRecords = [];
+        $knownPositions = [];
         $retainedLines = [];
         foreach ($context['autoStartLines'] as $line) {
             $name = preg_split('/\s+/', trim($line), 2)[0] ?? '';
             if ($name === '') continue;
             if (isset($context['autoStartMap'][$name]) && !isset($knownRecords[$name])) {
+                $knownPositions[$name] = count($knownRecords) + count($retainedLines);
                 $knownRecords[$name] = rtrim($line, "\r\n");
             } else {
                 // A duplicate is also native data. Preserve its wait bytes rather
@@ -334,8 +345,12 @@ function dockerSyncOrderLockPath(): string {
         $reconciled = applyDockerStartOrderSequenceWaits($ordered, $plan['sequence'], $context['batchWaitOwnership'], $affected);
         $nextAutoStartContent = implode("\n", $reconciled['lines']) . "\n" . implode('', $retainedLines);
         $failure = writeDockerStartOrderChanges($context, $nextAutoStartContent, $reconciled['ownership'], $onNativeWrite);
+        $nativeChanged = $context['autoStartContent'] !== $nextAutoStartContent;
+        $changedCount = $nativeChanged ? count(array_filter($plan['autostartOrder'], static fn(string $name, int $index): bool =>
+            $knownPositions[$name] !== $index || $knownRecords[$name] !== $reconciled['lines'][$index], ARRAY_FILTER_USE_BOTH)) : 0;
+        completeDockerAutostartDiagnostics($evidence, $failure, $changedCount, $entryCount, $nativeChanged, $onNativeWrite !== null);
         if ($failure !== null) return ['syncOutcome' => 'failed', 'errorCode' => $failure];
-        if ($context['autoStartContent'] !== $nextAutoStartContent) {
+        if ($nativeChanged) {
             fv3_debug_log("syncContainerOrder: wrote autostart file with " . (count($ordered) + count($retainedLines)) . " entries using " . $plan['mode'] . " mode");
         } else {
             fv3_debug_log("syncContainerOrder: autostart file already up to date");
@@ -352,22 +367,32 @@ function dockerSyncOrderLockPath(): string {
     }
 
     function fvplusSyncDockerOrderWithNativeLock(?callable $onNativeWrite = null): array {
-        if (!dockerStartOrderIsManaged()) { fv3_debug_log('syncContainerOrder: skipped before lock because Docker start order is unmanaged'); return ['syncOutcome' => 'unmanaged']; }
+        if (!dockerStartOrderIsManaged()) {
+            recordDockerAutostartDiagnostics(['operation' => 'order-sync', 'outcome' => 'unmanaged']);
+            fv3_debug_log('syncContainerOrder: skipped before lock because Docker start order is unmanaged');
+            return ['syncOutcome' => 'unmanaged'];
+        }
         if (isset($GLOBALS['fvplus_setup_docker_order_sync'])) {
             $GLOBALS['fvplus_setup_docker_order_sync'] = true;
+            recordDockerAutostartDiagnostics(['operation' => 'order-sync', 'outcome' => 'queued']);
             return ['syncOutcome' => 'queued'];
         }
 
         $lockHandle = @fopen(dockerSyncOrderLockPath(), 'c+');
         if (!is_resource($lockHandle)) {
+            recordDockerAutostartDiagnostics(['operation' => 'order-sync', 'outcome' => 'busy']);
             fv3_debug_log('syncContainerOrder: could not open the sync lock');
             return ['syncOutcome' => 'failed', 'errorCode' => 'docker_order_lock_unavailable'];
         }
 
         if (!@flock($lockHandle, LOCK_EX | LOCK_NB, $wouldBlock)) {
             @fclose($lockHandle);
-            if (!$wouldBlock || !markDockerSyncOrderPending()) return ['syncOutcome' => 'failed', 'errorCode' => 'docker_order_lock_unavailable'];
+            if (!$wouldBlock || !markDockerSyncOrderPending()) {
+                recordDockerAutostartDiagnostics(['operation' => 'order-sync', 'outcome' => 'busy']);
+                return ['syncOutcome' => 'failed', 'errorCode' => 'docker_order_lock_unavailable'];
+            }
             fv3_debug_log('syncContainerOrder: coalesced while another sync is already running');
+            recordDockerAutostartDiagnostics(['operation' => 'order-sync', 'outcome' => 'queued']);
             return ['syncOutcome' => 'queued'];
         }
 
@@ -377,7 +402,10 @@ function dockerSyncOrderLockPath(): string {
                 $attempt++;
                 clearDockerSyncOrderPending();
                 $startedAt = microtime(true);
-                $result = syncContainerOrderUnlocked($onNativeWrite);
+                $result = withDockerAutostartDiagnostics('order-sync', null,
+                    static function (array &$evidence) use ($onNativeWrite): array {
+                        return syncContainerOrderUnlocked($evidence, $onNativeWrite);
+                    });
                 $durationMs = (int)round((microtime(true) - $startedAt) * 1000);
                 $shouldRerun = hasDockerSyncOrderPending();
                 fv3_debug_log("syncContainerOrder: pass $attempt completed in {$durationMs}ms" . ($shouldRerun ? ' (pending rerun requested)' : ''));

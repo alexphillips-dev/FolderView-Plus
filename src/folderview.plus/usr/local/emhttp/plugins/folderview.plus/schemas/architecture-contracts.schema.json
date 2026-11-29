@@ -106,11 +106,12 @@
       "server/lib.diagnostics-support-bundle.php": { "limit": 657, "target": 400, "history": [657] },
       "server/lib.diagnostics-report-privacy.php": { "limit": 139, "target": 139, "history": [139] },
       "server/lib.docker-page-order.php": { "limit": 112, "target": 112, "history": [112] },
-      "server/lib.docker-order.php": { "limit": 437, "target": 380, "history": [437] },
+      "server/lib.docker-order.php": { "limit": 452, "target": 380, "history": [452] },
       "server/lib.docker-autostart-toggle.php": { "limit": 72, "target": 72, "history": [72] },
-      "server/lib.docker-autostart-records.php": { "limit": 72, "target": 72, "history": [72] },
+      "server/lib.docker-autostart-records.php": { "limit": 75, "target": 72, "history": [75] },
       "server/lib.docker-autostart-native.php": { "limit": 52, "target": 52, "history": [52] },
-      "server/lib.docker-autostart-cleanup.php": { "limit": 50, "target": 50, "history": [50] },
+      "server/lib.docker-autostart-cleanup.php": { "limit": 59, "target": 50, "history": [59] },
+      "server/lib.docker-autostart-diagnostics.php": { "limit": 82, "target": 82, "history": [82] },
       "server/lib.setup-assistant-rollback.php": { "limit": 48, "target": 48, "history": [48] },
       "server/lib.docker-preview-summary.php": { "limit": 85, "target": 80, "history": [85] },
       "server/lib.docker-start-order-sequence.php": { "limit": 56, "target": 56, "history": [56] },
@@ -836,7 +837,7 @@
       "owner": "server-docker-start-order",
       "consumers": ["plugin-pages", "server-endpoints"],
       "stateModel": "request-scoped",
-      "dependsOn": ["server/lib.process.php", "server/lib.prefs.php", "server/lib.docker-start-order-sequence.php", "server/lib.runtime-info.php", "server/lib.docker-runtime.php", "server/lib.rules-engine.php", "server/lib.docker-page-order.php", "server/lib.docker-autostart-native.php"],
+      "dependsOn": ["server/lib.process.php", "server/lib.prefs.php", "server/lib.docker-start-order-sequence.php", "server/lib.runtime-info.php", "server/lib.docker-runtime.php", "server/lib.rules-engine.php", "server/lib.docker-page-order.php", "server/lib.docker-autostart-native.php", "server/lib.docker-autostart-diagnostics.php"],
       "compatibilityGlobals": [],
       "loadedBy": "server/lib.php",
       "functionInventory": { "count": 17, "sha256": "d0559d31156e0414aeac76402223d02cb9252cccf82a04d7a3629249ac51cb54" }
@@ -852,11 +853,21 @@
       "functionInventory": { "count": 2, "sha256": "58e38e94e0d872a055023d55e7717e5af9f70e2124327471ca1feef72fd390dd" }
     },
     {
+      "file": "server/lib.docker-autostart-diagnostics.php",
+      "owner": "server-docker-autostart-diagnostics",
+      "consumers": ["server-endpoints"],
+      "stateModel": "request-scoped",
+      "dependsOn": ["server/lib.storage.php", "server/lib.docker-autostart-native.php"],
+      "compatibilityGlobals": [],
+      "loadedBy": "server/lib.docker-order.php",
+      "functionInventory": { "count": 7, "sha256": "a1ad0b0493002149c29528364b015991d07b80bb53812bfb8ed2dcfcdec4d90a" }
+    },
+    {
       "file": "server/lib.docker-autostart-cleanup.php",
       "owner": "server-docker-autostart-cleanup",
       "consumers": ["server-endpoints"],
       "stateModel": "request-scoped",
-      "dependsOn": ["server/lib.docker-order.php", "server/lib.docker-batch-wait-state.php", "server/lib.runtime-info.php", "server/lib.storage.php"],
+      "dependsOn": ["server/lib.docker-order.php", "server/lib.docker-batch-wait-state.php", "server/lib.runtime-info.php", "server/lib.storage.php", "server/lib.docker-autostart-diagnostics.php"],
       "compatibilityGlobals": [],
       "loadedBy": "server/docker_start_order.php",
       "functionInventory": { "count": 3, "sha256": "e62c4ab367cf0bf022542040301bc1b1b8b5650dee1da4e650d06c348c9d20df" }
@@ -866,7 +877,7 @@
       "owner": "server-docker-autostart-toggle",
       "consumers": ["server-endpoints"],
       "stateModel": "request-scoped",
-      "dependsOn": ["server/lib.docker-order.php", "server/lib.runtime-info.php", "server/lib.storage.php", "server/lib.docker-autostart-records.php"],
+      "dependsOn": ["server/lib.docker-order.php", "server/lib.runtime-info.php", "server/lib.storage.php", "server/lib.docker-autostart-records.php", "server/lib.docker-autostart-diagnostics.php"],
       "compatibilityGlobals": [],
       "loadedBy": "server/docker_start_order.php",
       "functionInventory": { "count": 3, "sha256": "7b79f04819e2914a912cede25e5f92666dc08b92ea988fcdecf5b71c0a757d20" }
@@ -876,7 +887,7 @@
       "owner": "server-docker-autostart-records",
       "consumers": ["server-endpoints"],
       "stateModel": "request-scoped",
-      "dependsOn": ["server/lib.docker-order.php", "server/lib.docker-batch-wait-state.php"],
+      "dependsOn": ["server/lib.docker-order.php", "server/lib.docker-batch-wait-state.php", "server/lib.docker-autostart-diagnostics.php"],
       "compatibilityGlobals": [],
       "loadedBy": "server/lib.docker-autostart-toggle.php",
       "functionInventory": { "count": 2, "sha256": "3e0538ffc7365b10b57c97bd030b8ea15f570fc96242ca6f9a25d6b1c2729661" }
@@ -986,7 +997,7 @@
       "owner": "server-diagnostics-support-bundle",
       "consumers": ["server-endpoints"],
       "stateModel": "request-scoped",
-      "dependsOn": ["server/lib.diagnostics-redaction.php", "server/lib.diagnostics-projections.php", "server/lib.diagnostics-integrity.php", "server/lib.diagnostics-report-privacy.php", "server/lib.update-channel.php"],
+      "dependsOn": ["server/lib.diagnostics-redaction.php", "server/lib.diagnostics-projections.php", "server/lib.diagnostics-integrity.php", "server/lib.diagnostics-report-privacy.php", "server/lib.update-channel.php", "server/lib.docker-autostart-diagnostics.php"],
       "compatibilityGlobals": [],
       "loadedBy": "server/lib.diagnostics.php",
       "functionInventory": { "count": 15, "sha256": "e5d1242cfea19247ef57a3023693b252369e5a41400f534e9dac32686ae60da8" }

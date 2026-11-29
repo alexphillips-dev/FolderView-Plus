@@ -627,12 +627,14 @@ function diagnosticsResolveSupportBundleChannel(): string {
             'docker' => is_array($types['docker']['integrityChecks'] ?? null) ? $types['docker']['integrityChecks'] : [],
             'vm' => is_array($types['vm']['integrityChecks'] ?? null) ? $types['vm']['integrityChecks'] : []
         ];
+        $runtimeState = diagnosticsBuildSupportBundleRuntimeStateSection($diagnostics, $redactor);
+        $runtimeState['docker']['autostart'] = buildDockerAutostartDiagnostics();
 
         return [
             'bundleMeta' => diagnosticsBuildSupportBundleMetaSection($diagnostics, $redactor),
             'system' => diagnosticsBuildSupportBundleSystemSection($diagnostics, $integrityFindings, $redactor),
             'pluginState' => diagnosticsBuildSupportBundlePluginStateSection($diagnostics, $redactor),
-            'runtimeState' => diagnosticsBuildSupportBundleRuntimeStateSection($diagnostics, $redactor),
+            'runtimeState' => $runtimeState,
             'uiTelemetry' => new stdClass(),
             'healthAndHistory' => diagnosticsBuildSupportBundleHealthAndHistorySection($diagnostics, $integrityFindings, $redactor),
             'redactionManifest' => diagnosticsBuildSupportBundleRedactionManifestSection($redactor)

@@ -1,8 +1,9 @@
 <?php
 
-function fvplusApplyDockerAutostartTargets(array $context, array $targets, bool $enabled): int {
+function fvplusApplyDockerAutostartTargets(array $context, array $targets, bool $enabled, array &$evidence): int {
     $original = $context['autoStartContent'];
     if ($original === null) {
+        $evidence['outcome'] = 'unavailable';
         throw new FVPlusConfigConflictException('Docker start order sync failed');
     }
     $changed = [];
@@ -33,10 +34,14 @@ function fvplusApplyDockerAutostartTargets(array $context, array $targets, bool 
         }
         $next = implode('', $lines);
     }
-    if (writeDockerStartOrderChanges($context, $next, $ownership) !== null) {
+    $failure = writeDockerStartOrderChanges($context, $next, $ownership);
+    $changedCount = count($changed);
+    completeDockerAutostartDiagnostics($evidence, $failure, $changedCount,
+        $evidence['beforeEntryCount'] + ($enabled ? $changedCount : -$changedCount), $next !== $original);
+    if ($failure !== null) {
         throw new FVPlusConfigConflictException('Docker start order sync failed');
     }
-    return count($changed);
+    return $changedCount;
 }
 
 function fvplusUpdateDockerAutostartLines(array $lines, array $order, array $changed, bool $enabled): array {

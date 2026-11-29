@@ -46,7 +46,7 @@ test('Phase 6 preserves the complete public endpoint manifest', () => {
 });
 
 test('facades load every contracted PHP module without retaining extracted implementations', () => {
-    assert.equal(architecture.serverModuleContracts.length, 79);
+    assert.equal(architecture.serverModuleContracts.length, 80);
     for (const contract of architecture.serverModuleContracts) {
         const loader = fs.readFileSync(path.join(pluginRoot, contract.loadedBy), 'utf8');
         assert.match(loader, new RegExp(contract.file.replace('server/', '').replaceAll('.', '\\.')));
@@ -135,6 +135,9 @@ test('decomposition preserves every historical public PHP function name', () => 
             'fvplusDecodeGlobalRollbackNativeFiles']) additions.add(name);
         for (const name of ['fvplusLegacyFolderRegexIsValid', 'fvplusValidateRulePredicateRequest',
             'diagnosticsSupportBundleRedactCorrelationId', 'diagnosticsProjectCorrelationIds']) additions.add(name);
+        for (const name of ['dockerAutostartDiagnosticsHistoryPath', 'dockerAutostartDiagnosticsEntryCount',
+            'readDockerAutostartDiagnosticsHistory', 'recordDockerAutostartDiagnostics', 'withDockerAutostartDiagnostics',
+            'completeDockerAutostartDiagnostics', 'buildDockerAutostartDiagnostics']) additions.add(name);
         const functions = graphFiles.flatMap((file) => {
             const source = fs.readFileSync(path.join(pluginRoot, file), 'utf8');
             return [...source.matchAll(/^\s*function\s+([A-Za-z_][A-Za-z0-9_]*)/gm)].map((match) => match[1]);

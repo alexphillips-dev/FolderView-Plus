@@ -242,6 +242,8 @@ The v2 bundle also includes exact build/package identity, loaded plugin script/s
 
 Docker support evidence includes recent session summaries, reload-source counts, the refresh-loop verdict, native busy-cycle recovery, and aggregate API identity mismatches. API mismatches record counts and first/last timestamps only. They never include container names or IDs, and they state the `native-structure-authoritative` policy and that an API mismatch did not request a host reload.
 
+The Docker autostart section reports the current native file state as `ready`, `empty`, `missing`, or `unreadable`, with a count of distinct entries when available. It also includes up to 20 recent FolderView Plus toggle, stale-entry cleanup, and order-sync outcomes. These records survive browser navigation and include timestamps, operation and outcome labels, and aggregate counts. An affected count reflects changed switches for a toggle, removed entries for a cleanup, and known entries that moved or changed for an order sync. Unknown counts are `null`. A `transaction-write-verified` outcome records a verified native write that could still be rolled back by its parent transaction. A change made directly in Unraid may appear in the current state without a corresponding FolderView Plus operation.
+
 Docker preview-context evidence adds bounded bridge-binding, row-finalization, handler-integrity, and dispatch counters. Row modes distinguish `1`, `2`, `3`, `4`, and `Unlimited`; row positions are numeric buckets, and the most recent event contains only an outcome, bounded failure reason, trigger category, input method, row mode, row index, and timestamp.
 
 To compare two systems without exposing their identities, export sanitized bundles from both and run:

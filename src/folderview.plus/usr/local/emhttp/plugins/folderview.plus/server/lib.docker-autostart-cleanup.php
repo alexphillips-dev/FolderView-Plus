@@ -21,13 +21,18 @@ function fvplusApplyDockerAutostartCleanup($reviewToken): array {
     if (!is_string($reviewToken) || preg_match('/\A[a-f0-9]{64}\z/', $reviewToken) !== 1) {
         throw new FVPlusConfigConflictException('Docker start order sync failed');
     }
-    return withConfigMutationLock(static function () use ($reviewToken): array {
+    return withConfigMutationLock(static fn(): array => withDockerAutostartDiagnostics('cleanup', null,
+        static function (array &$evidence) use ($reviewToken): array {
+        $evidence['outcome'] = 'busy';
         $lock = @fopen(dockerSyncOrderLockPath(), 'c+');
         if (!is_resource($lock)) throw new FVPlusConfigConflictException('Docker start order sync failed');
         try {
             if (!@flock($lock, LOCK_EX | LOCK_NB)) throw new FVPlusConfigConflictException('Docker start order sync failed');
+            $evidence['outcome'] = 'unavailable';
             $inventory = fvplusReadRepairInventory('docker');
             $context = buildDockerStartOrderContext($inventory);
+            $evidence['beforeEntryCount'] = dockerAutostartDiagnosticsEntryCount($context);
+            $evidence['outcome'] = $evidence['beforeEntryCount'] === null ? 'unavailable' : 'rejected';
             $review = fvplusBuildDockerAutostartCleanup($context, $inventory);
             if ($review['reviewToken'] === null || !hash_equals($review['reviewToken'], $reviewToken)) {
                 throw new FVPlusConfigConflictException('Docker start order sync failed');
@@ -38,12 +43,16 @@ function fvplusApplyDockerAutostartCleanup($reviewToken): array {
                 return !isset($removals[$name]);
             });
             $ownership = array_diff_key($context['batchWaitOwnership'], $removals);
-            if (writeDockerStartOrderChanges($context, implode('', $lines), $ownership) !== null) {
+            $evidence['requestedCount'] = $removedCount = count($removals);
+            $failure = writeDockerStartOrderChanges($context, implode('', $lines), $ownership);
+            completeDockerAutostartDiagnostics($evidence, $failure, $removedCount,
+                $evidence['beforeEntryCount'] - $removedCount, true);
+            if ($failure !== null) {
                 throw new FVPlusConfigConflictException('Docker start order sync failed');
             }
-            return ['removedCount' => count($removals)];
+            return ['removedCount' => $removedCount];
         } finally {
             fclose($lock);
         }
-    });
+    }));
 }

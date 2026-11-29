@@ -27,20 +27,27 @@ function fvplusParseDockerAutostartTargets($value): array {
 }
 
 function fvplusSetDockerAutostartTargets(array $targets, bool $enabled, ?string $folderId = null, bool $wholeFolder = false): array {
-    return withConfigMutationLock(static function () use ($targets, $enabled, $folderId, $wholeFolder): array {
+    $operation = ($enabled ? 'enable-' : 'disable-') . ($wholeFolder ? 'folder' : 'container');
+    return withConfigMutationLock(static fn(): array => withDockerAutostartDiagnostics($operation, count($targets),
+        static function (array &$evidence) use ($targets, $enabled, $folderId, $wholeFolder): array {
         if ($folderId === null && !dockerStartOrderIsManaged()) {
             throw new FVPlusConfigConflictException('Unraid owns the start order.');
         }
         $lock = @fopen(dockerSyncOrderLockPath(), 'c+');
         if (!is_resource($lock)) {
+            $evidence['outcome'] = 'busy';
             throw new FVPlusConfigConflictException('Docker start order sync failed');
         }
         try {
             if (!@flock($lock, LOCK_EX | LOCK_NB)) {
+                $evidence['outcome'] = 'busy';
                 throw new FVPlusConfigConflictException('Docker start order sync failed');
             }
+            $evidence['outcome'] = 'unavailable';
             $inventory = fvplusReadRepairInventory('docker');
             $context = buildDockerStartOrderContext($inventory);
+            $evidence['beforeEntryCount'] = dockerAutostartDiagnosticsEntryCount($context);
+            $evidence['outcome'] = 'rejected';
             if ($folderId !== null) {
                 $members = array_fill_keys($context['folderContainers']['folder-' . $folderId] ?? [], true);
                 $eligible = array_filter($members, static fn($name) => ($inventory[$name]['manager'] ?? null) === 'dockerman', ARRAY_FILTER_USE_KEY);
@@ -54,10 +61,10 @@ function fvplusSetDockerAutostartTargets(array $targets, bool $enabled, ?string 
                     throw new FVPlusConfigConflictException('Docker start order sync failed');
                 }
             }
-            $changedCount = fvplusApplyDockerAutostartTargets($context, $targets, $enabled);
+            $changedCount = fvplusApplyDockerAutostartTargets($context, $targets, $enabled, $evidence);
             return ['enabled' => $enabled, 'changedCount' => $changedCount];
         } finally {
             fclose($lock);
         }
-    });
+    }));
 }

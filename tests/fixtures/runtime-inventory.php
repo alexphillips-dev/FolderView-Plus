@@ -181,6 +181,10 @@ namespace {
     $priorPath = $priorBackup === null ? null : getBackupSnapshotPath($type, $priorBackup['name']);
     $priorHash = $priorPath === null ? null : hash_file('sha256', $priorPath);
     if (!empty($request['failRepairHistory'])) mkdir(diagnosticsHistoryPath());
+    if (!empty($request['failAutostartHistory'])) mkdir(dockerAutostartDiagnosticsHistoryPath());
+    if (isset($request['autostartHistory'])) {
+        file_put_contents(dockerAutostartDiagnosticsHistoryPath(), json_encode($request['autostartHistory'], JSON_THROW_ON_ERROR));
+    }
     $nativePath = "$root/config/native-autostart";
     if (!empty($request['nativeAutostartUnreadable'])) {
         mkdir($nativePath);
@@ -189,6 +193,7 @@ namespace {
         file_put_contents($nativePath, $request['nativeAutostart'] ?? $defaultAutostart);
     }
     if (isset($request['batchWaitState'])) file_put_contents(dockerBatchWaitStatePath(), json_encode($request['batchWaitState'], JSON_THROW_ON_ERROR));
+    if (!empty($request['blockBatchWaitWrite'])) mkdir(dockerBatchWaitStatePath());
     if (isset($request['nativePageOrder'])) file_put_contents("$root/config/native-userprefs", $request['nativePageOrder']);
     if ($request['scenario'] === 'stale-cache') {
         writeReadInfoCache($type, 'state', ['cached-gone' => []]);
@@ -320,10 +325,13 @@ namespace {
         $GLOBALS['inventory_request']['scenario'] = 'healthy';
         $retry = \InventoryRepairFixture\fvplusRepairOrphanedMemberReferences($type);
     }
+    $autostartDiagnostics = empty($request['bundleAfter']) ? null
+        : getSupportBundleV2Snapshot($request['bundleAfter'])['runtimeState']['docker']['autostart'];
     echo json_encode(['before' => $before, 'after' => $after, 'error' => $error, 'repair' => $repair,
         'calls' => $GLOBALS['inventory_calls'], 'orderCalls' => $GLOBALS['inventory_order_calls'],
         'localized' => $localized, 'legacy' => $legacy, 'retry' => $retry,
         'response' => $response, 'responseStatus' => $responseStatus, 'syncPending' => hasDockerSyncOrderPending(),
+        'autostartDiagnostics' => $autostartDiagnostics,
         'batchWaitState' => readJsonObjectFile(dockerBatchWaitStatePath()), 'waitMapIsObject' => $waitMapIsObject,
         'nativeBefore' => $nativeBefore, 'hostWritten' => $GLOBALS['inventory_host_written'] ?? null,
         'nativePageOrder' => is_file("$root/config/native-userprefs") ? file_get_contents("$root/config/native-userprefs") : null,

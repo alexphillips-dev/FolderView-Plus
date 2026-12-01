@@ -106,9 +106,9 @@
     {
       "type": "application",
       "name": "github/codeql-action",
-      "version": "33d7b85da1a04171e211befe2c739303b9a4c066",
+      "version": "915412ff23e8b7659517e607487dbeae018f2934",
       "scope": "optional",
-      "purl": "pkg:github/github/codeql-action@33d7b85da1a04171e211befe2c739303b9a4c066",
+      "purl": "pkg:github/github/codeql-action@915412ff23e8b7659517e607487dbeae018f2934",
       "properties": [
         {
           "name": "folderview-plus:usage",

@@ -1252,7 +1252,7 @@
     {
       "type": "library",
       "name": "fast-check",
-      "version": "4.10.3",
+      "version": "4.11.0",
       "scope": "optional",
       "licenses": [
         {
@@ -1261,7 +1261,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/fast-check@4.10.3"
+      "purl": "pkg:npm/fast-check@4.11.0"
     },
     {
       "type": "library",

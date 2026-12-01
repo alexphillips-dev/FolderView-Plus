@@ -381,7 +381,9 @@
         };
 
         const recordDockerPreviewContextDispatch = ($nativeTrigger, $item, event = null) => {
-            const result = dispatchDockerNativePreviewClick($nativeTrigger, $item, event);
+            const dispatch = () => dispatchDockerNativePreviewClick($nativeTrigger, $item, event);
+            const diagnostics = win?.FolderViewPlusFoundationModules?.runtimeMenuDiagnostics;
+            const result = diagnostics?.withNativePreviewMenu ? diagnostics.withNativePreviewMenu(dispatch) : dispatch();
             previewContextDiagnostics.recordDispatch({
                 success: result.ok,
                 reason: result.reason,

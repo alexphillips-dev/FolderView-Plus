@@ -214,6 +214,7 @@
                 'integrityChecks' => $integrityChecks,
                 'stateSnapshot' => $stateSnapshot
             ];
+            if ($type === 'docker') $typesData[$type]['templateDiscovery'] = $runtime['templateDiscovery'];
         }
 
         $historyEvents = readDiagnosticsHistoryEvents(80);

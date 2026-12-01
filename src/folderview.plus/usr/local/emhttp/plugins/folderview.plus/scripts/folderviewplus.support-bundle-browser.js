@@ -497,13 +497,16 @@
             const normalized = runtimeDiagnostics?.normalizeRecord?.(record) || { schemaVersion: 1, expiresAfterMs: 0, maxCapturesPerSurface: 0, surfaces: { docker: [], vm: [], dashboard: [] } };
             const surfaces = normalized.surfaces;
             const count = Object.values(surfaces).reduce((total, entries) => total + entries.length, 0);
+            const menuDiagnostics = deps.runtimeMenuDiagnostics || root?.FolderViewPlusFoundationModules?.runtimeMenuDiagnostics;
+            const menuActions = menuDiagnostics?.read?.() || [];
             return sanitizeUiRecord(uiRedactor, 'uiTelemetry.runtimePageDiagnostics', 'runtimePageDiagnostics', {
-                available: count > 0,
+                available: count > 0 || menuActions.length > 0,
                 schemaVersion: normalized.schemaVersion,
                 expiresAfterMs: normalized.expiresAfterMs,
                 maxCapturesPerSurface: normalized.maxCapturesPerSurface,
                 count,
-                surfaces
+                surfaces,
+                menuActions
             });
         };
 

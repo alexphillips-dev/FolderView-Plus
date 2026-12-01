@@ -447,9 +447,21 @@ function diagnosticsResolveSupportBundleChannel(): string {
 
     function diagnosticsBuildSupportBundleRuntimeStateSection(array $diagnostics, array &$redactor): array {
         $types = is_array($diagnostics['types'] ?? null) ? $diagnostics['types'] : [];
+        $docker = is_array($types['docker'] ?? null) ? $types['docker'] : [];
+        $discovery = is_array($docker['templateDiscovery'] ?? null) ? $docker['templateDiscovery'] : [];
+        $lookup = $discovery['lookupStatus'] ?? null;
+        $cache = $discovery['cacheStatus'] ?? null;
+        $templateDiscovery = [
+            'lookupStatus' => in_array($lookup, ['enumeration-failed', 'empty', 'index-failed', 'ready'], true) ? $lookup : 'not-run',
+            'cacheStatus' => in_array($cache, ['hit', 'miss', 'rebuilt'], true) ? $cache : 'not-checked'
+        ];
+        foreach (['templateFileCount', 'indexedTemplateCount', 'eligibleContainerCount', 'matchedContainerCount'] as $key) {
+            $count = $discovery[$key] ?? null;
+            $templateDiscovery[$key] = is_int($count) && $count >= 0 ? $count : null;
+        }
         $detectedConflicts = fvplus_detect_runtime_plugin_conflicts();
         return [
-            'docker' => diagnosticsBuildSupportBundleRuntimeTypeSection('docker', is_array($types['docker'] ?? null) ? $types['docker'] : [], $redactor),
+            'docker' => diagnosticsBuildSupportBundleRuntimeTypeSection('docker', $docker, $redactor) + ['templateDiscovery' => $templateDiscovery],
             'vm' => diagnosticsBuildSupportBundleRuntimeTypeSection('vm', is_array($types['vm'] ?? null) ? $types['vm'] : [], $redactor),
             'conflicts' => [
                 'runtimeSafeMode' => count($detectedConflicts) > 0,

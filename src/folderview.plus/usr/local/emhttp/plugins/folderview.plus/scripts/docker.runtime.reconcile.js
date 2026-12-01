@@ -282,6 +282,10 @@
             hostGuards.wrapHostHook('addDockerContainerContext', ({ args, invokeOriginal }) => {
                 const containerName = String(args?.[0] || '').trim();
                 const runtimeEntry = containerName ? getDockerRuntimeContainerInfo(containerName) : null;
+                const menuDiagnostics = win?.FolderViewPlusFoundationModules?.runtimeMenuDiagnostics;
+                menuDiagnostics?.recordMenuAction?.({ surface: 'docker', source: menuDiagnostics.nativeDockerMenuSource(),
+                    nativeTemplatePresent: typeof args[2] === 'string' && args[2].trim() !== '',
+                    pluginTemplatePresent: menuDiagnostics.dockerTemplatePresent(runtimeEntry) });
                 const runtimeState = runtimeEntry?.info?.State && typeof runtimeEntry.info.State === 'object'
                     ? runtimeEntry.info.State
                     : null;

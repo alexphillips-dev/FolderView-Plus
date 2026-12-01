@@ -94,7 +94,6 @@ export const registerRuntimePreviewSummaryCases = ({ test, baseUrl }) => {
         member.fullContainerId = member.id;
         member.id = member.id.slice(0, 12);
         delete member.info;
-        // Supply the synthetic native widget hooks before Plus takes ownership.
         await page.addInitScript({ content: `document.addEventListener('DOMContentLoaded', () => {
             if (!window.jQuery) return;
             (${installTooltipsterFixture.toString()})();
@@ -117,6 +116,7 @@ export const registerRuntimePreviewSummaryCases = ({ test, baseUrl }) => {
             await trigger.click();
             const details = page.locator('.fv-runtime-preview-summary');
             await details.waitFor();
+            assert.equal(await details.evaluate(() => window.FolderViewPlusFoundationModules.runtimeMenuDiagnostics.read().find(entry => entry.source === 'plugin-preview')?.editOffered), false);
             assert.equal(await details.evaluate(node => node.open), false);
             assert.equal(pending.count(), 0);
             const outgoing = page.waitForRequest(endpoint);

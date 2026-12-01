@@ -2247,6 +2247,7 @@ const dropDownButton = (id, persistState = true) => {
 const vmFolderRowActionsController = runtimeShared.createFolderRowActionsController({
     document,
     $,
+    surface: 'vm',
     namespace: 'fvVmFolderRowAction',
     actionAttribute: 'data-fv-vm-folder-action',
     handlers: {

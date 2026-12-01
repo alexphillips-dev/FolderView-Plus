@@ -1188,6 +1188,18 @@
       "exports": ["createApi", "getNames"]
     },
     {
+      "file": "scripts/runtime.menu-diagnostics.js",
+      "owner": "runtime-menu-diagnostics",
+      "consumers": ["docker", "vm", "settings"],
+      "stateModel": "singleton",
+      "dependsOn": [],
+      "compatibilityGlobals": ["FolderViewPlusFoundationModules"],
+      "global": "FolderViewPlusFoundationModules",
+      "globalMember": "runtimeMenuDiagnostics",
+      "loader": "commonjs",
+      "exports": ["read", "recordMenuAction", "withNativePreviewMenu", "nativeDockerMenuSource", "dockerTemplatePresent", "recordDockerPreviewEdit"]
+    },
+    {
       "file": "scripts/runtime.preview-summary.js",
       "owner": "docker-runtime-preview-panel",
       "consumers": ["docker", "dashboard"],

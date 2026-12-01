@@ -176,7 +176,8 @@ function getDockerTemplateCachePath(): string {
         }
     }
 
-    function readInfo(string $type): array {
+    function readInfo(string $type, ?array &$templateDiscovery = null): array {
+        if ($templateDiscovery !== null) $templateDiscovery = [];
         fv3_debug_log("readInfo called for type: $type");
         $info = [];
         if ($type == "docker") {
@@ -198,7 +199,10 @@ function getDockerTemplateCachePath(): string {
             $dockerWebuiInfo = readDockerWebuiInfoCache();
             $rebuildById = fvplusDockerNamespaceRebuildStates($cts, $dockerClient);
 
-            $allXmlTemplates = getDockerTemplateIndexCached($dockerTemplates);
+            $allXmlTemplates = getDockerTemplateIndexCached($dockerTemplates, $templateDiscovery);
+            if ($templateDiscovery !== null) {
+                $templateDiscovery['eligibleContainerCount'] = $templateDiscovery['matchedContainerCount'] = 0;
+            }
 
             foreach ($cts as $key => &$ct) {
                 $ct['info'] = fvplusReadDockerHostValue(static fn() => $dockerClient->getContainerDetails($ct['Id'] ?? null));
@@ -242,6 +246,10 @@ function getDockerTemplateCachePath(): string {
 
                 $templateKey = $containerName . '|' . $ct['info']['Config']['Image'];
                 $templateData = $allXmlTemplates[$templateKey] ?? null;
+                if ($templateDiscovery !== null && $ct['info']['State']['manager'] === 'dockerman') {
+                    $templateDiscovery['eligibleContainerCount']++;
+                    $templateDiscovery['matchedContainerCount'] += (int)($templateData !== null);
+                }
 
                 if ($ct['info']['State']['manager'] == 'dockerman' && !is_null($templateData)) {
                     $rawWebUiString = $templateData['WebUi']; $rawTsXmlUrl = $templateData['TSUrlRaw'];

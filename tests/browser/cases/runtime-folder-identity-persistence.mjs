@@ -3,7 +3,7 @@ import { createDockerBadgeHost } from '../helpers/folder-badges-host.mjs';
 import { closeFilterViewHost, createFilterViewSettingsHost, mountFilterViewVmHost } from '../helpers/filter-view-settings-host.mjs';
 import { installDashboardLoadingFixture } from './dashboard-tile-loading.mjs';
 import { membershipSnapshot, nativeMarkupFor } from '../helpers/dashboard-membership-host.mjs';
-import { installUnraidContextMenu } from '../helpers/unraid-context-menu.mjs';
+import { checkUnraidFolderMenuDiagnostics, installUnraidContextMenu } from '../helpers/unraid-context-menu.mjs';
 
 const literalId = 'fixture.group:branch-1';
 const digitFirstId = '1fixture';
@@ -37,9 +37,10 @@ export const registerRuntimeFolderIdentityPersistenceCases = ({ test, baseUrl })
             try {
                 if (isVm) await mountFilterViewVmHost(page, host);
                 else await openDocker(page, host);
-                await installUnraidContextMenu(page);
+                await installUnraidContextMenu(page, { fadeSpeed: 100 });
                 const parent = page.locator(`tr[class~="folder-id-${digitFirstId}"]`);
                 await (await openFolderMenu(page, parent, digitFirstId)).waitFor();
+                await checkUnraidFolderMenuDiagnostics(page, parent.locator('.folder-hand'), type);
                 await page.locator('body').dispatchEvent('click');
                 await parent.locator('button.folder-dropdown').click();
                 const header = page.locator(`tr[class~="folder-id-${literalId}"]`);

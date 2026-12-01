@@ -386,7 +386,7 @@ test('full readInfo docker template metadata uses cached signature index', () =>
     assert.match(libPhp, /FVPLUS_DOCKER_TEMPLATE_CACHE_TTL/);
     assert.match(libPhp, /function buildDockerTemplateSignature\s*\(/);
     assert.match(dockerRuntimeServerLibPhp, /function getDockerTemplateIndexCached\s*\(/);
-    assert.match(libPhp, /getDockerTemplateIndexCached\(\$dockerTemplates\)/);
+    assert.match(libPhp, /getDockerTemplateIndexCached\(\$dockerTemplates, \$templateDiscovery\)/);
 });
 
 test('tailscale helper calls support cache and running-state guard', () => {

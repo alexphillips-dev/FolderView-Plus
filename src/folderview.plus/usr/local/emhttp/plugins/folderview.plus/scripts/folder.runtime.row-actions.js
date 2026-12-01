@@ -20,9 +20,55 @@
 
         const selector = `[${actionAttribute}]`;
         const eventName = `click.${namespace}`;
+        const win = doc.defaultView;
+        const surface = deps.surface;
+        let observationTimer = null;
+        let observationGeneration = 0;
         // Unraid uses the selector text as a menu ID and then as a selector again.
         const contextTriggerId = (folderId) => `fv-${namespace}-menu-${String(folderId).replace(/[^A-Za-z0-9-]/g,
             character => `_${character.charCodeAt(0).toString(16).padStart(4, '0')}`)}`;
+        const cancelContextObservation = () => {
+            observationGeneration += 1;
+            if (observationTimer === null) return;
+            win.clearTimeout(observationTimer);
+            observationTimer = null;
+        };
+        const prepareContextObservation = (target) => {
+            const diagnostics = win?.FolderViewPlusFoundationModules?.runtimeMenuDiagnostics;
+            if (typeof diagnostics?.recordMenuAction !== 'function' || !['docker', 'vm'].includes(surface)) return null;
+            const generation = observationGeneration;
+            const folderId = String(target.getAttribute('data-fv-folder-id') || '').trim();
+            const triggerId = contextTriggerId(folderId);
+            const triggerResolved = Boolean(folderId && doc.getElementById(triggerId) === target);
+            const readMenu = () => {
+                const menu = doc.getElementById('dropdown-' + triggerId);
+                return menu?.matches('.dropdown-context:not(.dropdown-context-sub)') ? menu : null;
+            };
+            const previousMenu = readMenu();
+            return () => {
+                if (generation !== observationGeneration) return;
+                const menu = readMenu();
+                const menuCreated = Boolean(menu && menu !== previousMenu);
+                const emit = (menuVisible, outcome) => {
+                    try {
+                        diagnostics.recordMenuAction({ surface, source: 'folder-row', triggerResolved, menuCreated, menuVisible, outcome });
+                    } catch (_error) { /* Diagnostics must not interrupt the host menu. */ }
+                };
+                const sample = (final) => {
+                    if (generation !== observationGeneration) return;
+                    observationTimer = null;
+                    if (!menuCreated) return emit(false, triggerResolved ? 'menu-missing' : 'trigger-missing');
+                    if (readMenu() !== menu) return;
+                    const style = win.getComputedStyle(menu);
+                    const visible = style.display !== 'none' && !['hidden', 'collapse'].includes(style.visibility)
+                        && Number(style.opacity) > 0 && menu.offsetWidth > 0 && menu.offsetHeight > 0;
+                    if (visible || final) return emit(visible, !triggerResolved ? 'trigger-missing' : (visible ? 'visible' : 'menu-hidden'));
+                    // ContextJS fades in by default. Recheck once after that animation.
+                    observationTimer = win.setTimeout(() => sample(true), 150);
+                };
+                observationTimer = win.setTimeout(() => sample(false), 0);
+            };
+        };
         const decorateTarget = ($row, targetSelector, action, first = false) => {
             const $target = first ? $row.find(targetSelector).first() : $row.find(targetSelector);
             $target
@@ -60,11 +106,17 @@
             return true;
         };
         const handleContextCapture = (event) => {
+            cancelContextObservation();
             const target = event?.target?.closest?.(selector);
             if (String(target?.getAttribute?.(actionAttribute) || '') !== 'context') {
                 return;
             }
-            dispatch(target, event, { preventDefault: false });
+            const observe = prepareContextObservation(target);
+            try {
+                dispatch(target, event, { preventDefault: false });
+            } finally {
+                observe?.();
+            }
         };
         const bind = () => {
             doc.removeEventListener?.('click', handleContextCapture, true);
@@ -79,6 +131,7 @@
                 });
         };
         const destroy = () => {
+            cancelContextObservation();
             doc.removeEventListener?.('click', handleContextCapture, true);
             jq(doc).off(eventName, selector);
         };

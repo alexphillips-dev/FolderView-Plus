@@ -12,7 +12,12 @@ $dockercfg = ['fixture' => true];
 
 class DockerUtil {
     public static function loadJSON(string $path): array { return []; }
-    public static function ensureImageTag(string $image): string { return $image; }
+    public static function ensureImageTag(string $image): string {
+        if ($image === 'fixture-index-error/image:latest') {
+            throw new RuntimeException('Synthetic index error at /private-template-path/index.xml');
+        }
+        return $image;
+    }
     public static function driver(): array { return []; }
     public static function host(): string { return '192.0.2.10'; }
 }
@@ -22,8 +27,14 @@ class DockerUpdate {
 }
 
 class DockerTemplates {
+    public static int $lookupCount = 0;
+
     public function getTemplates(string $scope): array {
         global $dockerManPaths;
+        self::$lookupCount++;
+        if (getenv('FVPLUS_FIXTURE_TEMPLATE_ENUMERATION_ERROR') === '1') {
+            throw new RuntimeException('Synthetic enumeration error at /private-template-path/lookup');
+        }
         if ($scope !== 'all' || !isset($dockerManPaths['templates-user'], $dockerManPaths['templates-usb'])) {
             throw new RuntimeException('Fixture SDK template paths are unavailable.');
         }
@@ -38,12 +49,16 @@ class DockerTemplates {
 }
 
 class DockerClient {
-    public function getDockerJSON(string $uri): array {
-        return [
+    public function getDockerJSON(string $uri, string $method = 'GET', &$status = null, ?callable $read = null): ?array {
+        if (getenv('FVPLUS_FIXTURE_TEMPLATE_INVENTORY_UNAVAILABLE') === '1') return null;
+        $containers = [
             ['Id' => str_repeat('a', 64), 'Names' => ['/fixture-managed'], 'HostConfig' => ['NetworkMode' => 'fixture-net']],
             ['Id' => str_repeat('b', 64), 'Names' => ['/fixture-no-template'], 'HostConfig' => ['NetworkMode' => 'host']],
             ['Id' => str_repeat('c', 64), 'Names' => ['/fixture-compose'], 'HostConfig' => ['NetworkMode' => 'host']]
         ];
+        $status = true;
+        if ($read !== null) $read(json_encode($containers));
+        return $containers;
     }
 
     public function getContainerDetails(string $id): array {
@@ -57,4 +72,9 @@ class DockerClient {
             'HostConfig' => ['NetworkMode' => $id[0] === 'a' ? 'fixture-net' : 'host']
         ];
     }
+}
+
+class Libvirt {
+    public function connect(): bool { return true; }
+    public function get_domains(): array { return []; }
 }

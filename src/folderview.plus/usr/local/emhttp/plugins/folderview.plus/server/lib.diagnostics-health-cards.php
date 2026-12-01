@@ -1,8 +1,11 @@
 <?php
     function diagnosticsReadRuntimeReportInventory(array $types): array {
         $detailsByType = [];
-        foreach ($types as $type) $detailsByType[$type] = readInfo($type);
-        return diagnosticsReadRuntimeInventory() + ['detailsByType' => $detailsByType];
+        $templateDiscovery = [];
+        foreach ($types as $type) {
+            $detailsByType[$type] = $type === 'docker' ? readInfo($type, $templateDiscovery) : readInfo($type);
+        }
+        return diagnosticsReadRuntimeInventory() + ['detailsByType' => $detailsByType, 'templateDiscovery' => $templateDiscovery];
     }
 
     function diagnosticsReadRuntimeInventory(array $configPaths = []): array {

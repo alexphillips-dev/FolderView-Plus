@@ -152,3 +152,86 @@ test('folder row actions replace declarative handlers and dispatch each action o
     assert.equal(nativeListeners.size, 0);
     assert.equal(delegated.size, 0);
 });
+
+test('folder menu diagnostics distinguish missing, hidden and visible menus without retaining identifiers', () => {
+    for (const surface of ['docker', 'vm']) {
+        const nodes = new Map(), timers = new Map(), records = [];
+        let capture, nextTimer = 0, addMenu = true;
+        const document = {
+            defaultView: {
+                FolderViewPlusFoundationModules: { runtimeMenuDiagnostics: { recordMenuAction: record => records.push(record) } },
+                getComputedStyle: menu => menu.style,
+                setTimeout(callback) { timers.set(++nextTimer, callback); return nextTimer; },
+                clearTimeout(id) { timers.delete(id); }
+            },
+            getElementById: id => nodes.get(id),
+            addEventListener(_type, listener) { capture = listener; },
+            removeEventListener() {}
+        };
+        const $root = { off: () => $root, on: () => $root };
+        const controller = rowActions.createController({
+            document,
+            $: () => $root,
+            surface,
+            namespace: 'fvTestMenu',
+            actionAttribute: 'data-fv-test-folder-action',
+            handlers: { context: id => {
+                if (addMenu) nodes.set('dropdown-' + controller.contextTriggerId(id), {
+                    matches: () => true,
+                    offsetWidth: 140,
+                    offsetHeight: 40,
+                    style: { display: 'block', visibility: 'visible', opacity: '0' }
+                });
+            } }
+        });
+        controller.bind();
+        const id = 'private.123:folder', triggerId = controller.contextTriggerId(id), menuId = 'dropdown-' + triggerId;
+        const target = { getAttribute: name => name === 'data-fv-folder-id' ? id : 'context' };
+        const click = () => capture({ target: { closest: () => target } });
+        const fire = () => {
+            const [id, callback] = timers.entries().next().value;
+            timers.delete(id);
+            callback();
+        };
+        const expectLatest = (triggerResolved, menuCreated, menuVisible, outcome) => {
+            assert.deepEqual(records.at(-1), { surface, source: 'folder-row', triggerResolved, menuCreated, menuVisible, outcome });
+        };
+
+        click();
+        fire();
+        fire();
+        expectLatest(false, true, false, 'trigger-missing');
+
+        nodes.set(triggerId, target);
+        addMenu = false;
+        click();
+        fire();
+        expectLatest(true, false, false, 'menu-missing');
+
+        addMenu = true;
+        click();
+        fire();
+        fire();
+        expectLatest(true, true, false, 'menu-hidden');
+
+        click();
+        fire();
+        nodes.get(menuId).style.opacity = '1';
+        fire();
+        expectLatest(true, true, true, 'visible');
+
+        click();
+        fire();
+        const recordCount = records.length;
+        click();
+        fire();
+        nodes.set(menuId, { ...nodes.get(menuId) });
+        fire();
+        assert.equal(records.length, recordCount, 'superseded and replaced menus are not sampled');
+
+        click();
+        fire();
+        controller.destroy();
+        assert.equal(timers.size, 0);
+    }
+});

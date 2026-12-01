@@ -1970,6 +1970,7 @@ const refreshDockerPreviewTooltipContent = (changedNames = null) => {
                             const $updated = $next.find(selector);
                             if ($current.html() !== $updated.html()) $current.empty().append($updated.contents());
                         }
+                        window.FolderViewPlusFoundationModules?.runtimeMenuDiagnostics?.recordDockerPreviewEdit($open[0], resolveDockerTooltipRuntimeEntry(runtimeEntry));
                         runtimeHostAdapters?.syncNativeSwitch?.($open.find('.status-autostart > input[type="checkbox"]'), runtimeEntry.info.State.Autostart);
                     } else {
                         instance.content($next);
@@ -5408,7 +5409,6 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
                     theme: ['tooltipster-docker-folder'],
                     trigger: triggerMode,
                     zIndex: 99998,
-                    // --- START OF MODIFIED functionBefore ---
                     functionBefore: function(instance, helper) {
                         // instance: The Tooltipster instance.
                         // helper: An object, helper.origin is the triggering element.
@@ -5440,14 +5440,11 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
                         }}));
 
                         if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] Tooltipster (ct: ${ct.shortId}): functionBefore completed. Allowing tooltip to proceed by default.`);
-                        // By not returning false, Tooltipster should proceed.
                     },
                     functionReady: function(instance, helper) {
-                        // instance: The Tooltipster instance
-                        // helper: An object with helper.origin (trigger element) and helper.tooltip (tooltip DOM element)
-
                         const triggerOriginEl = helper.origin;  // This is the jQuery object of the element that triggered the tooltip
                         const tooltipDomEl = helper.tooltip;  // This is the jQuery object of the tooltip's outermost DOM element
+                        window.FolderViewPlusFoundationModules?.runtimeMenuDiagnostics?.recordDockerPreviewEdit($(tooltipDomEl)[0], resolveDockerTooltipRuntimeEntry(ct));
                         disposeRuntimeSummary?.();
                         disposeRuntimeSummary = window.FolderViewPlusFoundationModules?.runtimePreviewSummary?.attach(tooltipDomEl, {
                             instance, surface: 'docker', entry: ct, origin: helper.origin,
@@ -6166,6 +6163,7 @@ const dropDownButton = (id, persistState = true) => {
 const dockerFolderRowActionsController = dockerRuntimeShared.createFolderRowActionsController({
     document,
     $,
+    surface: 'docker',
     namespace: 'fvDockerFolderRowAction',
     actionAttribute: 'data-fv-docker-folder-action',
     handlers: {

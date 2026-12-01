@@ -8,7 +8,7 @@ import test from 'node:test';
 const server = path.resolve('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/server');
 const phpPath = value => JSON.stringify(value.replaceAll('\\', '/'));
 
-test('Docker runtime GET restores template metadata when the plugin first loads the Unraid SDK', () => {
+test('Docker runtime GET loads template metadata and support bundles capture typed lookup outcomes', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fvplus-docker-template-bootstrap-'));
     const host = path.join(root, 'host');
     const config = path.join(root, 'config');
@@ -28,34 +28,44 @@ test('Docker runtime GET restores template metadata when the plugin first loads 
         fs.cpSync(path.join(server, '../langs'), path.join(root, 'langs'), { recursive: true });
         const lib = fs.readFileSync(path.join(server, 'lib.php'), 'utf8');
         assert.ok(lib.includes("$cacheRoot = '/tmp/folderview.plus-cache';"));
-        fs.writeFileSync(path.join(fixtureServer, 'lib.php'),
+        const fixtureLib = path.join(fixtureServer, 'lib.php');
+        fs.writeFileSync(fixtureLib,
             lib.replace("$cacheRoot = '/tmp/folderview.plus-cache';", `$cacheRoot = ${phpPath(path.join(root, 'cache'))};`));
 
-        const endpoint = path.join(fixtureServer, 'read_info.php');
-        const endpointSource = fs.readFileSync(endpoint, 'utf8');
         const installedLib = '/usr/local/emhttp/plugins/folderview.plus/server/lib.php';
-        assert.ok(endpointSource.includes(installedLib));
-        fs.writeFileSync(endpoint, endpointSource.replace(installedLib, path.join(fixtureServer, 'lib.php').replaceAll('\\', '/')));
-        const request = `
-            $_SERVER['REQUEST_METHOD'] = 'GET';
+        for (const name of ['read_info.php', 'diagnostics.php']) {
+            const endpoint = path.join(fixtureServer, name);
+            const source = fs.readFileSync(endpoint, 'utf8');
+            assert.ok(source.includes(installedLib));
+            fs.writeFileSync(endpoint, source.replace(installedLib, fixtureLib.replaceAll('\\', '/')));
+        }
+        const runPhp = (code, overrides = {}) => JSON.parse(execFileSync('php', ['-d', 'allow_url_fopen=0', '-r', `
             $_SERVER['DOCUMENT_ROOT'] = getenv('FVPLUS_TEST_DOCUMENT_ROOT');
-            $_SERVER['SCRIPT_FILENAME'] = ${phpPath(endpoint)};
-            $_GET = $_REQUEST = ['type' => 'docker', 'mode' => 'full', 'nocache' => '1'];
+            ${code}
+        `], {
+            encoding: 'utf8', timeout: 15000, env: {
+                ...process.env, FVPLUS_TEST_CONFIG_DIR: config, FVPLUS_TEST_SOURCE_DIR: fixtureServer, FVPLUS_TEST_DOCUMENT_ROOT: host, ...overrides
+            }
+        }));
+        const request = (name, query, overrides) => runPhp(`
+            $_SERVER['REQUEST_METHOD'] = 'GET';
+            $_SERVER['SCRIPT_FILENAME'] = ${phpPath(path.join(fixtureServer, name))};
+            parse_str(${JSON.stringify(query)}, $_GET);
+            $_REQUEST = $_GET;
             ob_start();
-            require ${phpPath(endpoint)};
+            require $_SERVER['SCRIPT_FILENAME'];
             $body = ob_get_clean();
             $globals = [
                 'docroot' => $GLOBALS['docroot'] ?? null,
                 'driver' => $GLOBALS['driver'] ?? null,
                 'dockercfg' => $GLOBALS['dockercfg'] ?? null
             ];
-            echo json_encode([http_response_code() ?: 200, json_decode($body, true), fvplus_get_host_dependency_status(), $globals]);
-        `;
-        const [status, body, dependencies, globals] = JSON.parse(execFileSync('php', ['-r', request], {
-            encoding: 'utf8', timeout: 15000, env: { ...process.env,
-                FVPLUS_TEST_CONFIG_DIR: config, FVPLUS_TEST_SOURCE_DIR: fixtureServer, FVPLUS_TEST_DOCUMENT_ROOT: host }
-        }));
+            echo json_encode([http_response_code() ?: 200, json_decode($body, true), fvplus_get_host_dependency_status(), $globals, DockerTemplates::$lookupCount]);
+        `, overrides);
+        const [status, body, dependencies, globals, lookupCount] = request('read_info.php', 'type=docker&mode=full&nocache=1');
         assert.equal(status, 200, JSON.stringify(body));
+        assert.equal(lookupCount, 1);
+        assert.deepEqual(Object.keys(body).sort(), ['fixture-compose', 'fixture-managed', 'fixture-no-template']);
         assert.equal(dependencies.docker.loaded, true);
         assert.equal(path.normalize(body['fixture-managed'].info.template?.path ?? ''), templatePath,
             'a managed container with a matching user template must carry its Edit target');
@@ -67,6 +77,55 @@ test('Docker runtime GET restores template metadata when the plugin first loads 
         assert.equal(body['fixture-compose'].info.template, null);
         const index = JSON.parse(fs.readFileSync(cache, 'utf8'));
         assert.deepEqual(Object.keys(index.templates).sort(), ['fixture-compose|fixture/image:latest', 'fixture-managed|fixture/image:latest']);
+
+        const readDiscovery = (privacy, overrides) => {
+            const [response, payload, , , reads] = request('diagnostics.php', `action=support_bundle&privacy=${privacy}`, overrides);
+            assert.equal(response, 200);
+            assert.equal(reads, overrides?.FVPLUS_FIXTURE_TEMPLATE_INVENTORY_UNAVAILABLE ? 0 : 1);
+            assert.equal(payload.bundle.bundleMeta.bundleVersion, 3);
+            assert.equal(payload.bundle.bundleMeta.privacyMode, privacy);
+            assert.equal('templateDiscovery' in payload.bundle.runtimeState.vm, false);
+            return payload.bundle.runtimeState.docker.templateDiscovery;
+        };
+        const ready = {
+            lookupStatus: 'ready', cacheStatus: 'hit', templateFileCount: 2, indexedTemplateCount: 2,
+            eligibleContainerCount: 2, matchedContainerCount: 1
+        };
+        assert.deepEqual(readDiscovery('sanitized'), ready);
+        fs.unlinkSync(cache);
+        assert.deepEqual(readDiscovery('full'), { ...ready, cacheStatus: 'rebuilt' });
+        assert.deepEqual(readDiscovery('full', { FVPLUS_FIXTURE_TEMPLATE_ENUMERATION_ERROR: '1' }), {
+            ...ready, lookupStatus: 'enumeration-failed', cacheStatus: 'not-checked',
+            templateFileCount: null, indexedTemplateCount: null, matchedContainerCount: 0
+        });
+        const failedTemplate = path.join(host, 'templates-user/failure.xml');
+        fs.writeFileSync(failedTemplate, '<Container><Name>fixture-index-error</Name><Repository>fixture-index-error/image:latest</Repository></Container>');
+        assert.deepEqual(readDiscovery('sanitized'), {
+            ...ready, lookupStatus: 'index-failed', cacheStatus: 'miss', templateFileCount: 3,
+            indexedTemplateCount: null, matchedContainerCount: 0
+        });
+        fs.unlinkSync(failedTemplate);
+        fs.unlinkSync(templatePath);
+        fs.unlinkSync(path.join(host, 'templates-default/compose.xml'));
+        assert.deepEqual(readDiscovery('sanitized'), {
+            ...ready, lookupStatus: 'empty', cacheStatus: 'not-checked', templateFileCount: 0,
+            indexedTemplateCount: null, matchedContainerCount: 0
+        });
+        const unavailable = {
+            lookupStatus: 'not-run', cacheStatus: 'not-checked', templateFileCount: null, indexedTemplateCount: null,
+            eligibleContainerCount: null, matchedContainerCount: null
+        };
+        assert.deepEqual(readDiscovery('sanitized', { FVPLUS_FIXTURE_TEMPLATE_INVENTORY_UNAVAILABLE: '1' }), unavailable);
+        assert.deepEqual(runPhp(`
+            require ${phpPath(fixtureLib)};
+            $redactor = diagnosticsCreateSupportBundleRedactor('full');
+            $bundle = diagnosticsBuildSupportBundleRuntimeStateSection(['types' => ['docker' => ['templateDiscovery' => [
+                'lookupStatus' => '/private/template/path', 'cacheStatus' => 'private name',
+                'templateFileCount' => '42', 'indexedTemplateCount' => [], 'matchedContainerCount' => -1,
+                'error' => 'private error text'
+            ]]]], $redactor);
+            echo json_encode($bundle['docker']['templateDiscovery']);
+        `), unavailable);
     } finally {
         fs.rmSync(root, { recursive: true, force: true });
     }

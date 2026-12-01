@@ -76,7 +76,7 @@ test('docker and vm runtimes report host-page structure drift explicitly', () =>
 
 test('read_info hardens Docker and VM data reads against missing host fields', () => {
     assert.match(libPhp, /\$cts = fvplusReadRuntimeEntityList\('docker', \$dockerClient\);[\s\S]*if \(!is_array\(\$cts\)\) \{/);
-    assert.match(dockerRuntimeLibPhp, /function getDockerTemplateIndexCached\(DockerTemplates \$dockerTemplates\): array \{[\s\S]*try \{[\s\S]*\$templateFiles = \$dockerTemplates->getTemplates\('all'\);[\s\S]*\} catch \(Throwable \$error\) \{/);
+    assert.match(dockerRuntimeLibPhp, /function getDockerTemplateIndexCached\(DockerTemplates \$dockerTemplates, \?array &\$templateDiscovery = null\): array \{[\s\S]*try \{[\s\S]*\$templateFiles = \$dockerTemplates->getTemplates\('all'\);[\s\S]*\} catch \(Throwable \$error\) \{/);
     assert.match(dockerRuntimeLibPhp, /getDockerTemplateIndexCached: DockerTemplates->getTemplates\('all'\) failed:/);
     assert.match(dockerRuntimeLibPhp, /try \{[\s\S]*\$templates = buildDockerTemplateIndex\(\$templateFiles\);[\s\S]*\} catch \(Throwable \$error\) \{/);
     assert.match(libPhp, /\$containerLabels = is_array\(\$ct\['Labels'\] \?\? null\) \? \$ct\['Labels'\] : \[\];/);

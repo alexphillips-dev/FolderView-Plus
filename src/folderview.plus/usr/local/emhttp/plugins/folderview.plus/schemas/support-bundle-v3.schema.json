@@ -74,6 +74,19 @@
         "docker": {
           "type": "object",
           "properties": {
+            "templateDiscovery": {
+              "type": "object",
+              "required": ["lookupStatus", "cacheStatus", "templateFileCount", "indexedTemplateCount", "eligibleContainerCount", "matchedContainerCount"],
+              "additionalProperties": false,
+              "properties": {
+                "lookupStatus": { "enum": ["not-run", "enumeration-failed", "empty", "index-failed", "ready"] },
+                "cacheStatus": { "enum": ["not-checked", "hit", "miss", "rebuilt"] },
+                "templateFileCount": { "$ref": "#/$defs/optionalCount" },
+                "indexedTemplateCount": { "$ref": "#/$defs/optionalCount" },
+                "eligibleContainerCount": { "$ref": "#/$defs/optionalCount" },
+                "matchedContainerCount": { "$ref": "#/$defs/optionalCount" }
+              }
+            },
             "autostart": {
               "type": "object",
               "required": ["state", "entryCount", "historyStatus", "recentOperations"],
@@ -89,7 +102,17 @@
         }
       }
     },
-    "uiTelemetry": { "type": "object" },
+    "uiTelemetry": {
+      "type": "object",
+      "properties": {
+        "runtimePageDiagnostics": {
+          "type": "object",
+          "properties": {
+            "menuActions": { "type": "array", "maxItems": 5, "items": { "$ref": "#/$defs/menuAction" } }
+          }
+        }
+      }
+    },
     "healthAndHistory": { "type": "object" },
     "redactionManifest": {
       "type": "object",
@@ -105,6 +128,38 @@
   "$defs": {
     "count": { "type": "integer", "minimum": 0 },
     "optionalCount": { "type": ["integer", "null"], "minimum": 0 },
+    "observedBoolean": { "type": ["boolean", "null"] },
+    "menuAction": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["surface", "source", "capturedAt", "outcome", "triggerResolved", "menuCreated", "menuVisible"],
+          "additionalProperties": false,
+          "properties": {
+            "surface": { "enum": ["docker", "vm"] },
+            "source": { "const": "folder-row" },
+            "capturedAt": { "type": "string", "format": "date-time" },
+            "outcome": { "enum": ["visible", "trigger-missing", "menu-missing", "menu-hidden", "unknown"] },
+            "triggerResolved": { "$ref": "#/$defs/observedBoolean" },
+            "menuCreated": { "$ref": "#/$defs/observedBoolean" },
+            "menuVisible": { "$ref": "#/$defs/observedBoolean" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["surface", "source", "capturedAt", "nativeTemplatePresent", "pluginTemplatePresent", "editOffered"],
+          "additionalProperties": false,
+          "properties": {
+            "surface": { "const": "docker" },
+            "source": { "enum": ["native-row", "native-preview", "plugin-preview"] },
+            "capturedAt": { "type": "string", "format": "date-time" },
+            "nativeTemplatePresent": { "$ref": "#/$defs/observedBoolean" },
+            "pluginTemplatePresent": { "$ref": "#/$defs/observedBoolean" },
+            "editOffered": { "$ref": "#/$defs/observedBoolean" }
+          }
+        }
+      ]
+    },
     "capture": {
       "type": "object",
       "required": ["status", "capturedAt"],

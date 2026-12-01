@@ -315,6 +315,26 @@ test('Docker container context menus resolve lifecycle actions from the latest r
     assert.equal(harness.window.addDockerContainerContext, wrappedContextBuilder);
 });
 
+test('Docker container menu records template availability separately from the native invocation', () => {
+    const harness = createHarness();
+    const diagnostics = require(path.join(repoRoot, 'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/runtime.menu-diagnostics.js'));
+    const observed = [];
+    harness.window.FolderViewPlusFoundationModules = {
+        runtimeMenuDiagnostics: { ...diagnostics, recordMenuAction: action => observed.push(action) }
+    };
+    harness.runtimeByName.audiobookshelf.info.template = { path: '/private/plugin-template.xml' };
+    harness.api.bindDockerContainerContextStatePatch();
+    harness.window.addDockerContainerContext('audiobookshelf', 'image', '');
+    diagnostics.withNativePreviewMenu(() => (
+        harness.window.addDockerContainerContext('fixture-unmatched', 'image', '/private/native-template.xml')
+    ));
+    assert.deepEqual(observed, [
+        { surface: 'docker', source: 'native-row', nativeTemplatePresent: false, pluginTemplatePresent: true },
+        { surface: 'docker', source: 'native-preview', nativeTemplatePresent: true, pluginTemplatePresent: null }
+    ]);
+    assert.deepEqual(harness.contextCalls.map(args => args[2]), ['', '/private/native-template.xml']);
+});
+
 test('Docker lifecycle reconciliation never promotes revision churn into a grouped-table rebuild', () => {
     assert.match(
         dockerRuntimeSource,

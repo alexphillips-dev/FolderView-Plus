@@ -13,20 +13,35 @@ function fvplusReadDockerHostValue(callable $read, bool $requireQuietSuccess = f
 }
 
 
-function getDockerTemplateIndexCached(DockerTemplates $dockerTemplates): array {
+function getDockerTemplateIndexCached(DockerTemplates $dockerTemplates, ?array &$templateDiscovery = null): array {
+    if ($templateDiscovery !== null) {
+        $templateDiscovery = ['lookupStatus' => 'enumeration-failed', 'cacheStatus' => 'not-checked'];
+    }
     try {
         $templateFiles = $dockerTemplates->getTemplates('all');
     } catch (Throwable $error) {
         fv3_debug_log("getDockerTemplateIndexCached: DockerTemplates->getTemplates('all') failed: " . $error->getMessage());
         return [];
     }
-    if (!is_array($templateFiles) || empty($templateFiles)) {
-        return [];
+    if (!is_array($templateFiles)) return [];
+    if ($templateDiscovery !== null) {
+        $templateDiscovery['lookupStatus'] = 'empty';
+        $templateDiscovery['templateFileCount'] = count($templateFiles);
     }
+    if ($templateFiles === []) return [];
     $signature = buildDockerTemplateSignature($templateFiles);
     $cached = readDockerTemplateCache($signature);
     if (is_array($cached)) {
+        if ($templateDiscovery !== null) {
+            $templateDiscovery['lookupStatus'] = 'ready';
+            $templateDiscovery['cacheStatus'] = 'hit';
+            $templateDiscovery['indexedTemplateCount'] = count($cached);
+        }
         return $cached;
+    }
+    if ($templateDiscovery !== null) {
+        $templateDiscovery['lookupStatus'] = 'index-failed';
+        $templateDiscovery['cacheStatus'] = 'miss';
     }
     try {
         $templates = buildDockerTemplateIndex($templateFiles);
@@ -35,6 +50,11 @@ function getDockerTemplateIndexCached(DockerTemplates $dockerTemplates): array {
         return [];
     }
     writeDockerTemplateCache($signature, $templates);
+    if ($templateDiscovery !== null) {
+        $templateDiscovery['lookupStatus'] = 'ready';
+        $templateDiscovery['cacheStatus'] = 'rebuilt';
+        $templateDiscovery['indexedTemplateCount'] = count($templates);
+    }
     return $templates;
 }
 

@@ -20,6 +20,9 @@
 
         const selector = `[${actionAttribute}]`;
         const eventName = `click.${namespace}`;
+        // Unraid uses the selector text as a menu ID and then as a selector again.
+        const contextTriggerId = (folderId) => `fv-${namespace}-menu-${String(folderId).replace(/[^A-Za-z0-9-]/g,
+            character => `_${character.charCodeAt(0).toString(16).padStart(4, '0')}`)}`;
         const decorateTarget = ($row, targetSelector, action, first = false) => {
             const $target = first ? $row.find(targetSelector).first() : $row.find(targetSelector);
             $target
@@ -39,7 +42,7 @@
                 return;
             }
             $row.attr('data-fv-folder-id', id);
-            decorateTarget($row, '.folder-hand', 'context', true);
+            decorateTarget($row, '.folder-hand', 'context', true).attr('id', contextTriggerId(id));
             decorateTarget($row, '.folder-appname', 'edit', true);
             decorateTarget($row, '.folder-dropdown', 'toggle', true).attr('type', 'button');
         };
@@ -85,6 +88,7 @@
             decorate,
             destroy,
             dispatch,
+            contextTriggerId,
             actionAttribute,
             selector
         });

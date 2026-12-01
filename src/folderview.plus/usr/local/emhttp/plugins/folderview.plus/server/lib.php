@@ -39,7 +39,6 @@
     }
     $documentRoot = $_SERVER['DOCUMENT_ROOT'] ?? '/usr/local/emhttp';
     $fvplusHostDependencyStatus = [];
-
     if (!class_exists('FVPlusConfigConflictException')) {
         class FVPlusConfigConflictException extends RuntimeException {}
     }
@@ -68,6 +67,8 @@
             return false;
         }
         try {
+            // Unraid's Docker SDK methods read these include assignments as globals.
+            if ($key === 'docker') global $docroot, $dockerManPaths, $driver, $dockercfg;
             require_once($safePath);
             fvplus_register_host_dependency_status($key, $safePath, true, 'Loaded.');
             return true;
@@ -77,7 +78,6 @@
             return false;
         }
     }
-
     function fvplus_get_host_dependency_status(): array {
         global $fvplusHostDependencyStatus;
         return is_array($fvplusHostDependencyStatus) ? $fvplusHostDependencyStatus : [];

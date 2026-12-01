@@ -16,7 +16,7 @@ export const registerDockerSettingsTransferCases = ({ test, checkMenuAccessibili
         const menu = page.locator('#synthetic-folder-menu');
         const item = name => menu.getByRole('button', { name, exact: true });
         const open = async () => {
-            await page.locator('#direct').click();
+            await page.locator('tr.folder-id-direct .folder-hand').click();
             await menu.locator('.fv-transfer-copy-all').waitFor({ state: 'attached' });
             await item('Clone').click();
         };
@@ -74,7 +74,7 @@ export const registerDockerSettingsTransferCases = ({ test, checkMenuAccessibili
             })));
             await page.goto(host.url, { waitUntil: 'load' });
             await page.waitForLoadState('networkidle');
-            await page.locator('#direct').click();
+            await page.locator('tr.folder-id-direct .folder-hand').click();
             await menu.locator('.fv-transfer-copy-all').waitFor({ state: 'attached' });
             const clone = menu.getByRole('button', { name: 'Clone', exact: true });
             await clone.focus();
@@ -110,14 +110,14 @@ export const registerDockerSettingsTransferCases = ({ test, checkMenuAccessibili
         try {
             await touch.goto(host.url, { waitUntil: 'load' });
             await touch.waitForLoadState('networkidle');
-            await touch.locator('#direct').click();
+            await touch.locator('tr.folder-id-direct .folder-hand').click();
             await button('Clone').tap();
             await button('Copy Folder Settings').tap();
             // Firefox's desktop touch emulation keeps a fine primary pointer.
             if (await touch.evaluate(() => matchMedia('(pointer: coarse)').matches)) assert.ok((await button('Layout and previews only').boundingBox()).height >= 44);
             await button('Layout and previews only').tap();
             await touch.locator('.fv-settings-transfer-toast').waitFor();
-            await touch.locator('#direct').click();
+            await touch.locator('tr.folder-id-direct .folder-hand').click();
             await button('Clone').tap();
             touch.once('dialog', dialog => dialog.accept(dialog.defaultValue()));
             const saved = touch.waitForResponse(response => response.url().includes('/server/create.php'));

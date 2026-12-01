@@ -19,7 +19,7 @@ export const registerDockerFolderMenuStateCases = ({ test }) => {
         const host = await createDockerFolderMenuHost(page);
         const menu = page.locator('#synthetic-folder-menu');
         const open = async () => {
-            await page.locator('#direct').click();
+            await page.locator('tr.folder-id-direct .folder-hand').click();
             await menu.locator('.fvplus-docker-quick-item').nth(3).waitFor();
         };
         const state = async () => menu.locator('.fvplus-docker-quick-item > a').evaluateAll(links => links.map(link => ({
@@ -108,7 +108,7 @@ export const registerDockerFolderMenuStateCases = ({ test }) => {
             await page.locator('[data-fvplus-docker-menu="view"]').click();
             await page.locator('.fvplus-docker-action-menu.is-open [data-fvplus-docker-hidden="toggle-reveal"]').click();
             await page.locator('.dropDown-parent').click();
-            await page.locator('#branch').click();
+            await page.locator('tr.folder-id-branch .folder-hand').click();
             const restore = page.locator('#synthetic-folder-menu').getByRole('button', { name: 'Restore hidden branch', exact: true });
             await restore.waitFor();
             assert.equal(await restore.getAttribute('aria-pressed'), 'true');

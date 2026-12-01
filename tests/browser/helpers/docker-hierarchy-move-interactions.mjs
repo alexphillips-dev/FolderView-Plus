@@ -39,7 +39,7 @@ export const createDockerHierarchyMoveInteractions = page => {
     const move = async (waitForSave = true) => {
         const saved = waitForSave ? page.waitForResponse(response => response.url().includes('/server/batch.php')
             && response.request().method() === 'POST') : null;
-        await page.locator('#branch').click();
+        await page.locator('tr.folder-id-branch .folder-hand').click();
         await page.locator('#synthetic-folder-menu button').filter({ hasText: /^Move to root$/ }).click();
         if (saved) await saved;
     };

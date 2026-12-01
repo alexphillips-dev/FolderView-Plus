@@ -16,6 +16,10 @@ const pref = privacyMode => ({ runtimePrefsSchema: 3, dashboard: { privacyMode }
 const dockerFixture = `<?php
 echo $GLOBALS['fixture']['sdkOutput'] ?? '';
 $GLOBALS['dockerCalls'][] = ['bootstrap'];
+$docroot = $_SERVER['DOCUMENT_ROOT'];
+$dockerManPaths = ['templates-user' => "$docroot/templates-user"];
+$driver = ['fixture-net' => 'bridge'];
+$dockercfg = ['fixture' => true];
 class DockerClient {
     public function getContainerDetails($id) {
         $GLOBALS['dockerCalls'][] = ['container', $id];
@@ -103,7 +107,8 @@ function runPreview(overrides = {}) {
             ob_start();
             require ${JSON.stringify(endpoint)};
             $payload = ob_get_clean();
-            echo json_encode([http_response_code(), json_decode($payload, true), $GLOBALS['dockerCalls']]);
+            $sdkGlobalsAvailable = isset($GLOBALS['docroot'], $GLOBALS['dockerManPaths'], $GLOBALS['driver'], $GLOBALS['dockercfg']);
+            echo json_encode([http_response_code(), json_decode($payload, true), $GLOBALS['dockerCalls'], $sdkGlobalsAvailable]);
         `], {
             input: JSON.stringify(base), encoding: 'utf8',
             env: { ...process.env, FVPLUS_TEST_CONFIG_DIR: config, FVPLUS_TEST_SOURCE_DIR: source, FVPLUS_TEST_DOCUMENT_ROOT: host }
@@ -116,8 +121,9 @@ function runPreview(overrides = {}) {
 }
 
 test('Runtime preview GET projects named fields and compares image defaults without values', () => {
-    const [status, payload, calls] = runPreview({ sdkOutput: sensitive });
+    const [status, payload, calls, sdkGlobalsAvailable] = runPreview({ sdkOutput: sensitive });
     assert.equal(status, 200);
+    assert.equal(sdkGlobalsAvailable, true);
     assert.deepEqual(calls, [['bootstrap'], ['container', id], ['image', `/images/${imageId}/json`]]);
     assert.deepEqual(payload.summary, {
         composeProject: 'fixture-project',
@@ -176,10 +182,11 @@ test('Runtime preview rejects untrusted, malformed and private requests before l
         [{ prefs: '{corrupt', lastGood: JSON.stringify(pref(true)) }, 403]
     ];
     for (const [input, expected] of cases) {
-        const [status, payload, calls] = runPreview(input);
+        const [status, payload, calls, sdkGlobalsAvailable] = runPreview(input);
         assert.equal(status, expected, JSON.stringify(input));
         assert.equal(payload.summary, undefined);
         assert.deepEqual(calls, []);
+        assert.equal(sdkGlobalsAvailable, false);
     }
     const [status, payload] = runPreview({ togglePrivacy: pref(true) });
     assert.equal(status, 403);

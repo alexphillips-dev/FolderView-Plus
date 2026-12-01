@@ -18,8 +18,8 @@ export const registerDockerFolderMenuViewportCases = ({ test }) => {
             await page.goto(host.url);
             await page.waitForLoadState('networkidle');
             if (aurora) await page.addStyleTag({ content: auroraMenuCss });
-            await page.addStyleTag({ content: '#direct{position:fixed;bottom:8px;left:20px;z-index:100}' });
-            await page.locator('#direct').click();
+            await page.addStyleTag({ content: 'tr.folder-id-direct .folder-hand{position:fixed;bottom:8px;left:20px;z-index:100}' });
+            await page.locator('tr.folder-id-direct .folder-hand').click();
             await menu.locator('.fvplus-docker-quick-item').nth(3).waitFor();
             await page.waitForFunction(() => !!document.querySelector('#synthetic-folder-menu')?.style.maxHeight);
             contained(await menu.evaluate(bounds));
@@ -42,7 +42,7 @@ export const registerDockerFolderMenuViewportCases = ({ test }) => {
             await menu.evaluate(node => node.remove()); // The synthetic host omits ContextJS's outside-click dismissal.
             await page.addStyleTag({ content: 'body{min-height:1600px}' });
             await page.evaluate(() => window.scrollTo(0, 800));
-            await page.locator('#direct').click();
+            await page.locator('tr.folder-id-direct .folder-hand').click();
             await menu.locator('.fvplus-docker-quick-item').nth(3).waitFor();
             await page.waitForFunction(() => !!document.querySelector('#synthetic-folder-menu')?.style.maxHeight);
             contained(await menu.evaluate(bounds));
@@ -51,7 +51,7 @@ export const registerDockerFolderMenuViewportCases = ({ test }) => {
             // Short windows need scrolling, while fixed nested menus must escape the scrollport.
             await menu.evaluate(node => node.remove());
             await page.setViewportSize({ width: 390, height: 260 });
-            await page.locator('#direct').click();
+            await page.locator('tr.folder-id-direct .folder-hand').click();
             await menu.locator('.fvplus-docker-quick-item').nth(3).waitFor();
             await page.waitForFunction(() => !!document.querySelector('#synthetic-folder-menu')?.style.maxHeight);
             contained(await menu.evaluate(bounds));

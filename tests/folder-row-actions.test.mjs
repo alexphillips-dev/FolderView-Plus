@@ -105,6 +105,11 @@ test('folder row actions replace declarative handlers and dispatch each action o
         assert.equal(targets[selector].attr('data-fv-folder-id'), 'folder-1');
     }
     assert.equal(targets['.folder-dropdown'].attr('type'), 'button');
+    assert.equal(targets['.folder-hand'].attr('id'), controller.contextTriggerId('folder-1'));
+    const punctuatedTrigger = controller.contextTriggerId('1same.name:child');
+    assert.match(punctuatedTrigger, /^[A-Za-z][A-Za-z0-9_-]+$/);
+    assert.notEqual(punctuatedTrigger, controller.contextTriggerId('1same_002ename_003achild'));
+    assert.match(controller.contextTriggerId('1same-name-child'), /^fv-fvTestFolderRowAction-menu-/);
 
     controller.bind();
     controller.bind();

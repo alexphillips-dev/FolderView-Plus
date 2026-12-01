@@ -17,7 +17,7 @@ export const registerNestedFolderMenuCases = ({ test, checkMenuAccessibility }) 
             await page.emulateMedia({ reducedMotion: 'reduce' });
             await page.goto(host.url, { waitUntil: 'load' });
             await page.waitForLoadState('networkidle');
-            await page.locator('#direct').click();
+            await page.locator('tr.folder-id-direct .folder-hand').click();
             await menu.locator('.fvplus-docker-quick-item').nth(3).waitFor();
             const rootStyle = await menu.evaluate(node => ({ color: getComputedStyle(node).color, background: getComputedStyle(node).backgroundColor }));
             assert.equal(await menu.getByText('Expand to folder', { exact: true }).count(), 0);

@@ -198,7 +198,7 @@ test('docker runtime applies preview row layout limits and keeps compact preview
     assert.match(dockerChildFolderPreviewMenuJs, /clientX: rect \? rect\.left \+ Math\.max\(1, rect\.width \/ 2\) : 0/);
     assert.match(dockerChildFolderPreviewMenuJs, /clientY: rect \? rect\.top \+ Math\.max\(1, rect\.height \/ 2\) : 0/);
     assert.match(dockerChildFolderPreviewMenuJs, /activeTrigger\.dispatchEvent/);
-    assert.match(dockerJs, /context\.attach\(options\.targetSelector \|\| '#' \+ \$\.escapeSelector\(id\), opts\)/);
+    assert.match(dockerJs, /context\.attach\(options\.targetSelector \|\| '#' \+ dockerFolderRowActionsController\.contextTriggerId\(id\), opts\)/);
     assert.match(dockerJs, /recordChildFolderPreviewMenuOpen: \(details\) => getDockerPreviewActionsApi\(\)\?\.recordChildFolderPreviewMenuOpen\?\.\(details\)/);
     assert.match(dockerPreviewActionsScript, /childFolderPreview:\s*\{/);
     assert.match(dockerPreviewActionsScript, /recordChildFolderPreviewMenuOpen\(details = \{\}\) \{/);

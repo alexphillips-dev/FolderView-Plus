@@ -6,9 +6,9 @@
 <!ENTITY launch "Settings/FolderViewPlus">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/dev/folderview.plus.plg">
-<!ENTITY version "2026.11.29.04">
-<!ENTITY md5 "cc74c75058376d60b8d6731b33e4dc8f">
-<!ENTITY sha256 "a892be71254063a4f23291f1a6e9197c5d4d2deb4844dd8c4b2b60706ac49044">
+<!ENTITY version "2026.12.01.01">
+<!ENTITY md5 "32d2208804e3d8566df6e95f4d3767a0">
+<!ENTITY sha256 "f727dbaadfd1346593dcf99c145fda91aecb13fa4d19f1312ef0d905c127347f">
 <!ENTITY iconPackVersion "1.0.0">
 <!ENTITY iconPackMd5 "a149c36b41339949bb5c1eecad550704">
 <!ENTITY iconPackSha256 "992f6c3544a8a3c1db80b861472fdd8b3d499f20f81796ed71405a10beb750bd">
@@ -17,6 +17,12 @@
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="folder-icon.png" support="https://forums.unraid.net/topic/197631-plugin-folderview-plus/" min="7.0.0">
     <CHANGES>
+
+###2026.12.01.01
+- Fix: Open Docker and VM folder icon menus for existing folders with IDs that start with a digit or contain punctuation.
+- Fix: Restore Edit in Docker previews for containers with a matching Unraid Docker Manager template.
+
+
 
 ###2026.11.29.04
 - Diagnostics: The existing support bundle download now exports v3 with a compact incident summary, a bounded timeline, and capture availability. Matching records connect Docker autostart requests, server outcomes, and browser verification.

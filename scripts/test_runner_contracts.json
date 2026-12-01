@@ -372,6 +372,7 @@
         "tests/browser/helpers/neoraid.mjs",
         "tests/browser/helpers/docker-detail-hydration.mjs",
         "tests/browser/helpers/docker-native-switch.mjs",
+        "tests/browser/helpers/unraid-context-menu.mjs",
         "tests/browser/helpers/docker-runtime-autostart.mjs",
         "tests/browser/helpers/docker-membership-refresh.mjs",
         "tests/browser/helpers/docker-column-diagnostics.mjs",
@@ -420,8 +421,8 @@
         "tests/browser/helpers/host-theme.mjs"
       ],
       "testCount": 256,
-      "assertionCount": 2746,
-      "pageEvaluateCount": 969,
+      "assertionCount": 2749,
+      "pageEvaluateCount": 971,
       "orderedTitleSha256": "8de7e8aec35dd000ce147061d04a03730cf22faa8bf9c11130d095c72533007d"
     }
   }

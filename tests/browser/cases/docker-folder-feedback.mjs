@@ -59,7 +59,7 @@ export const registerDockerFolderFeedbackCases = ({ test }) => {
         });
         const notice = page.locator('.fv-docker-operation');
         const indicator = page.locator('tr.folder-id-direct > td.folder-name > .fv-docker-operation-icon');
-        const openStop = async () => { await page.locator('#direct').click(); await page.locator('#synthetic-folder-menu').getByText(/^Stop \(/).click(); };
+        const openStop = async () => { await page.locator('tr.folder-id-direct .folder-hand').click(); await page.locator('#synthetic-folder-menu').getByText(/^Stop \(/).click(); };
         try {
             await page.emulateMedia({ reducedMotion: 'reduce' });
             await page.goto(host.url); await page.waitForLoadState('networkidle');
@@ -69,7 +69,7 @@ export const registerDockerFolderFeedbackCases = ({ test }) => {
             assert.equal(await page.locator('#fvplus-docker-folder-feedback').count(), 0); assert.equal(await notice.count(), 0);
             assert.equal((await page.locator('tr.folder-id-direct').boundingBox()).height, rowHeight);
             assert.deepEqual(await indicator.locator('.fv-ui-spinner').evaluate(node => [getComputedStyle(node).borderTopColor, getComputedStyle(node).animationName]), ['rgb(74, 179, 255)', 'none']);
-            await page.evaluate(() => { const row = document.querySelector('tr.folder-id-direct'), copy = row.cloneNode(true); copy.querySelector('#direct').replaceWith(row.querySelector('#direct')); row.replaceWith(copy); window.FolderViewPlusDockerFolderFeedback.getApi(window).decorateStatus('direct', {}, {}, false); });
+            await page.evaluate(() => { const row = document.querySelector('tr.folder-id-direct'), copy = row.cloneNode(true); copy.querySelector('.folder-hand').replaceWith(row.querySelector('.folder-hand')); row.replaceWith(copy); window.FolderViewPlusDockerFolderFeedback.getApi(window).decorateStatus('direct', {}, {}, false); });
             assert.equal(await indicator.count(), 1); await indicator.press('Enter');
             assert.equal(await notice.locator('progress').getAttribute('value'), '1');
             await notice.getByRole('button', { name: 'Close', exact: true }).click();

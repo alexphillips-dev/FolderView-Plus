@@ -1,5 +1,50 @@
 # Runtime performance budgets
 
+## December 2 hosted release comparison
+
+The size guards measured stable `b81fc05db880f1b89b74214494842afc3e6f0461`
+and candidate `4bc66f576c33e9aff98946a9d53a62b55abada4c` using Node 24.22.3
+and per-file gzip level 9. Where stable logs give only a passing
+limit, the baseline increase uses the smallest growth that limit supports.
+The Settings runtime actions asset matches the blob measured in the November 26
+comparison. [Stable guard](https://github.com/alexphillips-dev/FolderView-Plus/actions/runs/45745755453/job/139667332210) ·
+[Candidate guard](https://github.com/alexphillips-dev/FolderView-Plus/actions/runs/46932638681/job/143645584907)
+
+| Metric | Previous stable bytes | Candidate bytes | Baseline increase | New baseline |
+| --- | ---: | ---: | ---: | ---: |
+| Aggregate JavaScript gzip | 1,079,907 | 1,093,688 | 13,781 | 1,018,123 |
+| Support bundle browser gzip | At most 5,584 | 5,630 | 46 | 5,216 |
+| Support bundle telemetry | At most 38,581 | 53,385 | 14,804 | 50,527 |
+| Support bundle telemetry gzip | At most 7,685 | 11,994 | 4,309 | 11,424 |
+| Settings runtime actions | 25,282 | 26,511 | 1,229 | 25,042 |
+| Settings runtime actions gzip | 5,488 | 5,825 | 337 | 5,494 |
+
+The three hosted startup reports used Chromium 156.0.8078.4 and three samples
+per case. Each measured Docker sample shows two additional requests. The script lists add
+`runtime.menu-diagnostics.js` and `docker.runtime.preview-data.js`. The four
+failing request references increase by two. Representative cold and warm move
+from 116 to 118 and small cold and warm move from 115 to 117.
+[Stable startup](https://github.com/alexphillips-dev/FolderView-Plus/actions/runs/45745755453/job/139667337823) ·
+[Dev startup](https://github.com/alexphillips-dev/FolderView-Plus/actions/runs/46925479185) ·
+[Candidate startup](https://github.com/alexphillips-dev/FolderView-Plus/actions/runs/46932638681/job/143645584833)
+
+The five callback references use the smaller increase from the dev and candidate
+medians relative to stable. Both newer runs used the same shipped browser code.
+The observations measure net changes across runs and cannot attribute the
+callbacks to either script.
+
+| Docker startup case | Stable median | Dev median | Candidate median | Reference change |
+| --- | ---: | ---: | ---: | ---: |
+| Small cold | 119 | 122 | 124 | 105 → 108 |
+| Small warm | 117 | 120 | 121 | 104 → 107 |
+| Normal cold | 121 | 125 | 125 | 108 → 112 |
+| Normal warm | 119 | 123 | 122 | 106 → 109 |
+| RTL warm | 118 | 122 | 121 | 105 → 108 |
+
+The static 8% formula, the startup regression policy, and the absolute startup
+ceilings still apply. Timing, script-request, and other reference values retain
+their existing settings. The revised baselines require fresh hosted qualification.
+
 ## November 26 hosted release comparison
 
 The [previous stable qualification](https://github.com/alexphillips-dev/FolderView-Plus/actions/runs/43505744199)

@@ -33,11 +33,11 @@
     },
     "scripts/folderviewplus.support-bundle-browser.js": {
       "bytes": 27633,
-      "gzipBytes": 5170
+      "gzipBytes": 5216
     },
     "scripts/folderviewplus.support-bundle-telemetry.js": {
-      "bytes": 35723,
-      "gzipBytes": 7115
+      "bytes": 50527,
+      "gzipBytes": 11424
     },
     "scripts/folderviewplus.diagnostics-view-model.js": {
       "bytes": 20786,
@@ -84,8 +84,8 @@
       "gzipBytes": 9172
     },
     "scripts/folderviewplus.runtime-actions.js": {
-      "bytes": 23813,
-      "gzipBytes": 5157
+      "bytes": 25042,
+      "gzipBytes": 5494
     },
     "scripts/folderviewplus.js": {
       "bytes": 483932,
@@ -135,7 +135,7 @@
   "totals": {
     "totalJs": 4747897,
     "totalCss": 748778,
-    "totalJsGzip": 1004342,
+    "totalJsGzip": 1018123,
     "totalCssGzip": 107814,
     "settingsRuntimeJs": 1371979,
     "settingsRuntimeJsGzip": 271724

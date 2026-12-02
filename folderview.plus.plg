@@ -5,18 +5,39 @@
 <!ENTITY github "alexphillips-dev/FolderView-Plus">
 <!ENTITY launch "Settings/FolderViewPlus">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
-<!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/dev/folderview.plus.plg">
-<!ENTITY version "2026.12.02.01">
-<!ENTITY md5 "f4f57dff47305d302d8abdc0ed1b925f">
-<!ENTITY sha256 "7dbee299fbd2e93fcfe76bbeda7ab2e4beca73bfd4908ee0ca7fdb9de2545f93">
+<!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/main/folderview.plus.plg">
+<!ENTITY version "2026.12.02.02">
+<!ENTITY md5 "15319f4218644971c8b9ad5eb39c0cfb">
+<!ENTITY sha256 "3af34cbcfcd48682813cf161e6750accd04495b3341654b8288b05e2734123b9">
 <!ENTITY iconPackVersion "1.0.0">
 <!ENTITY iconPackMd5 "a149c36b41339949bb5c1eecad550704">
 <!ENTITY iconPackSha256 "992f6c3544a8a3c1db80b861472fdd8b3d499f20f81796ed71405a10beb750bd">
-<!ENTITY iconPackURL "https://raw.githubusercontent.com/&github;/dev/asset-packs/folderview.plus-icons-&iconPackVersion;.txz">
+<!ENTITY iconPackURL "https://raw.githubusercontent.com/&github;/main/asset-packs/folderview.plus-icons-&iconPackVersion;.txz">
 ]>
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="folder-icon.png" support="https://forums.unraid.net/topic/197631-plugin-folderview-plus/" min="7.0.0">
     <CHANGES>
+
+###2026.12.02.02
+- Fix: Keep Docker folder autostart changes scoped to the selected folder and preview-menu changes scoped to the selected container. Refresh native switches and waits after saving.
+- Fix: Preserve native Docker startup records and waits when containers are absent from inventory. Review and confirm unused entries separately. Startup shows recovery guidance for a missing, empty, or unreadable autostart file.
+- Diagnostics: Export a sanitized v3 support bundle with an incident summary, bounded timeline, and capture availability. Match recorded requests to server outcomes and browser verification, and inspect Docker autostart state and recent operations.
+- Diagnostics: Include aggregate Docker template lookup and Docker and VM folder icon menu results. The comparison tool accepts sanitized v2 and v3 bundles and detects native autostart state changes even when counts stay the same.
+- Fix: Restore Docker and VM folder icon menus for existing IDs that begin with digits or contain punctuation. Restore Docker preview Edit for containers with a matching Unraid Docker Manager template.
+- Fix: Match default Docker and VM chevron hover and focus to the primary color. Apply configured CPU and memory graph colors in Docker and Dashboard previews, including older themes.
+- Fix: Keep Dashboard preview status, actions, and privacy masks current through native refreshes, and restore native controls when switching to Legacy. Keep complete image references and retain only the graph samples the previews can display.
+- Fix: Keep Appearance drafts after rejected saves, allow a corrected save or a retry, and explain when the managed theme library is full. Roll back theme changes when old stylesheet cleanup fails, report filesystem repair findings, and preserve newer custom icons during mirror recovery.
+- Fix: Keep Settings search results reachable, open collapsed matches, and focus an available control on Enter. Resolve Chinese language choices that specify both a script and region.
+- Fix: Use live VM state and reflect unsaved child-folder order in the folder editor. Keep member search errors from blocking Submit and make deeply nested packaged icons available in the picker.
+- Fix: Allow rule validation to retry after a temporary failure. Keep saved legacy regex results consistent across browser previews, diagnostics, Docker Startup, and folder actions.
+- Fix: Apply folder templates and saved folder order together. Show accurate change times and surface pending or failed Docker startup synchronization.
+- Reliability: Bind reviewed actions and native ordering to exact Docker and VM identities. Check eligibility and verify results against fresh host state, while letting independent configuration work proceed during host operations.
+- Reliability: Stop scheduled backups during plugin removal. Preserve diagnostic history for long Unicode import names and prompt for a refresh when Recovery needs to reload after FolderView3 migration.
+- Reliability: Back off repeated live runtime connection failures and reset the delay after a valid update.
+- Maintenance: Validate staged packages before replacing release artifacts. Improve release evidence for larger packages and verify scheduled-backup registration in an isolated Unraid webGUI fixture.
+- Dependencies: Refresh the CodeQL Action, fast-check, and cross-spawn development dependencies and update the software inventory.
+
+
 
 ###2026.12.02.01
 - Fix: Match the default hover and focus color to the folder chevron’s primary color on Docker and VM pages.
@@ -10358,7 +10379,7 @@ This dev-channel synchronization packages the cross-browser Diagnostics correcti
     </FILE>
 
     <FILE Name="/boot/config/plugins/&name;/&name;-&version;.txz">
-        <URL>https://raw.githubusercontent.com/&github;/dev/archive/&name;-&version;.txz</URL>
+        <URL>https://raw.githubusercontent.com/&github;/main/archive/&name;-&version;.txz</URL>
         <MD5>&md5;</MD5>
         <SHA256>&sha256;</SHA256>
     </FILE>

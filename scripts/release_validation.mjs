@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { makeReleaseEvidence, reissueReleaseEvidence, releaseIdentity, verifyReleaseEvidence, trustedValidationRun } from './lib/release-evidence.mjs';
-import { findReleaseEvidence, githubApi, githubCommand, waitForWorkflow } from './lib/github-release-validation.mjs';
+import { makeReleaseEvidence, reissueReleaseEvidence, releaseIdentity, verifyReleaseEvidence } from './lib/release-evidence.mjs';
+import { findReleaseEvidence, githubCommand, listTrustedWorkflowRuns, waitForWorkflow } from './lib/github-release-validation.mjs';
 
 const [mode, output = 'tmp/release-validation.json'] = process.argv.slice(2);
 const identity = releaseIdentity();
@@ -50,9 +50,8 @@ if (mode === 'write') {
     const evidence = await findReleaseEvidence(identity, repository);
     assert.ok(evidence, 'Successful main CI is missing exact-package release evidence');
     await waitForWorkflow(repository, identity.commit, 'codeql.yml', 'main');
-    const scans = githubApi(`repos/${repository}/actions/workflows/dependency-vulnerability-scan.yml/runs?head_sha=${identity.commit}&per_page=30`).workflow_runs;
-    const hasMainScan = scans.some(run => run.head_branch === 'main'
-        && trustedValidationRun(run, repository, identity.commit, 'dependency-vulnerability-scan.yml'));
+    const scans = listTrustedWorkflowRuns(repository, identity.commit, 'dependency-vulnerability-scan.yml');
+    const hasMainScan = scans.some(run => run.head_branch === 'main');
     const scanRef = process.env.FVPLUS_REQUIRE_MAIN_OSV === '1' || hasMainScan ? 'main' : `fvplus-release-candidate-${identity.commit}`;
     await waitForWorkflow(repository, identity.commit, 'dependency-vulnerability-scan.yml', scanRef);
     write(evidence);
@@ -69,9 +68,7 @@ if (mode === 'write') {
     else execFileSync('git', ['push', 'origin', `HEAD:refs/tags/${tag}`], { stdio: 'inherit' });
     // Dispatch independent security checks before awaiting functional CI.
     const securityRuns = ['codeql.yml', 'dependency-vulnerability-scan.yml'].map(workflow => {
-        const scans = githubApi(`repos/${repository}/actions/workflows/${workflow}/runs?head_sha=${identity.commit}&per_page=30`).workflow_runs;
-        const latest = scans.filter(run => run.head_branch === tag && trustedValidationRun(run, repository, identity.commit, workflow))
-            .sort((a, b) => b.id - a.id)[0];
+        const latest = listTrustedWorkflowRuns(repository, identity.commit, workflow).find(run => run.head_branch === tag);
         let afterRunId = 0;
         const scanExpired = latest?.status === 'completed'
             && !(Date.parse(latest.updated_at) >= Date.now() - 86400000);
@@ -83,10 +80,9 @@ if (mode === 'write') {
     });
     const evidence = await findReleaseEvidence(identity, repository, { comparisonBase: base });
     if (!evidence) {
-        const previous = githubApi(`repos/${repository}/actions/workflows/ci.yml/runs?head_sha=${identity.commit}&per_page=30`).workflow_runs;
-        const prior = previous.filter(run => run.head_branch === tag && trustedValidationRun(run, repository, identity.commit)).sort((a, b) => b.id - a.id);
+        const prior = listTrustedWorkflowRuns(repository, identity.commit).filter(run => run.head_branch === tag);
         const pending = prior[0] && prior[0].status !== 'completed' ? prior[0] : null;
-        const afterRunId = pending ? pending.id - 1 : Math.max(0, ...prior.map(run => run.id));
+        const afterRunId = pending ? pending.id - 1 : (prior[0]?.id ?? 0);
         if (!pending) githubCommand(['workflow', 'run', 'ci.yml', '--repo', repository, '--ref', tag, '-f', 'profile=release', '-f', `base_sha=${base}`]);
         const run = await waitForWorkflow(repository, identity.commit, 'ci.yml', tag, { afterRunId });
         const qualified = await findReleaseEvidence(identity, repository, { runId: run.id, comparisonBase: base });

@@ -84,6 +84,10 @@ avoid adding synonym aliases such as `Enhancement`, `Testing`, or `Documentation
 
 Do not bypass protection or fabricate evidence. A successful unrelated dev run,
 fork PR, different package, failed/cancelled job or expired receipt is insufficient.
+Run discovery checks both GitHub's commit-filtered results and the recent
+workflow list because the commit filter can omit qualification-tag dispatches.
+The exact commit, repository, workflow and allowed ref still determine trust.
+The latest run and rerun attempt determine whether evidence is reusable.
 The first release using changed workflow tooling still needs complete remote
 monitoring; local tests cannot prove hosted runner or ruleset acceptance.
 

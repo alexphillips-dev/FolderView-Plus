@@ -4,8 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { githubApi, githubCommand } from './github-release-validation.mjs';
-import { trustedValidationRun } from './release-evidence.mjs';
+import { githubApi, githubCommand, listTrustedWorkflowRuns } from './github-release-validation.mjs';
 
 export const osvDigest = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 export function osvIdentity(root = process.cwd()) {
@@ -41,9 +40,8 @@ export function verifyOsvEvidence(evidence, identity, sarif, { repository, runId
 }
 export async function findOsvEvidence(identity, repository, { api = githubApi, command = githubCommand, now = Date.now() } = {}) {
     const ref = `fvplus-release-candidate-${identity.commit}`;
-    const runs = api(`repos/${repository}/actions/workflows/dependency-vulnerability-scan.yml/runs?head_sha=${identity.commit}&per_page=30`).workflow_runs;
-    const run = runs.filter(item => item.head_branch === ref && trustedValidationRun(item, repository, identity.commit, 'dependency-vulnerability-scan.yml'))
-        .sort((a, b) => b.id - a.id)[0];
+    const run = listTrustedWorkflowRuns(repository, identity.commit, 'dependency-vulnerability-scan.yml', api)
+        .find(item => item.head_branch === ref);
     if (!run || run.status !== 'completed' || run.conclusion !== 'success') return null;
     const artifact = api(`repos/${repository}/actions/runs/${run.id}/artifacts?per_page=100`).artifacts
         .find(item => item.name === `osv-validation-${identity.commit}` && !item.expired);

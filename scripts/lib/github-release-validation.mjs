@@ -15,11 +15,22 @@ export const githubCommand = (args, options = {}) => {
 };
 export const githubApi = endpoint => JSON.parse(githubCommand(['api', endpoint]));
 
+export function listTrustedWorkflowRuns(repository, commit, workflow = 'ci.yml', api = githubApi) {
+    const endpoint = `repos/${repository}/actions/workflows/${workflow}/runs`;
+    // GitHub's commit filter can omit dispatches on qualification tags.
+    const indexed = api(`${endpoint}?head_sha=${commit}&per_page=30`).workflow_runs;
+    const recent = api(`${endpoint}?per_page=100`).workflow_runs;
+    const trusted = [...indexed, ...recent].filter(run => trustedValidationRun(run, repository, commit, workflow))
+        .sort((a, b) => (a.run_attempt || 1) - (b.run_attempt || 1)
+            || (a.updated_at || '').localeCompare(b.updated_at || ''));
+    const latestAttempts = new Map(trusted.map(run => [run.id, run]));
+    return [...latestAttempts.values()].sort((a, b) => b.id - a.id);
+}
+
 export async function findReleaseEvidence(identity, repository, { api = githubApi, command = githubCommand, runId, comparisonBase,
     excludeRunId = Number(process.env.GITHUB_RUN_ID) || 0 } = {}) {
     const runs = runId ? [api(`repos/${repository}/actions/runs/${runId}`)]
-        : api(`repos/${repository}/actions/workflows/ci.yml/runs?head_sha=${identity.commit}&per_page=30`).workflow_runs
-            .filter(run => run.id !== excludeRunId && trustedValidationRun(run, repository, identity.commit)).sort((a, b) => b.id - a.id);
+        : listTrustedWorkflowRuns(repository, identity.commit, 'ci.yml', api).filter(run => run.id !== excludeRunId);
     for (const run of runs) {
         if (!trustedValidationRun(run, repository, identity.commit)) continue;
         // A newer failed or unfinished validation must not be hidden by old success.
@@ -50,9 +61,8 @@ export async function findReleaseEvidence(identity, repository, { api = githubAp
 export async function waitForWorkflow(repository, commit, workflow, ref, { api = githubApi,
     pause = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds)), attempts = 90, afterRunId = 0 } = {}) {
     for (let attempt = 0; attempt < attempts; attempt++) {
-        const run = api(`repos/${repository}/actions/workflows/${workflow}/runs?head_sha=${commit}&per_page=30`).workflow_runs
-            .filter(item => trustedValidationRun(item, repository, commit, workflow) && item.head_branch === ref && item.id > afterRunId)
-            .sort((a, b) => b.id - a.id)[0];
+        const run = listTrustedWorkflowRuns(repository, commit, workflow, api)
+            .find(item => item.head_branch === ref && item.id > afterRunId);
         if (run?.status === 'completed') {
             assert.equal(run.conclusion, 'success', `${workflow} run ${run.id} ended with ${run.conclusion}`);
             return run;

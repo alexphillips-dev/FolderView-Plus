@@ -100,6 +100,25 @@ test('workflow waits reject failure and timeout and do not accept an earlier fai
     assert.equal(accepted.id, 42);
 });
 
+test('recent workflow runs fill gaps in the commit index without hiding a newer failure', async () => {
+    const exact = run({ id: 43 });
+    const foreign = run({ id: 44, head_repository: { full_name: 'fork/fixture' } });
+    const api = endpoint => ({ workflow_runs: endpoint.includes('head_sha=') ? [] : [foreign, exact] });
+    const accepted = await waitForWorkflow(repository, identity.commit, 'ci.yml', exact.head_branch,
+        { api, pause: async () => {}, attempts: 1 });
+    assert.equal(accepted.id, exact.id);
+
+    const apiWithNewerFailure = endpoint => ({ workflow_runs: endpoint.includes('head_sha=')
+        ? [run()] : [run({ id: 43, conclusion: 'cancelled' })] });
+    assert.equal(await findReleaseEvidence(identity, repository, { api: apiWithNewerFailure,
+        command: () => assert.fail('An older success must not supply evidence') }), null);
+
+    const apiWithRerun = endpoint => ({ workflow_runs: endpoint.includes('head_sha=')
+        ? [run({ run_attempt: 1 })] : [run({ run_attempt: 2, status: 'in_progress', conclusion: null })] });
+    assert.equal(await findReleaseEvidence(identity, repository, { api: apiWithRerun,
+        command: () => assert.fail('An earlier attempt must not supply evidence') }), null);
+});
+
 test('ordinary evidence lookup skips unreadable receipts and explicit verification fails closed', async () => {
     const fresh = makeReleaseEvidence(identity, results, { repository, runId: 42 });
     const api = endpoint => {
@@ -404,7 +423,7 @@ const metadata=(workflow)=>({id:workflow==='ci.yml'?100:workflow==='codeql.yml'?
 if(args[0]==='workflow') { const workflow=args[2]; state.dispatched.push(workflow); fs.writeFileSync(file,JSON.stringify(state)); }
 else if(args[0]==='api') {
  const endpoint=args[1], workflow=endpoint.match(/workflows\\/([^/]+)\\/runs/)?.[1];
- const output=workflow?{workflow_runs:state.dispatched.includes(workflow)?[metadata(workflow)]:[]}:endpoint.includes('/artifacts')?{artifacts:[{name:'release-validation-'+state.commit,expired:false}]}:metadata('ci.yml');
+ const output=workflow?{workflow_runs:!endpoint.includes('head_sha=')&&state.dispatched.includes(workflow)?[metadata(workflow)]:[]}:endpoint.includes('/artifacts')?{artifacts:[{name:'release-validation-'+state.commit,expired:false}]}:metadata('ci.yml');
  console.log(JSON.stringify(output));
 } else if(args[0]==='run'&&args[1]==='download') {
  const proof=makeReleaseEvidence(releaseIdentity(),Object.fromEntries(RELEASE_JOBS.map(name=>[name,{result:'success'}])),{repository,runId:100,comparisonBase:state.base});

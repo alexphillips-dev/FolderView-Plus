@@ -5508,7 +5508,7 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
                             }
                         };
                         if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] Tooltipster (ct: ${ct.shortId}): Chart.js options:`, options, "Graph mode setting:", contextFolder.settings.context_graph);
-
+                        const { cpu: colorCpu, memory: colorMem } = dockerPreviewData.resolveGraphColors(graphMode > 0 ? getComputedStyle($(tooltipDomEl).get(0)) : null);
                         charts = []; 
                         switch (graphMode) {
                             case 0: 
@@ -5523,12 +5523,12 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
                                 try {
                                     charts.push(new Chart($(`.cpu-grapth-${ct.shortId} > canvas`, tooltipDomEl).get(0), { 
                                         type: 'line',
-                                        data: { datasets: [ { label: 'CPU', data: CPU, borderColor: getComputedStyle(document.documentElement).getPropertyValue('--folder-view3-graph-cpu'), backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--folder-view3-graph-cpu'), tension: 0.4, pointRadius: 0, borderWidth: 1 } ] },
+                                        data: { datasets: [ { label: 'CPU', data: CPU, borderColor: colorCpu, backgroundColor: colorCpu, tension: 0.4, pointRadius: 0, borderWidth: 1 } ] },
                                         options: options
                                     }));
                                     charts.push(new Chart($(`.mem-grapth-${ct.shortId} > canvas`, tooltipDomEl).get(0), { 
                                         type: 'line',
-                                        data: { datasets: [ { label: 'MEM', data: MEM, borderColor: getComputedStyle(document.documentElement).getPropertyValue('--folder-view3-graph-mem'), backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--folder-view3-graph-mem'), tension: 0.4, pointRadius: 0, borderWidth: 1 } ] },
+                                        data: { datasets: [ { label: 'MEM', data: MEM, borderColor: colorMem, backgroundColor: colorMem, tension: 0.4, pointRadius: 0, borderWidth: 1 } ] },
                                         options: options
                                     }));
                                      if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] Tooltipster (ct: ${ct.shortId}): Split charts created. CPU canvas:`, $(`.cpu-grapth-${ct.shortId} > canvas`, tooltipDomEl).get(0), "MEM canvas:", $(`.mem-grapth-${ct.shortId} > canvas`, tooltipDomEl).get(0));
@@ -5543,7 +5543,7 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
                                 try {
                                     charts.push(new Chart($(`.cpu-grapth-${ct.shortId} > canvas`, tooltipDomEl).get(0), { 
                                         type: 'line',
-                                        data: { datasets: [ { label: 'CPU', data: CPU, borderColor: getComputedStyle(document.documentElement).getPropertyValue('--folder-view3-graph-cpu'), backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--folder-view3-graph-cpu'), tension: 0.4, pointRadius: 0, borderWidth: 1 } ] },
+                                        data: { datasets: [ { label: 'CPU', data: CPU, borderColor: colorCpu, backgroundColor: colorCpu, tension: 0.4, pointRadius: 0, borderWidth: 1 } ] },
                                         options: options
                                     }));
                                      if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] Tooltipster (ct: ${ct.shortId}): CPU chart created. Canvas:`, $(`.cpu-grapth-${ct.shortId} > canvas`, tooltipDomEl).get(0));
@@ -5558,7 +5558,7 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
                                 try {
                                     charts.push(new Chart($(`.mem-grapth-${ct.shortId} > canvas`, tooltipDomEl).get(0), { 
                                         type: 'line',
-                                        data: { datasets: [ { label: 'MEM', data: MEM, borderColor: getComputedStyle(document.documentElement).getPropertyValue('--folder-view3-graph-mem'), backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--folder-view3-graph-mem'), tension: 0.4, pointRadius: 0, borderWidth: 1 } ] },
+                                        data: { datasets: [ { label: 'MEM', data: MEM, borderColor: colorMem, backgroundColor: colorMem, tension: 0.4, pointRadius: 0, borderWidth: 1 } ] },
                                         options: options
                                     }));
                                     if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] Tooltipster (ct: ${ct.shortId}): MEM chart created. Canvas:`, $(`.mem-grapth-${ct.shortId} > canvas`, tooltipDomEl).get(0));
@@ -5576,8 +5576,8 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
                                         type: 'line',
                                         data: {
                                             datasets: [
-                                                { label: 'CPU', data: CPU, borderColor: getComputedStyle(document.documentElement).getPropertyValue('--folder-view3-graph-cpu'), backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--folder-view3-graph-cpu'), tension: 0.4, pointRadius: 0, borderWidth: 1 },
-                                                { label: 'MEM', data: MEM, borderColor: getComputedStyle(document.documentElement).getPropertyValue('--folder-view3-graph-mem'), backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--folder-view3-graph-mem'), tension: 0.4, pointRadius: 0, borderWidth: 1 }
+                                                { label: 'CPU', data: CPU, borderColor: colorCpu, backgroundColor: colorCpu, tension: 0.4, pointRadius: 0, borderWidth: 1 },
+                                                { label: 'MEM', data: MEM, borderColor: colorMem, backgroundColor: colorMem, tension: 0.4, pointRadius: 0, borderWidth: 1 }
                                             ]
                                         },
                                         options: options

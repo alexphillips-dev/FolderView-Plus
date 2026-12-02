@@ -198,6 +198,11 @@
                     if (!input) {
                         continue;
                     }
+                    if (typeof deps.setFormControlValue === 'function' && ['dropdown_color', 'dropdown_hover_color'].includes(fieldName)) {
+                        deps.setFormControlValue(fieldName, value);
+                        applied += 1;
+                        continue;
+                    }
                     if (typeof value === 'boolean') {
                         input.checked = value;
                         applied += 1;

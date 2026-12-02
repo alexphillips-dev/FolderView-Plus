@@ -109,7 +109,7 @@
             const dividerColor = normalizeHexColor(form.preview_vertical_bars_color?.value || deps.defaultDividerColor || '', deps.defaultDividerColor || '#afa89e');
             const dividerWidth = String(normalizePositiveInt(form.preview_vertical_bars_width?.value, deps.defaultPreviewVerticalBarsWidth || 1, 1, 4));
             const dropdownColor = normalizeHexColor(form.dropdown_color?.value, deps.defaultDropdownColor || '#ff9a3c');
-            const dropdownHoverColor = normalizeHexColor(form.dropdown_hover_color?.value, deps.defaultDropdownHoverColor || '#111111');
+            const dropdownHoverColor = normalizeHexColor(form.dropdown_hover_color?.value, dropdownColor);
             const hoverAnimation = String(form.preview_hover_animation?.value || 'none').trim().toLowerCase();
             const hoverAnimationAliases = { grow: 'pop', pulse: 'glow', spin: 'flip' };
             const hoverAnimationToken = hoverAnimationAliases[hoverAnimation] || hoverAnimation;

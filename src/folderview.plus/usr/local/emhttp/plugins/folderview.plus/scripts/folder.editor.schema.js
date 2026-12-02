@@ -123,7 +123,7 @@
             chevron: Object.freeze({
                 dropdown_style: deps.defaultDropdownStyle || 'minimal',
                 dropdown_color: deps.defaultDropdownColor || '#ff9a3c',
-                dropdown_hover_color: deps.defaultDropdownHoverColor || '#111111'
+                dropdown_hover_color: ''
             }),
             status: Object.freeze({
                 folder_accent_enabled: false,

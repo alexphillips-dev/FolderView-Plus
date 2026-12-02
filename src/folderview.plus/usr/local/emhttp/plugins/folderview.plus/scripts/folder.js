@@ -292,7 +292,6 @@ const DEFAULT_PREVIEW_BORDER_WIDTH = folderContract?.DEFAULT_PREVIEW_BORDER_WIDT
 const DEFAULT_PREVIEW_VERTICAL_BARS_WIDTH = folderContract?.DEFAULT_PREVIEW_VERTICAL_BARS_WIDTH || 1;
 const DEFAULT_DROPDOWN_STYLE = folderContract?.DEFAULT_DROPDOWN_STYLE || 'minimal';
 const DEFAULT_DROPDOWN_COLOR = folderContract?.DEFAULT_DROPDOWN_COLOR || '#ff9a3c';
-const DEFAULT_DROPDOWN_HOVER_COLOR = folderContract?.DEFAULT_DROPDOWN_HOVER_COLOR || '#111111';
 const SUPPORTED_DROPDOWN_STYLES = folderContract?.SUPPORTED_DROPDOWN_STYLES || Object.freeze(['minimal', 'boxed', 'ghost', 'pill', 'filled']);
 const isFolderAccentEnabled = typeof folderContract?.isFolderAccentEnabled === 'function'
     ? folderContract.isFolderAccentEnabled
@@ -323,7 +322,6 @@ const modernEditorSchema = typeof folderEditorSchema?.createModernSchema === 'fu
         defaultPreviewVerticalBarsWidth: DEFAULT_PREVIEW_VERTICAL_BARS_WIDTH,
         defaultDropdownStyle: DEFAULT_DROPDOWN_STYLE,
         defaultDropdownColor: DEFAULT_DROPDOWN_COLOR,
-        defaultDropdownHoverColor: DEFAULT_DROPDOWN_HOVER_COLOR,
         defaultFolderStatusColors: DEFAULT_FOLDER_STATUS_COLORS,
         defaultFolderAccentColor: DEFAULT_FOLDER_ACCENT_COLOR
     })
@@ -520,6 +518,12 @@ const normalizeComparableValue = (value) => {
 };
 const isFolderStatusTextColorExplicit = (settings) => { const source = settings && typeof settings === 'object' ? settings : {}; const normalizedColors = utils?.getFolderStatusColors?.(source); if (normalizedColors && typeof normalizedColors.text === 'string') return normalizedColors.text !== ''; const hasMarker = Object.prototype.hasOwnProperty.call(source, 'status_color_text_explicit') || Object.prototype.hasOwnProperty.call(source, 'statusColorTextExplicit'); return hasMarker ? (source.status_color_text_explicit === true || source.statusColorTextExplicit === true) : normalizeHexColor(source.status_color_text, DEFAULT_FOLDER_STATUS_COLORS.text) !== DEFAULT_FOLDER_STATUS_COLORS.text; };
 const areComparableValuesEqual = (left, right) => JSON.stringify(normalizeComparableValue(left)) === JSON.stringify(normalizeComparableValue(right));
+const setDropdownHoverColor = (form, value = '') => {
+    const override = normalizeHexColor(value, '');
+    if (folderEditorShared?.setDropdownHoverColor) folderEditorShared.setDropdownHoverColor(form, override);
+    else if (form?.dropdown_hover_color) form.dropdown_hover_color.value = override || form.dropdown_color.value;
+};
+const getDropdownHoverColorOverride = (field) => folderEditorShared?.getDropdownHoverColorOverride?.(field) ?? field?.value ?? '';
 
 const setFormControlValue = (fieldName, value) => {
     const form = getForm();
@@ -531,7 +535,9 @@ const setFormControlValue = (fieldName, value) => {
         field.checked = value === true;
         return;
     }
+    if (fieldName === 'dropdown_hover_color') { setDropdownHoverColor(form, value); return; }
     $(field).val(value);
+    if (fieldName === 'dropdown_color') setDropdownHoverColor(form, getDropdownHoverColorOverride(form.dropdown_hover_color));
 };
 
 const getSectionChangeItems = (sectionKey, baselineSnapshot = parseSnapshotState(initialSnapshot), currentSnapshot = parseSnapshotState(computeFormSnapshot())) => {
@@ -1078,7 +1084,7 @@ const buildParentSmartDefaults = (parentFolder) => {
         preview_row_separator_color: normalizeHexColor(settings.preview_row_separator_color, DEFAULT_BORDER_COLOR),
         dropdown_style: normalizeDropdownStyle(settings),
         dropdown_color: normalizeHexColor(settings.dropdown_color, DEFAULT_DROPDOWN_COLOR),
-        dropdown_hover_color: normalizeHexColor(settings.dropdown_hover_color, DEFAULT_DROPDOWN_HOVER_COLOR),
+        dropdown_hover_color: normalizeHexColor(settings.dropdown_hover_color, ''),
         folder_accent_enabled: isFolderAccentEnabled(settings),
         folder_accent_color: normalizeHexColor(settings.folder_accent_color, DEFAULT_FOLDER_ACCENT_COLOR),
         status_color_started: utils?.getFolderStatusColors?.(settings)?.started || normalizeHexColor(settings.status_color_started, DEFAULT_FOLDER_STATUS_COLORS.started),
@@ -1350,7 +1356,8 @@ const computeFormSnapshot = () => {
         if (!element.name || element.name === 'containers[]') {
             return;
         }
-        const value = element.type === 'checkbox' ? element.checked : $(element).val();
+        const value = element.name === 'dropdown_hover_color'
+            ? getDropdownHoverColorOverride(element) : (element.type === 'checkbox' ? element.checked : $(element).val());
         if (Object.prototype.hasOwnProperty.call(state.fields, element.name)) {
             if (!Array.isArray(state.fields[element.name])) {
                 state.fields[element.name] = [state.fields[element.name]];
@@ -1619,7 +1626,6 @@ const getFolderEditorPreviewRuntimeApi = () => {
         defaultPreviewBorderWidth: DEFAULT_PREVIEW_BORDER_WIDTH,
         defaultPreviewVerticalBarsWidth: DEFAULT_PREVIEW_VERTICAL_BARS_WIDTH,
         defaultDropdownColor: DEFAULT_DROPDOWN_COLOR,
-        defaultDropdownHoverColor: DEFAULT_DROPDOWN_HOVER_COLOR,
         defaultFolderAccentColor: DEFAULT_FOLDER_ACCENT_COLOR,
         defaultFolderIconPath: DEFAULT_FOLDER_ICON_PATH,
         defaultFolderStatusColors: DEFAULT_FOLDER_STATUS_COLORS,
@@ -1734,7 +1740,6 @@ const folderEditorResetHelpers = typeof folderEditorShared?.createResetHelpers =
         defaultBorderColor: DEFAULT_BORDER_COLOR,
         defaultPreviewBorderWidth: DEFAULT_PREVIEW_BORDER_WIDTH,
         defaultDropdownColor: DEFAULT_DROPDOWN_COLOR,
-        defaultDropdownHoverColor: DEFAULT_DROPDOWN_HOVER_COLOR,
         defaultFolderAccentColor: DEFAULT_FOLDER_ACCENT_COLOR,
         afterVisualChange: () => {
             if (typeof scheduleEditorRecalculation === 'function') {
@@ -1773,7 +1778,7 @@ const resetDropdownColorDefaults = typeof folderEditorResetHelpers?.resetDropdow
     : (() => {
         const form = $('div.canvas > form')[0];
         form.dropdown_color.value = DEFAULT_DROPDOWN_COLOR;
-        form.dropdown_hover_color.value = DEFAULT_DROPDOWN_HOVER_COLOR;
+        setDropdownHoverColor(form);
         if (typeof scheduleEditorRecalculation === 'function') {
             scheduleEditorRecalculation(0);
         }
@@ -1949,7 +1954,6 @@ const getFolderEditorSharedApi = () => {
         defaultPreviewVerticalBarsWidth: DEFAULT_PREVIEW_VERTICAL_BARS_WIDTH,
         defaultDropdownStyle: DEFAULT_DROPDOWN_STYLE,
         defaultDropdownColor: DEFAULT_DROPDOWN_COLOR,
-        defaultDropdownHoverColor: DEFAULT_DROPDOWN_HOVER_COLOR,
         defaultFolderAccentColor: DEFAULT_FOLDER_ACCENT_COLOR,
         defaultFolderStatusColors: DEFAULT_FOLDER_STATUS_COLORS,
         healthProfileValues: FOLDER_HEALTH_PROFILE_VALUES,
@@ -3133,7 +3137,7 @@ getForm().preview_row_separator_color.value = DEFAULT_BORDER_COLOR;
 getForm().folder_update_highlight.checked = false;
 getForm().dropdown_style.value = DEFAULT_DROPDOWN_STYLE;
 getForm().dropdown_color.value = DEFAULT_DROPDOWN_COLOR;
-getForm().dropdown_hover_color.value = DEFAULT_DROPDOWN_HOVER_COLOR;
+setDropdownHoverColor(getForm());
 getForm().folder_accent_enabled.checked = false;
 getForm().folder_accent_color.value = DEFAULT_FOLDER_ACCENT_COLOR;
 resetStatusColorDefaults();
@@ -3216,7 +3220,7 @@ const hydrateCurrentEditFolder = (folderRecord, folderRecordId, foldersMap = {},
     setFieldValue('preview_vertical_bars_width', String(normalizePositiveInt(normalizedFolder.settings.preview_vertical_bars_width, DEFAULT_PREVIEW_VERTICAL_BARS_WIDTH, 1, 4)));
     setFieldValue('dropdown_style', normalizeDropdownStyle(normalizedFolder.settings, normalizedFolder));
     setFieldValue('dropdown_color', normalizeHexColor(normalizedFolder.settings.dropdown_color, DEFAULT_DROPDOWN_COLOR));
-    setFieldValue('dropdown_hover_color', normalizeHexColor(normalizedFolder.settings.dropdown_hover_color, DEFAULT_DROPDOWN_HOVER_COLOR));
+    setDropdownHoverColor(form, normalizedFolder.settings.dropdown_hover_color);
     setFieldChecked('folder_accent_enabled', isFolderAccentEnabled(normalizedFolder.settings || {}));
     setFieldValue('folder_accent_color', normalizeHexColor(normalizedFolder.settings.folder_accent_color, DEFAULT_FOLDER_ACCENT_COLOR));
     setFieldValue('status_color_started', normalizeHexColor(normalizedFolder.settings.status_color_started, DEFAULT_FOLDER_STATUS_COLORS.started));
@@ -3565,6 +3569,8 @@ const startFolderEditorRuntime = async () => {
             || fieldName === 'preview_row_separator_color'
             || fieldName === 'folder_accent_color' || fieldName === 'status_color_started' || fieldName === 'status_color_paused' || fieldName === 'status_color_stopped' || fieldName === 'status_color_text';
         if (fieldName === 'status_color_text' && form.status_color_text_auto) form.status_color_text_auto.checked = false;
+        if (fieldName === 'dropdown_hover_color') setDropdownHoverColor(form, event.target.value);
+        if (fieldName === 'dropdown_color') setDropdownHoverColor(form, getDropdownHoverColorOverride(form.dropdown_hover_color));
         markSmartDefaultFieldTouched(fieldName);
         if (!folderId && fieldName === 'parent_folder_id' && event.type === 'change') {
             void applySmartDefaultsFromParent(normalizeParentFolderId(form.parent_folder_id?.value || ''));
@@ -3619,13 +3625,6 @@ const updateRegex = (e, options = {}) => {
     return getFolderEditorRegexSelectionApi().updateRegex(e, options);
 };
 
-/**
- * Update the setting visibility according to the preview setting
- * @param {*} e the element
- */
-/**
- * Update the setting visibility according to the changin of settings
- */
 function updateForm() {
     getFolderEditorPreviewRuntimeApi()?.updatePreviewConstraints();
 }
@@ -3648,6 +3647,7 @@ const getFolderHierarchyApi = (() => {
             updateRegexSimulator,
             escapeHtml,
             smartDefaultFieldNames: SMART_DEFAULT_FIELD_NAMES,
+            setFormControlValue,
             getParentDefaults: (parentFolder) => buildParentSmartDefaults(parentFolder)
         });
         return cachedApi;
@@ -3852,7 +3852,7 @@ const buildFolderPayloadFromForm = (e) => {
             chevron_style: normalizedDropdownStyle,
             chevronStyle: normalizedDropdownStyle,
             dropdown_color: normalizeHexColor(e.dropdown_color.value.toString(), DEFAULT_DROPDOWN_COLOR),
-            dropdown_hover_color: normalizeHexColor(e.dropdown_hover_color.value.toString(), DEFAULT_DROPDOWN_HOVER_COLOR),
+            dropdown_hover_color: normalizeHexColor(getDropdownHoverColorOverride(e.dropdown_hover_color), ''),
             folder_accent_enabled: e.folder_accent_enabled.checked,
             folder_accent_color: normalizeHexColor(e.folder_accent_color.value.toString(), DEFAULT_FOLDER_ACCENT_COLOR),
             status_color_started: normalizeHexColor(e.status_color_started.value.toString(), DEFAULT_FOLDER_STATUS_COLORS.started), status_color_started_explicit: true,

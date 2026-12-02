@@ -40,7 +40,8 @@ export const registerEditorMemberRoundtripCases = ({ test }) => {
                 regex.evaluateRegexSelection({ value: '^(present|automatic)$' });
                 const contract = FolderViewPlusFolderContract;
                 const helpers = { ...contract, ...FolderViewPlusFolderEditorShared.createApi(), ...FolderViewPlusFolderEditorSchema,
-                    $, type, hiddenPreviewMembers: collections.hiddenPreviewMembers, memberIdentityModule: null,
+                    $, type, getDropdownHoverColorOverride: FolderViewPlusFolderEditorShared.getDropdownHoverColorOverride,
+                    hiddenPreviewMembers: collections.hiddenPreviewMembers, memberIdentityModule: null,
                     getMemberMapByName: () => new Map([...collections.selected, ...collections.choose, ...collections.selectedRegex].map(member => [member.Name, member])),
                     normalizeParentFolderId: value => value, getChildFolderOrderIds: () => [], getFolderWebuiProfilesApi: () => null,
                     normalizePreviewStatusMode: value => value, DEFAULT_BORDER_COLOR: contract.DEFAULT_PREVIEW_BORDER_COLOR };

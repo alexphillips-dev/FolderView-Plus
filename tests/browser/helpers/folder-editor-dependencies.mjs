@@ -14,6 +14,7 @@ const openEditor = async (page, baseUrl, type, record, eventSource) => {
             if (field.type === 'checkbox') field.checked = value === true; else field.value = String(value ?? '');
         });
         else form.name.value = 'Fixture';
+        FolderViewPlusFolderEditorShared.setDropdownHoverColor(form, record?.settings?.dropdown_hover_color);
         settingsFixture.refresh(); // Initial saved-state hydration, before any tested interaction.
     }, record);
     for (const name of ['folder.editor.state', 'folder.editor.submit']) await page.addScriptTag({ url: `${baseUrl}/plugin/scripts/${name}.js` });
@@ -21,8 +22,8 @@ const openEditor = async (page, baseUrl, type, record, eventSource) => {
     await page.evaluate(({ snapshot, cancel, record, type }) => {
         const form = settingsFixture.form;
         $('input.basic-switch').switchButton({ labels_placement: 'right' });
-        const compute = new Function('$', 'getForm', 'getExplicitMemberNames', 'hiddenPreviewMembers',
-            `${snapshot}; return computeFormSnapshot;`)($, () => form, settingsFixture.getExplicitMemberNames, new Set());
+        const compute = new Function('$', 'getForm', 'getExplicitMemberNames', 'hiddenPreviewMembers', 'getDropdownHoverColorOverride',
+            `${snapshot}; return computeFormSnapshot;`)($, () => form, settingsFixture.getExplicitMemberNames, new Set(), FolderViewPlusFolderEditorShared.getDropdownHoverColorOverride);
         const fixture = window.dependencyFixture = { baseline: compute(), record: record || settingsFixture.serialize(), accept: false, suppress: false,
             location: { pathname: type === 'docker' ? '/Docker/Folder' : '/VMs/Folder', href: 'editor' } };
         const state = FolderViewPlusFolderEditorState.createApi({ $, getForm: () => form, getInitialSnapshot: () => fixture.baseline, computeFormSnapshot: compute });

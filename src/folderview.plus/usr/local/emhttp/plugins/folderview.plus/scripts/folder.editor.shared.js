@@ -2,6 +2,15 @@
 (function fvplusFolderEditorSharedScope(window) {
     'use strict';
 
+    const setDropdownHoverColor = (form, override = '') => {
+        const field = form?.dropdown_hover_color;
+        if (!field) return;
+        field.toggleAttribute('data-fv-follows-primary', !override);
+        field.value = override || form.dropdown_color.value;
+    };
+
+    const getDropdownHoverColorOverride = (field) => field?.hasAttribute?.('data-fv-follows-primary') ? '' : (field?.value || '');
+
     const createApi = (deps = {}) => {
         const normalizeDashboardOverflowMode = typeof deps.normalizeDashboardOverflowMode === 'function'
             ? deps.normalizeDashboardOverflowMode
@@ -219,8 +228,8 @@
                         ? deps.normalizeHexColor(settings.dropdown_color, deps.defaultDropdownColor || '#ff9a3c')
                         : String(settings.dropdown_color || deps.defaultDropdownColor || '#ff9a3c'),
                     dropdown_hover_color: typeof deps.normalizeHexColor === 'function'
-                        ? deps.normalizeHexColor(settings.dropdown_hover_color, deps.defaultDropdownHoverColor || '#111111')
-                        : String(settings.dropdown_hover_color || deps.defaultDropdownHoverColor || '#111111'),
+                        ? deps.normalizeHexColor(settings.dropdown_hover_color, '')
+                        : String(settings.dropdown_hover_color || ''),
                     folder_accent_enabled: typeof deps.isFolderAccentEnabled === 'function'
                         ? deps.isFolderAccentEnabled(settings)
                         : settings.folder_accent_enabled === true,
@@ -312,7 +321,7 @@
                 return;
             }
             form.dropdown_color.value = deps.defaultDropdownColor || '#ff9a3c';
-            form.dropdown_hover_color.value = deps.defaultDropdownHoverColor || '#111111';
+            setDropdownHoverColor(form);
             afterVisualChange();
             updateLiveSummary();
         };
@@ -378,6 +387,8 @@
     window.FolderViewPlusFolderEditorShared = Object.freeze({
         createApi,
         createResetHelpers,
+        setDropdownHoverColor,
+        getDropdownHoverColorOverride,
         updateDependencies
     });
 })(window);

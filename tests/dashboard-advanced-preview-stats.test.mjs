@@ -5,7 +5,7 @@ import test from 'node:test';
 
 const require = createRequire(import.meta.url);
 const { createApi } = require('../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/dashboard.advanced-preview.js');
-const { createGraphHistory, parseImageReference } = require('../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/docker.runtime.preview-data.js');
+const { createGraphHistory, parseImageReference, resolveGraphColors } = require('../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/docker.runtime.preview-data.js');
 const container = { shortId: 'a1b2c3d4e5f6' };
 const graphql = (cpuPercent, memPercent, id = container.shortId, memUsage = '2MiB / 4MiB') => ({
     dockerContainerStats: { id: `Container:${id}`, cpuPercent, memPercent, memUsage }
@@ -328,6 +328,39 @@ test('Docker preview charts retain bounded history only for plotted metrics', ()
     assert.deepEqual(history.cpu, [{ x: 8500, y: 7 }]);
     history.clear();
     assert.deepEqual(history.cpu, []);
+});
+
+test('preview graph colors prefer current theme values with legacy and default fallbacks for each series', () => {
+    const colors = {
+        '--fvplus-graph-cpu': ' #143b71 ',
+        '--fvplus-graph-mem': '  ',
+        '--folder-view3-graph-cpu': '#000000',
+        '--folder-view3-graph-mem': ' #aa7777 '
+    };
+    const styles = { getPropertyValue: (property) => colors[property] ?? '' };
+    assert.deepEqual(resolveGraphColors(styles), { cpu: '#143b71', memory: '#aa7777' });
+    assert.deepEqual(resolveGraphColors(null), { cpu: '#2b8da3', memory: '#5d6db6' });
+});
+
+test('Dashboard charts use the theme values inherited by the mounted preview', async () => {
+    const chartStack = Promise.resolve();
+    const { open, close, charts, win } = createHarness({ chartStack });
+    const styleReads = [];
+    win.getComputedStyle = (node) => {
+        styleReads.push(node);
+        return { getPropertyValue: (property) => ({
+            '--fvplus-graph-cpu': ' #876543 ',
+            '--fvplus-graph-mem': ' #123456 ',
+            '--folder-view3-graph-cpu': '#111111',
+            '--folder-view3-graph-mem': '#888888'
+        })[property] ?? '' };
+    };
+    const preview = open();
+    await chartStack;
+    assert.deepEqual(styleReads, [preview.node]);
+    assert.deepEqual(charts[0].data.datasets.map(({ borderColor, backgroundColor }) => [borderColor, backgroundColor]),
+        [['#876543', '#876543'], ['#123456', '#123456']]);
+    close(preview);
 });
 
 test('both preview surfaces share image-reference parsing through a stable display contract', () => {

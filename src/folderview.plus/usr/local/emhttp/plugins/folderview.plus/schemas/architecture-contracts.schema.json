@@ -1998,7 +1998,7 @@
       "global": "FolderViewPlusFoundationModules",
       "globalMember": "dockerPreviewData",
       "loader": "commonjs",
-      "exports": ["parseImageReference", "clampGraphMode", "clampGraphTimeMs", "createGraphHistory"]
+      "exports": ["parseImageReference", "clampGraphMode", "clampGraphTimeMs", "resolveGraphColors", "createGraphHistory"]
     },
     {
       "file": "scripts/docker.runtime.folder-grouping.js",

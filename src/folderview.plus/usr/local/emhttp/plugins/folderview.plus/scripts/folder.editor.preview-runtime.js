@@ -124,7 +124,6 @@
                 defaultPreviewBorderWidth: deps.defaultPreviewBorderWidth,
                 defaultPreviewVerticalBarsWidth: deps.defaultPreviewVerticalBarsWidth,
                 defaultDropdownColor: deps.defaultDropdownColor,
-                defaultDropdownHoverColor: deps.defaultDropdownHoverColor,
                 defaultFolderAccentColor: deps.defaultFolderAccentColor,
                 defaultFolderIconPath: deps.defaultFolderIconPath,
                 defaultFolderStatusColors: deps.defaultFolderStatusColors,

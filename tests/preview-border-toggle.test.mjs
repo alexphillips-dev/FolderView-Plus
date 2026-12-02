@@ -53,7 +53,7 @@ test('folder editor keeps border and chevron reset controls grouped with their f
     assert.doesNotMatch(folderJs, /const modernToggleRow = Boolean\(modernFieldRow && modernFieldRow\.classList\.contains\('is-toggle-row'\)\);/);
     assert.match(folderJs, /const resetDropdownColorDefaults = typeof folderEditorResetHelpers\?\.resetDropdownColorDefaults === 'function'/);
     assert.match(folderJs, /form\.dropdown_color\.value = DEFAULT_DROPDOWN_COLOR;/);
-    assert.match(folderJs, /form\.dropdown_hover_color\.value = DEFAULT_DROPDOWN_HOVER_COLOR;/);
+    assert.match(folderJs, /setDropdownHoverColor\(form\);/);
 });
 
 test('folder editor normalizes legacy preview border values when loading existing folders', () => {

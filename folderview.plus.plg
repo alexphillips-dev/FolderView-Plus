@@ -6,9 +6,9 @@
 <!ENTITY launch "Settings/FolderViewPlus">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/dev/folderview.plus.plg">
-<!ENTITY version "2026.12.01.02">
-<!ENTITY md5 "5ccb2f24aef25ffeb101aad5a843598c">
-<!ENTITY sha256 "51c777ff48e53f56d2321f4e254be52387a934a16051b3304defb40346c12263">
+<!ENTITY version "2026.12.02.01">
+<!ENTITY md5 "f4f57dff47305d302d8abdc0ed1b925f">
+<!ENTITY sha256 "7dbee299fbd2e93fcfe76bbeda7ab2e4beca73bfd4908ee0ca7fdb9de2545f93">
 <!ENTITY iconPackVersion "1.0.0">
 <!ENTITY iconPackMd5 "a149c36b41339949bb5c1eecad550704">
 <!ENTITY iconPackSha256 "992f6c3544a8a3c1db80b861472fdd8b3d499f20f81796ed71405a10beb750bd">
@@ -17,6 +17,12 @@
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="folder-icon.png" support="https://forums.unraid.net/topic/197631-plugin-folderview-plus/" min="7.0.0">
     <CHANGES>
+
+###2026.12.02.01
+- Fix: Match the default hover and focus color to the folder chevron’s primary color on Docker and VM pages.
+- Fix: Apply configured CPU and memory graph colors to Docker and Dashboard previews while supporting legacy theme colors.
+
+
 
 ###2026.12.01.02
 - Diagnostics: Include Docker template lookup results and container Edit availability in sanitized support bundles to help troubleshoot missing Edit actions.

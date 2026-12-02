@@ -39,7 +39,7 @@
     const DEFAULT_PREVIEW_VERTICAL_BARS_WIDTH = folderContract?.DEFAULT_PREVIEW_VERTICAL_BARS_WIDTH || 1;
     const DEFAULT_DROPDOWN_STYLE = folderContract?.DEFAULT_DROPDOWN_STYLE || 'minimal';
     const DEFAULT_DROPDOWN_COLOR = folderContract?.DEFAULT_DROPDOWN_COLOR || '#ff9a3c';
-    const DEFAULT_DROPDOWN_HOVER_COLOR = folderContract?.DEFAULT_DROPDOWN_HOVER_COLOR || '#111111';
+    const DEFAULT_DROPDOWN_HOVER_COLOR = folderContract?.DEFAULT_DROPDOWN_HOVER_COLOR || DEFAULT_DROPDOWN_COLOR;
     const SUPPORTED_DROPDOWN_STYLES = folderContract?.SUPPORTED_DROPDOWN_STYLES || Object.freeze(['minimal', 'boxed', 'ghost', 'pill', 'filled']);
     const FOLDER_STATUS_COLOR_STYLE_PROPS = Object.freeze({
         started: '--fvplus-folder-status-started',
@@ -375,7 +375,7 @@
         const rowStyle = $folderRow[0].style;
         const dropdownStyle = normalizeDropdownStyle(source);
         const normalColor = normalizeStatusHexColor(source.dropdown_color, DEFAULT_DROPDOWN_COLOR);
-        const hoverColor = normalizeStatusHexColor(source.dropdown_hover_color, DEFAULT_DROPDOWN_HOVER_COLOR);
+        const hoverColor = normalizeStatusHexColor(source.dropdown_hover_color, normalColor);
         const tokens = getDropdownStyleTokens(dropdownStyle, normalColor, hoverColor);
         rowStyle.setProperty('--fvplus-folder-dropdown-color', normalColor);
         rowStyle.setProperty('--fvplus-folder-dropdown-hover-color', hoverColor);

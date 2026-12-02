@@ -15,7 +15,7 @@
     const DEFAULT_PREVIEW_VERTICAL_BARS_WIDTH = 1;
     const DEFAULT_DROPDOWN_STYLE = 'minimal';
     const DEFAULT_DROPDOWN_COLOR = '#ff9a3c';
-    const DEFAULT_DROPDOWN_HOVER_COLOR = '#111111';
+    const DEFAULT_DROPDOWN_HOVER_COLOR = DEFAULT_DROPDOWN_COLOR;
     const SUPPORTED_DROPDOWN_STYLES = Object.freeze(['minimal', 'boxed', 'ghost', 'pill', 'filled']);
 
     const normalizeHexColor = (value, fallback) => {

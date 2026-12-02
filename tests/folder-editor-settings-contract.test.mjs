@@ -67,7 +67,7 @@ test('modern folder editor load path covers every schema-backed field', () => {
     assert.match(folderJs, /populateParentFolderOptions\(/);
 
     const fieldsLoadedViaBinding = schemaFields.filter(
-        (fieldName) => !['parent_folder_id', 'webui_profiles'].includes(fieldName)
+        (fieldName) => !['parent_folder_id', 'webui_profiles', 'dropdown_hover_color'].includes(fieldName)
     );
     fieldsLoadedViaBinding.forEach((fieldName) => {
         assert.match(
@@ -76,6 +76,7 @@ test('modern folder editor load path covers every schema-backed field', () => {
             `Expected modern folder editor loader to bind ${fieldName}.`
         );
     });
+    assert.match(folderJs, /setDropdownHoverColor\(form, normalizedFolder\.settings\.dropdown_hover_color\)/);
     assert.match(folderJs, /getFolderWebuiProfilesApi\(\)\?\.hydrate\(normalizedFolder\.settings\.webui_profiles/);
 
     assert.match(folderJs, /const getFolderEditorStateApi = \(\) =>/);

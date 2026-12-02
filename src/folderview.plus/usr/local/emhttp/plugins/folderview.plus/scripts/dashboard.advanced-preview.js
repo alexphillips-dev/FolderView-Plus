@@ -17,7 +17,7 @@
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
 
-    const { parseImageReference, clampGraphMode, clampGraphTimeMs, createGraphHistory } = previewData;
+    const { parseImageReference, clampGraphMode, clampGraphTimeMs, resolveGraphColors, createGraphHistory } = previewData;
 
     const memToBytes = (value) => {
         const raw = String(value ?? '').trim();
@@ -309,9 +309,7 @@
             const shortId = String(ct?.shortId || ct?.info?.Name || 'docker');
             const graphMode = clampGraphMode(settings.previewGraph);
             const duration = clampGraphTimeMs(settings.previewGraphTime);
-            const styles = win.getComputedStyle(doc?.documentElement || doc?.body || {});
-            const colorCpu = styles.getPropertyValue('--folder-view3-graph-cpu') || '#2b8da3';
-            const colorMem = styles.getPropertyValue('--folder-view3-graph-mem') || '#5d6db6';
+            const { cpu: colorCpu, memory: colorMem } = resolveGraphColors(win.getComputedStyle($tooltip.get(0)));
             const options = {
                 scales: {
                     x: {

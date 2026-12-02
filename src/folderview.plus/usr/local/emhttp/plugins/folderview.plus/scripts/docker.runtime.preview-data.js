@@ -31,6 +31,12 @@
         return seconds * 1000;
     };
 
+    const resolveGraphColors = (styles) => {
+        const readColor = (metric, fallback) => styles?.getPropertyValue(`--fvplus-graph-${metric}`).trim()
+            || styles?.getPropertyValue(`--folder-view3-graph-${metric}`).trim() || fallback;
+        return { cpu: readColor('cpu', '#2b8da3'), memory: readColor('mem', '#5d6db6') };
+    };
+
     const createGraphHistory = (mode, duration) => {
         const cpu = [];
         const memory = [];
@@ -64,5 +70,5 @@
         };
     };
 
-    return { parseImageReference, clampGraphMode, clampGraphTimeMs, createGraphHistory };
+    return { parseImageReference, clampGraphMode, clampGraphTimeMs, resolveGraphColors, createGraphHistory };
 }));

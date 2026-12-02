@@ -2,9 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { runInNewContext } from 'node:vm';
+import { createRequire } from 'node:module';
 
 const repoRoot = path.resolve(process.cwd());
 const read = (relativePath) => fs.readFileSync(path.join(repoRoot, relativePath), 'utf8');
+const require = createRequire(import.meta.url);
 
 const folderContractJs = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folderviewplus.folder-contract.js');
 const folderEditorSharedJs = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folder.editor.shared.js');
@@ -30,7 +33,7 @@ test('shared folder contract exports the canonical row, dropdown, and preview no
     assert.match(folderContractJs, /const DEFAULT_PREVIEW_VERTICAL_BARS_WIDTH = 1;/);
     assert.match(folderContractJs, /const DEFAULT_DROPDOWN_STYLE = 'minimal';/);
     assert.match(folderContractJs, /const DEFAULT_DROPDOWN_COLOR = '#ff9a3c';/);
-    assert.match(folderContractJs, /const DEFAULT_DROPDOWN_HOVER_COLOR = '#111111';/);
+    assert.match(folderContractJs, /const DEFAULT_DROPDOWN_HOVER_COLOR = DEFAULT_DROPDOWN_COLOR;/);
     assert.match(folderContractJs, /const SUPPORTED_DROPDOWN_STYLES = Object\.freeze\(\['minimal', 'boxed', 'ghost', 'pill', 'filled'\]\);/);
     assert.match(folderContractJs, /const normalizeHexColor = \(value,\s*fallback\) =>/);
     assert.match(folderContractJs, /const normalizePositiveInt = \(value,\s*fallback,\s*min = 1,\s*max = 4\) =>/);
@@ -42,6 +45,51 @@ test('shared folder contract exports the canonical row, dropdown, and preview no
     assert.match(folderContractJs, /const extractPreviewRowLimitValue = \(value,\s*fallbackSource = null\) =>/);
     assert.match(folderContractJs, /const normalizePreviewRowLimit = \(value,\s*fallbackSource = null\) =>/);
     assert.match(folderContractJs, /window\.FolderViewPlusFolderContract = \{/);
+});
+
+test('chevrons use the primary color when no valid secondary override is saved', () => {
+    const { applyFolderDropdownStyle } = require('../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/docker.runtime.shared.js');
+    const vars = new Map();
+    const row = [{ style: { setProperty: (key, value) => vars.set(key, value) } }];
+    const colors = () => ['--fvplus-folder-dropdown-color', '--fvplus-folder-dropdown-hover-color'].map(key => vars.get(key));
+
+    applyFolderDropdownStyle(row, {});
+    assert.deepEqual(colors(), ['#ff9a3c', '#ff9a3c']);
+    applyFolderDropdownStyle(row, { dropdown_color: '#246', dropdown_hover_color: 'invalid' });
+    assert.deepEqual(colors(), ['#224466', '#224466']);
+    applyFolderDropdownStyle(row, { dropdown_color: '#246', dropdown_hover_color: '#111111' });
+    assert.deepEqual(colors(), ['#224466', '#111111']);
+});
+
+test('the editor preserves inherited and explicitly selected secondary chevron colors', () => {
+    const window = {};
+    runInNewContext(folderContractJs, { window });
+    runInNewContext(folderEditorSharedJs, { window });
+    const editor = window.FolderViewPlusFolderEditorShared;
+    const normalized = editor.createApi({ normalizeHexColor: window.FolderViewPlusFolderContract.normalizeHexColor });
+    const attributes = new Set();
+    const hover = { value: '', hasAttribute: key => attributes.has(key),
+        toggleAttribute: (key, enabled) => enabled ? attributes.add(key) : attributes.delete(key) };
+    const form = { dropdown_color: { value: '#224466' }, dropdown_hover_color: hover };
+    const readHover = () => editor.getDropdownHoverColorOverride(hover);
+
+    editor.setDropdownHoverColor(form, normalized.normalizeFolderRecordForEditor({ settings: {
+        dropdown_color: '#246'
+    } }).settings.dropdown_hover_color);
+    assert.equal(hover.value, '#224466');
+    assert.equal(readHover(), '');
+    form.dropdown_color.value = '#446688';
+    editor.setDropdownHoverColor(form, readHover());
+    assert.equal(hover.value, '#446688');
+    editor.setDropdownHoverColor(form, '#111111');
+    form.dropdown_color.value = '#6688aa';
+    editor.setDropdownHoverColor(form, readHover());
+    assert.equal(hover.value, '#111111');
+    assert.equal(readHover(), '#111111');
+    editor.createResetHelpers({ getForm: () => form }).resetDropdownColorDefaults();
+    assert.equal(form.dropdown_color.value, '#ff9a3c');
+    assert.equal(hover.value, '#ff9a3c');
+    assert.equal(readHover(), '');
 });
 
 test('shared folder editor module owns normalization and reset helper primitives', () => {

@@ -35,19 +35,21 @@ export const mountSettingsEditor = async (page, baseUrl, type, eventSource = sou
         const api = window.FolderViewPlusFolderEditorPreviewRuntime.createApi({ window, $, type, getForm: () => form, applyTypePreviewConstraints: typeApi.applyPreviewConstraints });
         const switchSection = new Function('$', 'SECTION_META', `let editorMode, activeEditorSection = 'general'; const normalizeEditorMode = () => 'advanced'; const normalizeActiveEditorSection = value => value; const advancedSectionCollapsedState = {}; const apply = ${applyMode}; return section => { activeEditorSection = section; apply(); };`)($, schema.SECTION_META);
         const contract = window.FolderViewPlusFolderContract;
+        const { setDropdownHoverColor, getDropdownHoverColorOverride } = window.FolderViewPlusFolderEditorShared;
+        setDropdownHoverColor(form);
         const getExplicitMemberNames = new Function('$', `${explicitMemberNamesSource}; return getExplicitMemberNames;`)($);
         const helpers = { ...contract, ...window.FolderViewPlusFolderEditorShared.createApi({}), ...window.FolderViewPlusFolderEditorSchema,
-            $, getExplicitMemberNames, hiddenPreviewMembers: [], getMemberMapByName: () => new Map(), normalizeParentFolderId: value => value,
+            $, getExplicitMemberNames, getDropdownHoverColorOverride, hiddenPreviewMembers: [], getMemberMapByName: () => new Map(), normalizeParentFolderId: value => value,
             getChildFolderOrderIds: () => [], getFolderWebuiProfilesApi: () => null, normalizePreviewStatusMode: value => value,
             DEFAULT_BORDER_COLOR: contract.DEFAULT_PREVIEW_BORDER_COLOR };
         const serialize = new Function(...Object.keys(helpers), `return ${serializer};`)(...Object.values(helpers));
         window.settingsFixture = { form, schema, refresh: api.updatePreviewConstraints, switchSection, getExplicitMemberNames, serialize: () => serialize(form) };
         // Only unrelated editor validation, summaries and name/regex integrations are stubbed.
-        new Function('$', 'form', 'getFolderEditorPreviewRuntimeApi', `let isFormInitialized = true, folderId = 'fixture', editorRecalcTimer = null;
+        new Function('$', 'form', 'getFolderEditorPreviewRuntimeApi', 'setDropdownHoverColor', 'getDropdownHoverColorOverride', `let isFormInitialized = true, folderId = 'fixture', editorRecalcTimer = null;
             const EDITOR_INPUT_RECALC_DEBOUNCE_MS = ${inputDelay}, noop = () => {};
             const validateForm = noop, updateLiveSummary = noop, updateRegexSimulator = noop, updateUnsavedIndicator = noop, updateSectionStateIndicators = noop, updateChangeSummaryPanel = noop,
                 markSmartDefaultFieldTouched = noop, markUnsavedIndicatorDirty = noop, scheduleNameDrivenRegexSync = noop, updateRegex = noop, scheduleEditorPreviewRender = noop;
-            ${eventRuntime}`)($, form, () => api);
+            ${eventRuntime}`)($, form, () => api, setDropdownHoverColor, getDropdownHoverColorOverride);
         window.updateForm = () => api.updatePreviewConstraints();
         $('.fv-section-nav > button').on('click.settingsFixture', function () { switchSection($(this).attr('data-target')); });
         api.updatePreviewConstraints();

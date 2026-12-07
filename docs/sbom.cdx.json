@@ -80,9 +80,9 @@
     {
       "type": "application",
       "name": "actions/setup-node",
-      "version": "949feb2413d6458794dcd2491c4babbbce0c15c1",
+      "version": "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
       "scope": "optional",
-      "purl": "pkg:github/actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1",
+      "purl": "pkg:github/actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
       "properties": [
         {
           "name": "folderview-plus:usage",

@@ -1604,7 +1604,7 @@
     {
       "type": "library",
       "name": "minimatch",
-      "version": "11.0.8",
+      "version": "11.0.10",
       "scope": "optional",
       "licenses": [
         {
@@ -1613,7 +1613,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/minimatch@11.0.8"
+      "purl": "pkg:npm/minimatch@11.0.10"
     },
     {
       "type": "library",

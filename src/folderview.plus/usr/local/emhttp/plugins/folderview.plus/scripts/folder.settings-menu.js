@@ -165,7 +165,8 @@
                             const trigger = anchor.getBoundingClientRect();
                             const fitsRight = trigger.right + box.width <= win.innerWidth - 10;
                             const fitsLeft = trigger.left - box.width >= 10;
-                            let top = Math.max(10, Math.min(trigger.top, win.innerHeight - box.height - 10));
+                            const topInset = child.clientTop + Number.parseFloat(win.getComputedStyle(child).paddingTop);
+                            let top = Math.max(10, Math.min(trigger.top - topInset, win.innerHeight - box.height - 10));
                             if (!fitsRight && !fitsLeft) {
                                 const below = win.innerHeight - trigger.bottom - 10, above = trigger.top - 10;
                                 child.style.maxHeight = `min(${Math.max(0, below >= above ? below : above)}px, calc(100vh - 20px))`;

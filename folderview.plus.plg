@@ -6,9 +6,9 @@
 <!ENTITY launch "Settings/FolderViewPlus">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/dev/folderview.plus.plg">
-<!ENTITY version "2026.12.07.01">
-<!ENTITY md5 "81ca91b7e4807eddb9d00e7049fc0409">
-<!ENTITY sha256 "a9d60548a60e2b906558bb0a28a1a9ff9b21477e52b216eb8a8d1706682b7155">
+<!ENTITY version "2026.12.07.02">
+<!ENTITY md5 "0fad0d075fc7d40f8a271067dc012540">
+<!ENTITY sha256 "7e6cc4075d88dc583d3782d3548fe741d45e5431e08100ab183dde03ade0df42">
 <!ENTITY iconPackVersion "1.0.0">
 <!ENTITY iconPackMd5 "a149c36b41339949bb5c1eecad550704">
 <!ENTITY iconPackSha256 "992f6c3544a8a3c1db80b861472fdd8b3d499f20f81796ed71405a10beb750bd">
@@ -17,6 +17,11 @@
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="folder-icon.png" support="https://forums.unraid.net/topic/197631-plugin-folderview-plus/" min="7.0.0">
     <CHANGES>
+
+###2026.12.07.02
+- Fix: Let the Appearance tab fill the page vertically and scroll with Advanced Settings.
+
+
 
 ###2026.12.07.01
 - Fix: Align the first WebUI profile with its parent menu row when the Docker folder submenu opens to the side.

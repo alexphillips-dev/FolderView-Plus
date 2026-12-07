@@ -104,9 +104,10 @@
     {"file": "tests/browser/helpers/docker-expansion-cleanup.mjs", "limit": 35, "owner": "await expansion persistence before fixture navigation and teardown"},
     {"file": "tests/browser/cases/settings-rules-preview.mjs", "limit": 70, "owner": "authoritative rules preview and digest-bound apply browser contract"},
     { "file": "tests/browser/cases/host-theme-maintainer.mjs", "limit": 100, "owner": "maintainer theme load order and native lifecycle compatibility contract" },
-    { "file": "tests/browser/cases/settings-themes.mjs", "limit": 360, "owner": "Themes and Appearance navigation actions and host adaptation status", "requiredImports": ["./settings-appearance-validation.mjs", "./settings-appearance-alpha.mjs"] },
+    { "file": "tests/browser/cases/settings-themes.mjs", "limit": 360, "owner": "Themes and Appearance navigation actions and host adaptation status", "requiredImports": ["./settings-appearance-validation.mjs", "./settings-appearance-alpha.mjs", "./settings-appearance-scroll.mjs"] },
     { "file": "tests/browser/cases/settings-appearance-validation.mjs", "limit": 37, "owner": "Inherited theme controls and recoverable errors with preserved CSS drafts" },
     { "file": "tests/browser/cases/settings-appearance-alpha.mjs", "limit": 48, "owner": "Inherited Appearance alpha and theme save round trips" },
+    { "file": "tests/browser/cases/settings-appearance-scroll.mjs", "limit": 35, "owner": "Appearance document scrolling and action visibility" },
     { "file": "tests/browser/cases/host-theme-accessibility.mjs", "limit": 130, "owner": "mixed surface contrast and operating system forced colors across plugin pages" },
     { "file": "tests/browser/cases/host-theme.mjs", "limit": 400, "owner": "shared host palette, native control and theme lifecycle regressions", "requiredImports": ["../helpers/host-theme.mjs", "./host-theme-matrix.mjs"] },
     { "file": "tests/browser/cases/host-theme-matrix.mjs", "limit": 150, "owner": "representative host contracts on all runtime surfaces", "requiredImports": ["../helpers/host-theme.mjs"] },
@@ -347,6 +348,7 @@
         "tests/browser/cases/settings-themes.mjs",
         "tests/browser/cases/settings-appearance-validation.mjs",
         "tests/browser/cases/settings-appearance-alpha.mjs",
+        "tests/browser/cases/settings-appearance-scroll.mjs",
         "tests/browser/cases/engine-identity.mjs",
         "tests/browser/cases/engine-runtime-facts.mjs"
       ],
@@ -420,10 +422,10 @@
         "tests/browser/helpers/icon-pack-filters.mjs",
         "tests/browser/helpers/host-theme.mjs"
       ],
-      "testCount": 256,
-      "assertionCount": 2754,
-      "pageEvaluateCount": 971,
-      "orderedTitleSha256": "8de7e8aec35dd000ce147061d04a03730cf22faa8bf9c11130d095c72533007d"
+      "testCount": 257,
+      "assertionCount": 2756,
+      "pageEvaluateCount": 972,
+      "orderedTitleSha256": "77576777f845d666a4d72dcf7c5f174f763bcd972dd177b667eb4741f1327f83"
     }
   }
 }

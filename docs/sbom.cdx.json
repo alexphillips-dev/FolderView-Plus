@@ -1,13 +1,13 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:3638b240-bf79-8c8a-8fe8-0a75e8e6b362",
+  "serialNumber": "urn:uuid:6df3d001-8bde-852a-a7f8-809c97755e2a",
   "version": 1,
   "metadata": {
     "component": {
       "type": "application",
       "name": "FolderView Plus",
-      "version": "2026.12.07.02",
+      "version": "2026.12.14.01",
       "properties": [
         {
           "name": "folderview-plus:runtime-dependencies",
@@ -106,9 +106,9 @@
     {
       "type": "application",
       "name": "github/codeql-action",
-      "version": "915412ff23e8b7659517e607487dbeae018f2934",
+      "version": "819595899d1cfe1cc8699600736abce75d59edb3",
       "scope": "optional",
-      "purl": "pkg:github/github/codeql-action@915412ff23e8b7659517e607487dbeae018f2934",
+      "purl": "pkg:github/github/codeql-action@819595899d1cfe1cc8699600736abce75d59edb3",
       "properties": [
         {
           "name": "folderview-plus:usage",
@@ -1754,7 +1754,7 @@
     {
       "type": "library",
       "name": "playwright-core",
-      "version": "1.64.1",
+      "version": "1.66.0",
       "scope": "optional",
       "licenses": [
         {
@@ -1763,12 +1763,12 @@
           }
         }
       ],
-      "purl": "pkg:npm/playwright-core@1.64.1"
+      "purl": "pkg:npm/playwright-core@1.66.0"
     },
     {
       "type": "library",
       "name": "playwright",
-      "version": "1.64.1",
+      "version": "1.66.0",
       "scope": "optional",
       "licenses": [
         {
@@ -1777,7 +1777,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/playwright@1.64.1"
+      "purl": "pkg:npm/playwright@1.66.0"
     },
     {
       "type": "library",

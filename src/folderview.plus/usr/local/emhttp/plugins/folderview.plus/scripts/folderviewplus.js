@@ -2455,6 +2455,7 @@ const hasVisibleSettingsSurface = () => {
     }
     const selectors = [
         '#fvplus-fatal-banner',
+        '#fv-settings-search-empty:not([hidden])',
         'h2[data-fv-advanced="1"]:not(.fv-section-hidden)',
         '.settings-mini-card:not(.fv-section-hidden)',
         '.folder-table:not(.fv-section-hidden)',

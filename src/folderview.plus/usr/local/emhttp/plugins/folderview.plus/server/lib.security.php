@@ -119,7 +119,7 @@ function fvplus_security_with_state_lock(callable $callback)
             throw new FVPlusSecurityRequestException('Security request state could not be encoded.', 500, 'security-state-unavailable');
         }
         $tmpPath = $path . '.tmp.' . bin2hex(random_bytes(6));
-        if (@file_put_contents($tmpPath, $encoded, LOCK_EX) === false) {
+        if (@file_put_contents($tmpPath, $encoded, LOCK_EX) !== strlen($encoded)) {
             @unlink($tmpPath);
             throw new FVPlusSecurityRequestException('Security request state could not be written.', 503, 'security-state-unavailable');
         }
@@ -401,6 +401,20 @@ function fvplus_security_event_hash(array $event, string $secret): string
     return $secret !== '' ? hash_hmac('sha256', $payload, $secret) : hash('sha256', $payload);
 }
 
+function fvplus_security_audit_broken_index(array $events, string $secret): ?int
+{
+    $previousHash = '';
+    foreach ($events as $index => $event) {
+        if (!is_array($event)
+            || !hash_equals($previousHash, (string)($event['previousHash'] ?? ''))
+            || !hash_equals((string)($event['eventHash'] ?? ''), fvplus_security_event_hash($event, $secret))) {
+            return $index;
+        }
+        $previousHash = (string)$event['eventHash'];
+    }
+    return null;
+}
+
 function fvplus_append_security_audit_event(string $eventName, string $status, array $context = []): array
 {
     $path = fvplus_security_audit_path();
@@ -409,6 +423,11 @@ function fvplus_append_security_audit_event(string $eventName, string $status, a
         $events = recoverJsonObjectFromLastGood($path);
     }
     $events = is_array($events) ? array_values($events) : [];
+    $secret = getConfiguredRequestToken();
+    if (fvplus_security_audit_broken_index($events, $secret) !== null) {
+        // Preserve the evidence even while authorized configuration recovery remains available.
+        return [];
+    }
     $previousHash = '';
     if (count($events) > 0) {
         $previousHash = (string)($events[count($events) - 1]['eventHash'] ?? '');
@@ -427,18 +446,18 @@ function fvplus_append_security_audit_event(string $eventName, string $status, a
         'transactionId' => getRequestTransactionId(),
         'previousHash' => $previousHash
     ];
-    $event['eventHash'] = fvplus_security_event_hash($event, getConfiguredRequestToken());
+    $event['eventHash'] = fvplus_security_event_hash($event, $secret);
     $events[] = $event;
     if (count($events) > FVPLUS_SECURITY_AUDIT_HISTORY_MAX) {
         $events = array_slice($events, -FVPLUS_SECURITY_AUDIT_HISTORY_MAX);
-        if (count($events) > 0) {
-            $events[0]['previousHash'] = '';
-            $events[0]['eventHash'] = fvplus_security_event_hash($events[0], getConfiguredRequestToken());
-            for ($index = 1; $index < count($events); $index++) {
-                $events[$index]['previousHash'] = (string)$events[$index - 1]['eventHash'];
-                $events[$index]['eventHash'] = fvplus_security_event_hash($events[$index], getConfiguredRequestToken());
-            }
+        $previousHash = '';
+        // Re-anchor only after verifying every old record, preserving the installed chain format.
+        foreach ($events as &$retained) {
+            $retained['previousHash'] = $previousHash;
+            $retained['eventHash'] = fvplus_security_event_hash($retained, $secret);
+            $previousHash = $retained['eventHash'];
         }
+        unset($retained);
     }
     writeJsonObjectWithLastGood($path, $events);
     return $event;
@@ -458,20 +477,8 @@ function fvplus_get_security_audit_snapshot(): array
             'checkedAt' => gmdate('c')
         ];
     }
-    $secret = getConfiguredRequestToken();
-    $previousHash = '';
-    $valid = true;
-    $brokenIndex = null;
-    foreach (array_values($events) as $index => $event) {
-        if (!is_array($event)
-            || !hash_equals($previousHash, (string)($event['previousHash'] ?? ''))
-            || !hash_equals((string)($event['eventHash'] ?? ''), fvplus_security_event_hash($event, $secret))) {
-            $valid = false;
-            $brokenIndex = $index;
-            break;
-        }
-        $previousHash = (string)$event['eventHash'];
-    }
+    $brokenIndex = fvplus_security_audit_broken_index(array_values($events), getConfiguredRequestToken());
+    $valid = $brokenIndex === null;
     return [
         'status' => $valid ? 'healthy' : 'critical',
         'retained' => count($events),
@@ -479,6 +486,51 @@ function fvplus_get_security_audit_snapshot(): array
         'brokenIndex' => $brokenIndex,
         'checkedAt' => gmdate('c')
     ];
+}
+
+function fvplus_api_exception_log_path(): string
+{
+    $path = (string)FVPLUS_API_ERROR_LOG;
+    if (PHP_SAPI === 'cli' && $path === '/var/run/folderview.plus/api-error.log') {
+        $override = trim((string)getenv('FVPLUS_TEST_SECURITY_STATE_PATH'));
+        return $override !== '' ? dirname($override) . '/api-error.log' : '';
+    }
+    return $path;
+}
+
+function fvplus_write_api_exception_record(Throwable $error): void
+{
+    $path = fvplus_api_exception_log_path();
+    if ($path === '') return;
+    $directory = dirname($path);
+    if (is_link($directory) || is_link($path)
+        || (!is_dir($directory) && !@mkdir($directory, 0700, true) && !is_dir($directory))) {
+        return;
+    }
+    if (!@chmod($directory, 0700)) return;
+    $handle = @fopen($path, 'c+b');
+    if (!is_resource($handle)) return;
+    try {
+        if (!@flock($handle, LOCK_EX | LOCK_NB) || !@chmod($path, 0600)) return;
+        $secret = getConfiguredRequestToken();
+        $correlation = static fn(string $id): string => substr(hash_hmac('sha256', $id, $secret), 0, 16);
+        $category = fvplus_get_current_api_audit_category();
+        $line = sprintf(
+            "[%s] [trace:%s] [transaction:%s] [audit:%s] HTTP %d\n",
+            gmdate('c'),
+            $correlation(getRequestTraceId()),
+            $correlation(getRequestTransactionId()),
+            preg_match('/\A[a-z0-9.-]{1,80}\z/', $category) ? $category : 'unclassified',
+            fvplus_get_api_error_status($error)
+        );
+        $size = @fstat($handle)['size'] ?? 0;
+        if ($size + strlen($line) > 131072 && !@ftruncate($handle, 0)) return;
+        if (@fseek($handle, 0, SEEK_END) === 0) @fwrite($handle, $line);
+    } catch (Throwable $_error) {
+        // Logging is best-effort and must not replace the caller's error.
+    } finally {
+        @fclose($handle);
+    }
 }
 
 function fvplus_runtime_integrity_should_track(string $relativePath): bool
@@ -489,6 +541,9 @@ function fvplus_runtime_integrity_should_track(string $relativePath): bool
     }
     if (preg_match('/^[^\/]+\.(?:page|php|json)$/i', $relativePath)) {
         return true;
+    }
+    if (str_starts_with($relativePath, 'langs/')) {
+        return preg_match('/\.php$/i', $relativePath) === 1;
     }
     if (!preg_match('#^(?:server|scripts|styles)/#', $relativePath)) {
         return false;
@@ -584,7 +639,8 @@ function fvplus_get_runtime_integrity_snapshot(string $privacyMode = 'sanitized'
     $scanRoots = [
         rtrim($sourceDir, '/\\') . '/server',
         rtrim($sourceDir, '/\\') . '/scripts',
-        rtrim($sourceDir, '/\\') . '/styles'
+        rtrim($sourceDir, '/\\') . '/styles',
+        rtrim($sourceDir, '/\\') . '/langs'
     ];
     $candidates = [];
     foreach ($scanRoots as $scanRoot) {

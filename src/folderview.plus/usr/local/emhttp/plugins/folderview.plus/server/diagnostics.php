@@ -80,11 +80,16 @@ fvplus_json_try(function (): ?array {
     }
 
     if ($action === 'normalize_prefs') {
-        $types = ['docker', 'vm'];
-        foreach ($types as $type) {
-            $prefs = readTypePrefs($type);
-            writeTypePrefs($type, $prefs);
-        }
+        withConfigMutationLock(static function (): void {
+            $paths = array_merge(fvplusTypeTransactionPaths('docker', false), fvplusTypeTransactionPaths('vm', false));
+            $snapshots = fvplusEnvironmentCaptureFiles($paths);
+            fvplusWithConfigJournal($snapshots, static function (): void {
+                $prefs = ['docker' => readTypePrefs('docker'), 'vm' => readTypePrefs('vm')];
+                foreach ($prefs as $type => $value) {
+                    writeTypePrefs($type, $value);
+                }
+            });
+        });
         return [
             'message' => 'Preferences normalized and rewritten.',
             'diagnostics' => getDiagnosticsSnapshot($privacyMode)

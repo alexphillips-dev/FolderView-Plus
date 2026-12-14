@@ -1,15 +1,5 @@
 <?php
 
-function fvplusTransactionRecordFileWrites(array &$writes): \Closure {
-    return static function (array $before, array $after) use (&$writes): void {
-        $path = $before['path'];
-        $lastWrite = $writes[$path] ?? [];
-        // Keep a peer's update if it superseded the previous sync pass.
-        $original = ($lastWrite['restoreIfMatches'] ?? null) === $before ? $lastWrite : $before;
-        $writes[$path] = ['restoreIfMatches' => $after] + $original;
-    };
-}
-
 function fvplusRecoveryCaptureNativeFiles(array $options): array {
     if (!isset($options['nativeAutostart'])) return [];
     $targets = [
@@ -35,6 +25,7 @@ function fvplusApplyRecoveryNativeFile(array $before, array $target, callable $o
     fvplusVerifyNativeAutostartTarget($path, $before);
     if ($target === $before) return;
     if (!$target['exists']) {
+        fvplusRecordConfigJournalNativeWrite($before, $target);
         if (!@unlink($path)) throw new RuntimeException('Unable to remove newly-created transaction file.');
         $onWrite($before, $target);
         return;
@@ -44,6 +35,7 @@ function fvplusApplyRecoveryNativeFile(array $before, array $target, callable $o
     $written = ['path' => $path, 'exists' => true, 'content' => $target['content'], 'mode' => $before['mode'] ?: $mode];
     if (isset($target['mode']) && $written['mode'] !== $target['mode']) {
         fvplusVerifyNativeAutostartTarget($path, $written);
+        fvplusRecordConfigJournalNativeWrite($written, $target);
         if (!@chmod($path, $target['mode'])) {
             throw new RuntimeException('Transaction rollback failed: unable to restore file permissions.');
         }
@@ -62,8 +54,14 @@ function fvplusRecoverySyncDockerOrder(callable $onWrite): string {
 
 function fvplusApplyRecoveryNativeState(array $files, array $options, callable $onWrite): ?string {
     if ($files !== []) {
-        foreach ($files as ['before' => $before, 'target' => $target]) {
-            fvplusApplyRecoveryNativeFile($before, $target, $onWrite);
+        $lock = fvplusTryDockerNativeAutostartLock($files['autostart']['before']['path']);
+        if ($lock === null) throw new FVPlusStorageException('Native Docker autostart verification failed.');
+        try {
+            foreach ($files as ['before' => $before, 'target' => $target]) {
+                fvplusApplyRecoveryNativeFile($before, $target, $onWrite);
+            }
+        } finally {
+            fclose($lock);
         }
         fvplusEnvironmentTransactionStage($options, 'external');
         return 'synced';

@@ -6,7 +6,9 @@
         const runtimeMode = 'modern';
         const bootNonce = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
         let bootAttempt = 0;
-        const managedSelector = 'script[data-fv-folder-editor-boot-managed="1"]';
+        let nextScriptIndex = 0;
+        let reloadRequired = false;
+        let loading = false;
         const scriptQueue = [
             '/plugins/folderview.plus/scripts/icon-picker.runtime.js',
             '/plugins/folderview.plus/scripts/folder.editor.hierarchy.js',
@@ -87,7 +89,7 @@
             const links = [];
             try {
                 if (!doc.head?.appendChild) return links;
-                for (const relativePath of scriptQueue) {
+                for (const relativePath of scriptQueue.slice(nextScriptIndex)) {
                     const link = doc.createElement('link');
                     if (link.relList?.supports?.('preload') !== true) break;
                     link.rel = 'preload';
@@ -146,41 +148,52 @@
                 reject(error || new Error(`Failed to load ${relativePath}`));
             };
             script.onload = () => {
+                if (settled) return;
                 if (isRuntimeScript && typeof win.FolderViewPlusMarkFolderEditorRuntimeScriptEvent === 'function') {
                     win.FolderViewPlusMarkFolderEditorRuntimeScriptEvent('load', src);
                 }
                 finish('loaded');
             };
             script.onerror = () => {
+                if (settled) return;
                 if (isRuntimeScript && typeof win.FolderViewPlusMarkFolderEditorRuntimeScriptEvent === 'function') {
                     win.FolderViewPlusMarkFolderEditorRuntimeScriptEvent('error', src);
                 }
                 finish('failed', new Error(`Failed to load ${relativePath}`));
             };
             timeoutId = win.setTimeout(() => {
+                if (settled) return;
+                // A late classic script can execute even after removal. Recover in a new document.
+                reloadRequired = true;
+                win.FolderViewPlusFatalBanner?.unregisterRecoveryHandler?.('retry');
                 finish('timed-out', new Error(`Timed out loading ${relativePath}`));
             }, 8000);
             doc.body.appendChild(script);
         });
         const run = ({ propagateFailure = false } = {}) => {
+            if (reloadRequired) return Promise.reject(new Error('Reload the page to try loading the editor again.'));
+            if (loading || nextScriptIndex === scriptQueue.length) return Promise.resolve();
+            loading = true;
             bootAttempt += 1;
             win.FolderViewPlusFolderEditorRuntimeLoaded = false;
             win.FolderViewPlusFolderEditorRuntimeBootStage = 'page-boot-loader';
             win.FolderViewPlusFolderEditorRuntimeLastError = '';
             win.FolderViewPlusFolderEditorRuntimeScriptState = 'injecting';
             win.FolderViewPlusFolderEditorRuntimeScriptSource = '';
-            doc.querySelectorAll(`${managedSelector}, link[data-fv-folder-editor-boot-preload="1"]`).forEach((node) => node.remove());
             const preloadLinks = preloadScripts();
-            let chain = Promise.resolve();
-            scriptQueue.forEach((relativePath, index) => {
-                chain = chain.then(() => loadScript(relativePath, index === scriptQueue.length - 1));
-            });
-            return chain.then(() => {
+            const loadRemaining = async () => {
+                while (nextScriptIndex < scriptQueue.length) {
+                    await loadScript(scriptQueue[nextScriptIndex], nextScriptIndex === scriptQueue.length - 1);
+                    nextScriptIndex += 1;
+                }
                 if (win.FolderViewPlusFolderEditorRuntimeLoaded === true) return;
+                reloadRequired = true;
+                win.FolderViewPlusFatalBanner?.unregisterRecoveryHandler?.('retry');
                 const error = new Error('The editor page has now attempted a direct runtime script injection and still did not receive a startup marker.');
                 error.runtimeMarkerMissing = true;
                 throw error;
-            }).catch((error) => {
+            };
+            return loadRemaining().catch((error) => {
                 report(
                     error?.runtimeMarkerMissing ? 'Folder editor runtime still has not started.' : 'Folder editor runtime assets failed to load.',
                     String(error?.message || error || 'Unknown runtime asset failure.'),
@@ -192,6 +205,7 @@
                 }
                 return null;
             }).finally(() => {
+                loading = false;
                 preloadLinks.forEach(link => {
                     try { link.remove(); } catch (_error) { /* Resource hint cleanup is best-effort. */ }
                 });

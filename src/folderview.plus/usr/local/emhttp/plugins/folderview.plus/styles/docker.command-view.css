@@ -422,6 +422,21 @@ body[data-fvplus-docker-command-view-mounted="true"] table#docker_containers {
     background: rgba(255, 255, 255, 0.02);
 }
 
+@media (any-pointer: coarse) {
+    .fv-docker-command-button,
+    .fv-docker-command-member-surface,
+    .fv-docker-command-member-actions .folder-element-custom-btn > a {
+        box-sizing: border-box;
+        min-height: 44px;
+        min-width: 44px;
+    }
+
+    .fv-docker-command-member-actions {
+        flex-wrap: wrap;
+        align-self: stretch;
+    }
+}
+
 @media (max-width: 1100px) {
     .fv-docker-command-overview {
         grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));

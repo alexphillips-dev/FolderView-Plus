@@ -154,9 +154,15 @@ fvplus_json_try(function (): array {
     }
 
     if ($action === 'list') {
+        try {
+            $schedule = getTypeBackupSchedule($type);
+        } catch (FVPlusConfigUnavailableException $error) {
+            // Valid saved snapshots remain available to recover a damaged preference file.
+            $schedule = null;
+        }
         return [
             'backups' => listBackupSnapshots($type, true),
-            'schedule' => getTypeBackupSchedule($type)
+            'schedule' => $schedule
         ];
     }
 

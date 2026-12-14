@@ -959,6 +959,7 @@ const getDockerRuntimeActionsApi = () => {
             openWebuiPopupWindow: (url, targetName = '_blank') => openWebuiPopupWindow(url, targetName),
             getScopedRuntimeContainersForFolder: (folderId, includeDescendants = true) =>
                 getScopedRuntimeContainersForFolder(folderId, includeDescendants),
+            getProfileRuntimeEntries: (id) => getDockerRuntimeInfoApi().getProfileRuntimeEntries(id),
             runDockerGuardedAction: (actionName, action, context = {}) =>
                 runDockerGuardedAction(actionName, action, context),
             getDockerMenuLabel: (key, fallback) => getDockerMenuLabel(key, fallback),
@@ -3884,7 +3885,7 @@ const syncDockerVisibleFoldersFromRuntimeCache = (changedNames = null) => {
     const runtimeInfoApi = getDockerRuntimeInfoApi();
     const previewActionsApi = getDockerPreviewActionsApi();
     if (runtimeInfoApi?.membershipInputsChanged?.(dockerRuntimeInfoByName)) {
-        queueLoadlistRefresh({ suppressLoadingUi: true, reloadSource: 'plugin-config-revision' });
+        return queueLoadlistRefresh({ suppressLoadingUi: true, reloadSource: 'plugin-config-revision' });
     }
     if (runtimeInfoApi && previewActionsApi && typeof runtimeInfoApi.buildRuntimeContainerEntry === 'function' && typeof previewActionsApi.syncDockerRuntimeRows === 'function') {
         const runtimeRows = {};
@@ -5048,7 +5049,7 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
     const precomputed = matchCacheEntry && typeof matchCacheEntry === 'object' ? matchCacheEntry : null;
     const originalContainersFromDefinition = precomputed
         ? (Array.isArray(precomputed.explicit) ? [...precomputed.explicit] : [])
-        : (Array.isArray(folder.containers) ? [...folder.containers] : []);
+        : window.FolderViewPlusFoundationModules.runtimeMemberModel.getLiveManualNames('docker', folder, containersInfo);
     const combinedContainers = [];
     const combinedSet = new Set();
     const pushCombined = (name) => {
@@ -5279,6 +5280,7 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
 
     if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] createFolder (id: ${id}): Starting loop to process ${combinedContainers.length} combinedContainers.`);
     const hiddenPreviewSet = new Set(Array.isArray(folder?.hiddenPreviewMembers) ? folder.hiddenPreviewMembers : []);
+    const mayHidePreview = hiddenPreviewSet.size ? window.FolderViewPlusFoundationModules.runtimeMemberModel.buildManualMatcher('docker', containersInfo) : null;
     for (const container_name_in_folder of combinedContainers) {
 
         const ct = containersInfo[container_name_in_folder];
@@ -5363,7 +5365,7 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
             if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] createFolder (id: ${id}), container ${container_name_in_folder}: Container info (ct):`, JSON.parse(JSON.stringify(ct)));
 
 
-            if (!hiddenPreviewSet.has(container_name_in_folder)) {
+            if (!(hiddenPreviewSet.has(container_name_in_folder) && mayHidePreview?.(folder, container_name_in_folder))) {
             const tooltip_trigger_element = getDockerPreviewActionsApi().runDockerPreviewRenderer({
                 previewMode: folder.settings.preview,
                 render: () => addPreview(id, ct.shortId, !(ct.info.State.Autostart === false), newFolder[container_name_in_folder], $containerTR),
@@ -6318,6 +6320,7 @@ const folderCustomAction = async (id, actionIndex) => {
                 return;
             }
             const containersMap = getFolderRuntimeContainers(folder);
+            const matchesSaved = window.FolderViewPlusFoundationModules.runtimeMemberModel.buildManualMatcher('docker', dockerRuntimeInfoByName);
             // The misspelled key is part of the persisted action format.
             const actionContainers = Array.isArray(act.conatiners) ? act.conatiners : (Array.isArray(act.containers) ? act.containers : []);
             const selectAction = (entry) => {
@@ -6333,7 +6336,7 @@ const folderCustomAction = async (id, actionIndex) => {
             };
             const memberActions = [...new Set(actionContainers)].flatMap(name => {
                 const entry = containersMap[name];
-                const action = entry && selectAction(entry);
+                const action = entry && matchesSaved(folder, name) && selectAction(entry);
                 return action ? [{ name, action, container: entry.id }] : [];
             });
             const outcomes = await nativeActions.settleNativeActionRequests(memberActions, ({ action, container }) => {
@@ -6351,8 +6354,6 @@ const folderCustomAction = async (id, actionIndex) => {
         }
     }));
 };
-
-
 const DOCKER_CONTEXT_QUICK_ACTION_LABELS = new Set([
     'focus folder',
     'clear focus',
@@ -6837,7 +6838,7 @@ const addDockerFolderContext = (id, options = {}) => {
     }
 
     if (folderWebuiProfilesModule?.appendRuntimeMenuItems?.(opts, {
-        profiles: folderData.settings.webui_profiles, runtimeEntries: getScopedRuntimeContainersForFolder(id, false), getSafeWebuiUrl, translate: dockerT,
+        profiles: folderData.settings.webui_profiles, runtimeEntries: getDockerRuntimeInfoApi().getProfileRuntimeEntries(id), getSafeWebuiUrl, translate: dockerT,
         onOpen: (profileId) => openFolderWebuisFromMenu(id, true, false, profileId), onManage: () => editFolder(id, { section: 'webuiProfiles' })
     })) appendDivider();
 
@@ -7803,6 +7804,7 @@ function ensureDockerQuickFinder() {
     if (!dockerQuickFinderApi) {
         dockerQuickFinderApi = adapter.createApi({
             window, document, type: 'docker', hostAdapter: dockerHostAdapter,
+            findNativeRow: (name) => getDockerRuntimeInfoApi().getDockerNativeRowIndex()?.find(name),
             getFolders: () => globalFolders,
             getRuntime: () => Object.fromEntries(Object.entries(dockerRuntimeInfoByName).map(([name, entry]) => [name, getDockerRuntimeInfoApi().buildRuntimeContainerEntry(name, entry)])),
             getMembers: (id) => getScopedRuntimeContainersForFolder(id, false),

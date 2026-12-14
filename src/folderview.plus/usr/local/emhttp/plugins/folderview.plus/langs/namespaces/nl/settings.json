@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "nl",
         "namespace": "settings",
-        "content-revision": "039bfa253ceb5ed195d752540311223937c0da753225a3708536fd74bdbd51ef"
+        "content-revision": "27023e9b630083b2df51d105e177fc2ec9683e79d3d5e02d139304ae8556294a"
     },
     "settings.visibility.group-unassigned-items": "Niet-toegewezen items groeperen",
     "settings.visibility.group-unassigned-items-help": "Geldt ook voor de bijbehorende tegel op het dashboard.",
@@ -289,5 +289,8 @@
     "settings.operations.item-pause-requires-running": "Het item moet worden gestart voordat het wordt gepauzeerd.",
     "settings.operations.item-stopped": "Artikel is gestopt.",
     "settings.operations.item-action-unsupported": "Actie wordt niet ondersteund voor dit item.",
-    "settings.operations.item-unavailable": "Het item ontbreekt in de huidige runtime-inventaris."
+    "settings.operations.item-unavailable": "Het item ontbreekt in de huidige runtime-inventaris.",
+    "settings.configuration.unavailable": "Opgeslagen configuratie is niet beschikbaar. Open Herstel om back-ups of Diagnostische gegevens te bekijken voor meer informatie.",
+    "settings.order.saved-sync-queued": "Mapvolgorde opgeslagen. Docker-startordersynchronisatie staat in de wachtrij.",
+    "settings.order.saved-sync-failed": "Mapvolgorde opgeslagen. Synchronisatie van Docker-startvolgorde mislukt."
 }

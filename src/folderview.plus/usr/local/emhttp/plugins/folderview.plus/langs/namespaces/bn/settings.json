@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "bn",
         "namespace": "settings",
-        "content-revision": "7874d7bb3adc0e9f7bb51aba9fc65ccfa6f9a070f54c28e33c43bbe5ad946a5a"
+        "content-revision": "fa33681de0cd69f496706b93a0cd1cd21161d4931204cb029eba212e7977d18d"
     },
     "settings.visibility.group-unassigned-items": "অনির্ধারিত আইটেম একত্র করুন",
     "settings.visibility.group-unassigned-items-help": "ড্যাশবোর্ডের সংশ্লিষ্ট টাইলেও প্রযোজ্য।",
@@ -289,5 +289,8 @@
     "settings.operations.item-pause-requires-running": "আইটেম বিরতি আগে শুরু করা আবশ্যক.",
     "settings.operations.item-stopped": "আইটেম বন্ধ করা হয়।",
     "settings.operations.item-action-unsupported": "এই আইটেমটির জন্য অ্যাকশন সমর্থিত নয়।",
-    "settings.operations.item-unavailable": "বর্তমান রানটাইম তালিকায় আইটেমটি নেই।"
+    "settings.operations.item-unavailable": "বর্তমান রানটাইম তালিকায় আইটেমটি নেই।",
+    "settings.configuration.unavailable": "সংরক্ষিত কনফিগারেশন অনুপলব্ধ. বিস্তারিত জানার জন্য ব্যাকআপ বা ডায়াগনস্টিক পর্যালোচনা করতে রিকভারি খুলুন।",
+    "settings.order.saved-sync-queued": "ফোল্ডার অর্ডার সংরক্ষিত. ডকার স্টার্ট অর্ডার সিঙ্ক সারিবদ্ধ।",
+    "settings.order.saved-sync-failed": "ফোল্ডার অর্ডার সংরক্ষিত. ডকার স্টার্ট অর্ডার সিঙ্ক ব্যর্থ হয়েছে।"
 }

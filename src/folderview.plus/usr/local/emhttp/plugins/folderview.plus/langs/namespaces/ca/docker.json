@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ca",
         "namespace": "docker",
-        "content-revision": "7d1740c9f33bda6967d39177d35a63fb89ac596356f477a63ef4d65b9d0f8089"
+        "content-revision": "4f37b84e5fa9a0a056c3c84615cc19dc9a23c6678f51c0dd270a0f3ded324402"
     },
     "docker.folder.move-reload": "La configuració de la carpeta ha canviat. Actualitzeu abans de tornar a moure la carpeta.",
+    "docker.folder.delete-branch-review": "Vols suprimir $1 carpetes d'aquesta branca? FolderView Plus desarà primer una còpia de seguretat.",
     "docker.actions.label": "Accions de FolderView",
     "docker.actions.add-folder": "Afegeix una carpeta",
     "docker.actions.expand-all": "Amplia-ho tot",

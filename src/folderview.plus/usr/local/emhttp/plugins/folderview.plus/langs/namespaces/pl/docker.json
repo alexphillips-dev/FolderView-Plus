@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "pl",
         "namespace": "docker",
-        "content-revision": "299095bac4063a76d80a83ff249e4612e55aadf246da4558c5e6d760d489e009"
+        "content-revision": "d77450b6cf32a55d62dc25731edd6878a37d498ae5e3155556c5fbbbaf81e9d2"
     },
     "docker.folder.move-reload": "Konfiguracja folderu została zmieniona. Odśwież przed ponownym przeniesieniem folderu.",
+    "docker.folder.delete-branch-review": "Usunąć foldery $1 w tej gałęzi? FolderView Plus najpierw zapisze kopię zapasową.",
     "docker.actions.label": "Akcje widoku folderów",
     "docker.actions.add-folder": "Dodaj folder",
     "docker.actions.expand-all": "Rozwiń wszystko",

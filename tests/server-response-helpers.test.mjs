@@ -44,6 +44,7 @@ const libDiagnosticsPhp = readServerGraph([
     'lib.diagnostics-integrity.php',
     'lib.diagnostics-summary.php',
     'lib.diagnostics-support-bundle.php',
+    'lib.diagnostics-bundle-runtime.php',
     'lib.diagnostics-bundle-v3.php'
 ]);
 const readInfoPhp = fs.readFileSync(readInfoPath, 'utf8');
@@ -239,7 +240,7 @@ test('lib.php diagnostics include custom icon storage and usage health', () => {
     assert.match(libDiagnosticsPhp, /function diagnosticsBuildCustomIconStorage\s*\(/);
     assert.match(libDiagnosticsPhp, /fvplusCustomIconDirPath\(\)/);
     assert.match(libDiagnosticsPhp, /'\/boot\/config\/plugins\/folderview\.plus\/images\/custom'/);
-    assert.match(libDiagnosticsPhp, /\$customIcons\s*=\s*diagnosticsBuildCustomIconStorage\(\$privacyMode\);/);
+    assert.match(libDiagnosticsPhp, /\$customIcons\s*=\s*diagnosticsBuildCustomIconStorage\(\$privacyMode, \$referencesAvailable\);/);
     assert.match(libDiagnosticsPhp, /'customIcons'\s*=>\s*\$customIcons/);
     assert.match(libDiagnosticsPhp, /'inUseIconCount'\s*=>/);
     assert.match(libDiagnosticsPhp, /'orphanedIconCount'\s*=>/);

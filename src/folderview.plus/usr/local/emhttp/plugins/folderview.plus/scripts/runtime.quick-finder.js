@@ -259,6 +259,7 @@
                         const state = deps.getState(item);
                         status.textContent = state === 'running' ? translate('legacy.surface.f4ccae29e1bb0c20', 'Running')
                             : state === 'paused' ? translate('legacy.surface.e159b06187d369a0', 'Paused')
+                            : state === 'unknown' ? translate('common.runtime.unknown', 'Unknown')
                                 : translate('legacy.surface.1a4f630ac1b69fd0', 'Stopped');
                         status.dataset.state = state; copy.append(status); path.remove();
                     }

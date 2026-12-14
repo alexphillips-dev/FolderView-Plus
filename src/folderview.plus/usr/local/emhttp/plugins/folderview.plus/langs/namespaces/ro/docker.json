@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ro",
         "namespace": "docker",
-        "content-revision": "5ebb718ddbe495199f1d04412c8f152146d33a08389c2460564b3e57f29e5aa0"
+        "content-revision": "fb41b60ac41d2f19bbf3b15676dee10135bbe73729361afc5156e22ee6b84b34"
     },
     "docker.folder.move-reload": "Configurația folderului a fost schimbată. Actualizați înainte de a muta folderul din nou.",
+    "docker.folder.delete-branch-review": "Ștergeți dosarele $1 din această ramură? FolderView Plus va salva mai întâi o copie de rezervă.",
     "docker.actions.label": "Acțiuni FolderView",
     "docker.actions.add-folder": "Adaugă Folder",
     "docker.actions.expand-all": "Extinde Tot",

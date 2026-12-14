@@ -94,6 +94,28 @@ test('runtime page diagnostics retains three fresh captures per surface and expi
     assert.equal(diagnostics.readRecord({ window: fixture.window, now: () => base + diagnostics.TTL_MS + 6000 }).surfaces.vm.length, 0);
 });
 
+test('manual Docker and VM captures report unavailable when browser storage rejects writes', () => {
+    const fixture = createFixture();
+    const announcements = [];
+    fixture.window.FolderViewPlusUI = { announce: (value) => announcements.push(value) };
+    fixture.storage.setItem = () => { throw new Error('Quota exceeded'); };
+
+    const controller = diagnostics.createController({ window: fixture.window, surface: 'docker' });
+    assert.equal(controller.captureAndAnnounce(), null);
+    assert.equal(diagnostics.captureAndAnnounce({ window: fixture.window, surface: 'vm' }), null);
+    assert.deepEqual(announcements.map(({ title }) => title), ['Docker diagnostics unavailable', 'VM diagnostics unavailable']);
+    assert.deepEqual(controller.read().surfaces, { docker: [], vm: [], dashboard: [] });
+});
+
+test('a failed diagnostic notification preserves an already saved capture', () => {
+    const fixture = createFixture();
+    fixture.window.CustomEvent = class {};
+    fixture.window.dispatchEvent = () => { throw new Error('Notification unavailable'); };
+
+    const snapshot = diagnostics.capture({ window: fixture.window, surface: 'vm' });
+    assert.deepEqual(diagnostics.readRecord({ window: fixture.window }).surfaces.vm, [snapshot]);
+});
+
 test('normalization drops unknown fields and coerces untrusted counts', () => {
     const snapshot = diagnostics.normalizeSnapshot({
         surface: 'dashboard',

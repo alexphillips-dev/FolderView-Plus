@@ -352,7 +352,7 @@ const dashboardRuntimeSurfaceApi = dashboardRuntimeSurfaceModule.createApi({
     window,
     document,
     $,
-    translate: (key) => $.i18n(key)
+    translate: (key) => key === 'unknown' ? dashboardT('common.runtime.unknown', 'Unknown') : $.i18n(key)
 });
 const {
     sortFolderIdsByPrefs,
@@ -1745,7 +1745,7 @@ const renderFolderDocker = (folder, id, position, order, containersInfo, folders
     };
     const explicit = precomputed
         ? (Array.isArray(precomputed.explicit) ? precomputed.explicit : [])
-        : (Array.isArray(folder.containers) ? folder.containers : []);
+        : window.FolderViewPlusFoundationModules.runtimeMemberModel.getLiveManualNames('docker', folder, containersInfo);
     explicit.forEach(pushCombined);
 
     let regexMatches = [];
@@ -1852,10 +1852,8 @@ const renderFolderDocker = (folder, id, position, order, containersInfo, folders
             // grab the storage folder
             const element = $(`tbody#docker_view span[id="folder-id-${id}"]`).siblings('div.folder-storage');
             // grab the container by name match (not positional index, which drifts as folders remove elements)
-            const $containerEl = $('tbody#docker_view > tr.updated > td').children('span.outer').not('.folder-docker').filter(function() {
-                const innerText = $(this).find('span.inner').contents().first().text().trim();
-                return innerText === container;
-            }).first();
+            const $containerEl = $('tbody#docker_view > tr.updated > td').children('span.outer').not('.folder-docker')
+                .filter((_, tile) => matchesDashboardNativeTile('docker', tile, container, ct)).first();
             element.append($containerEl.attr({
                 'data-fv-runtime-name': container,
                 'data-fv-runtime-state': getDashboardRuntimeStateMeta('docker', ct).state
@@ -2023,7 +2021,7 @@ const renderFolderVM = (folder, id, position, order, vmInfo, foldersDone, matchC
     };
     const explicit = precomputed
         ? (Array.isArray(precomputed.explicit) ? precomputed.explicit : [])
-        : (Array.isArray(folder.containers) ? folder.containers : []);
+        : window.FolderViewPlusFoundationModules.runtimeMemberModel.getLiveManualNames('vm', folder, vmInfo);
     explicit.forEach(pushCombined);
 
     let regexMatches = [];
@@ -2125,10 +2123,8 @@ const renderFolderVM = (folder, id, position, order, vmInfo, foldersDone, matchC
             newFolder[container].state = ct.state;
 
             // grab the container by name match (not positional index, which drifts as folders remove elements)
-            const $vmEl = $('tbody#vm_view > tr.updated > td').children('span.outer').not('.folder-vm').filter(function() {
-                const innerText = $(this).find('span.inner').contents().first().text().trim();
-                return innerText === container;
-            }).first();
+            const $vmEl = $('tbody#vm_view > tr.updated > td').children('span.outer').not('.folder-vm')
+                .filter((_, tile) => matchesDashboardNativeTile('vm', tile, container, ct)).first();
             $(`tbody#vm_view span[id="folder-id-${id}"]`).siblings('div.folder-storage').append($vmEl.attr({
                 'data-fv-runtime-name': container,
                 'data-fv-runtime-state': getDashboardRuntimeStateMeta('vm', ct).state
@@ -2173,48 +2169,7 @@ const renderFolderVM = (folder, id, position, order, vmInfo, foldersDone, matchC
     }
 
     
-    //set tehe status of a folder
-    const sel = $(`tbody#vm_view span[id="folder-id-${id}"]`);
-    const statusColors = resolveDashboardFolderStatusColors(folder.settings);
-    const $statusIcon = sel.next('span.inner').children('i');
-    const $statusText = sel.next('span.inner').children('span.state');
-    $statusIcon.css('color', statusColors.stopped);
-    applyDashboardFolderStatusTextColor($statusText, statusColors.text);
-    if (started) {
-        const allStartedArePaused = paused > 0 && paused === started;
-        const statusClass = allStartedArePaused ? 'paused' : 'started';
-        const statusIconClass = allStartedArePaused ? 'fa-pause' : 'fa-play';
-        const statusColor = allStartedArePaused ? statusColors.paused : statusColors.started;
-        const statusLabel = allStartedArePaused ? $.i18n('paused') : $.i18n('started');
-        sel.parent().removeClass('stopped paused started').addClass(statusClass);
-        const $nextStatusIcon = $(`<i class="fa ${statusIconClass} ${statusClass} folder-load-status-vm"></i>`);
-        $nextStatusIcon.css('color', statusColor);
-        $statusIcon.replaceWith($nextStatusIcon);
-        applyDashboardFolderStatusTextColor($statusText.text(`${started}/${Object.entries(folder.containers).length} ${statusLabel}`), statusColors.text);
-    } else if (Object.keys(folder.containers).length > 0) {
-        const total = Object.keys(folder.containers).length;
-        applyDashboardFolderStatusTextColor($statusText.text(`${total}/${total} ${$.i18n('stopped')}`), statusColors.text);
-    }
-
-    const $cardSurfaces = sel.closest('.folder-showcase-outer').add(sel.parent());
-    if(autostart === 0) {
-        $cardSurfaces.addClass('no-autostart');
-    } else if (autostart > 0 && autostartStarted === 0) {
-        $cardSurfaces.addClass('autostart-off');
-    } else if (autostart > 0 && autostartStarted > 0 && autostart !== autostartStarted) {
-        $cardSurfaces.addClass('autostart-partial');
-    } else if (autostart > 0 && autostartStarted > 0 && autostart === autostartStarted) {
-        $cardSurfaces.addClass('autostart-full');
-    }
-
-    // set the status
-    folder.status = {};
-    folder.status.started = started;
-    folder.status.paused = paused;
-    folder.status.autostart = autostart;
-    folder.status.autostartStarted = autostartStarted;
-    folder.status.expanded = false;
-
+    updateDashboardFolderRuntimeSummary('vm', id, folder, vmInfo);
 
     folderEvents.dispatchEvent(new CustomEvent('vm-post-folder-creation', {detail: {
         folder: folder,
@@ -2531,22 +2486,30 @@ const normalizeDashboardRuntimeInfoMap = (type, source, previousMap = null) => {
     const resolvedType = type === 'vm' ? 'vm' : 'docker';
     const rawMap = source && typeof source === 'object' && !Array.isArray(source) ? source : {};
     const previous = previousMap && typeof previousMap === 'object' && !Array.isArray(previousMap) ? previousMap : {};
+    const memberModel = window.FolderViewPlusFoundationModules.runtimeMemberModel;
+    const dockerFacts = (entry) => memberModel.runtimeMemberIdentityFacts('docker', entry);
+    const prefixCounts = resolvedType === 'docker'
+        ? memberModel.memberIdentityPrefixCounts(Object.values(rawMap).filter(entry => entry && typeof entry === 'object').map(dockerFacts))
+        : null;
     const normalized = {};
     Object.entries(rawMap).forEach(([name, entry]) => {
         const safeName = String(name || entry?.name || '').trim();
         if (!safeName || !entry || typeof entry !== 'object') return;
         if (resolvedType === 'vm') {
             normalized[safeName] = {
-                ...(previous[safeName] || {}),
+                ...(entry.uuid && String(previous[safeName]?.uuid || '').toLowerCase() === String(entry.uuid).toLowerCase() ? previous[safeName] : {}),
                 ...entry,
                 name: safeName,
-                uuid: String(entry.uuid || previous[safeName]?.uuid || '').trim(),
-                state: String(entry.state || previous[safeName]?.state || 'unknown').trim().toLowerCase(),
+                uuid: String(entry.uuid || '').trim(),
+                state: String(entry.state || 'unknown').trim().toLowerCase(),
                 autostart: entry.autostart === true
             };
             return;
         }
-        const prior = previous[safeName] && typeof previous[safeName] === 'object' ? previous[safeName] : {};
+        const priorEntry = previous[safeName] || {};
+        const entryId = dockerFacts(entry).containerId;
+        const priorId = dockerFacts(priorEntry).containerId;
+        const prior = memberModel.matchesDockerIdentityId(entryId, priorId, prefixCounts) ? priorEntry : {};
         const priorInfo = prior.info && typeof prior.info === 'object' ? prior.info : {};
         const priorState = priorInfo.State && typeof priorInfo.State === 'object' ? priorInfo.State : {};
         const sourceInfo = entry.info && typeof entry.info === 'object' ? entry.info : {};
@@ -2556,7 +2519,7 @@ const normalizeDashboardRuntimeInfoMap = (type, source, previousMap = null) => {
         normalized[safeName] = {
             ...prior,
             ...entry,
-            shortId: String(entry.id || entry.shortId || prior.shortId || '').replace(/^sha256:/i, '').slice(0, 12),
+            shortId: (entryId || String(entry.id || entry.shortId || '').replace(/^sha256:/i, '')).slice(0, 12),
             Labels: entry.Labels && typeof entry.Labels === 'object' ? { ...entry.Labels } : { ...(prior.Labels || {}) },
             image: String(entry.Image ?? entry.image ?? prior.image ?? prior.Image ?? ''),
             Image: String(entry.Image ?? entry.image ?? prior.image ?? prior.Image ?? ''),
@@ -2593,6 +2556,7 @@ const updateDashboardFolderRuntimeSummary = (type, id, folder, runtimeMap) => {
     let started = 0;
     let paused = 0;
     let stopped = 0;
+    let unknown = 0;
     let autostart = 0;
     let autostartStarted = 0;
     let managed = 0;
@@ -2601,6 +2565,7 @@ const updateDashboardFolderRuntimeSummary = (type, id, folder, runtimeMap) => {
     entries.forEach((entry) => {
         const meta = getDashboardRuntimeStateMeta(resolvedType, entry);
         if (meta.active) started += 1;
+        else if (meta.key === 'unknown') unknown += 1;
         else stopped += 1;
         if (meta.paused) paused += 1;
         const stateNode = entry?.info?.State || {};
@@ -2624,16 +2589,19 @@ const updateDashboardFolderRuntimeSummary = (type, id, folder, runtimeMap) => {
     const allActivePaused = started > 0 && paused === started;
     const aggregate = started > 0
         ? (allActivePaused ? { count: started, key: 'paused', icon: 'fa-pause', className: 'paused' } : { count: started, key: 'started', icon: 'fa-play', className: 'started' })
-        : { count: stopped, key: 'stopped', icon: 'fa-square', className: 'stopped' };
+        : (unknown > 0 ? { count: unknown, key: 'unknown', icon: 'fa-question-circle', className: 'unknown' }
+            : { count: stopped, key: 'stopped', icon: 'fa-square', className: 'stopped' });
     const statusColors = resolveDashboardFolderStatusColors(folder?.settings || {});
     const statusColor = statusColors[aggregate.className] || '';
-    $folderSurface.removeClass('started paused stopped').addClass(aggregate.className);
+    $folderSurface.removeClass('started paused stopped unknown').addClass(aggregate.className);
     $statusIcon
         .removeClass(DASHBOARD_RUNTIME_ICON_CLASSES)
         .addClass(`fa ${aggregate.icon} ${aggregate.className}`)
         .removeAttr('aria-busy')
         .css('color', statusColor);
-    applyDashboardFolderStatusTextColor($statusText.text(`${aggregate.count}/${total} ${$.i18n(aggregate.key)}`), statusColors.text);
+    const label = aggregate.key === 'unknown' ? dashboardT('common.runtime.1-2-unknown', '$1/$2 unknown', aggregate.count, total)
+        : `${aggregate.count}/${total} ${$.i18n(aggregate.key)}`;
+    applyDashboardFolderStatusTextColor($statusText.text(label), statusColors.text);
     $outer.add($folderSurface).removeClass('no-autostart autostart-off autostart-partial autostart-full no-managed managed-partial managed-full');
     if (autostart === 0) $outer.add($folderSurface).addClass('no-autostart');
     else if (autostartStarted === 0) $outer.add($folderSurface).addClass('autostart-off');
@@ -2646,7 +2614,19 @@ const updateDashboardFolderRuntimeSummary = (type, id, folder, runtimeMap) => {
         $folderSurface.find('.folder-appname-docker').toggleClass(folder?.settings?.preview_update ? 'orange-text' : 'blue-text', !upToDate);
     }
     const expanded = folder?.status?.expanded === true;
-    folder.status = { started, paused, stopped, autostart, autostartStarted, managed, upToDate, managerTypes: Array.from(managerTypes), expanded };
+    folder.status = { started, paused, stopped, unknown, autostart, autostartStarted, managed, upToDate, managerTypes: Array.from(managerTypes), expanded };
+};
+
+const matchesDashboardNativeTile = (type, tile, name, entry) => {
+    const $tile = $(tile);
+    const label = String($tile.attr('data-fv-runtime-name') || $tile.find('span.inner').contents().first().text() || '').trim();
+    if (label !== name) return false;
+    const handle = String($tile.children('span.hand[id]').attr('id') || '').trim().toLowerCase();
+    if (type === 'vm') return !handle.startsWith('vm-') || handle.slice(3) === String(entry?.uuid || '').toLowerCase();
+    const memberModel = window.FolderViewPlusFoundationModules.runtimeMemberModel;
+    const nativeId = memberModel.dockerIdentityId(handle);
+    const runtimeId = memberModel.runtimeMemberIdentityFacts('docker', entry).containerId;
+    return !nativeId || (runtimeId.length === 64 ? runtimeId.startsWith(nativeId) : nativeId === runtimeId);
 };
 
 const syncDashboardRuntimeRows = (type, changedNames, runtimeMap) => {
@@ -2656,11 +2636,8 @@ const syncDashboardRuntimeRows = (type, changedNames, runtimeMap) => {
     changedSet.forEach((name) => {
         const entry = runtimeMap[name];
         if (!entry) return;
-        $(`${tbodySelector} span.outer`).not(`.folder-${resolvedType}`).filter(function matchDashboardRuntimeMember() {
-            const stampedName = String($(this).attr('data-fv-runtime-name') || '').trim();
-            const renderedName = String($(this).find('span.inner').contents().first().text() || '').trim();
-            return stampedName === name || renderedName === name;
-        }).each((_, node) => {
+        $(`${tbodySelector} span.outer`).not(`.folder-${resolvedType}`)
+            .filter((_, tile) => matchesDashboardNativeTile(resolvedType, tile, name, entry)).each((_, node) => {
             syncDashboardRuntimeSurface(resolvedType, $(node), entry);
             if (resolvedType === 'docker') {
                 dashboardRuntimeSurfaceApi.syncDockerWebUiAction($(node), entry, getSafeWebUiUrl);

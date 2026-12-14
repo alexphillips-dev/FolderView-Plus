@@ -8,6 +8,7 @@ const FVPLUS_CUSTOM_ICON_RATE_WINDOW_SECONDS = 60;
 const FVPLUS_CUSTOM_ICON_RATE_MAX_UPLOADS = 24;
 const FVPLUS_CUSTOM_ICON_LOCK_TIMEOUT_SECONDS = 10;
 const FVPLUS_CUSTOM_ICON_OPTIMIZE_MAX_DIMENSION = 1024;
+const FVPLUS_CUSTOM_ICON_MAX_SOURCE_PIXELS = 16777216;
 const FVPLUS_CUSTOM_ICON_OPTIMIZE_JPEG_QUALITY = 90;
 const FVPLUS_CUSTOM_ICON_OPTIMIZE_PNG_COMPRESSION = 6;
 const FVPLUS_CUSTOM_ICON_SVG_ALLOWED_ELEMENTS = [
@@ -72,7 +73,7 @@ register_shutdown_function(static function (): void {
         }
     }
 
-    fvplus_json_error('Icon upload failed due to a server error. Check /tmp/folderview.plus.api-error.log for details.', 500);
+    fvplus_json_error('Upload failed.', 500);
 });
 
 function customIconDirPath(): string {

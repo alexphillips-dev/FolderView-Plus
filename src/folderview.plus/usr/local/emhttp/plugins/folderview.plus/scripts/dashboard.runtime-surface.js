@@ -4,27 +4,22 @@
         ? globalThis
         : (typeof window !== 'undefined' ? window : {});
     if (typeof module === 'object' && module.exports) {
-        module.exports = factory(fallbackWindow);
+        module.exports = factory(fallbackWindow, require('./runtime.member-model.js'));
         return;
     }
-    root.FolderViewPlusDashboardRuntimeSurface = factory(fallbackWindow);
+    root.FolderViewPlusDashboardRuntimeSurface = factory(fallbackWindow, root.FolderViewPlusFoundationModules?.runtimeMemberModel);
     root.FolderViewPlusDashboardRuntimeSurfaceModuleLoaded = true;
-}(typeof window !== 'undefined' ? window : {}, function dashboardRuntimeSurfaceFactory(fallbackWindow) {
+}(typeof window !== 'undefined' ? window : {}, function dashboardRuntimeSurfaceFactory(fallbackWindow, memberModel) {
     'use strict';
 
     const RUNTIME_STATE_CLASSES = 'started paused stopped running shutoff pmsuspended unknown green-text orange-text red-text';
-    const RUNTIME_ICON_CLASSES = `fa-play fa-pause fa-square fa-refresh fa-spin fa-spinner fa-circle-o-notch ${RUNTIME_STATE_CLASSES}`;
+    const RUNTIME_ICON_CLASSES = `fa-play fa-pause fa-square fa-question-circle fa-refresh fa-spin fa-spinner fa-circle-o-notch ${RUNTIME_STATE_CLASSES}`;
     const TRANSIENT_ICON_SELECTOR = '.fa-refresh, .fa-spin, .fa-spinner, .fa-circle-o-notch';
     const HOST_ICON_CLASSES_ATTRIBUTE = 'data-fv-host-icon-classes';
     const LIFECYCLE_DIAGNOSTICS_STORAGE_KEY = 'fv.support.bundle.dashboard.lifecycle.v1';
 
     const getRuntimeStateMeta = (type, entry = {}) => {
-        if (type === 'vm') {
-            const state = String(entry?.state || 'unknown').trim().toLowerCase();
-            if (state === 'running') return { state, key: 'started', icon: 'fa-play', className: 'started', colorClass: 'green-text', active: true, paused: false };
-            if (state === 'paused' || state === 'pmsuspended' || state === 'unknown') return { state, key: 'paused', icon: 'fa-pause', className: 'paused', colorClass: 'orange-text', active: true, paused: true };
-            return { state, key: 'stopped', icon: 'fa-square', className: 'stopped', colorClass: 'red-text', active: false, paused: false };
-        }
+        if (type === 'vm') return memberModel.vmRuntimeStateMeta(entry);
         const stateNode = entry?.info?.State || {};
         const kind = String(entry?.state || '').trim().toLowerCase();
         const pausedFlag = typeof stateNode.Paused === 'boolean'
@@ -185,7 +180,7 @@
             const section = isVm ? 'vms' : 'apps';
             const entries = Object.values(runtime || {});
             if (!host || (!entries.length && host.querySelector(`span.outer.${section}`))) return;
-            const counts = { started: 0, stopped: 0, paused: 0 };
+            const counts = { started: 0, stopped: 0, paused: 0, unknown: 0 };
             entries.forEach(entry => { counts[getRuntimeStateMeta(type, entry).key] += 1; });
             const summary = doc.querySelector(`span.${section}.switch`);
             const text = summary?.textContent || '';

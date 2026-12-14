@@ -130,22 +130,15 @@
         $runtime = diagnosticsReadRuntimeReportInventory($types);
         $typesData = [];
         foreach ($types as $type) {
-            $folderPath = getFolderFilePath($type);
-            $prefsPath = getTypePrefsPath($type);
-            $folders = readRawFolderMap($type);
-            $prefs = readTypePrefs($type);
-            $backups = listBackupSnapshots($type);
-            $templates = readFolderTemplates($type);
+            [$base, $config] = diagnosticsReadTypeConfig($type, $privacyMode);
+            $typesData[$type] = $base;
+            if ($config === null) continue;
+            [$folders, $prefs, $templates, $backupSchedule, $configMetadataIntegrity] = $config;
             $infoByName = $runtime['detailsByType'][$type];
-            $configMetadataIntegrity = diagnosticsBuildConfigMetadataIntegrity($type);
             $integrityChecks = diagnosticsBuildIntegrityChecks($type, $folders, $prefs, $infoByName,
                 $privacyMode, $runtime['memberNames'][$type] ?? null, $configMetadataIntegrity);
             $stateSnapshot = diagnosticsBuildStateSnapshot($type, $folders, $prefs, $infoByName, $privacyMode);
-            $typesData[$type] = [
-                'folderPath' => $privacyMode === 'full' ? $folderPath : basename($folderPath),
-                'prefsPath' => $privacyMode === 'full' ? $prefsPath : basename($prefsPath),
-                'foldersExists' => file_exists($folderPath),
-                'prefsExists' => file_exists($prefsPath),
+            $typesData[$type] = $base + [
                 'folderCount' => count($folders),
                 'sortMode' => $prefs['sortMode'] ?? 'created',
                 'ruleCount' => count($prefs['autoRules'] ?? []),
@@ -206,9 +199,7 @@
                     'attentionAccent' => normalizeBool($prefs['status']['attentionAccent'] ?? true, true),
                     'warnStoppedPercent' => normalizeIntInRange($prefs['status']['warnStoppedPercent'] ?? 60, 0, 100, 60)
                 ],
-                'backupSchedule' => getTypeBackupSchedule($type),
-                'lastBackup' => $backups[0] ?? null,
-                'backupCount' => count($backups),
+                'backupSchedule' => $backupSchedule,
                 'templateCount' => count($templates),
                 'configurationMetadata' => $configMetadataIntegrity['metadata'] ?? null,
                 'integrityChecks' => $integrityChecks,
@@ -218,7 +209,9 @@
         }
 
         $historyEvents = readDiagnosticsHistoryEvents(80);
-        $customIcons = diagnosticsBuildCustomIconStorage($privacyMode);
+        $referencesAvailable = ($typesData['docker']['configurationAvailable'] ?? true)
+            && ($typesData['vm']['configurationAvailable'] ?? true);
+        $customIcons = diagnosticsBuildCustomIconStorage($privacyMode, $referencesAvailable);
         $update = checkRemotePluginUpdate();
         $runtimeIntegrity = fvplus_get_runtime_integrity_snapshot($privacyMode);
         $securityAudit = fvplus_get_security_audit_snapshot();

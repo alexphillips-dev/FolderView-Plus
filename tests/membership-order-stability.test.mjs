@@ -68,7 +68,7 @@ test('repeated lightweight and reversed detail hydration retain accepted Docker 
         const light = normalizer.normalizeDockerRuntimeInfoMap(raw, map);
         const snapshot = utils.buildMembershipSnapshot({ ...options, infoByName: light });
         checker.setMembershipSnapshot(snapshot);
-        map = normalizer.normalizeDockerRuntimeInfoMap(detailed, light);
+        map = normalizer.mergeDockerRuntimeDetailInfoMap(detailed, light).runtimeMap;
         assert.equal(checker.membershipInputsChanged(map), false, `detail hydration cycle ${cycle}`);
         assert.equal(checker.membershipInputsChanged(normalizer.normalizeDockerRuntimeInfoMap(raw, map)), false, `state refresh cycle ${cycle}`);
     }

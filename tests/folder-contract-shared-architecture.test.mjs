@@ -145,7 +145,7 @@ test('shared folder editor schema and preview modules publish the editor-facing 
     assert.match(folderEditorIconsJs, /const renderBuiltInIconPicker = \(\) =>/);
     assert.match(folderEditorIconsJs, /root\.FolderViewPlusFolderEditorIconsModuleLoaded = true/);
     assert.match(folderEditorTypeDockerJs, /^\/\/ @ts-check/m);
-    assert.match(folderEditorTypeDockerJs, /root\.FolderViewPlusFolderEditorTypeDocker = factory\(\);/);
+    assert.match(folderEditorTypeDockerJs, /root\.FolderViewPlusFolderEditorTypeDocker = factory\(root\.FolderViewPlusMemberIdentity\);/);
     assert.match(folderEditorTypeDockerJs, /const createApi = \(deps = \{\}\) =>/);
     assert.match(folderEditorTypeDockerJs, /const shouldSyncAfterSave = \(nextFolder,\s*options = \{\}\) =>/);
     assert.match(folderEditorTypeDockerJs, /const flushPostSaveSync = async \(options = \{\}\) =>/);

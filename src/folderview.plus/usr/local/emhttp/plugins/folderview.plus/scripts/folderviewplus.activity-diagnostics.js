@@ -838,26 +838,20 @@ const trackDiagnosticsEvent = async ({ eventType, type = null, status = 'ok', so
     }
 };
 
-const fetchPrefs = async (type) => {
-    if (diagnosticsPrefsCoordinator) {
+const fetchPrefs = async (type, { requireVerified = false } = {}) => {
+    if (diagnosticsPrefsCoordinator && !requireVerified) {
         try {
             return await diagnosticsPrefsCoordinator.hydrateFromServer(type);
-        } catch (error) {
-            // Preserve the established defaults fallback when preferences cannot load.
-        }
+        } catch (_error) { /* Try the direct preferences endpoint. */ }
     }
     try {
         const response = await apiGetJson(`/plugins/folderview.plus/server/prefs.php?type=${type}`);
-        if (response.ok && response.prefs) {
-            return utils.normalizePrefs({
-                ...response.prefs,
-                _metadata: response.metadata || {}
-            });
-        }
+        if (!response.ok || !response.prefs) throw new Error('Settings preferences could not be verified.');
+        return utils.normalizePrefs({ ...response.prefs, _metadata: response.metadata || {} });
     } catch (error) {
-        // Keep defaults.
+        if (requireVerified) throw error;
+        return utils.normalizePrefs({});
     }
-    return utils.normalizePrefs({});
 };
 
 const protectDashboardLayoutFromBroadPrefsWrite = (prefs, options = {}) => {
@@ -890,6 +884,7 @@ const protectDashboardLayoutFromBroadPrefsWrite = (prefs, options = {}) => {
 };
 
 const postPrefs = async (type, prefs, options = {}) => {
+    if (isSettingsConfigurationUnavailable(type)) throw new Error(settingsConfigurationUnavailableMessage());
     const protectedPrefs = diagnosticsPrefsStoreModule?.cleanPatch(
         protectDashboardLayoutFromBroadPrefsWrite(prefs, options), options.baselinePrefs || (options.currentPrefs ? null : prefsByType?.[type])
     ) || protectDashboardLayoutFromBroadPrefsWrite(prefs, options);
@@ -966,7 +961,7 @@ const globalRollbackApi = async (action, fields = {}) => {
 const restoreLatest = async (type, expectedName, reviewHash) => {
     const resolvedType = normalizeManagedType(type);
     assertRuntimeConflictActionAllowed(`Restore latest ${resolvedType === 'docker' ? 'Docker' : 'VM'} backup`);
-    await diagnosticsPrefsCoordinator?.flush?.(resolvedType);
+    if (!isSettingsConfigurationUnavailable(resolvedType)) await diagnosticsPrefsCoordinator?.flush?.(resolvedType);
     const response = await apiPostJson('/plugins/folderview.plus/server/backup.php', { type: resolvedType, action: 'restore_latest', expectedName, reviewHash });
     if (!response.ok) {
         throw new Error(response.error || 'Restore failed.');
@@ -977,7 +972,7 @@ const restoreLatest = async (type, expectedName, reviewHash) => {
 const restoreLatestUndo = async (type) => {
     const resolvedType = normalizeManagedType(type);
     assertRuntimeConflictActionAllowed(`Undo latest ${resolvedType === 'docker' ? 'Docker' : 'VM'} restore`);
-    await diagnosticsPrefsCoordinator?.flush?.(resolvedType);
+    if (!isSettingsConfigurationUnavailable(resolvedType)) await diagnosticsPrefsCoordinator?.flush?.(resolvedType);
     const response = await apiPostJson('/plugins/folderview.plus/server/backup.php', { type: resolvedType, action: 'restore_latest_undo' });
     if (!response.ok) {
         throw new Error(response.error || 'Undo restore failed.');

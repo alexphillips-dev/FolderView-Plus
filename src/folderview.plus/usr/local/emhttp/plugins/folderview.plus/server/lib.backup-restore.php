@@ -20,48 +20,49 @@ function restoreBackupSnapshot(string $type, string $name, array $options = []):
         if ($templates !== null) array_push($paths, $templatePath, getLastGoodJsonPath($templatePath));
         if ($undoBackups !== null) $paths[] = $undoPath;
         $before = fvplusEnvironmentCaptureFiles($paths);
-        $nativeWrites = [];
-        $recordNativeWrite = fvplusTransactionRecordFileWrites($nativeWrites);
-        $dockerOrderSync = null;
-        try {
-            $prefs = $editorUndo ? readTypePrefs($type) : reconcileManualOrderPrefs($snapshot['prefs'] ?? readTypePrefs($type), $folders);
+        [$backup, $dockerOrderSync] = fvplusWithConfigJournal($before, static function () use (
+            $type, $options, $snapshot, $folders, $preserveHierarchy, $editorUndo, $templates, $templatePath, $undoPath, $undoBackups, $before
+        ): array {
+            $nativeWrites = [];
+            $recordNativeWrite = fvplusTransactionRecordFileWrites($nativeWrites);
+            $dockerOrderSync = null;
             $backup = null;
-            if ($editorUndo || ($options['createSafetyBackup'] ?? false) === true) {
-                $backupOptions = ['preserveHierarchy' => $preserveHierarchy];
-                if ($templates !== null) {
-                    $backupOptions['templateRecords'] = readFolderTemplates($type, requireAvailable: true, normalize: false);
+            try {
+                $prefs = $editorUndo ? readTypePrefs($type) : reconcileManualOrderPrefs($snapshot['prefs'] ?? readTypePrefs($type), $folders);
+                if ($editorUndo || ($options['createSafetyBackup'] ?? false) === true) {
+                    $backup = fvplusPrepareBackupRestoreCheckpoint($type, $preserveHierarchy, $templates !== null, $editorUndo);
                 }
-                $backup = createBackupSnapshot($type, 'before-restore-' . bin2hex(random_bytes(6)), false, $backupOptions);
+                if ($preserveHierarchy) fvplusWriteConfigPayload($type, 'folder', getFolderFilePath($type), $folders);
+                else writeRawFolderMap($type, $folders, true);
+                fvplusEnvironmentTransactionStage($options, 'folders');
+                if (!$editorUndo) {
+                    writeTypePrefs($type, $prefs, recoveryWrite: true);
+                    fvplusEnvironmentTransactionStage($options, 'prefs');
+                }
+                if ($templates !== null) {
+                    fvplusWriteBackupTemplateRecords($type, $templates);
+                    fvplusEnvironmentTransactionStage($options, 'templates');
+                }
+                if ($type === 'docker') {
+                    $dockerOrderSync = fvplusRecoverySyncDockerOrder($recordNativeWrite);
+                    fvplusEnvironmentTransactionStage($options, 'docker-order');
+                }
+                $savedFolders = $preserveHierarchy ? readFolderMapForTreeIntegrity($type) : readRawFolderMap($type);
+                if (jsonObjectsDiffer($folders, $savedFolders) || jsonObjectsDiffer($prefs, readTypePrefs($type))
+                    || ($templates !== null && ($templates !== readFolderTemplateFile($templatePath)
+                        || $templates !== readFolderTemplateFile(getLastGoodJsonPath($templatePath))))) {
+                    throw new RuntimeException('Restore failed.');
+                }
+                if ($undoBackups !== null) {
+                    writeJsonObjectAtomic($undoPath, ['state' => fvplusBackupUndoCurrentState($type), 'checkpoints' => $undoBackups]);
+                }
+                return [$backup, $dockerOrderSync];
+            } catch (Throwable $error) {
+                fvplusTransactionRestoreAfterFailure(array_merge($before, array_values($nativeWrites)), $error, fvplusEnvironmentRestoreFiles(...));
+                if (isset($backup['name'])) @unlink(getBackupSnapshotPath($type, $backup['name']));
+                throw $error;
             }
-            if ($preserveHierarchy) fvplusWriteConfigPayload($type, 'folder', getFolderFilePath($type), $folders);
-            else writeRawFolderMap($type, $folders, true);
-            fvplusEnvironmentTransactionStage($options, 'folders');
-            if (!$editorUndo) {
-                writeTypePrefs($type, $prefs, recoveryWrite: true);
-                fvplusEnvironmentTransactionStage($options, 'prefs');
-            }
-            if ($templates !== null) {
-                fvplusWriteBackupTemplateRecords($type, $templates);
-                fvplusEnvironmentTransactionStage($options, 'templates');
-            }
-            if ($type === 'docker') {
-                $dockerOrderSync = fvplusRecoverySyncDockerOrder($recordNativeWrite);
-                fvplusEnvironmentTransactionStage($options, 'docker-order');
-            }
-            $savedFolders = $preserveHierarchy ? readFolderMapForTreeIntegrity($type) : readRawFolderMap($type);
-            if (jsonObjectsDiffer($folders, $savedFolders) || jsonObjectsDiffer($prefs, readTypePrefs($type))
-                || ($templates !== null && ($templates !== readFolderTemplateFile($templatePath)
-                    || $templates !== readFolderTemplateFile(getLastGoodJsonPath($templatePath))))) {
-                throw new RuntimeException('Restore failed.');
-            }
-            if ($undoBackups !== null) {
-                writeJsonObjectAtomic($undoPath, ['state' => fvplusBackupUndoCurrentState($type), 'checkpoints' => $undoBackups]);
-            }
-        } catch (Throwable $error) {
-            fvplusTransactionRestoreAfterFailure(array_merge($before, array_values($nativeWrites)), $error, fvplusEnvironmentRestoreFiles(...));
-            if (isset($backup['name'])) @unlink(getBackupSnapshotPath($type, $backup['name']));
-            throw $error;
-        }
+        });
         // The safety snapshot must remain usable even when restored retention is one.
         if (is_array($backup)) {
             $backup['pruned'] = pruneBackupSnapshots($type, getTypeBackupRetention($type), [$backup['name']]);
@@ -82,5 +83,4 @@ function restoreBackupSnapshot(string $type, string $name, array $options = []):
         ];
     });
 }
-
 require_once __DIR__ . '/lib.backup-restore-selection.php';

@@ -36,15 +36,16 @@ function dockerBatchWaitUnderlyingLine(string $line, $owned): string {
 }
 
 function writeTrackedDockerOrderFile(string $path, string $content, ?callable $onWrite, int $mode = 0644, ?string $expected = null, ?bool $expectedExists = null): void {
-    $before = $onWrite !== null || $expected !== null ? fvplusTransactionCaptureFile($path) : null;
-    if ($expected !== null) {
-        if ($before['content'] !== $expected || ($expectedExists !== null && $before['exists'] !== $expectedExists)) {
-            throw new FVPlusConfigConflictException('Docker start order sync failed');
-        }
+    $before = $onWrite !== null || $expected !== null || isset($GLOBALS['fvplus_config_journal'])
+        ? fvplusTransactionCaptureFile($path) : null;
+    if ($expected !== null && ($before['content'] !== $expected || ($expectedExists !== null && $before['exists'] !== $expectedExists))) {
+        throw new FVPlusConfigConflictException('Docker start order sync failed');
     }
+    $after = ['path' => $path, 'exists' => true, 'content' => $content, 'mode' => ($before['mode'] ?? null) ?: $mode];
+    if ($before !== null) fvplusRecordConfigJournalNativeWrite($before, $after, atomicRename: true);
     writeDurableFileAtomic($path, $content, ['mode' => $mode]);
     if ($onWrite !== null) {
-        $onWrite($before, ['path' => $path, 'exists' => true, 'content' => $content, 'mode' => $before['mode'] ?: $mode]);
+        $onWrite($before, $after);
     }
 }
 
@@ -56,7 +57,6 @@ function writeDockerStartOrderChanges(array $context, string $next, array $owner
     $changesOwnership = $previous !== $ownership;
     $expectedExists = $context['autoStartFileExists'] ?? null;
     if (!is_string($original) || !is_bool($expectedExists)) return 'docker_order_native_changed';
-
     $lock = null;
     $nativeChangedAfterWrite = false;
     try {

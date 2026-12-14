@@ -32,6 +32,9 @@ const shouldTrack = (relative) => {
     if (/^[^/]+\.(?:page|php|json)$/i.test(relative)) {
         return true;
     }
+    if (relative.startsWith('langs/')) {
+        return /\.php$/i.test(relative);
+    }
     if (!/^(?:server|scripts|styles)\//.test(relative)) {
         return false;
     }

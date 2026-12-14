@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "lv",
         "namespace": "settings",
-        "content-revision": "ba3bd977b268dc96e34dc709ad628bcfd03d29950d6cec25a2467a796be5aea8"
+        "content-revision": "24eeb0e53ed401dd987a9de860b7332594a4fa692781559f010ad30e91f807ca"
     },
     "settings.visibility.group-unassigned-items": "Grupēt nepiešķirtos vienumus",
     "settings.visibility.group-unassigned-items-help": "Attiecas arī uz atbilstošo informācijas paneļa elementu.",
@@ -289,5 +289,8 @@
     "settings.operations.item-pause-requires-running": "Vienums jāsāk pirms pauzes.",
     "settings.operations.item-stopped": "Vienums ir apturēts.",
     "settings.operations.item-action-unsupported": "Darbība ar šo vienumu netiek atbalstīta.",
-    "settings.operations.item-unavailable": "Vienums nav atrodams pašreizējā izpildes sarakstā."
+    "settings.operations.item-unavailable": "Vienums nav atrodams pašreizējā izpildes sarakstā.",
+    "settings.configuration.unavailable": "Saglabātā konfigurācija nav pieejama. Atveriet atkopšanu, lai skatītu dublējumkopijas vai diagnostiku, lai iegūtu sīkāku informāciju.",
+    "settings.order.saved-sync-queued": "Mapju secība saglabāta. Docker sākuma pasūtījuma sinhronizācija ir ievietota rindā.",
+    "settings.order.saved-sync-failed": "Mapju secība saglabāta. Docker sākuma pasūtījuma sinhronizācija neizdevās."
 }

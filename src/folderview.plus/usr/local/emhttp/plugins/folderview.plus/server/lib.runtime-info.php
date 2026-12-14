@@ -13,7 +13,7 @@ function getDockerTemplateCachePath(): string {
             $parts[] = $path . '|' . (int)@filemtime($path) . '|' . (int)@filesize($path);
         }
         sort($parts, SORT_STRING);
-        return hash('sha256', implode("\n", $parts));
+        return hash('sha256', "member-template-v1\n" . implode("\n", $parts));
     }
 
     function readDockerTemplateCache(string $signature): ?array {
@@ -38,39 +38,6 @@ function getDockerTemplateCachePath(): string {
             'generatedAt' => gmdate('c'),
             'templates' => $templates
         ]);
-    }
-
-    function buildDockerTemplateIndex(array $templateFiles): array {
-        $allXmlTemplates = [];
-        foreach ($templateFiles as $templateFile) {
-            $path = trim((string)($templateFile['path'] ?? ''));
-            if ($path === '' || !is_file($path)) {
-                continue;
-            }
-            $doc = new DOMDocument();
-            if (!@$doc->load($path)) {
-                continue;
-            }
-            $templateName = trim((string)($doc->getElementsByTagName('Name')->item(0)->nodeValue ?? ''));
-            $templateImage = DockerUtil::ensureImageTag((string)($doc->getElementsByTagName('Repository')->item(0)->nodeValue ?? ''));
-            if ($templateName === '' || $templateImage === '') {
-                continue;
-            }
-            $allXmlTemplates[$templateName . '|' . $templateImage] = [
-                'WebUi' => trim((string)($doc->getElementsByTagName('WebUI')->item(0)->nodeValue ?? '')),
-                'TSUrlRaw' => trim((string)($doc->getElementsByTagName('TailscaleWebUI')->item(0)->nodeValue ?? '')),
-                'TSServeMode' => trim((string)($doc->getElementsByTagName('TailscaleServe')->item(0)->nodeValue ?? 'no')),
-                'TSTailscaleEnabled' => strtolower(trim((string)($doc->getElementsByTagName('TailscaleEnabled')->item(0)->nodeValue ?? 'false'))) === 'true',
-                'registry' => trim((string)($doc->getElementsByTagName('Registry')->item(0)->nodeValue ?? '')),
-                'Support' => trim((string)($doc->getElementsByTagName('Support')->item(0)->nodeValue ?? '')),
-                'Project' => trim((string)($doc->getElementsByTagName('Project')->item(0)->nodeValue ?? '')),
-                'DonateLink' => trim((string)($doc->getElementsByTagName('DonateLink')->item(0)->nodeValue ?? '')),
-                'ReadMe' => trim((string)($doc->getElementsByTagName('ReadMe')->item(0)->nodeValue ?? '')),
-                'Shell' => trim((string)($doc->getElementsByTagName('Shell')->item(0)->nodeValue ?? 'sh')),
-                'path' => $path
-            ];
-        }
-        return $allXmlTemplates;
     }
 
     function fvplusReadDockerAutostartSet(): array {
@@ -100,6 +67,7 @@ function getDockerTemplateCachePath(): string {
             $autoStartSet = fvplusReadDockerAutostartSet();
             $dockerWebuiInfo = readDockerWebuiInfoCache();
             $rebuildById = fvplusDockerNamespaceRebuildStates($containers, $dockerClient, $requireComplete);
+            $templates = null;
 
             foreach ($containers as $container) {
                 $name = ltrim((string)($container['Names'][0] ?? ''), '/');
@@ -124,6 +92,11 @@ function getDockerTemplateCachePath(): string {
                     $containerImage = $configuredImage === '' ? '' : DockerUtil::ensureImageTag($configuredImage);
                 }
                 $webuiMetadata = resolveDockerLightweightWebuiMetadata($labels, $manager);
+                $templateFingerprint = '';
+                if ($manager === 'dockerman' && $containerImage !== '') {
+                    $templates ??= getDockerTemplateIndexCached(new DockerTemplates());
+                    $templateFingerprint = (string)($templates[$name . '|' . $containerImage]['memberTemplateFingerprint'] ?? '');
+                }
 
                 $info[$name] = [
                     'name' => $name,
@@ -145,6 +118,7 @@ function getDockerTemplateCachePath(): string {
                     'isRebuildReady' => $rebuild,
                     'manager' => $manager,
                     'composeProject' => getComposeProjectValueFromLabels($labels),
+                    'templateFingerprint' => $templateFingerprint,
                     'folderLabel' => getFolderLabelValueFromLabels($labels),
                     'WebUi' => $webuiMetadata['WebUi'],
                     'TSWebUi' => $webuiMetadata['TSWebUi'],
@@ -252,6 +226,7 @@ function getDockerTemplateCachePath(): string {
                 }
 
                 if ($ct['info']['State']['manager'] == 'dockerman' && !is_null($templateData)) {
+                    $ct['templateFingerprint'] = (string)($templateData['memberTemplateFingerprint'] ?? '');
                     $rawWebUiString = $templateData['WebUi']; $rawTsXmlUrl = $templateData['TSUrlRaw'];
                     $tsServeModeFromXml = $templateData['TSServeMode'];
                     $isTailscaleEnabledForContainer = $templateData['TSTailscaleEnabled'];
@@ -508,7 +483,7 @@ function getDockerTemplateCachePath(): string {
         return $info;
     }
 
-    function fvplusReadRuntimeActionTargetState(string $type, string $name, string $identity): ?string {
+    function fvplusReadRuntimeActionTargetState(string $type, string $name, string $identity, ?string &$hostState = null): ?string {
         if ($type === 'docker') {
             if (!preg_match('/^[a-f0-9]{64}$/D', $identity)) return null;
             $client = new DockerClient();
@@ -525,7 +500,8 @@ function getDockerTemplateCachePath(): string {
         if (!$domain || strcasecmp((string)$lv->domain_get_uuid($domain), $identity) !== 0) return null;
         $details = $lv->domain_get_info($domain);
         if (!isset($details['state'])) return null;
-        return diagnosticsStateKindForVmItem(['state' => $lv->domain_state_translate($details['state'])]);
+        $hostState = strtolower(trim((string)$lv->domain_state_translate($details['state'])));
+        return diagnosticsStateKindForVmItem(['state' => $hostState]);
     }
 
     function readUnraidOrder(string $type): array {

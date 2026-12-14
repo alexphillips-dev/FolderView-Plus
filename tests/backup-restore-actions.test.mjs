@@ -30,6 +30,7 @@ for (const type of ['docker', 'vm']) {
                 const context = vm.createContext({
                     surfaceT: (_key, fallback) => fallback,
                     normalizeManagedType: value => value,
+                    isSettingsConfigurationUnavailable: () => false,
                     assertRuntimeConflictActionAllowed() {}, ensureRuntimeConflictActionAllowed: () => true,
                     fetchBackups: async () => ({ backups: [{ name: latestName, reviewHash: latestHash, createdAt, count: 1 }] }),
                     backupsByType: { [type]: [reviewedEntry] },
@@ -104,6 +105,7 @@ test('pending preference save failure prevents all restore request variants', as
         let requests = 0;
         const context = vm.createContext({
             normalizeManagedType: value => value, assertRuntimeConflictActionAllowed() {},
+            isSettingsConfigurationUnavailable: () => false,
             diagnosticsPrefsCoordinator: { flush: async () => { throw new Error('Pending save failed'); } },
             apiPostJson: async () => { requests++; }
         });

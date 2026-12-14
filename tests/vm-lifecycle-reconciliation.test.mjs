@@ -9,6 +9,16 @@ const lifecycleModule = require(path.resolve(
     'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/vm.runtime.lifecycle.js'
 ));
 
+test('VM reconciliation requires a verified target state and preserves native paused and stopped states', () => {
+    for (const state of ['unknown', 'shutdown', 'unfamiliar', '']) {
+        for (const intent of ['start', 'stop', 'pause', 'resume']) {
+            assert.equal(lifecycleModule.defaultIsSettled({ intent }, { state }), false, `${intent}: ${state}`);
+        }
+    }
+    assert.equal(lifecycleModule.defaultIsSettled({ intent: 'pause' }, { state: 'pmsuspended' }), true);
+    assert.equal(lifecycleModule.defaultIsSettled({ intent: 'stop' }, { state: 'shut off' }), true);
+});
+
 const flushPromises = async () => {
     await Promise.resolve();
     await Promise.resolve();

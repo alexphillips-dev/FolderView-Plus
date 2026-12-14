@@ -3839,24 +3839,6 @@
     ]
   },
   {
-    "phrase": "Docker diagnostics captured",
-    "locations": [
-      {
-        "file": "scripts/docker.runtime.action-bar.js",
-        "anchor": "'Docker diagnostics captured'"
-      }
-    ]
-  },
-  {
-    "phrase": "Docker diagnostics unavailable",
-    "locations": [
-      {
-        "file": "scripts/docker.runtime.action-bar.js",
-        "anchor": "'Docker diagnostics unavailable'"
-      }
-    ]
-  },
-  {
     "phrase": "Docker folders not set up yet",
     "locations": [
       {
@@ -10656,15 +10638,6 @@
     ]
   },
   {
-    "phrase": "The $1 page was not ready to capture.",
-    "locations": [
-      {
-        "file": "scripts/runtime.page-diagnostics.js",
-        "anchor": "page was not ready to capture."
-      }
-    ]
-  },
-  {
     "phrase": "The action could not be completed.",
     "locations": [
       {
@@ -10737,15 +10710,6 @@
       {
         "file": "scripts/docker.runtime.providers.js",
         "anchor": "'The Docker host generation is not supported.'"
-      }
-    ]
-  },
-  {
-    "phrase": "The Docker page was not ready to capture.",
-    "locations": [
-      {
-        "file": "scripts/docker.runtime.action-bar.js",
-        "anchor": "'The Docker page was not ready to capture.'"
       }
     ]
   },

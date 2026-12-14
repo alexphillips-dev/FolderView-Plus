@@ -731,14 +731,10 @@
                 if (tool === 'refresh') runTask(refreshRuntimeView);
                 if (tool === 'save-native-order') runTask(saveNativeOrder);
                 if (tool === 'capture-diagnostics') {
-                    const snapshot = pageDiagnostics?.capture?.({
+                    pageDiagnostics?.captureAndAnnounce?.({
                         variant: resolvePageViewMode(getPrefs()),
                         trigger: 'manual',
                         root: doc?.querySelector?.('#docker_list, #docker_view')
-                    });
-                    win?.FolderViewPlusUI?.announce?.({
-                        title: snapshot ? 'Docker diagnostics captured' : 'Docker diagnostics unavailable',
-                        message: snapshot ? 'The sanitized snapshot is ready for the next support bundle.' : 'The Docker page was not ready to capture.'
                     });
                 }
                 if (tool === 'reset') resetView();

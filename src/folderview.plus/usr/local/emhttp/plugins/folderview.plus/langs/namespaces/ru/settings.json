@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ru",
         "namespace": "settings",
-        "content-revision": "9e7783ccc72e1181ea8c8ac3ccce33d08414d4ff6cc1b8bd6a5ec7cb88cd9abc"
+        "content-revision": "2532cddce6ffc6ca167d55484d3d77a44be7daabcab0257803efe5a73846713f"
     },
     "settings.visibility.group-unassigned-items": "Группировать неназначенные элементы",
     "settings.visibility.group-unassigned-items-help": "Применяется и к соответствующей плитке панели управления.",
@@ -289,5 +289,8 @@
     "settings.operations.item-pause-requires-running": "Элемент должен быть запущен до паузы.",
     "settings.operations.item-stopped": "Товар остановлен.",
     "settings.operations.item-action-unsupported": "Действие не поддерживается для этого элемента.",
-    "settings.operations.item-unavailable": "Элемент отсутствует в текущем списке объектов."
+    "settings.operations.item-unavailable": "Элемент отсутствует в текущем списке объектов.",
+    "settings.configuration.unavailable": "Сохраненная конфигурация недоступна. Откройте Recovery, чтобы просмотреть резервные копии или диагностику для получения подробной информации.",
+    "settings.order.saved-sync-queued": "Порядок папок сохранен. Синхронизация порядка запуска Docker поставлена ​​в очередь.",
+    "settings.order.saved-sync-failed": "Порядок папок сохранен. Не удалось синхронизировать порядок запуска Docker."
 }

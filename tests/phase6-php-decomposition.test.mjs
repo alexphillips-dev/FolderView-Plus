@@ -35,18 +35,19 @@ test('Phase 6 preserves the complete public endpoint manifest', () => {
     const { endpoints } = JSON.parse(manifestSource);
     assert.deepEqual(Object.keys(endpoints).sort(), expectedEndpoints);
     assert.deepEqual(endpoints['bulk_folder_action.php'].requiredParameters, ['type', 'folderId']);
+    assert.deepEqual(endpoints['reorder.php'].requiredParameters, ['type', 'order', 'expectedRevision', 'expectedPrefsRevision']);
     assert.deepEqual(endpoints['rule_preview.php'].actions.validate_predicate.methods, ['POST']);
     assert.equal(endpoints['rule_preview.php'].actions.validate_predicate.access, 'read-only');
     assert.equal(endpoints['rule_preview.php'].defaultAction, 'apply');
     assert.equal(endpoints['rule_preview.php'].methodContracts.GET.defaultAction, 'preview');
     assert.equal(
         crypto.createHash('sha256').update(manifestSource).digest('hex'),
-        'd8a3c0c7ddc2f8234a121a9ed927427179ea24a7717371bdfd78d42d1bdb32b9'
+        '96d47eaf6dd2533b6c6cafe61e7064a7df45144d1329adc66fdd3e0dbe8015e8'
     );
 });
 
 test('facades load every contracted PHP module without retaining extracted implementations', () => {
-    assert.equal(architecture.serverModuleContracts.length, 81);
+    assert.equal(architecture.serverModuleContracts.length, 88);
     for (const contract of architecture.serverModuleContracts) {
         const loader = fs.readFileSync(path.join(pluginRoot, contract.loadedBy), 'utf8');
         assert.match(loader, new RegExp(contract.file.replace('server/', '').replaceAll('.', '\\.')));
@@ -141,13 +142,21 @@ test('decomposition preserves every historical public PHP function name', () => 
         for (const name of ['diagnosticsBundleV3Timestamp', 'diagnosticsBundleV3ClientTrace', 'diagnosticsBundleV3CorrelationId',
             'diagnosticsBuildSupportBundleV3Timeline', 'diagnosticsBundleV3ServerLogLine', 'diagnosticsBundleV3PrivateServerString',
             'diagnosticsVerifySupportBundleV3ServerValue', 'diagnosticsCompleteSupportBundleV3']) additions.add(name);
+        for (const name of ['fvplusClearConfigJournal', 'fvplusCompensateConfigWrite', 'fvplusConfigJournalEntry',
+            'fvplusConfigJournalFileStamp', 'fvplusConfigJournalPath', 'fvplusConfigJournalTargets', 'fvplusPersistConfigJournal',
+            'fvplusRecordConfigJournalNativeWrite', 'fvplusRecoverInterruptedConfigWrite', 'fvplusRestoreConfigJournal',
+            'fvplusWithConfigJournal', 'fvplusWithConfigWriteJournal', 'fvplusPrepareBackupRestoreCheckpoint',
+            'fvplusPrepareEnvironmentRecovery', 'fvplusReadVerifiedConfigPayload', 'fvplusReadThemeWorkspaceSource',
+            'fvplusDockerIdentityId', 'fvplusManualMemberMatcher', 'fvplusMatchesSavedMemberIdentity',
+            'fvplusMemberIdentityPrefixCounts', 'fvplusRuntimeMemberIdentityFacts', 'diagnosticsReadTypeConfig',
+            'diagnosticsSanitizedDockerManager', 'assertCustomIconPixelBudget']) additions.add(name);
         const functions = graphFiles.flatMap((file) => {
             const source = fs.readFileSync(path.join(pluginRoot, file), 'utf8');
             return [...source.matchAll(/^\s*function\s+([A-Za-z_][A-Za-z0-9_]*)/gm)].map((match) => match[1]);
         }).filter(name => !additions.has(name))
             .map(name => name === 'getSupportBundleV3Snapshot' ? 'getSupportBundleV2Snapshot' : name);
         if (facade === 'server/lib.php') {
-            // This historical helper moved into an existing required module outside the extraction graph.
+            // Keep historical helpers that moved into required modules outside the extraction graph.
             const profiles = fs.readFileSync(path.join(serverRoot, 'lib.webui-profiles.php'), 'utf8');
             const limits = fs.readFileSync(path.join(serverRoot, 'lib.webui-profile-limits.php'), 'utf8');
             assert.ok(graphFiles.includes('server/lib.webui-profile-limits.php'));
@@ -156,7 +165,11 @@ test('decomposition preserves every historical public PHP function name', () => 
             const inputSecurity = fs.readFileSync(path.join(serverRoot, 'lib.input-security.php'), 'utf8');
             const relocated = [...inputSecurity.matchAll(/^\s*function\s+(truncateUtf8String)\s*\(/gm)].map(match => match[1]);
             assert.deepEqual(relocated, ['truncateUtf8String']);
-            functions.push(...relocated);
+            const dockerRuntime = fs.readFileSync(path.join(serverRoot, 'lib.docker-runtime.php'), 'utf8');
+            assert.match(coreFacade, /require_once\(__DIR__ \. '\/lib\.docker-runtime\.php'\);/);
+            const templateIndex = [...dockerRuntime.matchAll(/^\s*function\s+(buildDockerTemplateIndex)\s*\(/gm)].map(match => match[1]);
+            assert.deepEqual(templateIndex, ['buildDockerTemplateIndex']);
+            functions.push(...relocated, ...templateIndex);
         }
         functions.sort();
         assert.equal(functions.length, baseline.count, `${facade} public function count changed`);

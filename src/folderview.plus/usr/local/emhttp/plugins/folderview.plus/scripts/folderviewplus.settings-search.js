@@ -58,9 +58,9 @@
 
     const normalizeText = (value) => String(value || '')
         .normalize('NFKD')
-        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/(\p{Script=Latin})\p{M}+/gu, '$1')
         .toLowerCase()
-        .replace(/[^\p{L}\p{N}]+/gu, ' ')
+        .replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ')
         .replace(/\s+/g, ' ')
         .trim();
 

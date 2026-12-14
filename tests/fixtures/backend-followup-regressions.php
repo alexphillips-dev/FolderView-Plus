@@ -173,10 +173,11 @@ namespace {
         $cssFiles = array_map('fvplusThemeWorkspaceGeneratedCssPath', ['docker', 'vm', 'dashboard']);
         $files = array_merge($cssFiles, [getThemeWorkspacePath(), getLastGoodJsonPath(getThemeWorkspacePath())]);
         $source = '';
-        foreach (['lib.theme-workspace.php', 'lib.theme-update-plan.php'] as $file) {
-            $source .= "\n" . substr(file_get_contents("$server/$file"), 5);
+        foreach (['lib.theme-workspace.php', 'lib.theme-workspace-render.php', 'lib.theme-update-plan.php'] as $file) {
+            // The module dependencies are already loaded. Keep this writer in the namespace for fault injection.
+            $source .= "\n" . preg_replace('/^require_once __DIR__ .*;\r?$/m', '', substr(file_get_contents("$server/$file"), 5));
         }
-        eval('namespace ThemeRemovalFixture; use \FVPlusStorageException; use \Throwable;' . $source);
+        eval('namespace ThemeRemovalFixture; use \FVPlusStorageException; use \RuntimeException; use \Throwable;' . $source);
         if ($mode === 'theme-bootstrap') {
             // Model an inactive workspace with obsolete, readable generated CSS.
             writeDurableFileAtomic($cssFiles[1], '.fixture { opacity: .8; }');

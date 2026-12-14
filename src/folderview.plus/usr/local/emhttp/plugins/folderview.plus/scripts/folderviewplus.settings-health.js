@@ -453,7 +453,7 @@
                         countsByState.started += 1;
                     } else if (runtimeState === 'paused') {
                         countsByState.paused += 1;
-                    } else {
+                    } else if (runtimeState === 'stopped') {
                         countsByState.stopped += 1;
                     }
                 }
@@ -675,12 +675,12 @@
                         started += 1;
                     } else if (state === 'paused') {
                         paused += 1;
-                    } else {
+                    } else if (state === 'stopped') {
                         stopped += 1;
                     }
                 }
                 const isEmpty = members.length === 0;
-                const isStoppedOnly = members.length > 0 && started === 0 && paused === 0;
+                const isStoppedOnly = members.length > 0 && stopped === members.length;
                 const hasConflict = conflictFolderIds.has(String(folderId));
                 const invalidRegex = hasInvalidFolderRegex(folder);
                 let needsAttention = isEmpty || isStoppedOnly || hasConflict || invalidRegex;

@@ -12,6 +12,7 @@ const profiles = require('../src/folderview.plus/usr/local/emhttp/plugins/folder
 const presets = require('../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folderviewplus.theme-workspace.js');
 const serverProfiles = fs.readFileSync('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/server/lib.theme-profiles.php', 'utf8');
 const workspaceServer = fs.readFileSync('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/server/lib.theme-workspace.php', 'utf8');
+const workspaceRenderer = fs.readFileSync('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/server/lib.theme-workspace-render.php', 'utf8');
 const coreServer = fs.readFileSync('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/server/lib.php', 'utf8');
 
 test('legacy Theme Workspace customization migrates into a default global profile', () => {
@@ -43,7 +44,8 @@ test('server profile schema preserves compatibility aliases and scoped asset gen
     assert.match(coreServer, /FVPLUS_THEME_WORKSPACE_SCHEMA_VERSION = 2/);
     assert.match(serverProfiles, /function fvplusThemeProfilesNormalizeState/);
     assert.match(serverProfiles, /function fvplusThemeProfilesWithCompatibilityAliases/);
-    assert.match(workspaceServer, /fvplusThemeProfileResolvedLayer\(\$normalized, \$type\)/);
+    assert.match(workspaceServer, /require_once __DIR__ \. '\/lib\.theme-workspace-render\.php';/);
+    assert.match(workspaceRenderer, /fvplusThemeProfileResolvedLayer\(\$normalized, \$type\)/);
     assert.match(workspaceServer, /'activeProfileId'\s*=>\s*\$profileState\['activeProfileId'\]/);
 });
 

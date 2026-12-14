@@ -9,7 +9,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "en",
         "namespace": "settings",
-        "content-revision": "44a62d1b1626c26d269a33693dd9be6c5efc8c8bbe63269d98cfde4aadf230a3"
+        "content-revision": "a21a9c5dc646ccd840d2b14ad3eb6c61d04502eae6b1c03cafb8e18ac40b7d16"
     },
     "settings.rules.save-changes": "Save changes",
     "settings.rules.regex-placeholder": "Regex pattern (e.g. ^media-)",
@@ -289,5 +289,8 @@
     "settings.operations.item-pause-requires-running": "Item must be started before pause.",
     "settings.operations.item-stopped": "Item is stopped.",
     "settings.operations.item-action-unsupported": "Action is not supported for this item.",
-    "settings.operations.item-unavailable": "Item is missing from the runtime inventory."
+    "settings.operations.item-unavailable": "Item is missing from the runtime inventory.",
+    "settings.configuration.unavailable": "Saved configuration is unavailable. Open Recovery to review backups or Diagnostics for details.",
+    "settings.order.saved-sync-queued": "Folder order saved. Docker start order sync is queued.",
+    "settings.order.saved-sync-failed": "Folder order saved. Docker start order sync failed."
 }

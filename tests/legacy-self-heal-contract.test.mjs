@@ -16,6 +16,7 @@ const prefsPath = path.join(
 );
 const libPhp = `${fs.readFileSync(libPath, 'utf8')}\n${fs.readFileSync(path.join(path.dirname(libPath), 'lib.storage.php'), 'utf8')}`;
 const libPrefsPhp = fs.readFileSync(prefsPath, 'utf8');
+const configReadPhp = fs.readFileSync(path.join(path.dirname(libPath), 'lib.config-read.php'), 'utf8');
 
 const runLegacyProbe = (body) => {
     const base = fs.realpathSync(os.tmpdir());
@@ -60,9 +61,10 @@ test('self-heal JSON helpers exist and are used in folder/prefs readers', () => 
     assert.match(libPhp, /function writeJsonObjectWithLastGood\(string \$path, array \$payload\): void/);
     assert.match(libPhp, /function recoverJsonObjectFromLastGood\(string \$path, \?callable \$verify = null\): \?array/);
     assert.match(libPhp, /function normalizeFolderMapPayload\(\$value, bool \$repairHierarchy = true\): array/);
-    assert.match(libPhp, /function readRawFolderMap\(string \$type, bool \$requireVerified = false, bool \$preserveHierarchy = false\): array[\s\S]*recoverJsonObjectFromLastGood\(\$path, \$verify\)/);
+    assert.match(configReadPhp, /function fvplusReadVerifiedConfigPayload\(string \$path, callable \$validate\): array[\s\S]*getLastGoodJsonPath\(\$path\)[\s\S]*\$validate\(\$value\)[\s\S]*throw new FVPlusConfigUnavailableException/);
+    assert.match(libPhp, /function readRawFolderMap\(string \$type, bool \$requireVerified = false, bool \$preserveHierarchy = false\): array[\s\S]*fvplusReadVerifiedConfigPayload\(\$path, \$verify\)/);
     assert.match(libPhp, /require_once\(__DIR__ \. '\/lib\.prefs\.php'\);/);
-    assert.match(libPrefsPhp, /function readTypePrefs\(string \$type\): array[\s\S]*readJsonObjectFile\(getLastGoodJsonPath\(\$path\)\)[\s\S]*writeTypePrefs\(\$type, \$lastGood\)[\s\S]*migrateLegacyTypeDataIfNeeded/);
+    assert.match(libPrefsPhp, /function readTypePrefs\(string \$type\): array[\s\S]*fvplusReadVerifiedConfigPayload\(\$path,[\s\S]*writeTypePrefs\(\$type, \$decoded\)[\s\S]*migrateLegacyTypeDataIfNeeded/);
     assert.match(libPhp, /function writeRawFolderMap\(string \$type, array \$folders, bool \$replaceHierarchy = false\): array[\s\S]*fvplusWriteConfigPayload\(\$type, 'folder', \$path, \$next\)/);
     assert.match(libPrefsPhp, /fvplusWriteConfigPayload\(\$type, 'prefs', getTypePrefsPath\(\$type\), \$normalized, \$mutationReceipt, \$authoritative, \$prefsStartupConflictCount, \$recoveryWrite\)/);
 });

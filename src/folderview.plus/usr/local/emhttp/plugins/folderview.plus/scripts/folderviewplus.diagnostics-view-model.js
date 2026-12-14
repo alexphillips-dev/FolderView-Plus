@@ -75,8 +75,10 @@
         if (['docker', 'vm'].includes(card.key)) {
             localized = {
                 label: card.key === 'docker' ? translate('diagnostics.cards.docker', 'Docker configuration') : translate('diagnostics.cards.vm', 'VM configuration'),
-                headline: count > 0 ? translate('diagnostics.cards.issue-count', 'Issues requiring attention: $1', count)
-                    : translate('diagnostics.cards.no-issues', 'No issues detected.'),
+                headline: typeData?.configurationAvailable === false
+                    ? translate('diagnostics.cards.configuration-unavailable', 'Unable to refresh the current folder configuration.')
+                    : (count > 0 ? translate('diagnostics.cards.issue-count', 'Issues requiring attention: $1', count)
+                        : translate('diagnostics.cards.no-issues', 'No issues detected.')),
                 detail: count > 0 ? review() : (typeData ? translate('diagnostics.cards.config-counts', 'Folders: $1. Rules: $2. Backups: $3.',
                     typeData.folderCount || 0, typeData.ruleCount || 0, typeData.backupCount || 0) : card.detail)
             };
@@ -87,13 +89,16 @@
                 if (entry.state === 'missing') return translate('diagnostics.cards.backup-missing', 'No backup found');
                 if (entry.state === 'invalid') return translate('diagnostics.cards.backup-invalid', 'Latest backup needs review');
                 if (entry.state === 'overdue') return translate('diagnostics.cards.backup-overdue', 'Scheduled backup is overdue');
+                if (entry.state === 'unknown') return translate('diagnostics.cards.backup-unknown', 'Backup coverage could not be verified.');
                 return translate('diagnostics.cards.backup-empty', 'No folders to back up');
             };
             localized = {
                 label: translate('diagnostics.cards.backup-readiness', 'Backup readiness'),
                 headline: card.status === 'warning' ? translate('diagnostics.cards.backup-warning', 'Backups need attention.')
                     : (card.status === 'healthy' ? translate('diagnostics.cards.backup-healthy', 'Backup snapshots are available.')
-                        : translate('diagnostics.cards.backup-none', 'No folders to back up.')),
+                        : (Object.values(card.states || {}).some((entry) => entry.state === 'unknown')
+                            ? translate('diagnostics.cards.backup-unknown', 'Backup coverage could not be verified.')
+                            : translate('diagnostics.cards.backup-none', 'No folders to back up.'))),
                 detail: `Docker: ${describe('docker')} · VMs: ${describe('vm')}`
             };
         } else if (card.key === 'runtime_connectivity') {
@@ -123,9 +128,10 @@
         } else if (card.key === 'custom_icons') {
             localized = {
                 label: translate('diagnostics.cards.icons', 'Custom icons'),
-                headline: card.status === 'healthy' ? translate('diagnostics.cards.icons-healthy', 'Custom icon storage looks healthy.')
+                headline: card.status === 'info' ? translate('diagnostics.cards.icons-unverified', 'Icon references could not be verified.')
                     : (card.status === 'error' ? translate('diagnostics.cards.icons-issues', 'Custom icon storage issues: $1', count)
-                        : translate('diagnostics.cards.icons-unused', 'Unused custom icons: $1', count)),
+                        : (card.status === 'warning' ? translate('diagnostics.cards.icons-unused', 'Unused custom icons: $1', count)
+                            : translate('diagnostics.cards.icons-healthy', 'Custom icon storage looks healthy.'))),
                 detail: card.status === 'error' ? review() : (card.status === 'warning'
                     ? translate('diagnostics.cards.icons-cleanup', 'Unused custom icons can be cleaned up later if needed.')
                     : translate('diagnostics.cards.icons-count', 'Icon files tracked: $1', diagnostics?.customIcons?.fileCount || 0))

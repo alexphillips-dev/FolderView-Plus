@@ -214,6 +214,19 @@
         if (mode === 'full') return { scope: 'bundle', status: 'not-applicable', violationCount: 0 };
         let checkedFieldCount = 0;
         let violationCount = 0;
+        const managerCodes = new Set(['dockerman', 'composeman', 'thirdParty']);
+        const docker = bundle.runtimeState?.docker;
+        for (const entry of docker?.entityDetails?.entries || []) {
+            if (entry?.manager != null && !managerCodes.has(entry.manager)) violationCount += 1;
+        }
+        for (const manager of Object.keys(docker?.entityDetails?.managerCounts || {})) {
+            if (manager !== 'unclassified' && !managerCodes.has(manager)) violationCount += 1;
+        }
+        for (const folder of docker?.folderHierarchySummary?.folders || []) {
+            for (const manager of folder?.renderExpectations?.managerTypes || []) {
+                if (!managerCodes.has(manager)) violationCount += 1;
+            }
+        }
         const visit = (value, key = '') => {
             if (typeof value === 'string') {
                 checkedFieldCount += 1;

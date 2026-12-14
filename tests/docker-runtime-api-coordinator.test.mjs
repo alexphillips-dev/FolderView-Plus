@@ -62,6 +62,20 @@ const capabilities = {
     }
 };
 
+test('same-name Docker replacement cannot merge new state with a previous ID, WebUI, or template', () => {
+    const oldId = 'a'.repeat(64), newId = 'b'.repeat(64);
+    const original = runtimeEntry('same', { id: oldId });
+    original.fullContainerId = oldId;
+    original.info.template = { path: '/fixture/template.xml' };
+    const current = { same: original };
+    const result = coordinatorModule.mergeProviderContainers(current, [apiContainer('same', { id: newId })], capabilities);
+    assert.equal(result.structuralChanged, true);
+    assert.equal(result.matchedCount, 0);
+    assert.equal(result.runtimeMap.same, original);
+    assert.equal(result.runtimeMap.same.info.Id, oldId);
+    assert.equal(result.runtimeMap.same.info.State.WebUi, '/legacy');
+});
+
 test('API merge updates schema-confirmed runtime state and replaces authoritative matching metadata', () => {
     const current = { app: runtimeEntry('app', { running: false, updated: true }) };
     const result = coordinatorModule.mergeProviderContainers(current, [

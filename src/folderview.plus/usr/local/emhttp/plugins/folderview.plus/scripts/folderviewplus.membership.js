@@ -7,14 +7,14 @@
         for (const key of keys) if (typeof labels[key] === 'string' && labels[key].trim() !== '') return labels[key].trim();
         return '';
     };
-    const build = ({ folders, names, infoByName, type, rules, getAutoRuleDecision, getFolderLabelValue, getDockerLabels, normalizeMemberList }) => {
+    const build = ({ folders, names, infoByName, type, rules, getAutoRuleDecision, getFolderLabelValue, getDockerLabels, normalizeMemberList, matchesManual }) => {
         const folderMap = folders && typeof folders === 'object' ? folders : {};
         const result = Object.create(null);
         if (!Object.values(folderMap).some((folder) => folder?.membershipPolicy === 'folderview3')) return result;
         const manual = new Map(), labels = new Map();
         for (const [id, folder] of Object.entries(folderMap)) {
             if (folder?.membershipPolicy === 'folderview3') result[id] = [];
-            for (const name of normalizeMemberList(folder?.containers)) if (!manual.has(name)) manual.set(name, id);
+            for (const name of normalizeMemberList(folder?.containers)) if (!manual.has(name) && matchesManual(folder, name)) manual.set(name, id);
             const label = String(folder?.name || '');
             if (label && !labels.has(label)) labels.set(label, id);
         }

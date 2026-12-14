@@ -1,6 +1,7 @@
 <?php
 class FVPlusStorageException extends RuntimeException {}
 class FVPlusTransactionCaptureException extends FVPlusStorageException {}
+final class FVPlusConfigUnavailableException extends FVPlusStorageException {}
 
 function readJsonObjectFile(string $path): ?array {
         if (!file_exists($path)) {
@@ -40,15 +41,13 @@ function readJsonObjectFile(string $path): ?array {
             throw new FVPlusStorageException('FolderView Plus configuration is busy. Please retry the action.');
         }
         $GLOBALS['fvplus_config_mutation_lock_handle'] = $handle;
-        register_shutdown_function(static function (): void {
-            $active = $GLOBALS['fvplus_config_mutation_lock_handle'] ?? null;
-            if (!is_resource($active)) {
-                return;
-            }
-            @flock($active, LOCK_UN);
-            @fclose($active);
-            $GLOBALS['fvplus_config_mutation_lock_handle'] = null;
-        });
+        try {
+            fvplusRecoverInterruptedConfigWrite();
+        } catch (Throwable $error) {
+            releaseConfigMutationLock();
+            throw $error;
+        }
+        register_shutdown_function('releaseConfigMutationLock');
     }
 
     function releaseConfigMutationLock(): void {

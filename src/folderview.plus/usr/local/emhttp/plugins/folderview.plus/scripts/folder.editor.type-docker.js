@@ -1,12 +1,12 @@
 // @ts-check
 (function(root, factory) {
     if (typeof module === 'object' && module.exports) {
-        module.exports = factory();
+        module.exports = factory(require('./folder.member-identity.js'));
         return;
     }
-    root.FolderViewPlusFolderEditorTypeDocker = factory();
+    root.FolderViewPlusFolderEditorTypeDocker = factory(root.FolderViewPlusMemberIdentity);
     root.FolderViewPlusFolderEditorTypeDockerModuleLoaded = true;
-}(typeof globalThis !== 'undefined' ? globalThis : this, function() {
+}(typeof globalThis !== 'undefined' ? globalThis : this, function(memberIdentity) {
     const SYNC_ORDER_PATH = '/plugins/folderview.plus/server/sync_order.php';
     const EMPTY_SECTION_ROWS = Object.freeze({});
 
@@ -135,18 +135,7 @@
                 UpdateAvailable: manager === 'dockerman' && updated === false,
                 WebUi: String(entry?.WebUi || entry?.WebUI || entry?.webui || '').trim(),
                 webuiCapability: entry?.webuiCapability === true ? true : (entry?.webuiCapability === false ? false : null),
-                Identity: {
-                    kind: 'docker',
-                    containerId: String(entry?.shortId || entry?.id || entry?.Id || '').replace(/^sha256:/i, '').slice(0, 64),
-                    image: String(entry?.info?.Config?.Image || entry?.Image || '').trim(),
-                    imageId: String(entry?.shortImageId || entry?.ImageID || '').replace(/^sha256:/i, '').slice(0, 64),
-                    composeProject: String(entry?.composeProject || labels['com.docker.compose.project'] || '').trim(),
-                    template: String(labels['net.unraid.docker.template'] || labels['net.unraid.docker.xml'] || '').trim(),
-                    mountDestinations: (Array.isArray(entry?.Mounts) ? entry.Mounts : [])
-                        .map((mount) => String(mount?.Destination || mount?.destination || '').trim())
-                        .filter(Boolean)
-                        .sort()
-                }
+                Identity: memberIdentity.buildRuntimeIdentity('docker', entry)
             };
         };
 

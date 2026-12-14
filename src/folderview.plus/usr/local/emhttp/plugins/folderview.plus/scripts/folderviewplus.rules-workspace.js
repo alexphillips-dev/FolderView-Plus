@@ -85,7 +85,11 @@
         };
         const controller = new window.AbortController();
         const on = (target, event, callback) => target.addEventListener(event, callback, { signal: controller.signal });
-        const closeMenu = () => { menu?.close('refresh', { restoreFocus: false }); menu = null; };
+        const closeMenu = (type = '') => {
+            if (type && menu?.trigger.closest('[data-rule-type]')?.dataset.ruleType !== type) return;
+            menu?.close('refresh', { restoreFocus: false });
+            menu = null;
+        };
         const sync = type => {
             hydrateIcons();
             if (saving.has(type)) return;
@@ -213,7 +217,10 @@
                 const action = event.target.closest('[data-rule-menu-action]')?.dataset.ruleMenuAction;
                 if (!action) return;
                 closeMenu();
-                if (action === 'edit') edit(type, rule);
+                if (action === 'edit') {
+                    const latest = deps.getRules(type).find(rule => rule.id === id);
+                    if (latest) edit(type, latest);
+                }
                 else if (action === 'up' || action === 'down') await runMove(type, id, null, false, action === 'up' ? -1 : 1);
                 else await deps.onAction(type, id, action);
             });

@@ -1,4 +1,10 @@
 <?php
+// Environment requests own workspace access and apply reviewed writes inside their transaction.
+define('FVPLUS_THEME_WORKSPACE_REQUEST', true);
+$environmentAction = $_REQUEST['action'] ?? 'export';
+if (in_array($environmentAction, ['detect_folderview3', 'preview_folderview3', 'preview'], true)) {
+    define('FVPLUS_READ_ONLY_REQUEST', true);
+}
 require_once("/usr/local/emhttp/plugins/folderview.plus/server/lib.php");
 
 fvplus_json_try(function (): array {
@@ -40,7 +46,9 @@ fvplus_json_try(function (): array {
             $bundle = $sourceKind === 'installed' ? fvplusFolderView3ReadInstalledBundle() : decodeFolderView3BundlePayloadString((string)($_POST['payload'] ?? ''));
             if ($action === 'preview_folderview3') return ['report' => previewFolderView3Migration($bundle, $sourceName)];
         } catch (Throwable $error) {
-            recordFolderView3DiagnosticsOutcome(['operation' => $action === 'preview_folderview3' ? 'preview' : 'apply', 'sourceKind' => $sourceKind, 'phase' => 'validation', 'outcome' => 'validation-rejected', 'nativeAutostartRequested' => $action === 'apply_folderview3' && normalizeBool($_POST['includeNativeAutostart'] ?? false, false)]);
+            if ($action === 'apply_folderview3') {
+                recordFolderView3DiagnosticsOutcome(['operation' => 'apply', 'sourceKind' => $sourceKind, 'phase' => 'validation', 'outcome' => 'validation-rejected', 'nativeAutostartRequested' => normalizeBool($_POST['includeNativeAutostart'] ?? false, false)]);
+            }
             throw $error;
         }
         return [

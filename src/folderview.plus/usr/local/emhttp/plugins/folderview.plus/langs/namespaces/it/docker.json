@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "it",
         "namespace": "docker",
-        "content-revision": "2be334caa1455ce00118e41eba935b6c249c3d62d395f4f770c665f620452039"
+        "content-revision": "bbd709476047bbc13c7544f582afede1a6a93243f5282ad0789431660fab34e5"
     },
     "docker.folder.move-reload": "La configurazione della cartella è cambiata. Aggiorna prima di spostare nuovamente la cartella.",
+    "docker.folder.delete-branch-review": "Eliminare le cartelle $1 in questo ramo? FolderView Plus salverà prima un backup.",
     "docker.actions.label": "Azioni della Vista Cartella",
     "docker.actions.add-folder": "Aggiungi cartella",
     "docker.actions.expand-all": "Espandi tutto",

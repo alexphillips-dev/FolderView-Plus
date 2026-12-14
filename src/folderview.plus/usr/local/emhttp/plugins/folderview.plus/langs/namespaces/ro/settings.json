@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ro",
         "namespace": "settings",
-        "content-revision": "06f28287a6a1ae659b0b8a907e49d783d81f15f1c175ea79424117a64f821bc6"
+        "content-revision": "20d5f2a5c1222e1bb06b22379f7eecba2a51a54e2df2daad677bab9f3d1c6e0b"
     },
     "settings.visibility.group-unassigned-items": "Grupează elementele nealocate",
     "settings.visibility.group-unassigned-items-help": "Se aplică și panoului corespunzător din tabloul de bord.",
@@ -289,5 +289,8 @@
     "settings.operations.item-pause-requires-running": "Elementul trebuie pornit înainte de pauză.",
     "settings.operations.item-stopped": "Elementul este oprit.",
     "settings.operations.item-action-unsupported": "Acțiunea nu este acceptată pentru acest articol.",
-    "settings.operations.item-unavailable": "Elementul lipsește din inventarul de execuție."
+    "settings.operations.item-unavailable": "Elementul lipsește din inventarul de execuție.",
+    "settings.configuration.unavailable": "Configurația salvată nu este disponibilă. Deschideți Recuperare pentru a examina copiile de rezervă sau Diagnosticarea pentru detalii.",
+    "settings.order.saved-sync-queued": "Ordinea folderului a fost salvată. Sincronizarea comenzii de pornire Docker este pusă în coadă.",
+    "settings.order.saved-sync-failed": "Ordinea folderului a fost salvată. Sincronizarea comenzii de pornire Docker a eșuat."
 }

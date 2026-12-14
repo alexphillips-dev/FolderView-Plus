@@ -14,20 +14,20 @@ configuration mutation lock is acquired after the install lock.
 
 ## Direct-write classification
 
-The remaining direct `file_put_contents` calls are deliberately outside the durable transaction service:
+These operational writes are deliberately outside the durable transaction service.
 
 | Location | Classification | Reason |
 | --- | --- | --- |
 | `lib.php` debug startup and `fv3_debug_log` | Log | Append-only troubleshooting output in `/tmp`; losing it cannot change plugin state. |
 | `lib.php` `fv3_write_json_cache_payload` | Disposable cache | Rebuilt from Docker/VM host data. |
 | `lib.php` `writeReadInfoCache` | Disposable cache | Short-lived runtime response cache that can be discarded. |
-| `lib.php` `fvplus_log_api_exception` | Log | Append-only error log; never read as configuration. |
+| `lib.security.php` `fvplus_write_api_exception_record` | Log | A private, size-limited runtime log of error status and request correlation metadata. |
 | `lib.php` `markDockerSyncOrderPending` | Disposable coordination marker | A coalescing hint; a later sync recreates it. |
 | `third_party_icons.php` `writeThirdPartyIconCache` | Disposable cache | Rebuilt by rescanning third-party icons. |
 | `upload_custom_icon.php` `writeCustomIconUploadRateBucket` | Disposable rate-limit cache | Temporary abuse-control state, not user configuration. |
 | `upload_custom_icon.php` SVG normalization and `writeInlineIconTempFile` | Temporary upload staging | Removed after validation; the final icon bytes and metadata use durable storage. |
 
-`tests/durable-storage-service.test.mjs` enforces this allowlist. A new direct PHP write fails the test until it is either routed through the service or explicitly classified here and in the test.
+`tests/durable-storage-service.test.mjs` enforces the `file_put_contents` allowlist. `tests/security-update-3.test.mjs` checks the API log's contents and bound.
 
 ## Failure testing
 

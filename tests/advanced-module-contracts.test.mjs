@@ -98,7 +98,7 @@ test('split settings modules publish globals for cross-script browser compatibil
     assert.match(script, /FolderViewPlusBulkAssignmentModuleLoaded = true/);
     assert.match(script, /FolderViewPlusBulkAssignment = factory\(\)/);
     assert.match(script, /FolderViewPlusSettingsRuntimeActionsModuleLoaded = true/);
-    assert.match(script, /FolderViewPlusSettingsRuntimeActions = factory\(\)/);
+    assert.match(script, /FolderViewPlusSettingsRuntimeActions = factory\(root\.FolderViewPlusFoundationModules\?\.runtimeMemberModel\)/);
     assert.match(script, /FolderViewPlusSettingsTreeModuleLoaded = true/);
     assert.match(script, /FolderViewPlusSettingsTree = Object\.freeze\(\{/);
     assert.match(script, /FolderViewPlusSupportBundlePreviewModuleLoaded = true/);

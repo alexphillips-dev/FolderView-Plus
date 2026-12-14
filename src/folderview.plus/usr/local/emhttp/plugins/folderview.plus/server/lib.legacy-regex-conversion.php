@@ -86,16 +86,19 @@ function legacyRegexMigrationLockPath(string $type): string {
             $before = fvplusEnvironmentCaptureFiles(fvplusTypeTransactionPaths($type, false));
             $backup = createBackupSnapshot($type, 'before-legacy-regex-conversion', false);
 
-            try {
-                $savedPrefs = writeTypePrefs($type, $nextPrefs);
-                writeRawFolderMap($type, $nextFolders);
-                if (jsonObjectsDiffer($nextFolders, readRawFolderMap($type)) || jsonObjectsDiffer($savedPrefs, readTypePrefs($type))) {
-                    throw new RuntimeException('Legacy regex conversion did not complete.');
+            $savedPrefs = fvplusWithConfigJournal($before, static function () use ($type, $nextPrefs, $nextFolders, $before): array {
+                try {
+                    $saved = writeTypePrefs($type, $nextPrefs);
+                    writeRawFolderMap($type, $nextFolders);
+                    if (jsonObjectsDiffer($nextFolders, readRawFolderMap($type)) || jsonObjectsDiffer($saved, readTypePrefs($type))) {
+                        throw new RuntimeException('Legacy regex conversion did not complete.');
+                    }
+                    return $saved;
+                } catch (Throwable $writeError) {
+                    fvplusTransactionRestoreAfterFailure($before, $writeError, 'fvplusTransactionRestoreFiles');
+                    throw new RuntimeException('Legacy regex conversion failed; original data was restored.', 0, $writeError);
                 }
-            } catch (Throwable $writeError) {
-                fvplusTransactionRestoreAfterFailure($before, $writeError, 'fvplusTransactionRestoreFiles');
-                throw new RuntimeException('Legacy regex conversion failed; original data was restored.', 0, $writeError);
-            }
+            });
 
             $backup['pruned'] = pruneBackupSnapshots($type, getTypeBackupRetention($type), [$backup['name']]);
             return [

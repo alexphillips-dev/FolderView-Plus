@@ -10,7 +10,7 @@ import { runMigrationFixture } from './helpers/folderview3-fixture.mjs';
 const require = createRequire(import.meta.url);
 const activity = require('../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folderviewplus.activity-detail.js');
 
-test('the production endpoint records rejected previews and applies without exposing uploaded source details', () => {
+test('the production endpoint records rejected applies without logging rejected previews to configuration', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fvplus-diagnostics-endpoint-'));
     const call = request => {
         fs.writeFileSync(path.join(root, 'request.json'), JSON.stringify(request));
@@ -22,7 +22,7 @@ test('the production endpoint records rejected previews and applies without expo
             assert.equal(call({ action, sourceKind: 'export', payload: '{invalid', fileName: 'private-source-name.json' }).ok, false);
         }
         const events = call({ action: 'fixture_history' }).events.filter(row => row.action.startsWith('folderview3_'));
-        assert.deepEqual(events.map(row => row.action).sort(), ['folderview3_migration', 'folderview3_preview']);
+        assert.deepEqual(events.map(row => row.action), ['folderview3_migration']);
         assert.ok(events.every(row => row.details.phase === 'validation' && row.details.outcome === 'validation-rejected' && !row.details.verified && !row.details.checkpointAvailable));
         assert.doesNotMatch(JSON.stringify(events.map(row => row.details)), /private-source|invalid|payload|fileName/);
         assert.deepEqual(call({ action: 'fixture_read' }), before);

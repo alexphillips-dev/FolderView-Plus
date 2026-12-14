@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "es",
         "namespace": "settings",
-        "content-revision": "63cb57d12ca62fc6ff41e68ffad0bd02d80bb5dbc8d58c9390e251795372408f"
+        "content-revision": "f7eac19ff01f456d606c79cbb701ad183cbdf1e8670fbf396506d8247fcea413"
     },
     "settings.visibility.group-unassigned-items": "Agrupar elementos sin asignar",
     "settings.visibility.group-unassigned-items-help": "También se aplica al panel correspondiente del tablero.",
@@ -289,5 +289,8 @@
     "settings.operations.item-pause-requires-running": "El elemento debe iniciarse antes de la pausa.",
     "settings.operations.item-stopped": "El artículo está detenido.",
     "settings.operations.item-action-unsupported": "No se admite ninguna acción para este elemento.",
-    "settings.operations.item-unavailable": "El elemento no está en el inventario actual."
+    "settings.operations.item-unavailable": "El elemento no está en el inventario actual.",
+    "settings.configuration.unavailable": "La configuración guardada no está disponible. Abra Recuperación para revisar las copias de seguridad o Diagnósticos para obtener más detalles.",
+    "settings.order.saved-sync-queued": "Se guardó el orden de las carpetas. La sincronización del orden de inicio de Docker está en cola.",
+    "settings.order.saved-sync-failed": "Se guardó el orden de las carpetas. Error en la sincronización del orden de inicio de Docker."
 }

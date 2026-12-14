@@ -153,7 +153,7 @@ test('docker runtime uses the shared host adapter as its Unraid integration boun
 test('docker extracted helper modules export createApi entry points with safe global fallbacks', () => {
     assert.match(dockerRuntimeInfoJs, /^\/\/ @ts-check/m);
     assert.match(dockerRuntimeInfoJs, /const fallbackWindow = typeof globalThis !== 'undefined'/);
-    assert.match(dockerRuntimeInfoJs, /root\.FolderViewPlusDockerRuntimeInfo = factory\(\);/);
+    assert.match(dockerRuntimeInfoJs, /root\.FolderViewPlusDockerRuntimeInfo = factory\(root\.FolderViewPlusFoundationModules\?\.runtimeMemberModel\);/);
     assert.match(dockerRuntimeInfoJs, /root\.FolderViewPlusDockerRuntimeInfoModuleLoaded = true;/);
     assert.match(dockerRuntimeInfoJs, /const createApi = \(deps = \{\}\) =>/);
     assert.match(dockerPreviewActionsJs, /^\/\/ @ts-check/m);

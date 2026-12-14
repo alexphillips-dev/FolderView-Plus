@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/lib.folder-membership.php';
 
 require_once __DIR__ . '/lib.config-json.php';
 
@@ -57,16 +58,14 @@ function runtimeSnapshotStateProjection(string $type, array $runtime): array {
         if ($state === '') {
             $state = $running ? ($paused ? 'paused' : 'running') : 'stopped';
         }
-        $rawIdentity = preg_replace('/^sha256:/i', '', trim((string)($entry['id'] ?? $entry['shortId'] ?? $entry['Id'] ?? '')));
+        $identity = fvplusRuntimeMemberIdentityFacts('docker', $entry);
         $labels = $entry['Labels'] ?? $entry['info']['Config']['Labels'] ?? [];
         $labels = is_array($labels) ? $labels : []; ksort($labels, SORT_STRING);
         $projection[$name] = [
             'labels' => $labels,
             'image' => (string)($entry['image'] ?? $entry['Image'] ?? $entry['info']['Config']['Image'] ?? ''),
-            // State reads already expose Docker's 12-character ID while full reads
-            // carry the complete digest. Canonicalize both so switching snapshot
-            // detail modes cannot manufacture a false runtime change.
-            'identity' => substr((string)$rawIdentity, 0, 12),
+            'identity' => $identity['containerId'],
+            'templateFingerprint' => $identity['templateFingerprint'],
             'state' => $state,
             'running' => $running,
             'paused' => $paused,

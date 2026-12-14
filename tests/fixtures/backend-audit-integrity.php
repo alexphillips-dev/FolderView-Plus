@@ -1,5 +1,5 @@
 <?php
-$server = $argv[1];
+$server = str_replace('\\', '/', $argv[1]);
 $root = $argv[2];
 $scenario = $argv[3];
 $_SERVER['DOCUMENT_ROOT'] = "$root/host";

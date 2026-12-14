@@ -1,5 +1,38 @@
 <?php
 require_once __DIR__ . '/lib.custom-icon-references.php';
+
+function diagnosticsReadTypeConfig(string $type, string $privacyMode): array {
+    $folderPath = getFolderFilePath($type);
+    $prefsPath = getTypePrefsPath($type);
+    $backups = listBackupSnapshots($type);
+    $unavailable = [];
+    try {
+        $config = withConfigMutationLock(static function () use ($type): array {
+            return [
+                readRawFolderMap($type),
+                readTypePrefs($type),
+                readFolderTemplates($type),
+                getTypeBackupSchedule($type),
+                diagnosticsBuildConfigMetadataIntegrity($type)
+            ];
+        });
+    } catch (FVPlusConfigUnavailableException $error) {
+        $config = null;
+        $unavailable = [
+            'configurationAvailable' => false,
+            'integrityChecks' => ['issuesCount' => 1, 'configurationUnavailable' => true]
+        ];
+    }
+    return [[
+        'folderPath' => $privacyMode === 'full' ? $folderPath : basename($folderPath),
+        'prefsPath' => $privacyMode === 'full' ? $prefsPath : basename($prefsPath),
+        'foldersExists' => file_exists($folderPath),
+        'prefsExists' => file_exists($prefsPath),
+        'lastBackup' => $backups[0] ?? null,
+        'backupCount' => count($backups)
+    ] + $unavailable, $config];
+}
+
 function readUnraidVersionString(): ?string {
         $candidates = [
             '/etc/unraid-version',
@@ -51,16 +84,17 @@ function readUnraidVersionString(): ?string {
     }
 
     function diagnosticsFileHashSnapshot(string $path, string $privacyMode): array {
-        $exists = file_exists($path);
+        $exists = file_exists($path) || is_link($path);
+        $readable = !is_link($path) && is_file($path) && is_readable($path);
         $mode = normalizeDiagnosticsPrivacyMode($privacyMode);
         $label = basename($path);
         return [
             'file' => $label,
             'path' => $mode === 'full' ? $path : $label,
             'exists' => $exists,
-            'size' => $exists ? (int)@filesize($path) : 0,
-            'modifiedAt' => $exists ? gmdate('c', (int)@filemtime($path)) : null,
-            'sha256' => $exists ? @hash_file('sha256', $path) : null
+            'size' => $readable ? (int)@filesize($path) : 0,
+            'modifiedAt' => $readable ? gmdate('c', (int)@filemtime($path)) : null,
+            'sha256' => $readable ? (@hash_file('sha256', $path) ?: null) : null
         ];
     }
 
@@ -145,14 +179,14 @@ function readUnraidVersionString(): ?string {
 
     function diagnosticsBuildCustomIconUsageMap(): array { return fvplusCustomIconUsageMap(); }
 
-    function diagnosticsBuildCustomIconStorage(string $privacyMode): array {
+    function diagnosticsBuildCustomIconStorage(string $privacyMode, bool $referencesAvailable = true): array {
         $privacyMode = normalizeDiagnosticsPrivacyMode($privacyMode);
         $directory = function_exists('fvplusCustomIconDirPath')
             ? fvplusCustomIconDirPath()
             : '/boot/config/plugins/folderview.plus/images/custom';
         $descriptor = diagnosticsPathDescriptor($directory, $privacyMode);
         $extensions = diagnosticsCustomIconExtensions();
-        $usageMap = diagnosticsBuildCustomIconUsageMap();
+        $usageMap = $referencesAvailable ? diagnosticsBuildCustomIconUsageMap() : [];
         $existingIcons = [];
         $fileCount = 0;
         $totalBytes = 0;
@@ -199,7 +233,7 @@ function readUnraidVersionString(): ?string {
                         'name' => $privacyMode === 'full' ? $name : diagnosticsHashShort($name),
                         'referenceCount' => $refCount
                     ];
-                } else {
+                } elseif ($referencesAvailable) {
                     $orphanedIconCount++;
                 }
             }
@@ -288,6 +322,7 @@ function readUnraidVersionString(): ?string {
             'inUseIconCount' => $inUseIconCount,
             'orphanedIconCount' => $orphanedIconCount,
             'referenceCount' => $referenceCount,
+            'referencesAvailable' => $referencesAvailable,
             'missingReferenceCount' => $missingReferenceCount,
             'missingReferencedIconCount' => $missingReferencedIconCount,
             'missingReferencedIcons' => array_slice($missingReferencedIcons, 0, 20),

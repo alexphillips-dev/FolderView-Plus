@@ -116,6 +116,20 @@ test('folder editor honors VM pin order and identity renames without writing sav
     assert.equal(importedDetails.rows.has('unrelated-vm'), false);
 });
 
+test('folder editor explains live label membership when a same-name Docker identity has been replaced', () => {
+    const folders = {
+        active: { name: 'Alpha', containers: ['worker'], memberIdentities: { worker: { kind: 'docker', containerId: 'a'.repeat(64) } } }
+    };
+    const facts = { worker: { Id: 'b'.repeat(64), Labels: { 'folder.view3': 'Alpha' } } };
+    for (const membershipPolicy of ['', 'folderview3']) {
+        folders.active.membershipPolicy = membershipPolicy;
+        const details = makeDetails('docker', folders, facts);
+        assert.deepEqual(matches(details, 'worker'), [['active', 'label']]);
+        assert.equal(details.rows.get('worker').owner.reason, 'label');
+        assert.equal(folders.active.memberIdentities.worker.containerId, 'a'.repeat(64));
+    }
+});
+
 test('folder editor shows a new unnamed assignment as preview and ignores member-only reorder', () => {
     const folders = { active: { name: 'Active', containers: ['one', 'two'] } };
     const facts = { one: {}, two: {}, three: {} };

@@ -120,8 +120,9 @@ test('old lightweight paused answers normalize without overriding explicit full 
 });
 
 test('schema-confirmed rebuild supersedes update and previews omit stale update actions', () => {
-    const source = { app: { name: 'app', info: { Name: 'app', State: { Updated: false } } } };
-    const container = { schemaVersion: 1, name: 'app', state: 'paused', isUpdateAvailable: true, isRebuildReady: true };
+    const id = 'a'.repeat(64);
+    const source = { app: { id, name: 'app', info: { Name: 'app', State: { Updated: false } } } };
+    const container = { schemaVersion: 1, id, name: 'app', state: 'paused', isUpdateAvailable: true, isRebuildReady: true };
     const containerFields = { isUpdateAvailable: true, isRebuildReady: true };
     const merged = coordinator.mergeProviderContainers(source, [container], { containerFields }).runtimeMap;
     assert.equal(merged.app.info.State.Running, true);
@@ -131,9 +132,9 @@ test('schema-confirmed rebuild supersedes update and previews omit stale update 
     const cleared = coordinator.mergeProviderContainers(merged, [{ ...container, isRebuildReady: false }], { containerFields }).runtimeMap;
     assert.equal(cleared.app.isRebuildReady, false);
     assert.equal(cleared.app.info.State.Updated, false);
-    const unknown = { name: 'app', state: 'running', isUpdateAvailable: null };
+    const unknown = { id, name: 'app', state: 'running', isUpdateAvailable: null };
     assert.equal(coordinator.mergeProviderContainers(source, [unknown], { containerFields }).runtimeMap.app.info.State.Updated, false);
-    const unknownSource = { app: { name: 'app', info: { Name: 'app', State: { Updated: null } } } };
+    const unknownSource = { app: { id, name: 'app', info: { Name: 'app', State: { Updated: null } } } };
     assert.equal(coordinator.mergeProviderContainers(unknownSource, [unknown], { containerFields }).runtimeMap.app.info.State.Updated, null);
     const preview = previewModule.createApi({ window: {} });
     const markup = preview.buildDockerMemberUpdateColumnHtml({

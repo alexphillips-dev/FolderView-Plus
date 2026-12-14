@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "tr",
         "namespace": "settings",
-        "content-revision": "1a178f00bcb48e0acdbfab01ed8527685399e429baa17a685f7aae923aa6936b"
+        "content-revision": "3a21507a191e865230036ad3fcb3da953f52afb1c719aabe4eb031c33650be10"
     },
     "settings.visibility.group-unassigned-items": "Atanmamış öğeleri grupla",
     "settings.visibility.group-unassigned-items-help": "İlgili gösterge paneli kutucuğuna da uygulanır.",
@@ -289,5 +289,8 @@
     "settings.operations.item-pause-requires-running": "Öğe duraklatmadan önce başlatılmalıdır.",
     "settings.operations.item-stopped": "Öğe durduruldu.",
     "settings.operations.item-action-unsupported": "Bu öğe için işlem desteklenmiyor.",
-    "settings.operations.item-unavailable": "Öğe geçerli çalışma zamanı envanterinde bulunamadı."
+    "settings.operations.item-unavailable": "Öğe geçerli çalışma zamanı envanterinde bulunamadı.",
+    "settings.configuration.unavailable": "Kaydedilen yapılandırma kullanılamıyor. Yedeklemeleri incelemek için Kurtarma'yı veya ayrıntılar için Tanılama'yı açın.",
+    "settings.order.saved-sync-queued": "Klasör sırası kaydedildi. Docker başlangıç ​​sırası senkronizasyonu sıraya alındı.",
+    "settings.order.saved-sync-failed": "Klasör sırası kaydedildi. Docker başlangıç ​​sırası senkronizasyonu başarısız oldu."
 }

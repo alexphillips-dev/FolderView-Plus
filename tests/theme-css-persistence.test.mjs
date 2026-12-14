@@ -30,3 +30,17 @@ for (const mode of ['legacy-profile', 'legacy-import']) test(`managed assets omi
     assert.ok(Object.values(result.assets).every(css => !css.includes('synthetic.invalid') && !css.includes(result.unsafeCss)));
     if (mode === 'legacy-import') assert.ok(Object.values(result.assets).every(css => css.includes(result.safeCss)));
 });
+
+test('unrecoverable workspace reads preserve both saved files and last working styles', () => {
+    const result = run('dual-corruption');
+    assert.deepEqual(result.errors, Array(2).fill('Theme Workspace could not be recovered.'));
+    assert.deepEqual(result.after, result.before);
+    assert.ok(Object.values(result.after.assets).every((css) => css.includes('--fixture-safe: #123456;')));
+});
+
+test('managed stylesheet output compiles CSS without writing file metadata to the stylesheet', () => {
+    const result = run('metadata-label');
+    assert.equal(result.name, 'Sample display label');
+    assert.ok(Object.values(result.assets).every((css) => css.includes('.sample { color: green; }')));
+    assert.ok(Object.values(result.assets).every((css) => !css.includes(result.name)));
+});

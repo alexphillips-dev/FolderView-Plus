@@ -29,6 +29,7 @@
         const sectionDefaultValues = deps.sectionDefaultValues && typeof deps.sectionDefaultValues === 'object' ? deps.sectionDefaultValues : {};
         const inheritedFieldHints = deps.inheritedFieldHints && typeof deps.inheritedFieldHints === 'object' ? deps.inheritedFieldHints : {};
         const setFormControlValue = typeof deps.setFormControlValue === 'function' ? deps.setFormControlValue : (() => {});
+        const reconcileAutomaticMembership = deps.reconcileAutomaticMembership || (() => {});
         const updateForm = typeof deps.updateForm === 'function' ? deps.updateForm : (() => {});
         const scheduleEditorRecalculation = typeof deps.scheduleEditorRecalculation === 'function' ? deps.scheduleEditorRecalculation : (() => {});
         const getPreviewVerticalBarsDefaultColor = typeof deps.getPreviewVerticalBarsDefaultColor === 'function'
@@ -202,9 +203,11 @@
             const initialSnapshot = String(getInitialSnapshot() || '');
             const baselineSnapshot = parseSnapshotState(initialSnapshot);
             const fieldNames = sectionFieldNames[sectionKey] || [];
+            const previousRegex = getForm()?.regex?.value;
             fieldNames.forEach((fieldName) => {
                 setFormControlValue(fieldName, baselineSnapshot.fields[fieldName]);
             });
+            if (getForm()?.regex?.value !== previousRegex) reconcileAutomaticMembership();
             updateForm();
             scheduleEditorRecalculation(0);
         };
@@ -214,6 +217,7 @@
             if (!defaults) {
                 return;
             }
+            const previousRegex = getForm()?.regex?.value;
             Object.entries(defaults).forEach(([fieldName, value]) => {
                 if (fieldName === 'preview_vertical_bars_color' && value === '') {
                     setFormControlValue(fieldName, getPreviewVerticalBarsDefaultColor());
@@ -221,6 +225,7 @@
                 }
                 setFormControlValue(fieldName, value);
             });
+            if (getForm()?.regex?.value !== previousRegex) reconcileAutomaticMembership();
             updateForm();
             scheduleEditorRecalculation(0);
         };

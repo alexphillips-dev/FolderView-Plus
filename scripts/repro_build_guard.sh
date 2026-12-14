@@ -56,8 +56,12 @@ cp -a -- "${ROOT_DIR}/pkg_build.sh" "${PLG_FILE}" "${ROOT_DIR}/folderview.plus.x
   "${ROOT_DIR}/package-lock.json" "${ROOT_DIR}/.github" "${ROOT_DIR}/asset-packs" \
   "${ROOT_DIR}/scripts" "${snapshot}/"
 cp -a -- "${ROOT_DIR}/docs/releases" "${snapshot}/docs/"
+if [[ -f "${ROOT_DIR}/.gitattributes" ]]; then
+  cp -p -- "${ROOT_DIR}/.gitattributes" "${snapshot}/"
+fi
 fvplus::copy_indexed_package_source "${ROOT_DIR}" "${snapshot}/src/folderview.plus"
 git -C "${snapshot}" init -q
+git -C "${snapshot}" config core.autocrlf false
 git -C "${snapshot}" add -f -- "${FVPLUS_PACKAGE_SOURCE_ROOT}"
 
 branch_args=()

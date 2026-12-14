@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "hu",
         "namespace": "settings",
-        "content-revision": "cee8710ab0553e6a244f32fd96655fa3a76227d6e2b3b86f36a15f8ff9dec90f"
+        "content-revision": "aa839379760c9a3c7c6be9a6c7a06c37ec332c8677181b59dcfbd5a5b9935c75"
     },
     "settings.visibility.group-unassigned-items": "Hozzá nem rendelt elemek csoportosítása",
     "settings.visibility.group-unassigned-items-help": "Az irányítópult megfelelő csempéjére is érvényes.",
@@ -289,5 +289,8 @@
     "settings.operations.item-pause-requires-running": "Az elemet a szüneteltetés előtt kell elindítani.",
     "settings.operations.item-stopped": "Az elem leállt.",
     "settings.operations.item-action-unsupported": "A művelet nem támogatott ennél az elemnél.",
-    "settings.operations.item-unavailable": "Az elem nem található az aktuális futási listában."
+    "settings.operations.item-unavailable": "Az elem nem található az aktuális futási listában.",
+    "settings.configuration.unavailable": "A mentett konfiguráció nem érhető el. Nyissa meg a Helyreállítást a biztonsági másolatok vagy a Diagnosztika megtekintéséhez a részletekért.",
+    "settings.order.saved-sync-queued": "Mappasorrend mentve. A Docker indítási rendelés szinkronizálása sorba van állítva.",
+    "settings.order.saved-sync-failed": "Mappasorrend mentve. A Docker indítási rendelés szinkronizálása nem sikerült."
 }

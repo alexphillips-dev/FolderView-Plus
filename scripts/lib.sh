@@ -19,7 +19,10 @@ fvplus::read_package_build_paths() {
 fvplus::copy_indexed_package_source() (
   set -o pipefail
   local repository="$1" destination="$2" filter="${3:-}" package_root file
+  local entry indexed_path mode object_id stage target batch_start batch_hashes offset index
+  local -a paths=() object_ids=() modes=() batch=() working_ids=()
   repository="$(cd "${repository}" && pwd -P)" || exit 1
+  destination="$(cd "${destination}" && pwd -P)" || exit 1
   package_root="${repository}/src/folderview.plus"
   [[ "$(realpath -e -- "${package_root}")" == "${package_root}" ]] \
     || fvplus::fail 'The package source directory must be inside the checkout.'
@@ -32,14 +35,49 @@ fvplus::copy_indexed_package_source() (
       if [[ -n "${filter}" ]] && ! "${filter}" "${file}"; then continue; fi
       fvplus::fail "Package source is outside the Git index: ${file}. Stage the intended source before building."
     done || exit 1
-  git -C "${repository}" ls-files -z --error-unmatch -- "${FVPLUS_PACKAGE_SOURCE_ROOT}" |
-    while IFS= read -r -d '' file; do
-      file="./${file#"${FVPLUS_PACKAGE_SOURCE_ROOT}"}"
-      if [[ -n "${filter}" ]] && ! "${filter}" "${file}"; then continue; fi
-      [[ -f "${file}" && "$(realpath -e -- "${file}")" == "${package_root}/${file#./}" ]] \
-        || fvplus::fail "The indexed package source is missing or redirected: ${file}"
-      cp --parents -f -- "${file}" "${destination}/" || exit 1
-    done
+  git -C "${repository}" ls-files --stage -z --error-unmatch -- "${FVPLUS_PACKAGE_SOURCE_ROOT}" |
+    {
+      while IFS= read -r -d '' entry; do
+        IFS=' ' read -r mode object_id stage <<< "${entry%%$'\t'*}"
+        indexed_path="${entry#*$'\t'}"
+        file="./${indexed_path#"${FVPLUS_PACKAGE_SOURCE_ROOT}"}"
+        if [[ -n "${filter}" ]] && ! "${filter}" "${file}"; then continue; fi
+        [[ "${stage}" == 0 && ( "${mode}" == 100644 || "${mode}" == 100755 ) &&
+          -f "${file}" && "$(realpath -e -- "${file}")" == "${package_root}/${file#./}" ]] \
+          || fvplus::fail "The indexed package source is missing or redirected: ${file}"
+        paths+=("${indexed_path}")
+        object_ids+=("${object_id}")
+        modes+=("${mode}")
+      done
+
+      # Compare Git-filtered bytes in batches to ignore checkout-only EOL changes and keep argv bounded.
+      for ((batch_start=0; batch_start<${#paths[@]}; batch_start+=32)); do
+        batch=("${paths[@]:batch_start:32}")
+        batch_hashes="$(git -C "${repository}" hash-object -- "${batch[@]}")" || exit 1
+        mapfile -t working_ids <<< "${batch_hashes}"
+        [[ "${#working_ids[@]}" == "${#batch[@]}" ]] \
+          || fvplus::fail 'Could not verify every package source against the Git index.'
+        for offset in "${!working_ids[@]}"; do
+          index=$((batch_start + offset))
+          [[ "${working_ids[offset]}" == "${object_ids[index]}" ]] \
+            || fvplus::fail "Package source differs from the Git index: ./${paths[index]#"${FVPLUS_PACKAGE_SOURCE_ROOT}"}. Stage the intended source before building."
+        done
+      done
+
+      for index in "${!paths[@]}"; do
+        file="./${paths[index]#"${FVPLUS_PACKAGE_SOURCE_ROOT}"}"
+        target="${destination}/${file#./}"
+        [[ "$(realpath -m -- "${target}")" == "${target}" ]] \
+          || fvplus::fail "The package staging path is redirected: ${file}"
+        [[ -d "${target%/*}" ]] || mkdir -p -- "${target%/*}" || exit 1
+        git -C "${repository}" cat-file blob "${object_ids[index]}" > "${target}" || exit 1
+        if [[ "${modes[index]}" == 100755 ]]; then
+          chmod +x -- "${target}" || exit 1
+        elif [[ -x "${target}" ]]; then
+          chmod a-x -- "${target}" || exit 1
+        fi
+      done
+    }
 )
 
 fvplus::resolve_platform_command() {

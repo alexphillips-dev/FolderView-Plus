@@ -74,17 +74,25 @@ test('Settings health facades delegate to one policy owner and preserve injected
 
 test('Settings table bootstrap refuses incomplete helpers and the page width adapter uses shipped metadata', () => {
     const main = fs.readFileSync(path.join(scripts, 'folderviewplus.js'), 'utf8');
-    const start = main.indexOf('if (!settingsTableModule || ![');
-    const end = main.indexOf('if (window.FolderViewPlusSetupAssistantSupportModuleLoaded', start);
-    assert.ok(start >= 0 && end > start);
+    const start = main.indexOf('const bootstrapMissingModules =');
+    const end = main.indexOf('checkSettingsDependency(', start);
+    const tableCheck = main.indexOf("'folderviewplus.settings-table.js',", end);
     const tableContext = vm.createContext({ FolderViewPlusSettingsMetadata: require(path.join(scripts, 'folderviewplus.settings-metadata.js')) });
     vm.runInContext(fs.readFileSync(path.join(scripts, 'folderviewplus.settings-table.js'), 'utf8'), tableContext);
     const table = tableContext.FolderViewPlusSettingsTable;
-    for (const [module, missing] of [[table, false], [{ normalizeSettingsTablePreset: value => value }, true]]) {
-        const unavailable = [];
-        vm.runInNewContext(main.slice(start, end), { settingsTableModule: module, bootstrapMissingModules: unavailable,
-            setFatalBannerModuleStatus() {} });
-        assert.equal(unavailable.includes('folderviewplus.settings-table.js'), missing);
+    for (const [module, status, details, missing] of [
+        [table, 'ok', 'settings table helpers loaded', []],
+        [{ normalizeSettingsTablePreset: value => value }, 'missing', 'settings table helpers unavailable', ['folderviewplus.settings-table.js']]
+    ]) {
+        const recorded = [];
+        const unavailable = vm.runInNewContext(
+            main.slice(start, end)
+                + main.slice(main.lastIndexOf('checkSettingsDependency(', tableCheck), main.indexOf(');', tableCheck) + 2)
+                + '\nArray.from(bootstrapMissingModules)',
+            { settingsTableModule: module, fatalBanner: { setModuleStatus: (...args) => recorded.push(args) } }
+        );
+        assert.deepEqual(Array.from(unavailable), missing);
+        assert.deepEqual(recorded, [['folderviewplus.settings-table.js', status, details]]);
     }
     const adapterStart = main.indexOf('const buildEffectiveSettingsTableWidths =');
     const adapterEnd = main.indexOf('const applyColumnWidths =', adapterStart);

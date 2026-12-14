@@ -154,9 +154,9 @@
             }
             const runtimeState = String($member.attr('data-fv-runtime-state') || '').trim().toLowerCase();
             if (runtimeState) {
-                return ['running', 'started', 'paused', 'pmsuspended', 'unknown'].includes(runtimeState);
+                return ['running', 'started', 'paused', 'pmsuspended'].includes(runtimeState);
             }
-            return $member.is('.started, .running, .paused, .pmsuspended, .unknown');
+            return $member.is('.started, .running, .paused, .pmsuspended');
         };
 
         const applyDashboardStartedOnlyFilterForType = (type, runtimeMap) => {

@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ja",
         "namespace": "settings",
-        "content-revision": "1d87c87f29098688ad85080e0aed7bfab32e73945191b9ee3aebfb8a87754b1e"
+        "content-revision": "5c1122fa6d39881e774de40d2310e5fbeb2215b682856316369d354f808bc870"
     },
     "settings.visibility.group-unassigned-items": "未割り当ての項目をまとめる",
     "settings.visibility.group-unassigned-items-help": "ダッシュボードの対応するタイルにも適用されます。",
@@ -289,5 +289,8 @@
     "settings.operations.item-pause-requires-running": "項目は一時停止する前に開始する必要があります。",
     "settings.operations.item-stopped": "アイテムが停止されています。",
     "settings.operations.item-action-unsupported": "この項目ではアクションはサポートされていません。",
-    "settings.operations.item-unavailable": "現在の実行時一覧に項目がありません。"
+    "settings.operations.item-unavailable": "現在の実行時一覧に項目がありません。",
+    "settings.configuration.unavailable": "保存された構成は使用できません。詳細については、「回復」を開いてバックアップまたは診断を確認してください。",
+    "settings.order.saved-sync-queued": "フォルダーの順序が保存されました。 Docker の開始順序の同期がキューに入れられます。",
+    "settings.order.saved-sync-failed": "フォルダーの順序が保存されました。 Docker の開始順序の同期に失敗しました。"
 }

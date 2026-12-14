@@ -192,15 +192,17 @@ namespace {
     putenv('FVPLUS_STORAGE_FAILURE_INJECTION=0');
     putenv('FVPLUS_STORAGE_FAILURE_STAGE=');
     $after = \ConfigWriteFault\fixtureState($root, $type);
+    $journalRetained = file_exists(fvplusConfigJournalPath());
     $runtimeSnapshot = \ConfigWriteFault\getDurableStorageRuntimeSnapshot();
     $metadata = !empty($request['restart']) ? null : \ConfigWriteFault\readConfigMetadata($type, true);
+    $recovered = \ConfigWriteFault\fixtureState($root, $type);
     $beforeMetadata = isset($before['.metadata.json'][0]) ? json_decode(base64_decode($before['.metadata.json'][0]), true) : [];
     $tokenBefore = runtimeSnapshotToken($type, ['metadata' => $beforeMetadata], [], 'fixture');
     $tokenAfter = runtimeSnapshotToken($type, ['metadata' => $metadata], [], 'fixture');
     if (!empty($request['contender'])) file_put_contents("$root/contender-finished", 'finished');
     echo json_encode(['before' => $before, 'after' => $after, 'observed' => $fault['observed'] ?? null,
         'error' => $errorMessage, 'previous' => $previous, 'errorClass' => $errorClass,
-        'metadata' => $metadata, 'runtimeSnapshot' => $runtimeSnapshot,
+        'metadata' => $metadata, 'runtimeSnapshot' => $runtimeSnapshot, 'journalRetained' => $journalRetained, 'recovered' => $recovered,
         'tokenBefore' => $tokenBefore, 'tokenAfter' => $tokenAfter,
         'mirrorDirectoriesIntact' => !empty($request['mirrorDirectories']) && is_dir(getFolderFilePath($type) . '.lastgood')
             && is_dir(getTypePrefsPath($type) . '.lastgood') && is_dir(getConfigMetadataPath($type) . '.lastgood'),

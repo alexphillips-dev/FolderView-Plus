@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "pt-BR",
         "namespace": "settings",
-        "content-revision": "4d25e762d7fd14ea895ce6cac49448718d7a3ca73edc208e8bb8d68a0045721c"
+        "content-revision": "98be4acbd45a33b1526f7d34c90fc773906b24677396bde79d5d7cc64cb5e4fb"
     },
     "settings.visibility.group-unassigned-items": "Agrupar itens não atribuídos",
     "settings.visibility.group-unassigned-items-help": "Também se aplica ao cartão correspondente no painel.",
@@ -289,5 +289,8 @@
     "settings.operations.item-pause-requires-running": "O item deve ser iniciado antes da pausa.",
     "settings.operations.item-stopped": "O item está parado.",
     "settings.operations.item-action-unsupported": "A ação não é suportada para este item.",
-    "settings.operations.item-unavailable": "O item não está no inventário de execução atual."
+    "settings.operations.item-unavailable": "O item não está no inventário de execução atual.",
+    "settings.configuration.unavailable": "A configuração salva não está disponível. Abra Recuperação para revisar backups ou diagnósticos para obter detalhes.",
+    "settings.order.saved-sync-queued": "Ordem das pastas salva. A sincronização da ordem de início do Docker está na fila.",
+    "settings.order.saved-sync-failed": "Ordem das pastas salva. Falha na sincronização da ordem de início do Docker."
 }

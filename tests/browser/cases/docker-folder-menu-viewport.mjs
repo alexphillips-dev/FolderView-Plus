@@ -1,23 +1,35 @@
 import assert from 'node:assert/strict';
 import { createDockerFolderMenuHost } from '../helpers/docker-folder-menu-host.mjs';
+import { bounds, contained, checkProfilePlacement } from '../helpers/docker-menu-viewport.mjs';
 
 // Aurora's menu geometry at 2566339: flex links replace Unraid's block links.
 // Keep this synthetic host isolated from upstream enhancers and network services.
 const auroraMenuCss = '.dropdown-menu{min-width:19rem;margin:.6rem 0 3rem}.dropdown-menu a{display:flex;align-items:center;padding:.5rem 1.2rem .5rem .8rem;line-height:2.2rem}';
-const bounds = node => {
-    const r = node.getBoundingClientRect();
-    return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, height: innerHeight, width: innerWidth };
-};
-const contained = r => assert.ok(r.top >= 9.5 && r.bottom <= r.height - 9.5 && r.left >= 9.5 && r.right <= r.width - 9.5, JSON.stringify(r));
 
 export const registerDockerFolderMenuViewportCases = ({ test }) => {
-    for (const aurora of [false, true]) test(`Docker folder menu stays within bottom edges with ${aurora ? 'Aurora' : 'native'} menu geometry`, async ({ page }) => {
+    for (const aurora of [false, true]) test(`Docker folder menu aligns WebUI profiles and stays within viewport edges with ${aurora ? 'Aurora' : 'native'} menu geometry`, async ({ page }) => {
         const host = await createDockerFolderMenuHost(page, { nativeLayout: true });
+        const [member] = host.folders.direct.containers;
+        host.folders.direct.settings.webui_profiles = [{ id: 'media', name: 'Media', containers: [member] }];
+        host.runtime[member].info.State.WebUi = 'https://example.com/fixture-webui';
         const menu = page.locator('#synthetic-folder-menu');
         try {
             await page.goto(host.url);
             await page.waitForLoadState('networkidle');
             if (aurora) await page.addStyleTag({ content: auroraMenuCss });
+            const placement = await page.addStyleTag({ content: 'tr.folder-id-direct .folder-hand{position:fixed;top:8px;left:20px;z-index:100}' });
+            await page.locator('tr.folder-id-direct .folder-hand').click();
+            const profileTrigger = menu.getByRole('button', { name: 'Open WebUI profile', exact: true });
+            await profileTrigger.hover();
+            const profile = menu.getByRole('link', { name: 'Media (1 of 1 ready)', exact: true });
+            await profile.waitFor();
+            await checkProfilePlacement(profileTrigger, profile);
+            await profile.hover();
+            await profileTrigger.press('ArrowRight');
+            assert.equal(await profile.evaluate(node => node === document.activeElement), true);
+            await menu.evaluate(node => node.remove());
+            await placement.evaluate(node => node.remove());
+
             await page.addStyleTag({ content: 'tr.folder-id-direct .folder-hand{position:fixed;bottom:8px;left:20px;z-index:100}' });
             await page.locator('tr.folder-id-direct .folder-hand').click();
             await menu.locator('.fvplus-docker-quick-item').nth(3).waitFor();

@@ -1,4 +1,9 @@
 <?php
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    return;
+}
+
 require_once __DIR__ . '/../server/lib.backup-lifecycle.php';
 
 header('Content-Type: application/json');

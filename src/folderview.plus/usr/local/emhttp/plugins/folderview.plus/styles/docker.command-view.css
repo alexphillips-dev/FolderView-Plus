@@ -216,8 +216,7 @@ body[data-fvplus-docker-command-view-mounted="true"] table#docker_containers {
 }
 
 .fv-docker-command-flag.pinned,
-.fv-docker-command-stat.update,
-.fv-docker-command-member-update {
+.fv-docker-command-stat.update {
     color: var(--fv-docker-command-accent);
 }
 
@@ -420,6 +419,21 @@ body[data-fvplus-docker-command-view-mounted="true"] table#docker_containers {
     border-radius: 12px;
     padding: 1.3rem 1rem;
     background: rgba(255, 255, 255, 0.02);
+}
+
+@media (any-pointer: coarse) {
+    .fv-docker-command-button,
+    .fv-docker-command-member-surface,
+    .fv-docker-command-member-actions .folder-element-custom-btn > a {
+        box-sizing: border-box;
+        min-height: 44px;
+        min-width: 44px;
+    }
+
+    .fv-docker-command-member-actions {
+        flex-wrap: wrap;
+        align-self: stretch;
+    }
 }
 
 @media (max-width: 1100px) {

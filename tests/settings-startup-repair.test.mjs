@@ -9,7 +9,10 @@ const root = 'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/';
 const read = file => fs.readFileSync(root + file, 'utf8');
 const settings = read('scripts/folderviewplus.js');
 const section = (source, start, end) => source.slice(source.indexOf(start), source.indexOf(end));
-const refreshSource = settings.slice(settings.indexOf('const refreshType = async'), settings.indexOf('const getAdvancedModuleLoadEntry'));
+const refreshSource = [
+    section(settings, 'const settingsConfigAvailability =', 'const settingsConfigurationUnavailableMessage ='),
+    section(settings, 'const refreshType = async', 'const getAdvancedModuleLoadEntry')
+].join('\n');
 const diagnostics = read('scripts/folderviewplus.activity-diagnostics.js');
 const watchdog = read('scripts/folderviewplus.settings-watchdog.js');
 const refreshState = () => ({
@@ -51,7 +54,13 @@ test('Docker and VM hydration classify cold loads at request start, including co
             ...refreshState(), ...refreshObservers, diagnosticsPrefsCoordinator: null,
             settingsUiState: { initialized: !cold }, perfNowMs: () => 100,
             fetchSettingsCoreSnapshot: () => pending,
-            fetchFolders: async () => ({ folders: {}, folderRevision: null }), fetchPrefs: async () => ({}), fetchTypeInfo: async () => ({}),
+            fetchFolders: async () => ({ folders: {}, folderRevision: null }),
+            fetchPrefs: async (requestedType, options) => {
+                assert.equal(requestedType, type);
+                assert.equal(options.requireVerified, true);
+                return {};
+            },
+            fetchTypeInfo: async () => ({}),
             utils: { normalizePrefs: value => value, normalizeFolderMap: value => value },
             prefsByType: {}, infoByType: {}, runtimeHydrationStateByType: {},
             recordPerformanceDiagnosticsSample: (...args) => samples.push(args)

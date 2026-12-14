@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "da",
         "namespace": "settings",
-        "content-revision": "8c6f3feb216fc1390096950c741b25cb978d8fef2357bde9ebbe13cfb2179096"
+        "content-revision": "a8e3ff975ebf2e2d4123484eaad24dc46d38f779f324353ac3d5a7e12b697934"
     },
     "settings.visibility.group-unassigned-items": "Gruppér ikke-tildelte elementer",
     "settings.visibility.group-unassigned-items-help": "Gælder også den tilhørende flise på dashboardet.",
@@ -289,5 +289,8 @@
     "settings.operations.item-pause-requires-running": "Elementet skal startes før pause.",
     "settings.operations.item-stopped": "Varen er stoppet.",
     "settings.operations.item-action-unsupported": "Handlingen understøttes ikke for dette element.",
-    "settings.operations.item-unavailable": "Elementet findes ikke på den aktuelle driftsliste."
+    "settings.operations.item-unavailable": "Elementet findes ikke på den aktuelle driftsliste.",
+    "settings.configuration.unavailable": "Gemt konfiguration er ikke tilgængelig. Åbn Gendannelse for at gennemgå sikkerhedskopier eller Diagnostik for detaljer.",
+    "settings.order.saved-sync-queued": "Mapperækkefølgen er gemt. Docker startordresynkronisering er i kø.",
+    "settings.order.saved-sync-failed": "Mapperækkefølgen er gemt. Docker startordresynkronisering mislykkedes."
 }

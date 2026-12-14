@@ -37,6 +37,7 @@ const createHarness = ({ positionalMove = false } = {}) => {
         readFolderConfigurationRevision: () => optimisticFoldersByType.docker === null ? folderSnapshotsByType.docker.revision : null,
         readSettingsFolderRevision: data => data?.folderRevision ?? null,
         folderSnapshotsByType, optimisticFoldersByType,
+        folderReorderQueueByType: { docker: { active: false } },
         getOrderedFolderIdsForTreeOps: () => ['first', 'second'],
         setFolderTreeMoveError: (_type, _id, message) => errors.push(message),
         clearFolderTreeMoveError: () => {},

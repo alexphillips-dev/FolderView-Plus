@@ -465,7 +465,10 @@ for (const operation of explicitOrderRequests) {
     ]) {
         test(`${operation} refuses folder maps when the primary is ${folderPrimary} and last-good is ${folderLastGood}`, () => {
             const result = explicitOrderFixture(operation, { folderPrimary, folderLastGood });
-            assertOrderSyncRefused(result, 'docker_order_folders_unavailable', `${folderPrimary}/${folderLastGood}`);
+            const label = `${folderPrimary}/${folderLastGood}`;
+            assertOrderSyncRefused(result, 'docker_order_folders_unavailable', label);
+            const folderFiles = files => Object.entries(files).filter(([file]) => /[/\\]docker\.json(?:\.lastgood)?$/.test(file));
+            assert.deepEqual(folderFiles(result.after), folderFiles(result.before), label);
         });
     }
 }
@@ -536,7 +539,9 @@ test('an autostart write failure preserves native order and reports a failed syn
     const options = { failNativeWrite: true };
     const explicit = explicitOrderFixture('start-sync', options);
     assertOrderSyncRefused(explicit, 'docker_order_native_write_failed', 'native write failure');
+    assert.equal(explicit.nativeWriteFailed, true);
     const postSave = explicitOrderFixture('sync', options);
+    assert.equal(postSave.nativeWriteFailed, true);
     assert.equal(postSave.error, '');
     assert.equal(postSave.responseStatus, 200);
     assert.equal(postSave.response.ok, true);
@@ -556,7 +561,9 @@ test('a guarded folder batch stays saved and reports unsynced native order after
     assert.equal(result.createdIds.length, 1);
     assert.equal(batch.folders[result.createdIds[0]].name, 'Persisted while native unavailable');
     assert.equal(result.metadata.folderRevision, batch.metadata.folderRevision);
+    assert.equal(batch.nativeWriteFailed, true);
     assert.equal(batch.native, batch.nativeBefore);
+    assert.equal(batch.nativeMode, batch.nativeModeBefore);
 });
 
 test('post-save sync preserves native records and returns its outcome for unusable inventory', () => {

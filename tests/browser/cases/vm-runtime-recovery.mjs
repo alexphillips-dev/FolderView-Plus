@@ -166,10 +166,10 @@ export const registerVmRuntimeRecoveryCases = ({ test }) => {
             host.runtime.vm[name].state = 'unknown';
             assert.equal(await page.evaluate(() => refreshVmRuntimeStateInPlace({ preserveGroupedDom: true })), true);
             assert.equal(await page.locator('#fixture-vm-0').getAttribute('data-fv-runtime-state'), 'unknown');
-            assert.match(await page.locator('#fixture-vm-0 .state').innerText(), /paused/i);
+            assert.match(await page.locator('#fixture-vm-0 .state').innerText(), /unknown/i);
             await page.locator('[data-finder-toggle]').click();
             await page.locator('.fv-quickfinder input').fill(name);
-            assert.match(await page.locator('.fv-quickfinder-result .fv-quickfinder-status').innerText(), /paused/i);
+            assert.match(await page.locator('.fv-quickfinder-result .fv-quickfinder-status').innerText(), /unknown/i);
         } finally { await closeHost(page, host); }
     }, { skipAccessibility: true });
 };

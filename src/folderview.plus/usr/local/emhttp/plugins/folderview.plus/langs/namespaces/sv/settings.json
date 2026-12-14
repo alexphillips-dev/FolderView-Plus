@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "sv",
         "namespace": "settings",
-        "content-revision": "b5a15125d1eb1f8bb2379d22a5e4a6eac1be428dd2e3ae3893953766d8cd3def"
+        "content-revision": "0ce43d60a4b26b2c7324838f52259ece587b5a2a1115568c63fcd7fc65a12991"
     },
     "settings.visibility.group-unassigned-items": "Gruppera otilldelade objekt",
     "settings.visibility.group-unassigned-items-help": "Gäller även motsvarande ruta på instrumentpanelen.",
@@ -289,5 +289,8 @@
     "settings.operations.item-pause-requires-running": "Objektet måste startas innan paus.",
     "settings.operations.item-stopped": "Objektet är stoppat.",
     "settings.operations.item-action-unsupported": "Åtgärden stöds inte för det här objektet.",
-    "settings.operations.item-unavailable": "Objektet saknas i den aktuella körningslistan."
+    "settings.operations.item-unavailable": "Objektet saknas i den aktuella körningslistan.",
+    "settings.configuration.unavailable": "Sparad konfiguration är inte tillgänglig. Öppna Återställning för att granska säkerhetskopior eller diagnostik för mer information.",
+    "settings.order.saved-sync-queued": "Mappordning sparad. Docker startordersynkronisering är i kö.",
+    "settings.order.saved-sync-failed": "Mappordning sparad. Docker startordersynkronisering misslyckades."
 }

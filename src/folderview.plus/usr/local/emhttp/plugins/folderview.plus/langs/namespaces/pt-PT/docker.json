@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "pt-PT",
         "namespace": "docker",
-        "content-revision": "86111416b862338649395d3ad0366e6bd28052d1be9c4e095d9adf0ee8a85d1c"
+        "content-revision": "3202e614ba63592fd311dd7709c254d88b41a133f80a8baee2fa1f7ed00395b2"
     },
     "docker.folder.move-reload": "Configuração da pasta alterada. Atualize antes de mover a pasta novamente.",
+    "docker.folder.delete-branch-review": "Eliminar $1 pastas neste ramo? O FolderView Plus guardará primeiro uma cópia de segurança.",
     "docker.actions.label": "Ações do FolderView",
     "docker.actions.add-folder": "Adicionar Pasta",
     "docker.actions.expand-all": "Expandir Tudo",

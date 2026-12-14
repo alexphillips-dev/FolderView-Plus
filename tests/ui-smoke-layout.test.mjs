@@ -256,7 +256,7 @@ test('folder page ships the modern editor runtime only', () => {
     assert.match(folderPageBootstrapJs, /FolderViewPlusFolderEditorRuntimeBootStage = 'page-bootstrap';/);
     assert.match(folderPageBootstrapJs, /FolderViewPlusMarkFolderEditorRuntimeScriptEvent/);
     assert.match(folderRuntimeBootstrapJs, /bootFolderEditorRuntimePage/);
-    assert.match(folderRuntimeBootstrapJs, /data-fv-folder-editor-boot-managed/);
+    assert.match(folderRuntimeBootstrapJs, /script\.dataset\.fvFolderEditorBootManaged = '1';/);
     assert.match(folderRuntimeBootstrapJs, /icon-picker\.runtime\.js/);
     assert.match(folderRuntimeBootstrapJs, /runtime-script-still-pending/);
     assert.match(folderRuntimeBootstrapJs, /const runtimeMode = 'modern';/);
@@ -289,7 +289,7 @@ test('folder page ships the modern editor runtime only', () => {
     assert.match(folderJs, /summary:\s*'Folder editor runtime script loaded\.'/);
     assert.match(folderPreviewJs, /#fvLivePreviewCanvas/);
     assert.match(settingsJs, /const settingsTableModule = window\.FolderViewPlusSettingsTable \|\| null;/);
-    assert.match(settingsJs, /bootstrapMissingModules\.push\('folderviewplus\.settings-table\.js'\)/);
+    assert.match(settingsJs, /checkSettingsDependency\(\s*'folderviewplus\.settings-table\.js',/);
     assert.match(folderCss, /\.canvas form\.folder-editor-form,\s*[\s\S]*#fvEditorChrome\s*\{[\s\S]*--fv-editor-text-primary:\s*var\(--fvplus-editor-text-primary/);
     assert.match(folderCss, /\.fv-modern-editor-stage\s*\{/);
     assert.match(folderCss, /\.fv-modern-editor-stage\.is-pending > #fvEditorChrome,/);
@@ -942,7 +942,8 @@ test('settings runtime uses extracted chrome module and shared request wrapper',
     assert.doesNotMatch(settingsRuntime, /<h4>Quick start bundle<\/h4>/);
     assert.doesNotMatch(settingsRuntime, /<h4>Saved wizard presets<\/h4>/);
     assert.match(settingsRuntime, /Dry run only \(preview changes, do not modify folders\)/);
-    assert.match(settingsJs, /const shouldRunWizard = !isWizardCompletedServerSide\(\) && !isSetupAssistantCompletedLocal\(\);/);
+    assert.match(settingsJs, /const canOfferWizard = !\['docker', 'vm'\]\.some\(isSettingsConfigurationUnavailable\);/);
+    assert.match(settingsJs, /const shouldRunWizard = canOfferWizard && !isWizardCompletedServerSide\(\) && !isSetupAssistantCompletedLocal\(\);/);
     assert.match(settingsJs, /runQuickSetupWizard\(false, \{ source: 'auto-first-run' \}\);/);
     assert.match(settingsJs, /const apiPostJson = async \(url, data = \{\}, options = \{\}\) =>/);
     assert.match(settingsJs, /const topbarHtml = settingsChrome && typeof settingsChrome\.getTopbarHtml === 'function'/);

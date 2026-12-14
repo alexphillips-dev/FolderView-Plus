@@ -91,37 +91,50 @@
     const readRowEvidence = (row) => {
         const names = [];
         const ids = [];
+        const authoritativeIds = new Set();
+        const addId = (value) => {
+            const id = normalizeToken(value);
+            if (!id) return;
+            addUnique(ids, id);
+            authoritativeIds.add(id);
+        };
         const dataset = asObject(row?.dataset);
         ['containerName', 'name', 'container'].forEach(key => addUnique(names, dataset[key]));
-        ['containerId', 'id'].forEach(key => addUnique(ids, dataset[key]));
+        addId(dataset.containerId);
+        addUnique(ids, dataset.id);
         ['[data-container-name]', '[data-container-id]', 'td.ct-name .appname a', 'td.ct-name .appname']
             .forEach((selector) => {
                 const node = row?.querySelector?.(selector);
                 addUnique(names, node?.dataset?.containerName);
-                addUnique(ids, node?.dataset?.containerId);
+                addId(node?.dataset?.containerId);
                 if (!selector.startsWith('[')) addUnique(names, node?.textContent);
             });
         const rawId = String(row?.id || '').trim();
         addUnique(ids, rawId.startsWith('ct-') ? rawId.slice(3) : rawId);
-        return { names, ids };
+        return { names, ids, authoritativeIds };
     };
     const readRowCandidates = (row) => {
         const { names, ids } = readRowEvidence(row);
         return [...new Set([...names, ...ids])];
     };
     const readResolvedRowEvidence = (row, identityIndex) => {
-        const { names, ids } = readRowEvidence(row);
+        const { names, ids, authoritativeIds } = readRowEvidence(row);
         const resolvedNames = names.map(identityIndex.resolve).filter(Boolean);
+        let rejectedIdentity = false;
         for (const id of ids) {
             // Stock row IDs contain a short container ID. Older rows may use the container name.
             const resolvedId = identityIndex.resolveId(id);
             if (resolvedId) resolvedNames.push(resolvedId);
+            else if (resolvedId === null || authoritativeIds.has(id) || /^(?:sha256:)?[a-f0-9]{12,64}$/i.test(id)) {
+                rejectedIdentity = true;
+            }
             else if (resolvedId === undefined && !resolvedNames.length) {
                 const fallback = identityIndex.resolve(id);
                 if (fallback) resolvedNames.push(fallback);
             }
         }
-        return { resolvedNames: [...new Set(resolvedNames)], fallbackName: names[0] || ids[0] || '' };
+        return { resolvedNames: rejectedIdentity ? [] : [...new Set(resolvedNames)],
+            fallbackName: rejectedIdentity ? '' : names[0] || ids[0] || '' };
     };
     // Action targets must have one unambiguous identity in the accepted inventory.
     // Grouping retains its existing first-row/first-folder ownership policy below.

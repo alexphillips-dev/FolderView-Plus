@@ -1,12 +1,12 @@
 // @ts-check
 (function(root, factory) {
     if (typeof module === 'object' && module.exports) {
-        module.exports = factory(require('./folder.webui-profiles.js'));
+        module.exports = factory(require('./folder.webui-profiles.js'), require('./folderviewplus.membership.js').runtimeMemberModel);
         return;
     }
-    root.FolderViewPlusMemberIdentity = factory(root.FolderViewPlusFoundationModules?.folderWebuiProfiles);
+    root.FolderViewPlusMemberIdentity = factory(root.FolderViewPlusFoundationModules?.folderWebuiProfiles, root.FolderViewPlusFoundationModules?.runtimeMemberModel);
     root.FolderViewPlusMemberIdentityModuleLoaded = true;
-}(typeof globalThis !== 'undefined' ? globalThis : this, function(webuiProfiles) {
+}(typeof globalThis !== 'undefined' ? globalThis : this, function(webuiProfiles, memberModel) {
     'use strict';
 
     const asObject = (value) => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
@@ -35,10 +35,10 @@
         if (kind === 'vm') {
             return {
                 kind,
-                uuid: asString(source.uuid || source.id)
+                uuid: asString(source.uuid || source.id).toLowerCase()
             };
         }
-        return {
+        const identity = {
             kind,
             containerId: asString(source.containerId || source.container_id || source.id).replace(/^sha256:/i, '').slice(0, 64),
             image: asString(source.image || source.Image),
@@ -47,6 +47,10 @@
             template: asString(source.template),
             mountDestinations: uniqueStrings(source.mountDestinations || source.mount_destinations).sort()
         };
+        if (source.composeService) identity.composeService = asString(source.composeService);
+        const templateFingerprint = asString(source.templateFingerprint).toLowerCase();
+        if (/^[a-f0-9]{64}$/.test(templateFingerprint)) identity.templateFingerprint = templateFingerprint;
+        return identity;
     };
     const hasUsefulIdentity = (identity) => identity?.kind === 'vm'
         ? Boolean(identity.uuid)
@@ -60,13 +64,16 @@
             }, 'vm');
         }
         const labels = readLabels(source);
+        const facts = memberModel.runtimeMemberIdentityFacts(type, source);
         return normalizeMemberIdentity({
             kind: 'docker',
-            containerId: source.shortId || source.id || source.Id || source.ID,
+            containerId: facts.containerId,
             image: source?.info?.Config?.Image || source?.Config?.Image || source.Image || source.image,
             imageId: source.shortImageId || source.ImageID || source.imageId,
-            composeProject: source.composeProject || labels['com.docker.compose.project'],
+            composeProject: facts.composeProject || source.composeProject,
+            composeService: facts.composeService,
             template: labels['net.unraid.docker.template'] || labels['net.unraid.docker.xml'],
+            templateFingerprint: facts.templateFingerprint,
             mountDestinations: normalizeMountDestinations(source)
         }, 'docker');
     };
@@ -87,7 +94,6 @@
     };
     const identitiesEqual = (left, right) => JSON.stringify(normalizeMemberIdentity(left, left?.kind || 'docker'))
         === JSON.stringify(normalizeMemberIdentity(right, right?.kind || 'docker'));
-    const arraysEqual = (left, right) => JSON.stringify(uniqueStrings(left).sort()) === JSON.stringify(uniqueStrings(right).sort());
 
     const buildRuntimeIndex = (type, runtimeEntries) => {
         const source = asObject(runtimeEntries);
@@ -106,66 +112,14 @@
         return byName;
     };
 
-    const scoreDockerCandidate = (saved, candidate) => {
-        if (!saved?.image || saved.image !== candidate?.image) {
-            return { eligible: false, score: 0, discriminatorCount: 0 };
-        }
-        let score = 0;
-        let discriminatorCount = 0;
-        if (saved.containerId && candidate.containerId && saved.containerId === candidate.containerId) {
-            score += 12;
-            discriminatorCount += 1;
-        }
-        if (saved.imageId && candidate.imageId && saved.imageId === candidate.imageId) {
-            score += 4;
-            discriminatorCount += 1;
-        }
-        if (saved.composeProject && candidate.composeProject && saved.composeProject === candidate.composeProject) {
-            score += 4;
-            discriminatorCount += 1;
-        }
-        if (saved.template && candidate.template && saved.template === candidate.template) {
-            score += 3;
-            discriminatorCount += 1;
-        }
-        if (saved.mountDestinations?.length && candidate.mountDestinations?.length
-            && arraysEqual(saved.mountDestinations, candidate.mountDestinations)) {
-            score += 5;
-            discriminatorCount += 1;
-        }
-        return { eligible: true, score, discriminatorCount };
-    };
-
-    const resolveRenameCandidate = (type, savedIdentity, availableEntries) => {
+    const resolveRenameCandidate = (type, savedIdentity, availableEntries, prefixCounts = null) => {
         const entries = Array.from(availableEntries || []);
-        if (type === 'vm') {
-            if (!savedIdentity?.uuid) {
-                return { status: 'missing-identity', candidate: null };
-            }
-            const matches = entries.filter((entry) => entry.identity?.uuid === savedIdentity.uuid);
-            return matches.length === 1
-                ? { status: 'resolved', candidate: matches[0] }
-                : { status: matches.length > 1 ? 'ambiguous' : 'not-found', candidate: null };
-        }
-        if (!savedIdentity?.image) {
-            return { status: 'missing-identity', candidate: null };
-        }
-        const scored = entries
-            .map((entry) => ({ entry, ...scoreDockerCandidate(savedIdentity, entry.identity) }))
-            .filter((match) => match.eligible)
-            .sort((left, right) => right.score - left.score || left.entry.name.localeCompare(right.entry.name));
-        if (scored.length === 0) {
-            return { status: 'not-found', candidate: null };
-        }
-        if (scored.length === 1) {
-            return { status: 'resolved', candidate: scored[0].entry };
-        }
-        const best = scored[0];
-        const tied = scored.filter((match) => match.score === best.score);
-        if (tied.length === 1 && best.discriminatorCount > 0) {
-            return { status: 'resolved', candidate: best.entry };
-        }
-        return { status: 'ambiguous', candidate: null };
+        if (!savedIdentity) return { status: 'missing-identity', candidate: null };
+        const counts = prefixCounts || memberModel.memberIdentityPrefixCounts(entries.map((entry) => entry.identity));
+        const matches = entries.filter((entry) => memberModel.matchesSavedMemberIdentity(type, savedIdentity, entry.identity, counts, false));
+        return matches.length === 1
+            ? { status: 'resolved', candidate: matches[0] }
+            : { status: matches.length > 1 ? 'ambiguous' : 'not-found', candidate: null };
     };
 
     const renameListEntry = (value, oldName, newName) => uniqueStrings(value).map((entry) => entry === oldName ? newName : entry);
@@ -185,6 +139,7 @@
     const reconcileFolders = (type, folders, runtimeEntries) => {
         const safeType = asString(type).toLowerCase() === 'vm' ? 'vm' : 'docker';
         const runtimeByName = buildRuntimeIndex(safeType, runtimeEntries);
+        const prefixCounts = memberModel.memberIdentityPrefixCounts(Array.from(runtimeByName.values(), (entry) => entry.identity));
         const liveNames = new Set(runtimeByName.keys());
         const claimedNames = new Set();
         const output = {};
@@ -214,7 +169,7 @@
             for (const oldName of members) {
                 const live = runtimeByName.get(oldName);
                 const savedIdentity = folder.memberIdentities[oldName];
-                if (live && (safeType !== 'vm' || !savedIdentity?.uuid || live.identity.uuid === savedIdentity.uuid)) {
+                if (live && memberModel.matchesSavedMemberIdentity(safeType, savedIdentity, live.identity, prefixCounts)) {
                     if (hasUsefulIdentity(live.identity) && !identitiesEqual(savedIdentity, live.identity)) {
                         previousIdentities[oldName] = savedIdentity ?? null;
                         folder.memberIdentities[oldName] = memberIdentities[oldName] = live.identity;
@@ -222,7 +177,7 @@
                     }
                     continue;
                 }
-                const resolution = resolveRenameCandidate(safeType, savedIdentity, runtimeByName.values());
+                const resolution = resolveRenameCandidate(safeType, savedIdentity, runtimeByName.values(), prefixCounts);
                 if (resolution.status !== 'resolved' || !resolution.candidate || claimedNames.has(resolution.candidate.name)) {
                     const record = { folderId, member: oldName };
                     if (resolution.status === 'ambiguous') {
@@ -253,12 +208,25 @@
         return { folders: output, patches, diagnostics };
     };
 
+    const selectEditorMembers = (type, folder, available, fallbackIcon) => {
+        const prefixes = memberModel.memberIdentityPrefixCounts(available.map(member => member.Identity));
+        return folder.containers.map((name) => {
+            const index = available.findIndex(member => member.Name === name);
+            const live = index >= 0 ? available.splice(index, 1)[0] : null;
+            const saved = folder.memberIdentities?.[name];
+            if (live && memberModel.matchesSavedMemberIdentity(type, saved, live.Identity, prefixes)) return live;
+            // Keep a single row per member name until the saved reference is removed.
+            return { Name: name, Icon: fallbackIcon, Identity: saved, Unavailable: true };
+        });
+    };
+
     return Object.freeze({
         normalizeMemberIdentity,
         normalizeIdentityMap,
         buildRuntimeIdentity,
         buildRuntimeIndex,
         resolveRenameCandidate,
+        selectEditorMembers,
         reconcileFolders,
         renameListEntry,
         renameActionTargets

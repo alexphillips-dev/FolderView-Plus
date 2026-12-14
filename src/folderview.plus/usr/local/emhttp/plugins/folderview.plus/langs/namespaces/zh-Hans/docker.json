@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "zh-Hans",
         "namespace": "docker",
-        "content-revision": "fe80a5422df9cfe75117ad7d26930467d604ccea9af9e37e8e57622821b43641"
+        "content-revision": "0079c9e3f3bb6f0525037e993b14c7a25f2cfc0c8820ef2207aefb1c3255328e"
     },
     "docker.folder.move-reload": "文件夹配置已更改。再次移动文件夹之前刷新。",
+    "docker.folder.delete-branch-review": "删除该分支中的 $1 文件夹吗？ FolderView Plus 将首先保存备份。",
     "docker.actions.label": "FolderView 操作",
     "docker.actions.add-folder": "添加文件夹",
     "docker.actions.expand-all": "全部展开",

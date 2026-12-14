@@ -465,7 +465,9 @@ test('package staging rejects eligible untracked source and redirected tracked p
     assert.notEqual(untracked.status, 0);
     assert.match(untracked.stderr, /outside the Git index: .*new-runtime\.js/);
     assert.deepEqual(fs.readdirSync(staging), []);
-    f.git('add', '--', newSource);
+    const excluded = 'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/local-only.txt';
+    f.git('add', '--', newSource, excluded);
+    f.write(excluded, 'excluded unstaged change\n');
     const result = copyInput();
     assert.equal(result.status, 0, result.stderr);
     const packagedPlugin = path.join(staging, 'usr/local/emhttp/plugins/folderview.plus');
@@ -481,6 +483,85 @@ test('package staging rejects eligible untracked source and redirected tracked p
     assert.notEqual(redirected.status, 0);
     assert.match(redirected.stderr, /indexed package source is missing or redirected/);
     assert.equal(fs.readFileSync(path.join(packagedPlugin, 'scripts/runtime.js'), 'utf8'), 'tracked source\n');
+});
+
+test('packaging uses staged text bytes and preserves nontext through the repro snapshot', shellOnly, t => {
+    const f = fixture(t);
+    f.copy('scripts/lib.sh'); f.copy('scripts/repro_build_guard.sh');
+    f.write('.gitattributes', '* text=auto eol=lf\n*.bin binary\nlicense.txt -text\n');
+    f.git('config', 'core.autocrlf', 'true');
+    f.write('.github/workflows/fixture.yml', 'name: Fixture\n');
+    f.write('asset-packs/.keep', '');
+    f.write('docs/releases/2026.12.14.01.md', '- Fix: Synthetic fixture.\n');
+    f.write('folderview.plus.plg', '<!ENTITY version "2026.12.14.01">\n');
+    f.write('folderview.plus.xml', '<Plugin/>\n');
+    f.write('package-lock.json', '{}\n');
+    f.write('archive/folderview.plus-2026.12.14.01.txz', 'synthetic archive\n');
+
+    const source = 'src/folderview.plus';
+    const runtime = source + '/runtime.js';
+    const license = source + '/license.txt';
+    const asset = source + '/asset.bin';
+    const helper = source + '/helper.sh';
+    const licenseBytes = 'upstream CRLF license\r\n';
+    const assetBytes = Buffer.from([0, 13, 10, 255]);
+    const textBytes = 'staged runtime\n';
+    f.write(runtime, 'initial runtime\n');
+    f.write(license, licenseBytes);
+    f.write(asset, assetBytes);
+    f.write(helper, '#!/bin/sh\n', 0o755);
+    f.write('pkg_build.sh', [
+        'set -euo pipefail',
+        'source scripts/lib.sh',
+        'test "$(git check-attr text -- src/folderview.plus/license.txt)" = "src/folderview.plus/license.txt: text: unset"',
+        'mkdir "$4/source"',
+        'fvplus::copy_indexed_package_source "$PWD" "$4/source"',
+        'cmp "$4/source/runtime.js" src/folderview.plus/runtime.js',
+        'cmp "$4/source/license.txt" src/folderview.plus/license.txt',
+        'cmp "$4/source/asset.bin" src/folderview.plus/asset.bin',
+        'test -x "$4/source/helper.sh"',
+        'printf "synthetic archive\\n" > "$4/folderview.plus-$FVPLUS_VERSION_OVERRIDE.txz"'
+    ].join('\n') + '\n');
+    f.commit('Repro source fixture'); f.git('branch', '-M', 'dev');
+    f.write(runtime, textBytes);
+    f.git('add', '--', runtime);
+    f.write(runtime, 'staged runtime\r\n');
+    assert.equal(f.git('diff', '--name-only'), '');
+
+    const staging = fs.mkdtempSync(path.join(os.tmpdir(), 'fvplus-package-eol-'));
+    t.after(() => fs.rmSync(staging, { recursive: true, force: true }));
+    const copyInput = (truncateHashes = false) => spawnSync('bash', ['-c', [
+        'set -euo pipefail', 'source scripts/lib.sh',
+        'if [[ "$2" == true ]]; then',
+        '  git() { if [[ "$3" == hash-object ]]; then command git "$@" | head -n -1; else command git "$@"; fi; }',
+        'fi',
+        'fvplus::copy_indexed_package_source "$PWD" "$1"'
+    ].join('\n'), 'fixture', staging, String(truncateHashes)], { cwd: f.directory, encoding: 'utf8' });
+
+    const result = copyInput();
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(fs.readFileSync(path.join(staging, 'runtime.js'), 'utf8'), textBytes);
+    assert.equal(fs.readFileSync(path.join(staging, 'license.txt'), 'utf8'), licenseBytes);
+    assert.deepEqual(fs.readFileSync(path.join(staging, 'asset.bin')), assetBytes);
+    fs.accessSync(path.join(staging, 'helper.sh'), fs.constants.X_OK);
+    assert.equal(fs.readFileSync(path.join(f.directory, runtime), 'utf8'), 'staged runtime\r\n');
+
+    const truncated = copyInput(true);
+    assert.notEqual(truncated.status, 0);
+    assert.match(truncated.stderr, /Could not verify every package source/);
+
+    const guard = spawnSync('bash', ['scripts/repro_build_guard.sh'], { cwd: f.directory, encoding: 'utf8',
+        env: { ...process.env, FVPLUS_REPRO_VERSION_OVERRIDE: '2026.12.14.01' } });
+    assert.equal(guard.status, 0, guard.stderr);
+    assert.match(guard.stdout, /Deterministic build guard passed/);
+
+    f.git('update-index', '--assume-unchanged', runtime);
+    f.write(runtime, 'different runtime\r\n');
+    assert.equal(f.git('diff', '--name-only'), '');
+    const stale = copyInput();
+    assert.notEqual(stale.status, 0);
+    assert.match(stale.stderr, /differs from the Git index: .*runtime\.js/);
+    assert.equal(fs.readFileSync(path.join(staging, 'runtime.js'), 'utf8'), textBytes);
 });
 
 test('synchronization planner rejects stale main before executing repository scripts', shellOnly, t => {

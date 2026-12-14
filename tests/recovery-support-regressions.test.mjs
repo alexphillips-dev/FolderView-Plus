@@ -126,7 +126,7 @@ test('manual Global Rollback and portable import wait for both in-flight prefere
             return { ok: true, restore: { verified: true }, import: { verified: true, summary } };
         };
         const context = vm.createContext({
-            diagnosticsPrefsCoordinator: coordinator, flushDockerStartOrderSaveQueue: () => coordinator.flush('docker'),
+            diagnosticsPrefsCoordinator: coordinator, isSettingsConfigurationUnavailable: () => false,
             assertRuntimeConflictActionAllowed: noop, apiPostJson: apply
         });
         let restoring;
@@ -188,7 +188,7 @@ test('reopening Settings hydrates and drains durable preferences before a review
     const start = source.indexOf('const flushRecoveryPreferenceSaves =');
     const preflight = source.slice(start, source.indexOf('\n};', start) + 3);
     const run = vm.runInNewContext(`${preflight}\nflushRecoveryPreferenceSaves;`, {
-        diagnosticsPrefsCoordinator: reopened, flushDockerStartOrderSaveQueue: () => reopened.flush('docker')
+        diagnosticsPrefsCoordinator: reopened, isSettingsConfigurationUnavailable: () => false
     });
     assert.equal(reopened.getSnapshot('docker').hydrated, false);
     assert.equal(reopened.getSnapshot('vm').hydrated, false);

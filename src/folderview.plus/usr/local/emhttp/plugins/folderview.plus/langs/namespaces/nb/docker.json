@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "nb",
         "namespace": "docker",
-        "content-revision": "85572d223bb4b74624163ce6e241f232f38a5cfebe5c2a9049596374f7dd96dc"
+        "content-revision": "0fa0197cef314144f59222a8c1f8fc611aa56956856c89d885e56a2622bfa223"
     },
     "docker.folder.move-reload": "Mappekonfigurasjon endret. Oppdater før du flytter mappen igjen.",
+    "docker.folder.delete-branch-review": "Vil du slette $1 mapper i denne grenen? FolderView Plus vil lagre en sikkerhetskopi først.",
     "docker.actions.label": "FolderView-handlinger",
     "docker.actions.add-folder": "Legg til mappe",
     "docker.actions.expand-all": "Utvid alle",

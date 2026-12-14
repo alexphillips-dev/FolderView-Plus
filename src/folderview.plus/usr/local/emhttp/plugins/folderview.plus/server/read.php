@@ -39,10 +39,12 @@ try {
         echo $foldersJson;
     }
 } catch (Throwable $e) {
-    http_response_code(400);
+    http_response_code($e instanceof FVPlusConfigUnavailableException ? 503 : 400);
     echo json_encode([
         'ok' => false,
-        'error' => $e->getMessage()
+        'error' => $e->getMessage(),
+        ...($e instanceof FVPlusConfigUnavailableException
+            ? ['requestFailure' => ['source' => 'folderview-plus', 'reasonCode' => 'config-unavailable']] : [])
     ]);
 }
 ?>

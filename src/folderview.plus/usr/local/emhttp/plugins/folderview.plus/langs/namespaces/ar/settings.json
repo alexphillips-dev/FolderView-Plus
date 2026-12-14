@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ar",
         "namespace": "settings",
-        "content-revision": "389d234aa2db657f2145137986ed36a92f6b38b04a9692a5b54ff431755160c4"
+        "content-revision": "ebd20d6f6c80c0609bde139a7e07d93040586980a19190f70d124a9095f0db0f"
     },
     "settings.visibility.group-unassigned-items": "تجميع العناصر غير المعيّنة",
     "settings.visibility.group-unassigned-items-help": "ينطبق أيضًا على القسم المقابل في لوحة المعلومات.",
@@ -289,5 +289,8 @@
     "settings.operations.item-pause-requires-running": "يجب أن يبدأ العنصر قبل الإيقاف المؤقت.",
     "settings.operations.item-stopped": "تم إيقاف العنصر.",
     "settings.operations.item-action-unsupported": "الإجراء غير مدعوم لهذا العنصر.",
-    "settings.operations.item-unavailable": "العنصر غير موجود في قائمة التشغيل الحالية."
+    "settings.operations.item-unavailable": "العنصر غير موجود في قائمة التشغيل الحالية.",
+    "settings.configuration.unavailable": "التكوين المحفوظ غير متوفر. افتح الاسترداد لمراجعة النسخ الاحتياطية أو التشخيص للحصول على التفاصيل.",
+    "settings.order.saved-sync-queued": "تم حفظ ترتيب المجلد. تم وضع مزامنة أمر بدء Docker في قائمة الانتظار.",
+    "settings.order.saved-sync-failed": "تم حفظ ترتيب المجلد. فشلت مزامنة أمر بدء Docker."
 }

@@ -76,7 +76,7 @@ function fvplusReadVmInfoState(bool $requireComplete = false): array {
         if ($requireComplete && !preg_match('/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/iD', $uuid)) {
             fvplusRuntimeInventoryFailure();
         }
-        $info[$name] = ['name' => $name, 'uuid' => $uuid, 'state' => $hostState === '' ? 'stopped' : $hostState,
+        $info[$name] = ['name' => $name, 'uuid' => $uuid, 'state' => $hostState === '' ? 'unknown' : $hostState,
             'hostState' => $hostState, 'autostart' => (bool)$client->domain_get_autostart($res)];
     }
     ksort($info);

@@ -149,8 +149,8 @@ test('docker branch actions support deleting whole folder branches without repar
     assert.match(dockerScript, /const rmFolderBranch = \(id\) => \{/);
     assert.match(dockerRuntimeActionsScript, /const getLockedDockerBranchFolderIds = \(id, branchIds = \[id, \.\.\.getFolderDescendants\(id\)\]\) =>/);
     assert.match(dockerRuntimeActionsScript, /const ensureDockerBranchUnlocked = \(id,\s*actionLabel = 'This action', branchIds\) =>/);
-    assert.match(dockerRuntimeActionsScript, /const deleteDockerFolderBranch = async \(id\) =>/);
-    assert.match(dockerRuntimeActionsScript, /const rmFolderBranch = \(id\) =>/);
+    assert.match(dockerRuntimeActionsScript, /const deleteDockerFolderBranch = async \(id, expectedRevision\) =>/);
+    assert.match(dockerRuntimeActionsScript, /const rmFolderBranch = async \(id\) =>/);
     assert.match(dockerRuntimeActionsScript, /common\.actions\.delete-children/);
     assert.match(dockerScript, /text:\s*'Delete branch folders'/);
     assert.match(dockerScript, /rmFolderBranch\(id\);/);

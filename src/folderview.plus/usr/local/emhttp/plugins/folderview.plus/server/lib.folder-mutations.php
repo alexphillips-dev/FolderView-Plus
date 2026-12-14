@@ -1,34 +1,36 @@
 <?php
-function writeFolderMapAndManualOrder(string $type, array $folders, bool $reordered = false): float {
-    return withConfigMutationLock(static function () use ($type, $folders, $reordered): float {
+function writeFolderMapAndManualOrder(string $type, array $folders, bool $reordered = false, bool $forceManual = false): float {
+    return withConfigMutationLock(static function () use ($type, $folders, $reordered, $forceManual): float {
         $snapshots = fvplusEnvironmentCaptureFiles(fvplusTypeTransactionPaths($type, false));
-        try {
-            writeRawFolderMap($type, $folders);
-            $persistedAt = microtime(true);
-            $prefs = readTypePrefs($type);
-            $nextPrefs = reconcileManualOrderPrefs($prefs, $folders);
-            if ($reordered) {
-                $nextPrefs['manualOrder'] = array_map('strval', array_keys($folders));
-                if ($nextPrefs['sortMode'] !== 'alpha') $nextPrefs['sortMode'] = 'manual';
-            }
-            if ($reordered || $nextPrefs !== $prefs) writeTypePrefs($type, $nextPrefs);
-            return $persistedAt;
-        } catch (Throwable $error) {
-            $changed = array_filter($snapshots, static function (array $snapshot): bool {
-                try {
-                    return fvplusTransactionCaptureFile($snapshot['path']) !== $snapshot;
-                } catch (Throwable $readError) {
-                    return true;
-                }
-            });
-            $failureSnapshot = getDurableStorageRuntimeSnapshot();
+        return fvplusWithConfigJournal($snapshots, static function () use ($type, $folders, $reordered, $forceManual, $snapshots): float {
             try {
-                fvplusTransactionRestoreAfterFailure($changed, $error, 'fvplusTransactionRestoreFiles');
-            } finally {
-                $GLOBALS['fvplus_durable_storage_snapshot'] = $failureSnapshot;
+                writeRawFolderMap($type, $folders);
+                $persistedAt = microtime(true);
+                $prefs = readTypePrefs($type);
+                $nextPrefs = reconcileManualOrderPrefs($prefs, $folders);
+                if ($reordered) {
+                    $nextPrefs['manualOrder'] = array_map('strval', array_keys($folders));
+                    if ($forceManual || $nextPrefs['sortMode'] !== 'alpha') $nextPrefs['sortMode'] = 'manual';
+                }
+                if ($reordered || $nextPrefs !== $prefs) writeTypePrefs($type, $nextPrefs);
+                return $persistedAt;
+            } catch (Throwable $error) {
+                $changed = array_filter($snapshots, static function (array $snapshot): bool {
+                    try {
+                        return fvplusTransactionCaptureFile($snapshot['path']) !== $snapshot;
+                    } catch (Throwable $readError) {
+                        return true;
+                    }
+                });
+                $failureSnapshot = getDurableStorageRuntimeSnapshot();
+                try {
+                    fvplusTransactionRestoreAfterFailure($changed, $error, 'fvplusTransactionRestoreFiles');
+                } finally {
+                    $GLOBALS['fvplus_durable_storage_snapshot'] = $failureSnapshot;
+                }
+                throw $error;
             }
-            throw $error;
-        }
+        });
     });
 }
 
@@ -243,25 +245,31 @@ function updateFolder(string $type, string $content, string $id = '', $expectedR
             $snapshots = fvplusEnvironmentCaptureFiles(fvplusTypeTransactionPaths($type, false));
             $nativeWrites = [];
             $recordNativeWrite = fvplusTransactionRecordFileWrites($nativeWrites);
-            $backup = createFolderBatchSafetyBackup($type, $backupReason, $originalFolders, $nextFolders, $repairingHierarchy);
-            try {
-                $writtenFolders = writeRawFolderMap($type, $nextFolders, $repairingHierarchy);
-                if ($nextPrefs !== $originalPrefs) writeTypePrefs($type, $nextPrefs);
-                $dockerSync = $type === 'docker' ? syncContainerOrder($type, $recordNativeWrite) : null;
-                if (jsonObjectsDiffer($writtenFolders, readRawFolderMap($type, false, true))
-                    || jsonObjectsDiffer($nextPrefs, readTypePrefs($type))) {
-                    throw new RuntimeException('Folder batch transaction verification failed.');
-                }
-            } catch (Throwable $error) {
+            [$dockerSync, $backup] = fvplusWithConfigJournal($snapshots, static function () use (
+                $type, $backupReason, $originalFolders, $nextFolders, $repairingHierarchy, $nextPrefs, $originalPrefs,
+                $snapshots, &$nativeWrites, $recordNativeWrite
+            ): array {
+                $backup = createFolderBatchSafetyBackup($type, $backupReason, $originalFolders, $nextFolders, $repairingHierarchy);
                 try {
-                    fvplusTransactionRestoreAfterFailure(array_merge($snapshots, array_values($nativeWrites)), $error, 'fvplusEnvironmentRestoreFiles');
-                } catch (Throwable $rollbackError) {
-                    throw new RuntimeException('Folder batch transaction failed: ' . $rollbackError->getMessage(), 0, $error);
+                    $writtenFolders = writeRawFolderMap($type, $nextFolders, $repairingHierarchy);
+                    if ($nextPrefs !== $originalPrefs) writeTypePrefs($type, $nextPrefs);
+                    $dockerSync = $type === 'docker' ? syncContainerOrder($type, $recordNativeWrite) : null;
+                    if (jsonObjectsDiffer($writtenFolders, readRawFolderMap($type, false, true))
+                        || jsonObjectsDiffer($nextPrefs, readTypePrefs($type))) {
+                            throw new RuntimeException('Folder batch transaction verification failed.');
+                    }
+                } catch (Throwable $error) {
+                    try {
+                        fvplusTransactionRestoreAfterFailure(array_merge($snapshots, array_values($nativeWrites)), $error, 'fvplusEnvironmentRestoreFiles');
+                    } catch (Throwable $rollbackError) {
+                        throw new RuntimeException('Folder batch transaction failed: ' . $rollbackError->getMessage(), 0, $error);
                 }
-                if (!empty($backup['name'])) @unlink(getBackupSnapshotPath($type, $backup['name']));
-                throw new RuntimeException('Folder batch transaction failed: ' . $error->getMessage()
-                    . ' Automatic rollback restored the original configuration.', 0, $error);
-            }
+                    if (!empty($backup['name'])) @unlink(getBackupSnapshotPath($type, $backup['name']));
+                    throw new RuntimeException('Folder batch transaction failed: ' . $error->getMessage()
+                        . ' Automatic rollback restored the original configuration.', 0, $error);
+                }
+                return [$dockerSync, $backup];
+            });
             if (!empty($backup['name'])) $backup['pruned'] = pruneBackupSnapshots($type, getTypeBackupRetention($type), [$backup['name']]);
 
             $durationMs = (int)round((microtime(true) - $startedAt) * 1000);
@@ -290,113 +298,6 @@ function updateFolder(string $type, string $content, string $id = '', $expectedR
                 'durationMs' => $durationMs,
                 'backup' => $backup,
                 'metadata' => readConfigMetadata($type, false)
-            ];
-        });
-    }
-    function applyFolderMemberIdentityPatches(string $type, array $patches): array {
-        $type = ensureType($type);
-        return withConfigMutationLock(static function () use ($type, $patches): array {
-            $fileData = readRawFolderMap($type);
-            $claimed = array_fill_keys(array_merge(...array_column($fileData, 'containers')), true);
-            $changedFolderIds = [];
-            $renameCount = 0;
-            $identityCount = 0;
-            foreach ($patches as $rawFolderId => $rawPatch) {
-                $folderId = normalizeFolderIdValue($rawFolderId);
-                if ($folderId === '' || !is_array($rawPatch) || !is_array($fileData[$folderId] ?? null)) {
-                    continue;
-                }
-                $folder = normalizeFolderContentPayload((array)$fileData[$folderId]);
-                $previous = is_array($rawPatch['previousIdentities'] ?? null) ? $rawPatch['previousIdentities'] : [];
-                $base = normalizeFolderContentPayload(['containers' => array_keys($previous), 'memberIdentities' => $previous]);
-                $eligible = [];
-                foreach ($folder['containers'] as $name) {
-                    if (array_key_exists($name, $previous)
-                        && ($folder['memberIdentities'][$name] ?? null) === ($base['memberIdentities'][$name] ?? null)) {
-                        $eligible[$name] = true;
-                    }
-                }
-                $renames = is_array($rawPatch['renames'] ?? null) ? $rawPatch['renames'] : [];
-                foreach ($renames as $rawOldName => $rawNewName) {
-                    $oldName = truncateUtf8String(trim((string)$rawOldName), 512);
-                    $newName = truncateUtf8String(trim((string)$rawNewName), 512);
-                    if ($oldName === '' || $newName === '' || $oldName === $newName) {
-                        continue;
-                    }
-                    $oldIndex = array_search($oldName, $folder['containers'], true);
-                    if ($oldIndex === false || !isset($eligible[$oldName]) || isset($claimed[$newName])) {
-                        continue;
-                    }
-                    $folder['containers'][$oldIndex] = $newName;
-                    $claimed[$newName] = $eligible[$newName] = true;
-                    $folder['hiddenPreviewMembers'] = array_map(static function ($name) use ($oldName, $newName) {
-                        return $name === $oldName ? $newName : $name;
-                    }, normalizeFolderMembers($folder['hiddenPreviewMembers'] ?? []));
-                    foreach ($folder['actions'] as &$action) {
-                        if (!is_array($action)) {
-                            continue;
-                        }
-                        foreach (['containers', 'conatiners'] as $targetKey) {
-                            if (!is_array($action[$targetKey] ?? null)) {
-                                continue;
-                            }
-                            $action[$targetKey] = array_map(static function ($name) use ($oldName, $newName) {
-                                return trim((string)$name) === $oldName ? $newName : trim((string)$name);
-                            }, $action[$targetKey]);
-                        }
-                    }
-                    unset($action);
-                    $profiles = fvplusNormalizeWebuiProfiles($folder['settings']['webui_profiles'] ?? []);
-                    foreach ($profiles as &$profile) $profile['containers'] = array_values(array_unique(array_map(static fn($name) => $name === $oldName ? $newName : $name, $profile['containers'])));
-                    unset($profile); $folder['settings']['webui_profiles'] = $profiles;
-                    if (is_array($folder['memberIdentities'][$oldName] ?? null)) {
-                        $folder['memberIdentities'][$newName] = $folder['memberIdentities'][$oldName];
-                        unset($folder['memberIdentities'][$oldName]);
-                    }
-                    $renameCount++;
-                }
-                $incomingIdentities = is_array($rawPatch['memberIdentities'] ?? null) ? $rawPatch['memberIdentities'] : [];
-                foreach ($folder['containers'] as $memberName) {
-                    if (!isset($eligible[$memberName]) || !is_array($incomingIdentities[$memberName] ?? null)) {
-                        continue;
-                    }
-                    $candidate = normalizeFolderContentPayload([
-                        'containers' => [$memberName],
-                        'memberIdentities' => [$memberName => $incomingIdentities[$memberName]]
-                    ]);
-                    $identity = $candidate['memberIdentities'][$memberName] ?? null;
-                    if (!is_array($identity)) {
-                        continue;
-                    }
-                    if (($folder['memberIdentities'][$memberName] ?? null) !== $identity) {
-                        $folder['memberIdentities'][$memberName] = $identity;
-                        $identityCount++;
-                    }
-                }
-                $nextFolder = normalizeFolderContentPayload($folder);
-                if (jsonObjectsDiffer($fileData[$folderId], $nextFolder)) {
-                    $nextFolder['updatedAt'] = gmdate('c');
-                    $fileData[$folderId] = $nextFolder;
-                    $changedFolderIds[] = $folderId;
-                }
-            }
-            if (count($changedFolderIds) > 0) {
-                writeRawFolderMap($type, $fileData);
-                try {
-                    appendDiagnosticsHistoryEvent('member_identity_reconcile', $type, [
-                        'folderIds' => $changedFolderIds,
-                        'renameCount' => $renameCount,
-                        'identityCount' => $identityCount
-                    ], 'ok', 'runtime');
-                } catch (Throwable $err) {
-                    // Keep automatic reconciliation non-fatal.
-                }
-            }
-            return [
-                'changedFolderIds' => $changedFolderIds,
-                'renameCount' => $renameCount,
-                'identityCount' => $identityCount,
-                'metadata' => readConfigMetadata($type, true)
             ];
         });
     }

@@ -38,6 +38,7 @@ export const mountVmBadgeHost = async (page, baseUrl) => {
     };
     await page.addScriptTag({ content: `(() => {
         const $ = window.jQuery, folderBadgeApi = window.FolderViewPlusFolderBadges;
+        const vmMemberModel = window.FolderViewPlusFoundationModules.runtimeMemberModel;
         const runtimeHostAdapters = window.FolderViewPlusRuntimeHostAdapters || null;
         let folderTypePrefs = {};
         const vmRuntimeInfoByName = { fixture: { name: 'fixture', uuid: 'fixture-id', state: 'running' } };

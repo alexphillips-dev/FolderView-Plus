@@ -1,8 +1,8 @@
 <?php
 require_once __DIR__ . '/lib.rules-regex.php';
 require_once __DIR__ . '/lib.rules-backreference-policy.php';
+require_once __DIR__ . '/lib.folder-membership.php';
 const FVPLUS_LEGACY_FOLDER_REGEX_MAX_BYTES = 1024;
-
 function fvplusLegacyFolderRegexIsValid(string $pattern): bool {
     return $pattern === '' || (strlen($pattern) <= FVPLUS_LEGACY_FOLDER_REGEX_MAX_BYTES
         && fvplusRulePatternIsPortable($pattern, false) && @preg_match(serverRuleRegex($pattern, false), '') !== false);
@@ -184,15 +184,16 @@ function fvplusLegacyFolderRegexIsValid(string $pattern): bool {
 
     function fvplusBuildMembershipSnapshot(string $type, array $folders, array $rules, array $info, ?array $names = null, ?array $displayFolderIds = null): array {
         $names = array_values(array_filter(array_unique(array_merge($names ?? [], array_keys($info))), static fn($name): bool => array_key_exists($name, $info)));
-        $info = fvplusRuleFacts($info, $rules);
+        $info = fvplusRuleFacts($info, $rules, $type);
         $program = fvplusCompileRuleSet($rules, $type, $folders); $decisions = [];
         foreach ($names as $name) $decisions[$name] = fvplusEvaluateRules($program['compiled'], (string)$name, $info, $type);
-        $legacy = buildLegacyFolderMembership($folders, $names, $info, $type, $rules, $decisions);
+        $matchesManual = fvplusManualMemberMatcher($type, $info);
+        $legacy = buildLegacyFolderMembership($folders, $names, $info, $type, $rules, $decisions, $matchesManual);
         $byFolder = []; $matchCache = []; $primary = []; $issues = $program['issues'];
         $legacySubjects = [];
         foreach ($folders as $id => $folder) {
             $manual = normalizeFolderMembers($folder['containers'] ?? []); $reasons = [];
-            $buckets = ['explicit' => array_values(array_filter($manual, static fn($name): bool => array_key_exists($name, $info))), 'regex' => [], 'label' => [], 'rules' => []];
+            $buckets = ['explicit' => array_values(array_filter($manual, static fn($name): bool => $matchesManual($folder, $name))), 'regex' => [], 'label' => [], 'rules' => []];
             foreach ($manual as $name) $reasons[$name] = ['manual'];
             $pattern = (string)($folder['regex'] ?? '');
             $regex = $pattern === '' ? null : serverRuleRegex($pattern, false);
@@ -211,7 +212,9 @@ function fvplusLegacyFolderRegexIsValid(string $pattern): bool {
                 if ((string)($decisions[$name]['assignedRule']['folderId'] ?? '') === (string)$id) { $buckets['rules'][] = (string)$name; $reasons[$name][] = 'rule'; }
             }
             if (array_key_exists($id, $legacy)) {
-                $reasons = []; foreach ($legacy[$id] as $name) $reasons[$name] = ['legacy'];
+                $reasons = [];
+                foreach ($legacy[$id] as $name) $reasons[$name] = ['legacy'];
+                foreach ($manual as $name) if (!isset($reasons[$name]) && !$matchesManual($folder, $name)) $reasons[$name] = ['manual'];
                 $buckets = ['explicit' => $legacy[$id], 'regex' => [], 'label' => [], 'rules' => []];
             }
             $members = array_map('strval', array_keys($reasons));
@@ -230,7 +233,7 @@ function fvplusLegacyFolderRegexIsValid(string $pattern): bool {
             'factsByName' => $info, 'matchCache' => $matchCache, 'primaryOwnerByName' => $primary, 'issues' => $issues];
     }
 
-    function fvplusRuleFacts(array $info, array $rules = []): array {
+    function fvplusRuleFacts(array $info, array $rules = [], string $type = 'docker'): array {
         $facts = [];
         $labelKeys = array_fill_keys(FVPLUS_DOCKER_FOLDER_LABEL_KEYS, true);
         foreach ($rules as $rule) {
@@ -241,7 +244,8 @@ function fvplusLegacyFolderRegexIsValid(string $pattern): bool {
         foreach ($info as $name => $item) {
             $labels = array_intersect_key(dockerInfoLabelsForName($info, (string)$name), $labelKeys); ksort($labels, SORT_STRING);
             $facts[$name] = ['id' => (string)($item['id'] ?? $item['Id'] ?? $item['uuid'] ?? $item['info']['Id'] ?? ''),
-                'Labels' => $labels, 'Image' => dockerInfoImageForName($info, (string)$name)];
+                'Labels' => $labels, 'Image' => dockerInfoImageForName($info, (string)$name),
+                'identity' => fvplusRuntimeMemberIdentityFacts($type, $item)];
         }
         return $facts;
     }
@@ -249,7 +253,7 @@ function fvplusLegacyFolderRegexIsValid(string $pattern): bool {
     function fvplusRulesInputDigest(string $type, array $folders, array $rules, array $info): string {
         $configuration = [];
         foreach ($folders as $id => $folder) $configuration[] = [(string)$id, (string)($folder['name'] ?? ''), (string)($folder['parentId'] ?? ''),
-            (string)($folder['membershipPolicy'] ?? ''), normalizeFolderMembers($folder['containers'] ?? []), (string)($folder['regex'] ?? '')];
-        $facts = fvplusRuleFacts($info, $rules); ksort($facts, SORT_STRING);
+            (string)($folder['membershipPolicy'] ?? ''), normalizeFolderMembers($folder['containers'] ?? []), (string)($folder['regex'] ?? ''), $folder['memberIdentities'] ?? []];
+        $facts = fvplusRuleFacts($info, $rules, $type); ksort($facts, SORT_STRING);
         return hash('sha256', json_encode([1, $type, $configuration, $rules, $facts], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
     }

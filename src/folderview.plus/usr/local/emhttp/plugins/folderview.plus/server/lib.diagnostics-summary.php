@@ -14,13 +14,13 @@ function diagnosticsStateKindForDockerItem(array $item): string {
 
     function diagnosticsStateKindForVmItem(array $item): string {
         $state = strtolower(trim((string)($item['state'] ?? '')));
-        if ($state === 'running') {
+        if (in_array($state, ['running', 'started'], true)) {
             return 'started';
         }
-        if (in_array($state, ['paused', 'pmsuspended', 'unknown'], true)) {
+        if (in_array($state, ['paused', 'pmsuspended'], true)) {
             return 'paused';
         }
-        return 'stopped';
+        return in_array($state, ['stopped', 'shutoff', 'shut off', 'crashed'], true) ? 'stopped' : 'unknown';
     }
 
     function diagnosticsBuildStateSnapshot(string $type, array $folders, array $prefs, array $infoByName, string $privacyMode): array {
@@ -78,6 +78,10 @@ function diagnosticsStateKindForDockerItem(array $item): string {
         $folderStatusTotals = ['running' => 0, 'paused' => 0, 'stopped' => 0];
         $memberTotals = ['started' => 0, 'paused' => 0, 'stopped' => 0, 'total' => 0];
         $entityStateCounts = ['started' => 0, 'paused' => 0, 'stopped' => 0];
+        if ($type === 'vm') {
+            $folderStatusTotals['unknown'] = $memberTotals['unknown'] = $entityStateCounts['unknown'] = 0;
+        }
+        $sanitized = normalizeDiagnosticsPrivacyMode($privacyMode) !== 'full';
         $updateCounts = ['available' => 0, 'upToDate' => 0, 'unknown' => 0, 'total' => 0];
         $assignedItemSet = []; $webuiProfileDiagnostics = fvplusMergeWebuiProfileDiagnostics([], []);
         foreach ($infoByName as $name => $item) {
@@ -112,6 +116,7 @@ function diagnosticsStateKindForDockerItem(array $item): string {
             $started = 0;
             $paused = 0;
             $stopped = 0;
+            $unknown = 0;
             $folderManagerTypes = [];
             $folderManagedCount = 0;
             $folderUpToDate = true;
@@ -128,11 +133,14 @@ function diagnosticsStateKindForDockerItem(array $item): string {
                     $started++;
                 } elseif ($kind === 'paused') {
                     $paused++;
+                } elseif ($kind === 'unknown') {
+                    $unknown++;
                 } else {
                     $stopped++;
                 }
                 if ($type === 'docker') {
                     $memberManager = trim((string)($item['info']['State']['manager'] ?? ($item['manager'] ?? '')));
+                    if ($sanitized) $memberManager = diagnosticsSanitizedDockerManager($memberManager);
                     if ($memberManager !== '') {
                         $folderManagerTypes[$memberManager] = true;
                     }
@@ -155,6 +163,9 @@ function diagnosticsStateKindForDockerItem(array $item): string {
             } elseif ($paused > 0) {
                 $statusKind = 'paused';
                 $statusCount = $paused;
+            } elseif ($unknown > 0) {
+                $statusKind = 'unknown';
+                $statusCount = $unknown;
             }
             $statusText = sprintf('%d/%d %s', $statusCount, $total, $statusKind === 'running' ? 'started' : $statusKind);
             $badgeVisible = true;
@@ -170,6 +181,7 @@ function diagnosticsStateKindForDockerItem(array $item): string {
             $memberTotals['started'] += $started;
             $memberTotals['paused'] += $paused;
             $memberTotals['stopped'] += $stopped;
+            if ($type === 'vm') $memberTotals['unknown'] += $unknown;
             $memberTotals['total'] += $total;
 
             $snapshotFolders[$safeFolderId] = [
@@ -184,7 +196,7 @@ function diagnosticsStateKindForDockerItem(array $item): string {
                     'paused' => $paused,
                     'stopped' => $stopped,
                     'items' => normalizeDiagnosticsPrivacyMode($privacyMode) === 'full' ? array_slice($members, 0, 40) : []
-                ],
+                ] + ($type === 'vm' ? ['unknown' => $unknown] : []),
                 'status' => [
                     'kind' => $statusKind,
                     'text' => $statusText,
@@ -221,6 +233,7 @@ function diagnosticsStateKindForDockerItem(array $item): string {
             $updated = null;
             if ($type === 'docker') {
                 $manager = trim((string)($item['info']['State']['manager'] ?? ($item['manager'] ?? '')));
+                if ($sanitized) $manager = diagnosticsSanitizedDockerManager($manager);
                 $updated = $item['info']['State']['Updated'] ?? ($item['Updated'] ?? null);
                 $managerKey = $manager !== '' ? $manager : 'unclassified';
                 $managerCounts[$managerKey] = (int)($managerCounts[$managerKey] ?? 0) + 1;
@@ -319,6 +332,9 @@ function diagnosticsStateKindForDockerItem(array $item): string {
     }
 
     function diagnosticsBuildIntegrityIssueDetail(array $integrity): string {
+        if (($integrity['configurationUnavailable'] ?? false) === true) {
+            return 'Unable to refresh the current folder configuration.';
+        }
         $pathIssues = array_values(array_filter(array_map('strval', (array)($integrity['pathHealth']['issues'] ?? []))));
         if (!empty($pathIssues)) {
             return $pathIssues[0];
@@ -556,8 +572,6 @@ function diagnosticsStateKindForDockerItem(array $item): string {
                 || ((int)($integrity['configurationMetadata']['issuesCount'] ?? 0)) > 0;
             $prefsNeedCleanup = $prefsNeedCleanup
                 || ((int)($integrity['invalidAutoRules']['count'] ?? 0)) > 0
-                || ((int)($integrity['invalidFolderRegex']['count'] ?? 0)) > 0
-                || ((int)($integrity['invalidFolderIconPaths']['count'] ?? 0)) > 0
                 || ((int)($integrity['missingPinnedFolderIds']['count'] ?? 0)) > 0
                 || ((int)($integrity['missingHiddenFolderIds']['count'] ?? 0)) > 0
                 || ((int)($integrity['missingManualOrderIds']['count'] ?? 0)) > 0;
@@ -665,9 +679,11 @@ function diagnosticsStateKindForDockerItem(array $item): string {
 
         if (($runtimeIntegrity['status'] ?? 'unavailable') === 'critical') {
             $pathIssues[] = (string)($runtimeIntegrity['reason'] ?? 'Installed runtime integrity verification failed.');
+            $totalIssues++;
         }
         if (($securityAudit['status'] ?? 'unavailable') === 'critical') {
             $pathIssues[] = 'The security audit chain failed integrity verification.';
+            $totalIssues++;
         }
         $pathIssues = array_values(array_unique(array_filter(array_map('strval', $pathIssues))));
         $pathIssueCount = count($pathIssues);
@@ -690,7 +706,9 @@ function diagnosticsStateKindForDockerItem(array $item): string {
         $customIconIssues = array_values(array_filter(array_map('strval', (array)($customIcons['issues'] ?? []))));
         $customIconIssueCount = count($customIconIssues);
         $orphanedIconCount = max(0, (int)($customIcons['orphanedIconCount'] ?? 0));
-        $iconStatus = $customIconIssueCount > 0 ? 'error' : ($orphanedIconCount > 0 ? 'warning' : 'healthy');
+        $iconReferencesAvailable = ($customIcons['referencesAvailable'] ?? true) === true;
+        $iconStatus = $customIconIssueCount > 0 ? 'error'
+            : ($orphanedIconCount > 0 ? 'warning' : ($iconReferencesAvailable ? 'healthy' : 'info'));
         if ($iconStatus === 'error') {
             $errorCount++;
             $totalIssues += $customIconIssueCount;
@@ -703,7 +721,8 @@ function diagnosticsStateKindForDockerItem(array $item): string {
             $iconStatus,
             $customIconIssueCount > 0
                 ? sprintf('%d storage issue(s) detected.', $customIconIssueCount)
-                : ($orphanedIconCount > 0 ? sprintf('%d orphaned icon(s) found.', $orphanedIconCount) : 'Custom icon storage looks healthy.'),
+                : ($orphanedIconCount > 0 ? sprintf('%d orphaned icon(s) found.', $orphanedIconCount)
+                    : ($iconReferencesAvailable ? 'Custom icon storage looks healthy.' : 'Icon references could not be verified.')),
             $customIconIssueCount > 0
                 ? implode(' ', array_slice($customIconIssues, 0, 2))
                 : ($orphanedIconCount > 0

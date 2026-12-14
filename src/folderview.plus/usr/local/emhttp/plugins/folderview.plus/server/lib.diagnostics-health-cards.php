@@ -3,7 +3,15 @@
         $detailsByType = [];
         $templateDiscovery = [];
         foreach ($types as $type) {
-            $detailsByType[$type] = $type === 'docker' ? readInfo($type, $templateDiscovery) : readInfo($type);
+            try {
+                $detailsByType[$type] = fvplusReadDockerHostValue(static function () use ($type, &$templateDiscovery): array {
+                    return $type === 'docker' ? readInfo($type, $templateDiscovery) : readInfo($type);
+                }) ?? [];
+            } catch (Throwable $error) {
+                // The host SDK can be missing or fail independently of saved configuration.
+                $detailsByType[$type] = [];
+                if ($type === 'docker') $templateDiscovery = [];
+            }
         }
         return diagnosticsReadRuntimeInventory() + ['detailsByType' => $detailsByType, 'templateDiscovery' => $templateDiscovery];
     }
@@ -50,7 +58,9 @@
             $ageHours = $created !== false && $created > 0 ? max(0, (int)floor(($now - $created) / 3600)) : null;
             $coverageAge = function_exists('backupScheduleCoverageAge') ? backupScheduleCoverageAge($schedule, $backup, $now, $ageHours) : $ageHours;
             $state = 'ready';
-            if ((int)($data['folderCount'] ?? 0) === 0) {
+            if (($data['configurationAvailable'] ?? true) === false) {
+                $state = 'unknown';
+            } elseif ((int)($data['folderCount'] ?? 0) === 0) {
                 $state = 'empty';
             } elseif ($backup === null) {
                 $state = 'missing';
@@ -68,9 +78,12 @@
     function diagnosticsBuildBackupReadinessCard(array $typesData): array {
         $states = diagnosticsBackupReadiness($typesData);
         $warnings = count(array_filter($states, static fn(array $row): bool => in_array($row['state'], ['missing', 'invalid', 'overdue'], true)));
-        $status = $warnings > 0 ? 'warning' : (count(array_filter($states, static fn(array $row): bool => $row['state'] === 'ready')) > 0 ? 'healthy' : 'info');
+        $hasUnknown = in_array('unknown', array_column($states, 'state'), true);
+        $hasReady = in_array('ready', array_column($states, 'state'), true);
+        $status = $warnings > 0 ? 'warning' : ($hasReady && !$hasUnknown ? 'healthy' : 'info');
         return diagnosticsBuildSummaryCard('backup_readiness', 'Backup readiness', $status,
-            $status === 'warning' ? 'Backups need attention.' : ($status === 'healthy' ? 'Backup snapshots are available.' : 'No folders to back up.'),
+            $status === 'warning' ? 'Backups need attention.' : ($hasUnknown ? 'Backup coverage could not be verified.'
+                : ($hasReady ? 'Backup snapshots are available.' : 'No folders to back up.')),
             'Check Docker and VM backup status.', ['count' => $warnings, 'states' => $states]);
     }
 

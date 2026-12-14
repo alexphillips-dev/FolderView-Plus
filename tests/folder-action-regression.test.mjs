@@ -13,14 +13,14 @@ const require = createRequire(import.meta.url);
 const utils = require('../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folderviewplus.utils.js');
 
 test('Settings VM action eligibility matches graceful bulk Stop and preserves suspended-state resume', () => {
-    const names = ['running', 'paused', 'unknown', 'pmsuspended', 'stopped', 'missing'];
+    const names = ['running', 'paused', 'unknown', 'incompatible-state', 'pmsuspended', 'stopped', 'shutdown', 'missing'];
     const infoByName = Object.fromEntries(names.map(name => [name, name === 'missing' ? {} : { state: name }]));
-    const expected = { start: ['missing', 'stopped'], stop: ['running'],
-        pause: ['running'], resume: ['paused', 'pmsuspended', 'unknown'] };
+    const expected = { start: ['stopped'], stop: ['running'],
+        pause: ['running'], resume: ['paused', 'pmsuspended'] };
     for (const action of Object.keys(expected)) {
         const plan = utils.planFolderRuntimeAction({ type: 'vm', folderId: 'vms', folder: { containers: names }, names, infoByName, rules: [], action });
         assert.deepEqual(plan.eligible.map(row => row.name).sort(), expected[action]);
-        assert.deepEqual(plan.countsByState, { started: 1, paused: 3, stopped: 2 });
+        assert.deepEqual(plan.countsByState, { started: 1, paused: 2, stopped: 1, unknown: 4 });
     }
 });
 

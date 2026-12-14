@@ -162,10 +162,14 @@ test('packaged runtime manifest excludes unrelated assets and detects modified e
         fs.mkdirSync(path.join(temp, 'server'), { recursive: true });
         fs.mkdirSync(path.join(temp, 'scripts'), { recursive: true });
         fs.mkdirSync(path.join(temp, 'images'), { recursive: true });
+        fs.mkdirSync(path.join(temp, 'langs'), { recursive: true });
         fs.writeFileSync(path.join(temp, 'Folder.page'), '<?php echo "safe";');
         fs.writeFileSync(path.join(temp, 'server/test.php'), '<?php echo "safe";');
         fs.writeFileSync(path.join(temp, 'scripts/test.js'), 'window.safe = true;');
         fs.writeFileSync(path.join(temp, 'images/ignored.svg'), '<svg/>');
+        fs.writeFileSync(path.join(temp, 'langs/script.php'), '<?php echo "locale";');
+        fs.writeFileSync(path.join(temp, 'langs/registry.php'), '<?php echo "registry";');
+        fs.writeFileSync(path.join(temp, 'langs/catalog.json'), '{}');
         const manifestPath = path.join(temp, 'runtime-integrity.json');
         const generated = spawnSync(process.execPath, [
             generatorPath, '--root', temp, '--output', manifestPath
@@ -174,10 +178,13 @@ test('packaged runtime manifest excludes unrelated assets and detects modified e
         const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
         assert.deepEqual(
             manifest.files.map((entry) => entry.path),
-            ['Folder.page', 'scripts/test.js', 'server/test.php']
+            ['Folder.page', 'langs/registry.php', 'langs/script.php', 'scripts/test.js', 'server/test.php']
         );
         fs.writeFileSync(path.join(temp, 'icon-asset-pack.json'), '{"managed":true}');
         fs.writeFileSync(path.join(temp, 'scripts/obsolete.js'), 'window.obsolete = true;');
+        fs.writeFileSync(path.join(temp, 'langs/obsolete.php'), '<?php echo "retired";');
+        fs.unlinkSync(path.join(temp, 'langs/registry.php'));
+        fs.appendFileSync(path.join(temp, 'langs/script.php'), '\n// modified');
         fs.appendFileSync(path.join(temp, 'server/test.php'), '\n// modified');
         const snapshot = runPhp(`
             require_once(${phpString(libPath)});
@@ -189,7 +196,10 @@ test('packaged runtime manifest excludes unrelated assets and detects modified e
         });
         assert.equal(snapshot.status, 'critical');
         assert.ok(snapshot.modifiedCount >= 1);
-        assert.equal(snapshot.unexpectedCount, 1);
+        assert.equal(snapshot.unexpectedCount, 2);
+        assert.ok(snapshot.findings.some((finding) => finding.kind === 'missing' && finding.path === 'langs/registry.php'));
+        assert.ok(snapshot.findings.some((finding) => finding.kind === 'modified' && finding.path === 'langs/script.php'));
+        assert.ok(snapshot.findings.some((finding) => finding.kind === 'unexpected' && finding.path === 'langs/obsolete.php'));
         assert.ok(snapshot.findings.some((finding) => finding.kind === 'modified' && finding.path === 'server/test.php'));
         assert.ok(snapshot.findings.some((finding) => finding.kind === 'unexpected' && finding.path === 'scripts/obsolete.js'));
         assert.ok(!snapshot.findings.some((finding) => finding.path === 'icon-asset-pack.json'));
@@ -198,12 +208,104 @@ test('packaged runtime manifest excludes unrelated assets and detects modified e
     }
 });
 
-test('update cleanup removes retired geometry once and preserves current runtime, saved data and unknown-file detection', () => {
+test('audit retention rolls over healthy events and preserves a broken history', () => {
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'fv-audit-retention-'));
+    try {
+        const result = runPhp(`
+            require_once(${phpString(libPath)});
+            $path = fvplus_security_audit_path();
+            $seed = fvplus_append_security_audit_event('fixture_event', 'ok');
+            $secret = getConfiguredRequestToken();
+            $events = [$seed];
+            for ($index = 1; $index < FVPLUS_SECURITY_AUDIT_HISTORY_MAX; $index++) {
+                $event = $seed;
+                $event['id'] = 'record-' . $index;
+                $event['previousHash'] = $events[$index - 1]['eventHash'];
+                $event['eventHash'] = fvplus_security_event_hash($event, $secret);
+                $events[] = $event;
+            }
+            writeJsonObjectWithLastGood($path, $events);
+            fvplus_append_security_audit_event('fixture_rollover', 'ok');
+            $healthy = fvplus_get_security_audit_snapshot();
+            $retained = readJsonObjectFile($path);
+            $retained[count($retained) - 2]['status'] = 'changed';
+            $broken = json_encode($retained, JSON_THROW_ON_ERROR);
+            file_put_contents($path, $broken);
+            $mirror = file_get_contents(getLastGoodJsonPath($path));
+            $append = fvplus_append_security_audit_event('fixture_after_damage', 'ok');
+            echo json_encode([
+                'healthy' => $healthy['chainValid'], 'retained' => $healthy['retained'],
+                'oldestRemoved' => $retained[0]['id'] === 'record-1',
+                'broken' => fvplus_get_security_audit_snapshot()['chainValid'],
+                'unchanged' => file_get_contents($path) === $broken
+                    && file_get_contents(getLastGoodJsonPath($path)) === $mirror,
+                'append' => $append
+            ], JSON_THROW_ON_ERROR);
+        `, {
+            FVPLUS_TEST_CONFIG_DIR: path.join(temp, 'config'),
+            FVPLUS_TEST_SOURCE_DIR: path.join(temp, 'runtime'),
+            FVPLUS_TEST_SECURITY_STATE_PATH: path.join(temp, 'state.json')
+        });
+        assert.deepEqual(result, { healthy: true, retained: 200, oldestRemoved: true, broken: false, unchanged: true, append: [] });
+    } finally {
+        fs.rmSync(temp, { recursive: true, force: true });
+    }
+});
+
+test('API exception records retain bounded operational evidence without exception text', () => {
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'fv-api-log-'));
+    try {
+        const result = runPhp(`
+            require_once(${phpString(libPath)});
+            $logPath = fvplus_api_exception_log_path();
+            file_put_contents($logPath, str_repeat('prior fixture record', 7000));
+            fvplus_log_api_exception(new RuntimeException('private fixture exception text'));
+            $content = file_get_contents($logPath);
+            echo json_encode(['content' => $content, 'size' => strlen($content)], JSON_THROW_ON_ERROR);
+        `, {
+            FVPLUS_TEST_CONFIG_DIR: path.join(temp, 'config'),
+            FVPLUS_TEST_SOURCE_DIR: path.join(temp, 'runtime'),
+            FVPLUS_TEST_SECURITY_STATE_PATH: path.join(temp, 'state.json')
+        });
+        assert.ok(result.size <= 131072);
+        assert.match(result.content, /^\[.+\] \[trace:[a-f0-9]{16}\] \[transaction:[a-f0-9]{16}\] \[audit:unclassified\] HTTP 400\n$/);
+        assert.doesNotMatch(result.content, /private fixture exception text|prior fixture record/);
+    } finally {
+        fs.rmSync(temp, { recursive: true, force: true });
+    }
+});
+
+test('custom icon source dimensions are bounded before invoking a raster decoder', () => {
+    const validation = path.join(pluginRoot, 'server/lib.custom-icon-validation.php');
+    const foundation = path.join(pluginRoot, 'server/lib.custom-icon-endpoint-foundation.php');
+    const result = runPhp(`
+        require_once(${phpString(foundation)});
+        require_once(${phpString(validation)});
+        assertCustomIconPixelBudget(4096, 4096);
+        $rejected = false;
+        try {
+            assertCustomIconPixelBudget(4097, 4096);
+        } catch (RuntimeException $error) {
+            $rejected = true;
+        }
+        echo json_encode(['rejected' => $rejected], JSON_THROW_ON_ERROR);
+    `);
+    assert.equal(result.rejected, true);
+    const source = fs.readFileSync(validation, 'utf8');
+    assert.ok(source.indexOf('assertCustomIconPixelBudget($width, $height);') < source.indexOf('@imagecreatefrompng'));
+});
+
+test('scheduled backup entry restricts execution before loading server state', () => {
+    const source = fs.readFileSync(path.join(pluginRoot, 'scripts/scheduled_backup.php'), 'utf8');
+    assert.match(source, /^<\?php\s+if \(PHP_SAPI !== 'cli'\) \{\s+http_response_code\(404\);\s+return;\s+\}\s+require_once/);
+});
+
+test('update cleanup removes retired runtime scripts and preserves current runtime, saved data and unknown-file detection', () => {
     const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'fv-runtime-upgrade-'));
     try {
         const runtime = path.join(temp, 'runtime');
         fs.mkdirSync(path.join(runtime, 'scripts'), { recursive: true });
-        const currentFiles = ['docker.runtime.layout-diagnostics.js', 'docker.runtime.diagnostics.js'];
+        const currentFiles = ['docker.runtime.layout-diagnostics.js', 'docker.runtime.diagnostics.js', 'folderviewplus.membership.js'];
         for (const file of currentFiles) {
             const target = path.join(runtime, 'scripts', file);
             fs.copyFileSync(path.join(pluginRoot, 'scripts', file), target);
@@ -215,6 +317,7 @@ test('update cleanup removes retired geometry once and preserves current runtime
             ['persistent/backups/fixture.json', '{"fixture":true}'],
             ['persistent/images/custom/fixture.svg', '<svg/>'],
             ['persistent/scripts/docker.runtime.layout-geometry.js', '// user override'],
+            ['persistent/scripts/runtime.member-model.js', '// user override with the retired name'],
             ['other-plugin/scripts/docker.runtime.layout-geometry.js', '// other plugin']
         ]);
         for (const [file, contents] of preserved) {
@@ -247,9 +350,9 @@ test('update cleanup removes retired geometry once and preserves current runtime
         };
         runCleanup(); // Fresh installation has no retired files.
         assert.equal(snapshot().status, 'healthy');
-        const retired = ['folderviewplus.native-organizer.js', 'docker.member-menu.js', 'docker.runtime.layout-geometry.js'];
+        const retired = ['folderviewplus.native-organizer.js', 'docker.member-menu.js', 'docker.runtime.layout-geometry.js', 'runtime.member-model.js'];
         for (const file of retired) fs.writeFileSync(path.join(runtime, 'scripts', file), '// retired installed module');
-        assert.equal(snapshot().unexpectedCount, 3);
+        assert.equal(snapshot().unexpectedCount, retired.length);
         runCleanup();
         assert.equal(snapshot().status, 'healthy');
         runCleanup(); // Subsequent updates must remain harmless.

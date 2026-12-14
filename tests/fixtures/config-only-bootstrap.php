@@ -24,7 +24,7 @@ if (($request['operation'] ?? '') === 'bootstrap') {
     $plugin = str_replace('\\', '/', dirname($server));
     $languageSource = str_replace('/usr/local/emhttp/plugins/folderview.plus/', $plugin . '/',
         file_get_contents($plugin . '/langs/script.php'));
-    $body = explode("\n---\n", file_get_contents($plugin . '/Folder.page'), 2)[1];
+    $body = preg_split('/\R---\R/', file_get_contents($plugin . '/Folder.page'), 2)[1];
     $body = str_replace("require_once('/usr/local/emhttp/plugins/folderview.plus/langs/script.php');", "eval('?>' . \$languageSource);", $body);
     $body = str_replace('/usr/local/emhttp/plugins/folderview.plus/', $plugin . '/', $body);
     ob_start();

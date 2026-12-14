@@ -70,10 +70,6 @@ namespace {
                 if (!empty($request['rejectVerifiedInventory'])) $code = null;
                 if ($scenario === 'echo-error') { echo 'private-socket-marker'; $code = null; }
                 foreach (explode("\n", $body) as $line) $callback($line . "\n");
-                if (!empty($request['failNativeWrite'])) {
-                    putenv('FVPLUS_STORAGE_FAILURE_INJECTION=1');
-                    putenv('FVPLUS_STORAGE_FAILURE_STAGE=rename');
-                }
             }
             return $scenario === 'multiline' ? [] : $items;
         }
@@ -316,7 +312,6 @@ namespace {
     finally {
         if (is_resource($heldOrderLock)) fclose($heldOrderLock);
         if (is_resource($nativeOrderLock)) fclose($nativeOrderLock);
-        if (!empty($request['failNativeWrite'])) putenv('FVPLUS_STORAGE_FAILURE_INJECTION=0');
     }
     $after = fixtureInventoryFiles("$root/config");
     clearstatcache(true, "$root/config/native-autostart");
@@ -336,9 +331,10 @@ namespace {
         'bundleSaltHash' => $bundle['bundleMeta']['bundleSaltHash'] ?? null,
         'batchWaitState' => readJsonObjectFile(dockerBatchWaitStatePath()), 'waitMapIsObject' => $waitMapIsObject,
         'nativeBefore' => $nativeBefore, 'hostWritten' => $GLOBALS['inventory_host_written'] ?? null,
+        'nativeWriteFailed' => !empty($GLOBALS['inventory_native_write_failed']),
         'nativePageOrder' => is_file("$root/config/native-userprefs") ? file_get_contents("$root/config/native-userprefs") : null,
         'nativeModeBefore' => $nativeModeBefore, 'nativeMode' => is_file($nativePath) ? fileperms($nativePath) & 0777 : null,
-        'folders' => readRawFolderMap($type), 'otherFolders' => readRawFolderMap($type === 'docker' ? 'vm' : 'docker'),
+        'folders' => readJsonObjectFile($folderFile), 'otherFolders' => readJsonObjectFile(getFolderFilePath($type === 'docker' ? 'vm' : 'docker')),
         'metadata' => readConfigMetadata($type, false), 'backups' => listBackupSnapshots($type),
         'priorBackupRetained' => $priorPath !== null && is_file($priorPath) && hash_file('sha256', $priorPath) === $priorHash,
         'native' => is_file($nativePath) ? file_get_contents($nativePath) : null], JSON_UNESCAPED_SLASHES);

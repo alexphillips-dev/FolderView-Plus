@@ -75,8 +75,24 @@ test('Docker runtime GET loads template metadata and support bundles capture typ
         assert.equal(body['fixture-managed'].info.Shell, 'bash');
         assert.equal(body['fixture-no-template'].info.template, null);
         assert.equal(body['fixture-compose'].info.template, null);
+        assert.match(body['fixture-managed'].templateFingerprint, /^[a-f0-9]{64}$/);
+        assert.equal(body['fixture-compose'].templateFingerprint || '', '');
+        const [, state] = request('read_info.php', 'type=docker&mode=state&nocache=1');
+        assert.equal(state['fixture-managed'].templateFingerprint, body['fixture-managed'].templateFingerprint);
+        assert.equal(state['fixture-compose'].templateFingerprint, '');
         const index = JSON.parse(fs.readFileSync(cache, 'utf8'));
         assert.deepEqual(Object.keys(index.templates).sort(), ['fixture-compose|fixture/image:latest', 'fixture-managed|fixture/image:latest']);
+
+        const duplicateTemplate = path.join(host, 'templates-user/fixture-duplicate.xml');
+        const defaultOnly = path.join(host, 'templates-default/default-only.xml');
+        fs.copyFileSync(templatePath, duplicateTemplate);
+        fs.writeFileSync(defaultOnly, '<Container><Name>fixture-no-template</Name><Repository>fixture/image:latest</Repository></Container>');
+        const [, unverified] = request('read_info.php', 'type=docker&mode=state&nocache=1');
+        assert.equal(unverified['fixture-managed'].templateFingerprint, '');
+        assert.equal(unverified['fixture-no-template'].templateFingerprint, '');
+        fs.unlinkSync(duplicateTemplate);
+        fs.unlinkSync(defaultOnly);
+        request('read_info.php', 'type=docker&mode=full&nocache=1');
 
         const readDiscovery = (privacy, overrides) => {
             const [response, payload, , , reads] = request('diagnostics.php', `action=support_bundle&privacy=${privacy}`, overrides);

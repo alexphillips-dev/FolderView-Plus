@@ -1,12 +1,12 @@
 // @ts-check
 (function(root, factory) {
     if (typeof module === 'object' && module.exports) {
-        module.exports = factory(require('./runtime.quick-finder.js'));
+        module.exports = factory(require('./runtime.quick-finder.js'), require('./folderviewplus.membership.js').runtimeMemberModel);
         return;
     }
     const modules = root.FolderViewPlusFoundationModules = root.FolderViewPlusFoundationModules || {};
-    modules.runtimeQuickFinderAdapter = factory(modules.runtimeQuickFinder);
-}(typeof globalThis !== 'undefined' ? globalThis : this, function(finder) {
+    modules.runtimeQuickFinderAdapter = factory(modules.runtimeQuickFinder, modules.runtimeMemberModel);
+}(typeof globalThis !== 'undefined' ? globalThis : this, function(finder, memberModel) {
     'use strict';
     const findViewToggleAnchor = (doc, table) => {
         if (!table) return null;
@@ -64,7 +64,9 @@
                 || row.querySelector('td.ct-name .appname')?.textContent || '').trim();
             return label === name;
         }) || null;
-        const findRow = (item) => item.kind === 'folder' ? folderRow(item.id) : itemRow(item);
+        const findItemRow = (item) => type === 'docker' && typeof deps.findNativeRow === 'function'
+            ? deps.findNativeRow(item.id) : itemRow(item);
+        const findRow = (item) => item.kind === 'folder' ? folderRow(item.id) : findItemRow(item);
         const getIcon = (item) => {
             const sanitize = win.FolderViewPlusFoundationModules?.utilityFoundation?.sanitizeImageUrl;
             if (!sanitize) return '';
@@ -76,8 +78,8 @@
         const getState = (item) => {
             const entry = item.entry;
             if (type === 'docker') return entry.state === true ? (entry.pause === true ? 'paused' : 'running') : 'stopped';
-            const state = deps.getVmState?.(entry) ?? entry.state;
-            return state === 'started' || state === 'running' ? 'running' : ['paused', 'pmsuspended'].includes(state) ? 'paused' : 'stopped';
+            const kind = memberModel.vmRuntimeStateKind(deps.getVmState?.(entry) ?? entry.state);
+            return kind === 'started' ? 'running' : kind;
         };
         const nativeTrigger = (item) => findRow(item)?.querySelector(item.kind === 'folder' ? '.folder-hand, .folder-name .hand' : type === 'vm'
             ? '.vm-name .hand, .vm-name [onclick*="addVMContext"], .vm-name [data-fv-onclick*="addVMContext"]'

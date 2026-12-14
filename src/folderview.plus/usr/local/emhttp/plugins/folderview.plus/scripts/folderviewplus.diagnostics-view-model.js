@@ -10,38 +10,37 @@
     const VALID_STATUSES = new Set(['healthy', 'info', 'warning', 'error']);
     const fallbackTranslate = (_key, fallback = '', ...params) => fallback.replace(/\$(\d+)/g,
         (token, index) => String(params[Number(index) - 1] ?? token));
+    const trimText = (value) => String(value || '').trim();
+    const asArray = (value) => Array.isArray(value) ? value : [];
+    const textList = (value) => asArray(value).map(trimText).filter(Boolean);
     const normalizeStatus = (value, fallback = 'healthy') => {
-        const normalized = String(value || '').trim().toLowerCase();
+        const normalized = trimText(value).toLowerCase();
         return VALID_STATUSES.has(normalized) ? normalized : fallback;
     };
     const normalizeCard = (card, checkedAtLabel = '', translate = fallbackTranslate) => {
         if (!card || typeof card !== 'object') return null;
-        const key = String(card.key || 'status').trim() || 'status';
+        const key = trimText(card.key) || 'status';
         return Object.freeze({
             ...card,
             key,
             label: String(card.label || key).trim() || key,
             status: normalizeStatus(card.status),
             headline: String(card.headline || translate('diagnostics.cards.no-summary', 'No summary available.')).trim(),
-            detail: String(card.detail || '').trim(),
-            badgeLabel: String(card.badgeLabel || '').trim(),
-            meta: String(card.meta || '').trim(),
-            freshness: String(card.freshness || '').trim() || (checkedAtLabel ? translate('diagnostics.cards.checked', 'Checked $1', checkedAtLabel) : ''),
-            technicalDetails: Object.freeze(
-                (Array.isArray(card.technicalDetails) ? card.technicalDetails : [])
-                    .map((detail) => String(detail || '').trim())
-                    .filter(Boolean)
-            ),
+            detail: trimText(card.detail),
+            badgeLabel: trimText(card.badgeLabel),
+            meta: trimText(card.meta),
+            freshness: trimText(card.freshness) || (checkedAtLabel ? translate('diagnostics.cards.checked', 'Checked $1', checkedAtLabel) : ''),
+            technicalDetails: Object.freeze(textList(card.technicalDetails)),
             actions: Object.freeze(
-                (Array.isArray(card.actions) ? card.actions : [])
+                asArray(card.actions)
                     .map((action) => {
-                        const actionName = String(action?.action || '').trim();
+                        const actionName = trimText(action?.action);
                         if (!/^[a-z][a-z0-9_]{0,63}$/.test(actionName)) return null;
                         return Object.freeze({
                             action: actionName,
                             ...(['docker', 'vm'].includes(action.type) ? { type: action.type } : {}),
                             label: String(action?.label || 'Run recommended repair').trim(),
-                            reason: String(action?.reason || '').trim()
+                            reason: trimText(action?.reason)
                         });
                     })
                     .filter(Boolean)
@@ -51,8 +50,7 @@
     const countByStatus = (cards, statuses) => cards.filter((card) => statuses.includes(card.status)).length;
 
     const buildThemeCard = (snapshot, { t: translate = fallbackTranslate, appliedMode = '', checkedAtLabel = '' } = {}) => {
-        const list = (value) => (Array.isArray(value) ? value.map((entry) => String(entry || '').trim()).filter(Boolean) : []);
-        const warnings = list(snapshot?.warnings);
+        const warnings = textList(snapshot?.warnings);
         return {
             key: 'theme',
             label: translate('diagnostics.cards.theme', 'Theme'),
@@ -63,7 +61,7 @@
                 : translate('diagnostics.cards.theme-clear', 'Theme compatibility checks did not report any warnings.'),
             count: warnings.length,
             freshness: translate('diagnostics.cards.checked', 'Checked $1', checkedAtLabel),
-            technicalDetails: [...warnings, ...list(snapshot?.adjustments)]
+            technicalDetails: [...warnings, ...textList(snapshot?.adjustments)]
         };
     };
 
@@ -75,8 +73,10 @@
         if (['docker', 'vm'].includes(card.key)) {
             localized = {
                 label: card.key === 'docker' ? translate('diagnostics.cards.docker', 'Docker configuration') : translate('diagnostics.cards.vm', 'VM configuration'),
-                headline: count > 0 ? translate('diagnostics.cards.issue-count', 'Issues requiring attention: $1', count)
-                    : translate('diagnostics.cards.no-issues', 'No issues detected.'),
+                headline: typeData?.configurationAvailable === false
+                    ? translate('diagnostics.cards.configuration-unavailable', 'Unable to refresh the current folder configuration.')
+                    : (count > 0 ? translate('diagnostics.cards.issue-count', 'Issues requiring attention: $1', count)
+                        : translate('diagnostics.cards.no-issues', 'No issues detected.')),
                 detail: count > 0 ? review() : (typeData ? translate('diagnostics.cards.config-counts', 'Folders: $1. Rules: $2. Backups: $3.',
                     typeData.folderCount || 0, typeData.ruleCount || 0, typeData.backupCount || 0) : card.detail)
             };
@@ -87,13 +87,16 @@
                 if (entry.state === 'missing') return translate('diagnostics.cards.backup-missing', 'No backup found');
                 if (entry.state === 'invalid') return translate('diagnostics.cards.backup-invalid', 'Latest backup needs review');
                 if (entry.state === 'overdue') return translate('diagnostics.cards.backup-overdue', 'Scheduled backup is overdue');
+                if (entry.state === 'unknown') return translate('diagnostics.cards.backup-unknown', 'Backup coverage could not be verified.');
                 return translate('diagnostics.cards.backup-empty', 'No folders to back up');
             };
             localized = {
                 label: translate('diagnostics.cards.backup-readiness', 'Backup readiness'),
                 headline: card.status === 'warning' ? translate('diagnostics.cards.backup-warning', 'Backups need attention.')
                     : (card.status === 'healthy' ? translate('diagnostics.cards.backup-healthy', 'Backup snapshots are available.')
-                        : translate('diagnostics.cards.backup-none', 'No folders to back up.')),
+                        : (Object.values(card.states || {}).some((entry) => entry.state === 'unknown')
+                            ? translate('diagnostics.cards.backup-unknown', 'Backup coverage could not be verified.')
+                            : translate('diagnostics.cards.backup-none', 'No folders to back up.'))),
                 detail: `Docker: ${describe('docker')} · VMs: ${describe('vm')}`
             };
         } else if (card.key === 'runtime_connectivity') {
@@ -123,9 +126,10 @@
         } else if (card.key === 'custom_icons') {
             localized = {
                 label: translate('diagnostics.cards.icons', 'Custom icons'),
-                headline: card.status === 'healthy' ? translate('diagnostics.cards.icons-healthy', 'Custom icon storage looks healthy.')
+                headline: card.status === 'info' ? translate('diagnostics.cards.icons-unverified', 'Icon references could not be verified.')
                     : (card.status === 'error' ? translate('diagnostics.cards.icons-issues', 'Custom icon storage issues: $1', count)
-                        : translate('diagnostics.cards.icons-unused', 'Unused custom icons: $1', count)),
+                        : (card.status === 'warning' ? translate('diagnostics.cards.icons-unused', 'Unused custom icons: $1', count)
+                            : translate('diagnostics.cards.icons-healthy', 'Custom icon storage looks healthy.'))),
                 detail: card.status === 'error' ? review() : (card.status === 'warning'
                     ? translate('diagnostics.cards.icons-cleanup', 'Unused custom icons can be cleaned up later if needed.')
                     : translate('diagnostics.cards.icons-count', 'Icon files tracked: $1', diagnostics?.customIcons?.fileCount || 0))
@@ -153,7 +157,7 @@
                 || (typeData && count > orphanCount));
         return { ...card, ...localized, technicalDetails: [
             ...(retainEvidence ? [card.detail] : []),
-            ...(Array.isArray(card.technicalDetails) ? card.technicalDetails : [])
+            ...asArray(card.technicalDetails)
         ] };
     };
 
@@ -161,7 +165,7 @@
         card = localizeSummaryCard(card, diagnostics, translate);
         const typeData = diagnostics?.types?.[card.key];
         const orphans = typeData?.integrityChecks?.orphanedMembers;
-        const rows = Array.isArray(orphans?.folders) ? orphans.folders : [];
+        const rows = asArray(orphans?.folders);
         const missingCount = Math.max(0, Number(orphans?.count || 0));
         const issueCount = Math.max(missingCount, Number(typeData?.integrityChecks?.issuesCount || 0));
         const orphanDetails = rows.map((row, index) => {
@@ -169,7 +173,7 @@
             const folderName = full ? typeData?.stateSnapshot?.folders?.[row.folderId]?.folderName : '';
             const folderLabel = folderName || translate('diagnostics.orphans.folder', 'Folder $1', index + 1);
             const count = Math.max(0, Number(row.count || 0));
-            const items = full && Array.isArray(row.items) ? row.items.map(String) : [];
+            const items = full ? asArray(row.items).map(String) : [];
             const detail = translate('diagnostics.orphans.folder-count', '$1: $2 missing references.', folderLabel, count);
             if (!full) return `${detail} ${translate('diagnostics.orphans.hidden', 'Names are hidden in this sanitized snapshot. Run a health check to view affected items on this page.')}`;
             const remaining = Math.max(0, count - items.length);
@@ -191,7 +195,7 @@
             } : {}),
             technicalDetails: Array.from(new Set([
                 ...orphanDetails,
-                ...(Array.isArray(card.technicalDetails) ? card.technicalDetails : [])
+                ...asArray(card.technicalDetails)
             ]))
         };
     };
@@ -222,50 +226,42 @@
         return translate('diagnostics.update.follow-up', 'Check needs follow-up');
     };
 
+    const buildOverallStatus = (status, label, headline, detail) => Object.freeze({ status, label, headline, detail });
+
     const deriveOverall = (coreCards, advisoryCards, translate) => {
         if (countByStatus(coreCards, ['error']) > 0) {
-            return Object.freeze({
-                status: 'error',
-                label: translate('diagnostics.cards.needs-attention', 'Needs attention'),
-                headline: translate('diagnostics.overall.error', 'Core plugin health needs attention.'),
-                detail: translate('diagnostics.overall.error-detail', 'Review the priority findings and affected system checks below.')
-            });
+            return buildOverallStatus('error',
+                translate('diagnostics.cards.needs-attention', 'Needs attention'),
+                translate('diagnostics.overall.error', 'Core plugin health needs attention.'),
+                translate('diagnostics.overall.error-detail', 'Review the priority findings and affected system checks below.'));
         }
         if (countByStatus(coreCards, ['warning']) > 0) {
-            return Object.freeze({
-                status: 'warning',
-                label: translate('diagnostics.status.follow-up', 'Follow up'),
-                headline: translate('diagnostics.overall.warning', 'Core plugin health needs follow-up.'),
-                detail: translate('diagnostics.overall.warning-detail', 'The plugin is running, but one or more core checks need review.')
-            });
+            return buildOverallStatus('warning',
+                translate('diagnostics.status.follow-up', 'Follow up'),
+                translate('diagnostics.overall.warning', 'Core plugin health needs follow-up.'),
+                translate('diagnostics.overall.warning-detail', 'The plugin is running, but one or more core checks need review.'));
         }
         if (countByStatus(advisoryCards, ['error', 'warning']) > 0) {
-            return Object.freeze({
-                status: 'warning',
-                label: translate('diagnostics.status.advisories', 'Healthy with advisories'),
-                headline: translate('diagnostics.overall.advisories', 'Core plugin health is good.'),
-                detail: translate('diagnostics.overall.advisories-detail', 'An advisory needs follow-up, but core operation is healthy.')
-            });
+            return buildOverallStatus('warning',
+                translate('diagnostics.status.advisories', 'Healthy with advisories'),
+                translate('diagnostics.overall.advisories', 'Core plugin health is good.'),
+                translate('diagnostics.overall.advisories-detail', 'An advisory needs follow-up, but core operation is healthy.'));
         }
         if (countByStatus(coreCards, ['info']) > 0) {
-            return Object.freeze({
-                status: 'info',
-                label: translate('diagnostics.status.notice', 'Notice'),
-                headline: translate('diagnostics.overall.informational', 'Some results are informational.'),
-                detail: translate('diagnostics.overall.informational-detail', 'Review the cards below for empty folders, disabled services, or unavailable runtime data.')
-            });
+            return buildOverallStatus('info',
+                translate('diagnostics.status.notice', 'Notice'),
+                translate('diagnostics.overall.informational', 'Some results are informational.'),
+                translate('diagnostics.overall.informational-detail', 'Review the cards below for empty folders, disabled services, or unavailable runtime data.'));
         }
-        return Object.freeze({
-            status: 'healthy',
-            label: translate('diagnostics.status.healthy', 'Healthy'),
-            headline: translate('diagnostics.overall.healthy', 'All systems operational.'),
-            detail: translate('diagnostics.overall.healthy-detail', 'No actionable configuration, storage, update, icon, or theme issue was detected.')
-        });
+        return buildOverallStatus('healthy',
+            translate('diagnostics.status.healthy', 'Healthy'),
+            translate('diagnostics.overall.healthy', 'All systems operational.'),
+            translate('diagnostics.overall.healthy-detail', 'No actionable configuration, storage, update, icon, or theme issue was detected.'));
     };
 
     const buildDiagnosticsViewModel = (input = {}) => {
         const translate = typeof input.t === 'function' ? input.t : fallbackTranslate;
-        const checkedAt = String(input.checkedAt || '').trim();
+        const checkedAt = trimText(input.checkedAt);
         const checkedAtMs = Date.parse(checkedAt);
         const now = Number.isFinite(Number(input.now)) ? Number(input.now) : Date.now();
         const staleAfterMs = Number.isFinite(Number(input.staleAfterMs))
@@ -273,74 +269,42 @@
             : DEFAULT_STALE_AFTER_MS;
         const hasResults = input.hasResults === true;
         const isRunning = input.running === true;
-        const checkedAtLabel = String(input.checkedAtLabel || '').trim();
-        const coreCards = Object.freeze(
-            (Array.isArray(input.coreCards) ? input.coreCards : [])
-                .map((card) => normalizeCard(card, checkedAtLabel, translate))
-                .filter(Boolean)
-        );
-        const advisoryCards = Object.freeze(
-            (Array.isArray(input.advisoryCards) ? input.advisoryCards : [])
-                .map((card) => normalizeCard(card, checkedAtLabel, translate))
-                .filter(Boolean)
-        );
-        const additionalCards = Object.freeze(
-            (Array.isArray(input.additionalCards) ? input.additionalCards : [])
-                .map((card) => normalizeCard(card, checkedAtLabel, translate))
-                .filter(Boolean)
-        );
-        const errorMessage = String(input.errorMessage || '').trim();
+        const checkedAtLabel = trimText(input.checkedAtLabel);
+        const normalizeCards = (cards) => Object.freeze(asArray(cards)
+            .map((card) => normalizeCard(card, checkedAtLabel, translate)).filter(Boolean));
+        const coreCards = normalizeCards(input.coreCards);
+        const advisoryCards = normalizeCards(input.advisoryCards);
+        const additionalCards = normalizeCards(input.additionalCards);
+        const errorMessage = trimText(input.errorMessage);
         const isStale = hasResults
             && Number.isFinite(checkedAtMs)
             && staleAfterMs > 0
             && now - checkedAtMs >= staleAfterMs;
 
-        if (!hasResults) {
-            return Object.freeze({
-                state: isRunning ? 'running' : (errorMessage ? 'error' : 'unchecked'),
-                running: isRunning,
-                errorMessage,
-                stale: false,
-                staleAfterMs,
-                overall: Object.freeze({
-                    status: errorMessage ? 'error' : 'unchecked',
-                    label: errorMessage ? translate('diagnostics.status.failed', 'Check failed') : translate('diagnostics.state.not-checked', 'Not checked'),
-                    headline: errorMessage ? translate('diagnostics.overall.failed', 'Health check could not finish.')
-                        : translate('diagnostics.summary.empty-title', 'Run health check to inspect the plugin state.'),
-                    detail: errorMessage || translate('diagnostics.summary.empty-description', 'Docker, VM, storage, custom icons, updates, and theme will be checked together.')
-                }),
-                metrics: Object.freeze({
-                    coreHealthy: 0,
-                    coreTotal: 0,
-                    optionalCount: 0,
-                    checkedAtLabel: translate('diagnostics.state.not-checked', 'Not checked'),
-                    pluginVersion: String(input.pluginVersion || translate('diagnostics.value.unknown', 'Unknown')),
-                    updateLabel: translate('diagnostics.state.not-checked', 'Not checked')
-                }),
-                findings: Object.freeze([]),
-                coreCards,
-                advisoryCards,
-                additionalCards
-            });
-        }
-
-        const overall = deriveOverall(coreCards, advisoryCards, translate);
+        const unknown = () => translate('diagnostics.value.unknown', 'Unknown');
+        const notChecked = () => translate('diagnostics.state.not-checked', 'Not checked');
+        const overall = hasResults ? deriveOverall(coreCards, advisoryCards, translate) : buildOverallStatus(
+            errorMessage ? 'error' : 'unchecked',
+            errorMessage ? translate('diagnostics.status.failed', 'Check failed') : notChecked(),
+            errorMessage ? translate('diagnostics.overall.failed', 'Health check could not finish.')
+                : translate('diagnostics.summary.empty-title', 'Run health check to inspect the plugin state.'),
+            errorMessage || translate('diagnostics.summary.empty-description', 'Docker, VM, storage, custom icons, updates, and theme will be checked together.'));
         return Object.freeze({
-            state: isRunning ? 'running' : (errorMessage ? 'error' : 'results'),
+            state: isRunning ? 'running' : (errorMessage ? 'error' : (hasResults ? 'results' : 'unchecked')),
             running: isRunning,
             errorMessage,
             stale: isStale,
             staleAfterMs,
             overall,
             metrics: Object.freeze({
-                coreHealthy: countByStatus(coreCards, ['healthy']),
-                coreTotal: coreCards.length,
-                optionalCount: additionalCards.filter((card) => card.status === 'info').length,
-                checkedAtLabel: checkedAtLabel || translate('diagnostics.value.unknown', 'Unknown'),
-                pluginVersion: String(input.pluginVersion || translate('diagnostics.value.unknown', 'Unknown')),
-                updateLabel: deriveUpdateLabel(coreCards, translate)
+                coreHealthy: hasResults ? countByStatus(coreCards, ['healthy']) : 0,
+                coreTotal: hasResults ? coreCards.length : 0,
+                optionalCount: hasResults ? countByStatus(additionalCards, ['info']) : 0,
+                checkedAtLabel: hasResults ? checkedAtLabel || unknown() : notChecked(),
+                pluginVersion: String(input.pluginVersion || unknown()),
+                updateLabel: hasResults ? deriveUpdateLabel(coreCards, translate) : notChecked()
             }),
-            findings: Object.freeze(derivePriorityFindings(coreCards, advisoryCards)),
+            findings: Object.freeze(hasResults ? derivePriorityFindings(coreCards, advisoryCards) : []),
             coreCards,
             advisoryCards,
             additionalCards

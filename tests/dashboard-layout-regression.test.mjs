@@ -135,7 +135,7 @@ test('dashboard layout preference commits are narrow, immediate, verified, and h
 test('settings runtime persists dashboard prefs and exports handler', () => {
     assert.match(settingsScript, /const normalizeDashboardPrefsForType = \(type, prefsOverride = null\) =>/);
     assert.match(settingsScript, /const markFatalBannerStep = \(step\) =>/);
-    assert.match(settingsScript, /const setFatalBannerModuleStatus = \(name, status, detail = ''\) =>/);
+    assert.match(settingsScript, /const checkSettingsDependency = \(name, missing, missingDetail = '', readyDetail = ''\) =>/);
     assert.match(settingsScript, /const recordFatalBannerRequest = \(entry = \{\}\) =>/);
     assert.match(settingsScript, /const setFatalBannerPrefsStatus = \(patch = \{\}\) =>/);
     assert.match(settingsScript, /const setFatalBannerEnvironment = \(patch = \{\}\) =>/);

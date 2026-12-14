@@ -12,6 +12,7 @@ const dockerRuntimeActionsJs = read('src/folderview.plus/usr/local/emhttp/plugin
 const vmJs = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/vm.js');
 const runtimeNativeActions = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/runtime.native-actions.js');
 const runtimeSharedPrimitives = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/runtime.shared-primitives.js');
+const membership = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folderviewplus.membership.js');
 
 const dockerActionSource = dockerJs.slice(dockerJs.indexOf('let dockerCustomActionsInFlight ='), dockerJs.indexOf('const DOCKER_CONTEXT_QUICK_ACTION_LABELS ='));
 const vmActionSource = vmJs.slice(vmJs.indexOf('const resolveVmFolderAction ='), vmJs.indexOf('const cloneVmFolderFromMenu ='));
@@ -19,6 +20,7 @@ const vmActionSource = vmJs.slice(vmJs.indexOf('const resolveVmFolderAction ='),
 const createActionWindow = (properties) => {
     const window = { ...properties };
     vm.runInNewContext(runtimeNativeActions + '\n' + runtimeSharedPrimitives, { window });
+    vm.runInNewContext(membership, { globalThis: window });
     return window;
 };
 
@@ -146,25 +148,31 @@ test('VM named Resume and Restart dispatch the correct host actions and reconcil
         return { success: true, error: 'Guest agent warning' };
     };
     const window = createActionWindow({ $, setTimeout() {}, clearTimeout() {}, swal: options => dialogs.push(options) });
-    const targets = {
+    const scopedTargets = {
         Paused: { state: 'paused', id: 'paused' },
         Sleeping: { state: 'pmsuspended', id: 'sleeping' },
         Running: { state: 'running', id: 'running' },
-        Stopped: { state: 'shutoff', id: 'stopped' }
+        Stopped: { state: 'shutoff', id: 'stopped' },
+        Unknown: { state: 'unknown', id: 'unknown' }
     };
+    const targets = { ...scopedTargets, Replacement: { state: 'paused', id: '12345678-1234-1234-1234-123456789def' } };
     const action = { type: 0, conatiners: Object.keys(targets) };
     const context = {
         $, window,
+        vmMemberModel: window.FolderViewPlusFoundationModules.runtimeMemberModel,
+        vmRuntimeInfoByName: targets,
         vmRuntimePageDisposed: false,
         openBox() {},
         document: { body: { classList: { contains: () => false } } },
-        globalFolders: { fixture: { containers: targets, actions: [
-            { ...action, action: 1, modes: 3 }, { ...action, action: 2 }
-        ] } },
+        globalFolders: { fixture: {
+            containers: targets,
+            memberIdentities: { Replacement: { kind: 'vm', uuid: '12345678-1234-1234-1234-123456789abc' } },
+            actions: [{ ...action, action: 1, modes: 3 }, { ...action, action: 2 }]
+        } },
         vmSafeUiActionRunner: createActionRunner(window),
         runVmGuardedAction: (_key, fn) => fn(),
         ensureVmFolderUnlocked: () => true,
-        getScopedVmRuntimeContainersForFolder: () => targets,
+        getScopedVmRuntimeContainersForFolder: () => scopedTargets,
         updateVmFolderRuntimeSummary() {},
         vmRuntimeStateStore: { set: state => store.push(state.inFlightAction) },
         vmLifecycleApi: { run: async (requests, { source }) => reconciled.push([source, Array.from(requests, request => request.uuid)]) },
@@ -202,15 +210,20 @@ test('Docker named actions preserve independent outcomes and refresh after a par
     const window = createActionWindow({ $, swal: options => dialogs.push(options) });
     const targets = {
         Started: { state: true, id: 'refused' },
-        Stopped: { state: false, id: 'accepted' }
+        Stopped: { state: false, id: 'accepted' },
+        Replacement: { state: true, id: 'b'.repeat(64) }
     };
     const context = {
         $, window,
+        dockerRuntimeInfoByName: targets,
         dockerRuntimePageDisposed: false,
         dockerSafeUiActionRunner: createActionRunner(window),
         openBox() {},
         document: { body: { classList: { contains: () => false } } },
-        globalFolders: { fixture: { actions: [{ type: 0, action: 0, modes: 0, containers: Object.keys(targets) }] } },
+        globalFolders: { fixture: {
+            memberIdentities: { Replacement: { kind: 'docker', containerId: 'a'.repeat(64) } },
+            actions: [{ type: 0, action: 0, modes: 0, containers: Object.keys(targets) }]
+        } },
         getFolderRuntimeContainers: () => targets,
         runDockerGuardedAction: (_key, fn) => fn(),
         eventURL: '/fixture',
@@ -237,13 +250,16 @@ test('Docker named actions suppress duplicate clicks, allow independent actions 
     };
     const window = createActionWindow({ $, swal: options => dialogs.push(options) });
     const noop = () => {};
-    const toggle = { type: 0, action: 0, modes: 0, containers: ['Member'] };
+    const firstToggle = { type: 0, action: 0, modes: 0, containers: ['First'] };
+    const first = { id: 'first-member', state: true };
+    const second = { id: 'second-member', state: false };
     const context = vm.createContext({
         $, window,
+        dockerRuntimeInfoByName: { First: first, Second: second },
         document: { body: { classList: { contains: () => false } } },
         globalFolders: {
-            first: { containers: { Member: { id: 'first-member', state: true } }, actions: [toggle, { ...toggle, action: 2 }] },
-            second: { containers: { Member: { id: 'second-member', state: false } }, actions: [toggle] }
+            first: { containers: { First: first }, actions: [firstToggle, { ...firstToggle, action: 2 }] },
+            second: { containers: { Second: second }, actions: [{ ...firstToggle, containers: ['Second'] }] }
         },
         getFolderRuntimeContainers: folder => folder.containers,
         dockerRuntimePageDisposed: false,
@@ -274,7 +290,7 @@ test('Docker named actions suppress duplicate clicks, allow independent actions 
     const run = vm.runInContext(dockerActionSource + '\nfolderCustomAction', context);
     const pagehide = bindPagehide(dockerJs, context);
 
-    const first = run('first', 0);
+    const firstAction = run('first', 0);
     const duplicate = await run('first', 0);
     assert.equal(duplicate.reason, 'in-flight');
     assert.equal(pending.length, 1);
@@ -290,7 +306,7 @@ test('Docker named actions suppress duplicate clicks, allow independent actions 
     assert.equal((await otherAction).ok, true);
     assert.deepEqual(spinner, ['show']);
     pending[0].resolve({ success: true });
-    assert.equal((await first).ok, true);
+    assert.equal((await firstAction).ok, true);
     assert.deepEqual(refreshes, [650, 650, 650]);
     assert.deepEqual(spinner, ['show', 'hide']);
 
@@ -339,6 +355,7 @@ const createVmActionFixture = () => {
     const folders = { fixture: { containers: { Member: { state: 'paused', id: 'paused' } } } };
     const context = vm.createContext({
         $, window,
+        vmMemberModel: window.FolderViewPlusFoundationModules.runtimeMemberModel,
         document: { body: { classList: { contains: () => false } } },
         globalFolders: folders,
         vmRuntimePageDisposed: false,

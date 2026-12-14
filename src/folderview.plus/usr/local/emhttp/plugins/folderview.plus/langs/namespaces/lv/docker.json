@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "lv",
         "namespace": "docker",
-        "content-revision": "dcfde195db18b8291b0929caa09c10cd6fdd18e938041a9a041cf4dc68cade14"
+        "content-revision": "64570d3f2150405b63ae44fe9b8d2d07e82fd4b2c4aacce91bee6ad610e65667"
     },
     "docker.folder.move-reload": "Mainīta mapes konfigurācija. Atsvaidziniet pirms mapes atkārtotas pārvietošanas.",
+    "docker.folder.delete-branch-review": "Vai dzēst $1 mapes šajā filiālē? FolderView Plus vispirms saglabās dublējumu.",
     "docker.actions.label": "FolderView darbības",
     "docker.actions.add-folder": "Pievienot mapi",
     "docker.actions.expand-all": "Izvērst visu",

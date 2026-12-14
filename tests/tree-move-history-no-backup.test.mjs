@@ -27,7 +27,11 @@ const createHarness = () => {
             calls.push({ operations, options, parentAtRequest: optimisticFoldersByType.docker.first.parentId });
             return { metadata: { folderRevision: 6, prefsRevision: 9 } };
         },
-        persistManualOrder: async (_type, order, options) => calls.push({ order: Array.from(order), options }),
+        persistManualOrder: async (_type, order, options) => {
+            calls.push({ order: Array.from(order), options });
+            return { dockerOrderSync: 'queued' };
+        },
+        reportFolderReorderDockerSync: (type, outcome) => calls.push({ type, outcome }),
         refreshType: async (_type, options) => calls.push({ refresh: options })
     };
     vm.runInNewContext(`${applySource}\nglobalThis.applyChange = applyTreeMoveHistoryEntry;`, context);
@@ -59,6 +63,7 @@ test('reorder Undo persists the previous order without restoring a backup', asyn
     assert.deepEqual(persisted.order, ['first', 'second']);
     assert.equal(persisted.options.expectedRevision, 5);
     assert.equal(persisted.options.expectedPrefsRevision, 8);
+    assert.deepEqual(harness.calls.find(call => call.outcome), { type: 'docker', outcome: 'queued' });
     assert.equal(harness.calls.some(call => call.operations), false);
     assert.equal(harness.calls.at(-1).refresh.configOnly, true);
     assert.equal(harness.calls.at(-1).refresh.render, false);

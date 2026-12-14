@@ -66,6 +66,35 @@ test('shared identity index preserves triple collisions and refuses ambiguous pr
     for (const name of ['one', 'two', 'three']) assert.equal(index.resolve(name), name);
 });
 
+test('a native row with a stale Docker ID cannot resolve by the replacement name', () => {
+    const stale = new ElementFixture('ct-' + 'd'.repeat(12), 'first');
+    const formerNameOnly = new ElementFixture('ct-first', 'first');
+    const index = grouping.buildIdentityIndex(runtime);
+    assert.equal(grouping.resolveRowName(stale, index), '');
+    assert.equal(grouping.resolveRowName(formerNameOnly, index), 'first');
+    stale.id = 'ct-first';
+    stale.dataset.containerId = 'd'.repeat(64);
+    assert.equal(grouping.resolveRowName(stale, index), '');
+});
+
+test('folder actions cannot claim a same-name replacement before its canonical render', () => {
+    const utils = require(path.join(sourceRoot, 'folderviewplus.utils.js'));
+    const original = 'a'.repeat(64), replacement = 'b'.repeat(64);
+    const config = { folder: { name: 'Fixture', containers: ['member'],
+        memberIdentities: { member: { kind: 'docker', containerId: original } } } };
+    const rendered = { folder: { ...config.folder, containers: { member: { id: original.slice(0, 12) } } } };
+    let inventory = { member: { Id: original, shortId: original.slice(0, 12) } };
+    const info = infoModule.createApi({ utils, window: {}, getGlobalFolders: () => rendered, getDockerRuntimeInfoMap: () => inventory });
+    const snapshot = () => utils.buildMembershipSnapshot({ type: 'docker', folders: config, infoByName: inventory });
+    info.setMembershipSnapshot(snapshot());
+    assert.deepEqual(Object.keys(info.getScopedRuntimeContainersForFolder('folder')), ['member']);
+
+    inventory = { member: { Id: replacement, shortId: replacement.slice(0, 12), Labels: { 'folderview.plus': 'Fixture' } } };
+    assert.deepEqual(info.getScopedRuntimeContainersForFolder('folder'), {});
+    info.setMembershipSnapshot(snapshot());
+    assert.deepEqual(Object.keys(info.getScopedRuntimeContainersForFolder('folder')), ['member'], 'a current label may independently assign the member');
+});
+
 test('native action row index resolves canonical names, short IDs and renamed text, refusing conflicts, duplicates and detached rows', () => {
     const first = new ElementFixture('ct-' + 'a'.repeat(12), 'old-first-name');
     const middle = new ElementFixture('ct-middle', 'middle');

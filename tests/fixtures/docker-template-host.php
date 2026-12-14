@@ -56,6 +56,13 @@ class DockerClient {
             ['Id' => str_repeat('b', 64), 'Names' => ['/fixture-no-template'], 'HostConfig' => ['NetworkMode' => 'host']],
             ['Id' => str_repeat('c', 64), 'Names' => ['/fixture-compose'], 'HostConfig' => ['NetworkMode' => 'host']]
         ];
+        foreach ($containers as &$container) {
+            $container['Image'] = 'fixture/image:latest';
+            $container['Labels'] = [
+                'net.unraid.docker.managed' => $container['Id'][0] === 'c' ? 'composeman' : 'dockerman'
+            ];
+        }
+        unset($container);
         $status = true;
         if ($read !== null) $read(json_encode($containers));
         return $containers;

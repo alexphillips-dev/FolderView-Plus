@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "zh-Hant",
         "namespace": "settings",
-        "content-revision": "3317ad5a6c247e7c7024cc36a7506186a80ff05f25ac9473aa44ce23c5aad5f5"
+        "content-revision": "24ff2bea87334a2ec812fd85d20f881c4376eca32bdb64b06f6a5b3aa68bcd48"
     },
     "settings.visibility.group-unassigned-items": "將未分組的項目集中顯示",
     "settings.visibility.group-unassigned-items-help": "也會套用至儀表板上對應的區塊。",
@@ -289,5 +289,8 @@
     "settings.operations.item-pause-requires-running": "專案必須在暫停之前啟動。",
     "settings.operations.item-stopped": "專案已停止。",
     "settings.operations.item-action-unsupported": "該專案不支援操作。",
-    "settings.operations.item-unavailable": "目前的執行清單中沒有此項目。"
+    "settings.operations.item-unavailable": "目前的執行清單中沒有此項目。",
+    "settings.configuration.unavailable": "儲存的配置不可用。開啟復原以檢視備份或診斷以瞭解詳細資訊。",
+    "settings.order.saved-sync-queued": "資料夾順序已儲存。 Docker 啟動順序同步已排隊。",
+    "settings.order.saved-sync-failed": "資料夾順序已儲存。 Docker 啟動順序同步失敗。"
 }

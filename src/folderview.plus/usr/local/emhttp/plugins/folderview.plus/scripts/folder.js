@@ -1395,6 +1395,7 @@ const getFolderEditorStateApi = () => {
         sectionDefaultValues: SECTION_DEFAULT_VALUES,
         inheritedFieldHints: INHERITED_FIELD_HINTS,
         setFormControlValue,
+        reconcileAutomaticMembership: () => updateRegex(getForm().regex, { immediate: true }),
         updateForm: () => updateForm(),
         scheduleEditorRecalculation: (delayMs = 0) => scheduleEditorRecalculation(delayMs),
         getPreviewVerticalBarsDefaultColor: () => rgbToHex($('body').css('color')),
@@ -3481,14 +3482,7 @@ const startFolderEditorRuntime = async () => {
     // if editing a folder and not creating one
     if (currentEditFolder && currentEditFolderId) {
         const form = getForm();
-        for (const ct of currentEditFolder.containers) {
-            const index = choose.findIndex((e) => e.Name === ct);
-            if (index > -1) {
-                selected.push(choose.splice(index, 1)[0]);
-            } else {
-                selected.push({ Name: ct, Icon: ICON_FALLBACK_PATH, Identity: currentEditFolder.memberIdentities?.[ct], Unavailable: true });
-            }
-        }
+        selected.push(...memberIdentityModule.selectEditorMembers(type, currentEditFolder, choose, ICON_FALLBACK_PATH));
 
         // make the ui respond to the previus changes
         updateForm();

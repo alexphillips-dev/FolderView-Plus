@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ar",
         "namespace": "docker",
-        "content-revision": "9ffd3c6d671accba287c1138ec8bc3377bb7c3ea6635d3ee7e6b5f1bc9e24627"
+        "content-revision": "9a7f8190ae49cd842995b8d616a88e049e725ac6b2a70d4e15bd85ae24d2286d"
     },
     "docker.folder.move-reload": "تم تغيير تكوين المجلد. قم بالتحديث قبل نقل المجلد مرة أخرى.",
+    "docker.folder.delete-branch-review": "هل تريد حذف مجلدات $1 في هذا الفرع؟ سيقوم FolderView Plus بحفظ نسخة احتياطية أولاً.",
     "docker.actions.label": "إجراءات عرض المجلد",
     "docker.actions.add-folder": "إضافة مجلد",
     "docker.actions.expand-all": "قم بتوسيع الكل",

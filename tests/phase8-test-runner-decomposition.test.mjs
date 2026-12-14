@@ -37,6 +37,9 @@ test('Phase 8 change classification covers every extracted runner family', async
 
 test('Phase 8 test harnesses keep runtime cleanup inside temporary directories', () => {
     const securityHarness = read('tests/security-update-3.test.mjs');
-    assert.doesNotMatch(securityHarness, /FVPLUS_TEST_SOURCE_DIR: pluginRoot/);
-    assert.equal((securityHarness.match(/FVPLUS_TEST_SOURCE_DIR: path\.join\(temp, 'runtime'\)/g) || []).length, 3);
+    const sourceDirectories = [...securityHarness.matchAll(/FVPLUS_TEST_SOURCE_DIR: ([^\r\n]+?)(?=,\s*(?:\n|FVPLUS_)|\r?$)/gm)]
+        .map(([, directory]) => directory);
+    assert.equal(sourceDirectories.length, 7);
+    assert.ok(sourceDirectories.every(directory => ["path.join(temp, 'runtime')", 'temp', 'runtime'].includes(directory)));
+    assert.match(securityHarness, /const runtime = path\.join\(temp, 'runtime'\)/);
 });

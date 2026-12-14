@@ -1,12 +1,12 @@
 // @ts-check
 (function(root, factory) {
     if (typeof module === 'object' && module.exports) {
-        module.exports = factory();
+        module.exports = factory(require('./folderviewplus.membership.js').runtimeMemberModel);
         return;
     }
-    root.FolderViewPlusSettingsRuntimeActions = factory();
+    root.FolderViewPlusSettingsRuntimeActions = factory(root.FolderViewPlusFoundationModules?.runtimeMemberModel);
     root.FolderViewPlusSettingsRuntimeActionsModuleLoaded = true;
-}(typeof globalThis !== 'undefined' ? globalThis : this, function() {
+}(typeof globalThis !== 'undefined' ? globalThis : this, function(memberModel) {
     const fallbackWindow = typeof globalThis !== 'undefined'
         ? globalThis
         : (typeof window !== 'undefined' ? window : null);
@@ -412,8 +412,7 @@
             }
             const refreshFailed = !observed;
             const expectedIdentities = new Map(current.targets.map(({ name, identity }) => [name, identity]));
-            // Planning treats unknown runtime states as eligible or stopped in some cases.
-            // Verification requires a state explicitly returned by the host.
+            // Verify effects only when the current host state and stable identity match.
             const expected = {
                 start: ['running', 'started'],
                 stop: ['stopped', 'exited', 'created', 'shutoff', 'shut off'],
@@ -423,7 +422,10 @@
             const verified = (result.results || []).filter(row => {
                 const item = observed?.[row.item];
                 const state = resolvedType === 'docker' && item?.paused === true ? 'paused' : String(item?.hostState ?? item?.state ?? '').trim().toLowerCase();
-                return row.ok === true && expected.includes(state)
+                const matchesState = resolvedType === 'vm'
+                    ? memberModel.vmRuntimeStateKind(state) === { start: 'started', stop: 'stopped', pause: 'paused', resume: 'started' }[action]
+                    : expected.includes(state);
+                return row.ok === true && matchesState
                     && readRuntimeIdentity(resolvedType, item) === expectedIdentities.get(row.item);
             }).length;
             const skipped = (result.skipped || []).length;

@@ -1,12 +1,12 @@
 // @ts-check
 (function(root, factory) {
     if (typeof module === 'object' && module.exports) {
-        module.exports = factory();
+        module.exports = factory(require('./folderviewplus.membership.js').runtimeMemberModel);
         return;
     }
-    root.FolderViewPlusDockerRuntimeInfo = factory();
+    root.FolderViewPlusDockerRuntimeInfo = factory(root.FolderViewPlusFoundationModules?.runtimeMemberModel);
     root.FolderViewPlusDockerRuntimeInfoModuleLoaded = true;
-}(typeof globalThis !== 'undefined' ? globalThis : this, function() {
+}(typeof globalThis !== 'undefined' ? globalThis : this, function(memberModel) {
     const fallbackWindow = typeof globalThis !== 'undefined'
         ? globalThis
         : (typeof window !== 'undefined' ? window : null);
@@ -83,11 +83,28 @@
         const setMembershipSnapshot = (snapshot) => { membershipSnapshot = snapshot || null; };
         const membershipInputsChanged = (infoByName) => Boolean(membershipSnapshot && deps.utils
             && deps.utils.getMembershipSignature({ ...membershipSnapshot.configuration, names: membershipSnapshot.names, infoByName }) !== membershipSnapshot.signature);
+        let lastScopedRuntime = null, scopedFacts = new Map(), scopedPrefixes = new Map();
         const readEffectiveFolderNames = (folder) => {
-            if (!Array.isArray(folder.containers)) return readFolderContainerNames(folder.containers);
-            const id = Object.keys(getGlobalFolders()).find(key => getGlobalFolders()[key] === folder);
-            if (membershipSnapshot?.byFolder[id]) return membershipSnapshot.byFolder[id].liveMembers;
-            return deps.readEffectiveFolderNames ? deps.readEffectiveFolderNames(folder) : readFolderContainerNames(folder.containers);
+            const runtime = getDockerRuntimeInfoMap();
+            let names;
+            if (Array.isArray(folder.containers)) {
+                const id = Object.keys(getGlobalFolders()).find(key => getGlobalFolders()[key] === folder);
+                names = membershipSnapshot?.byFolder[id]?.liveMembers ?? (deps.readEffectiveFolderNames
+                    ? deps.readEffectiveFolderNames(folder) : memberModel.getLiveManualNames('docker', folder, runtime));
+            } else names = readFolderContainerNames(folder.containers);
+            if (!membershipSnapshot?.factsByName) return names;
+            if (runtime !== lastScopedRuntime) {
+                lastScopedRuntime = runtime;
+                scopedFacts = new Map(Object.entries(runtime).map(([name, entry]) => [name, memberModel.runtimeMemberIdentityFacts('docker', entry)]));
+                scopedPrefixes = memberModel.memberIdentityPrefixCounts(scopedFacts.values());
+            }
+            // A state refresh can arrive before its native rows and folder render.
+            return names.filter((name) => {
+                if (!scopedFacts.has(name)) return false;
+                const before = membershipSnapshot.factsByName[name]?.identity?.containerId;
+                const now = scopedFacts.get(name).containerId;
+                return (!before && !now) || memberModel.matchesDockerIdentityId(before, now, scopedPrefixes);
+            });
         };
         const defer = typeof win?.setTimeout === 'function'
             ? win.setTimeout.bind(win)
@@ -402,10 +419,12 @@
             }
         };
 
-        const buildDockerRuntimeInfoRenderEntry = (name, entry = {}, previousEntry = null, inventory) => {
+        const buildDockerRuntimeInfoRenderEntry = (name, entry = {}, previousEntry = null, inventory, prefixCounts) => {
             const safeName = String(name || '').trim();
             const source = entry && typeof entry === 'object' ? entry : {};
-            const previous = previousEntry && typeof previousEntry === 'object' ? previousEntry : null;
+            const sourceId = memberModel.runtimeMemberIdentityFacts('docker', source).containerId;
+            const priorId = memberModel.runtimeMemberIdentityFacts('docker', previousEntry || {}).containerId;
+            const previous = memberModel.matchesDockerIdentityId(sourceId, priorId, prefixCounts) ? previousEntry : null;
             if (isDockerRuntimeInfoEntryFull(source)) {
                 const previousState = previous?.info?.State || {}, state = source.info.State || {};
                 const carry = {};
@@ -460,8 +479,9 @@
             const nextEntry = previous ? { ...previous } : {};
             nextEntry.isRebuildReady = rebuild;
             nextEntry.isRebuildReadyFromHost = hostUpdated === 'rebuild';
-            nextEntry.shortId = String(source.id || previous?.shortId || '').trim();
-            nextEntry.fullContainerId = source.fullContainerId;
+            nextEntry.shortId = sourceId.slice(0, 12) || String(source.id || source.shortId || '').trim();
+            nextEntry.fullContainerId = sourceId.length === 64 ? sourceId : (priorId.length === 64 && previous ? priorId : undefined);
+            nextEntry.templateFingerprint = source.templateFingerprint ?? previous?.templateFingerprint;
             nextEntry.shortImageId = String(source.shortImageId || previous?.shortImageId || '').trim();
             nextEntry.Labels = labels;
             nextEntry.image = nextEntry.Image = String(source.Image ?? previous?.image ?? previous?.Image ?? previousConfig.Image ?? '').trim();
@@ -498,12 +518,14 @@
             const rawMap = source && typeof source === 'object' ? source : {};
             const fallbackMap = previousMap && typeof previousMap === 'object' ? previousMap : getDockerRuntimeInfoMap();
             const normalized = {};
+            const prefixCounts = memberModel.memberIdentityPrefixCounts(Object.values(rawMap)
+                .filter(entry => entry && typeof entry === 'object').map(entry => memberModel.runtimeMemberIdentityFacts('docker', entry)));
             Object.entries(rawMap).forEach(([name, entry]) => {
                 const safeName = String(name || '').trim();
                 if (!safeName || !entry || typeof entry !== 'object') {
                     return;
                 }
-                normalized[safeName] = buildDockerRuntimeInfoRenderEntry(safeName, entry, fallbackMap?.[safeName] || null, rawMap);
+                normalized[safeName] = buildDockerRuntimeInfoRenderEntry(safeName, entry, fallbackMap?.[safeName] || null, rawMap, prefixCounts);
             });
             return normalized;
         };
@@ -516,14 +538,9 @@
             const diagnostics = { acceptedCount: Object.keys(accepted).length, receivedCount: Object.keys(details).length,
                 enrichedCount: 0, missingCount: 0, unexpectedCount: 0, identityMismatchCount: 0,
                 invalidDetailCount: 0, imageConflictCount: 0, labelConflictCount: 0, preservedStateCount: 0 };
-            const identity = (entry) => {
-                const values = [entry?.shortId, entry?.id, entry?.Id, entry?.info?.Id]
-                    .map(value => String(value || '').trim().replace(/^sha256:/i, '').toLowerCase());
-                const primary = values.find(value => /^[a-f0-9]{12,64}$/.test(value)) || '';
-                if (!primary) return '';
-                // Retained full IDs must agree with the current state read's short ID.
-                return values.find(value => value.length === 64 && value.startsWith(primary)) || primary;
-            };
+            const identity = (entry) => memberModel.runtimeMemberIdentityFacts('docker', entry || {}).containerId;
+            const prefixCounts = memberModel.memberIdentityPrefixCounts(Object.values(accepted)
+                .map(entry => memberModel.runtimeMemberIdentityFacts('docker', entry)));
             const labels = entry => entry?.Labels || entry?.info?.Config?.Labels || {};
             const image = entry => String(entry?.image ?? entry?.Image ?? entry?.info?.Config?.Image ?? '');
             const labelSignature = entry => JSON.stringify(Object.entries(labels(entry)).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0));
@@ -535,13 +552,11 @@
                 const current = accepted[name];
                 // Do not let normalization inherit an ID for an unidentifiable response.
                 const currentId = identity(current), detailId = identity(raw);
-                if (!currentId || !detailId || !(currentId === detailId
-                    || (Math.min(currentId.length, detailId.length) === 12
-                        && (currentId.startsWith(detailId) || detailId.startsWith(currentId))))) {
+                if (!memberModel.matchesDockerIdentityId(currentId, detailId, prefixCounts)) {
                     diagnostics.identityMismatchCount++; continue;
                 }
                 if (!isDockerRuntimeInfoEntryFull(raw) || Array.isArray(raw.info.State)) { diagnostics.invalidDetailCount++; continue; }
-                const detail = buildDockerRuntimeInfoRenderEntry(name, raw, current);
+                const detail = buildDockerRuntimeInfoRenderEntry(name, raw, current, accepted, prefixCounts);
                 if (image(current) !== image(detail)) diagnostics.imageConflictCount++;
                 if (labelSignature(current) !== labelSignature(detail)) diagnostics.labelConflictCount++;
                 const currentState = current.info?.State || {}, state = { ...detail.info.State };
@@ -556,8 +571,9 @@
                     }
                 }
                 if (preservedState) diagnostics.preservedStateCount++;
-                runtimeMap[name] = { ...detail, ...current, Labels: labels(current), image: image(current), Image: image(current),
-                    info: { ...current.info, ...detail.info, Name: current.info?.Name || name,
+                runtimeMap[name] = { ...detail, ...current, Id: current.Id, fullContainerId: current.fullContainerId,
+                    Labels: labels(current), image: image(current), Image: image(current),
+                    info: { ...current.info, ...detail.info, Id: current.info?.Id || currentId, Name: current.info?.Name || name,
                         Config: { ...current.info?.Config, ...detail.info.Config, Labels: labels(current), Image: image(current) },
                         State: state } };
                 diagnostics.enrichedCount++;
@@ -698,6 +714,14 @@
             return getFolderRuntimeContainers(globalFolders[id]);
         };
 
+        const getProfileRuntimeEntries = (id) => {
+            const folder = getGlobalFolders()[id];
+            if (!folder) return {};
+            const matchesSaved = memberModel.buildManualMatcher('docker', getDockerRuntimeInfoMap());
+            return Object.fromEntries(Object.entries(getScopedRuntimeContainersForFolder(id, false))
+                .filter(([name]) => matchesSaved(folder, name)));
+        };
+
         return Object.freeze({
             setMembershipSnapshot, membershipInputsChanged,
             rememberRenderedSnapshotOrder, snapshotOrdersMatch,
@@ -715,7 +739,7 @@
             readFolderContainerNames,
             buildRuntimeContainerEntry,
             getFolderRuntimeContainers,
-            getScopedRuntimeContainersForFolder,
+            getScopedRuntimeContainersForFolder, getProfileRuntimeEntries,
             buildRuntimeContainerMapForFolder
         });
     };

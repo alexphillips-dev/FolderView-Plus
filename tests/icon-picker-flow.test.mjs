@@ -158,7 +158,7 @@ test('folder editor markup exposes advanced third-party icon controls', () => {
     assert.match(folderPage, /id="fv-third-party-tag-search"/);
     assert.match(folderPage, /id="fv-third-party-tag-filters"/);
     assert.match(folderPage, /id="fv-third-party-show-hidden"/);
-    assert.match(folderPage, /id="fv-third-party-duplicates-cleanup"/);
+    assert.doesNotMatch(folderPage, /id="fv-third-party-duplicates-cleanup"/);
     assert.match(folderPage, /id="fv-third-party-context-line"/);
     assert.match(folderPage, /id="fv-third-party-preview"/);
 });
@@ -167,7 +167,8 @@ test('folder editor icon module supports advanced filtering and duplicate workfl
     assert.match(folderScript, /const THIRD_PARTY_GRID_CHUNK_SIZE = \d+;/);
     assert.match(folderScript, /const THIRD_PARTY_MIN_TAG_COUNT = \d+;/);
     assert.match(folderEditorIconsScript, /const loadThirdPartyIconIndex = async \(\) =>/);
-    assert.match(folderEditorIconsScript, /const buildThirdPartyDuplicateCleanupScript = \(\) =>/);
+    assert.match(folderEditorIconsScript, /const getThirdPartyDuplicateGroups = \(\) =>/);
+    assert.doesNotMatch(folderEditorIconsScript, /buildThirdPartyDuplicateCleanupScript/);
     assert.match(folderEditorIconsScript, /const renderThirdPartyTagFilters = \(icons\) =>/);
     assert.match(folderEditorIconsScript, /const renderThirdPartyPreview = \(icon = null\) =>/);
     assert.match(folderEditorIconsScript, /const getThirdPartyFolderKind = \(folderName\) =>/);
@@ -175,7 +176,7 @@ test('folder editor icon module supports advanced filtering and duplicate workfl
     assert.match(folderEditorIconsScript, /const getThirdPartyActiveFilterCount = \(\) =>/);
     assert.match(folderEditorIconsScript, /thirdPartyIconSearchDebounceMs/);
     assert.match(folderPage, /value="duplicates"/);
-    assert.match(folderEditorIconsScript, /#fv-third-party-duplicates-cleanup/);
+    assert.doesNotMatch(folderEditorIconsScript, /#fv-third-party-duplicates-cleanup/);
     assert.match(folderEditorIconsScript, /#fv-third-party-pack-select/);
     assert.match(folderEditorIconsScript, /#fv-third-party-pack-pin-toggle/);
     assert.match(folderEditorIconsScript, /#fv-third-party-pack-hide-toggle/);

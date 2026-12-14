@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "hu",
         "namespace": "docker",
-        "content-revision": "2f28b66e61a91be32e83ceda3488b41b537f40d6fcd31fe6ec1e4bd8a1f42fb8"
+        "content-revision": "b4725a74fb47af6e938f9191db081ee625bead9ef331a66190c8dfcf9ca9524d"
     },
     "docker.folder.move-reload": "A mappa konfigurációja megváltozott. Frissítsen, mielőtt újra áthelyezi a mappát.",
+    "docker.folder.delete-branch-review": "Törli a $1 mappát ebben az ágban? A FolderView Plus először biztonsági másolatot készít.",
     "docker.actions.label": "FolderView műveletek",
     "docker.actions.add-folder": "Mappa hozzáadása",
     "docker.actions.expand-all": "Bontsa ki az összeset",

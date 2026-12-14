@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "uk",
         "namespace": "settings",
-        "content-revision": "8e517fbbd1746733f7ebbc6bba942c226bdd2f5d83cabf9bf5a27c021cedbdfd"
+        "content-revision": "bb1b609815a3923f31939e854bca21bfadb274cc0976164e53347448b19d5666"
     },
     "settings.visibility.group-unassigned-items": "Групувати непризначені елементи",
     "settings.visibility.group-unassigned-items-help": "Також застосовується до відповідної плитки на панелі.",
@@ -289,5 +289,8 @@
     "settings.operations.item-pause-requires-running": "Елемент має бути запущений до паузи.",
     "settings.operations.item-stopped": "Товар зупинено.",
     "settings.operations.item-action-unsupported": "Дія не підтримується для цього елемента.",
-    "settings.operations.item-unavailable": "Елемента немає в поточному списку об’єктів."
+    "settings.operations.item-unavailable": "Елемента немає в поточному списку об’єктів.",
+    "settings.configuration.unavailable": "Збережена конфігурація недоступна. Відкрийте Recovery, щоб переглянути резервні копії або Diagnostics для отримання деталей.",
+    "settings.order.saved-sync-queued": "Порядок папок збережено. Синхронізація порядку запуску Docker поставлена ​​в чергу.",
+    "settings.order.saved-sync-failed": "Порядок папок збережено. Помилка синхронізації порядку запуску Docker."
 }

@@ -18,7 +18,7 @@ function fvplusFolderView3NativeAutostartContent(array $entries): string {
 }
 
 function applyFolderView3Migration(array $bundle, string $sourceName, string $expectedDigest, bool $includeNativeAutostart = false, array $options = []): array {
-    return withFolderView3Diagnostics(static function(array &$progress) use ($bundle, $sourceName, $expectedDigest, $includeNativeAutostart, $options): array {
+    return withConfigMutationLock(static fn(): array => withFolderView3Diagnostics(static function(array &$progress) use ($bundle, $sourceName, $expectedDigest, $includeNativeAutostart, $options): array {
         // Validate rollback inputs and the read-only plan before entering the transaction.
         $progress['phase'] = 'capture';
         fvplusEnvironmentCaptureFiles(fvplusEnvironmentTransactionPaths($includeNativeAutostart ? [fvplusFolderView3NativeAutostartPath()] : []));
@@ -63,5 +63,5 @@ function applyFolderView3Migration(array $bundle, string $sourceName, string $ex
             'nativeAutostartIncluded' => $includeNativeAutostart,
             'appliedAt' => gmdate('c')
         ];
-    }, ['sourceKind' => ($options['sourceKind'] ?? '') === 'installed' ? 'installed' : 'export', 'nativeAutostartRequested' => $includeNativeAutostart]);
+    }, ['sourceKind' => ($options['sourceKind'] ?? '') === 'installed' ? 'installed' : 'export', 'nativeAutostartRequested' => $includeNativeAutostart]));
 }

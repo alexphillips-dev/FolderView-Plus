@@ -4,12 +4,12 @@
         ? globalThis
         : (typeof window !== 'undefined' ? window : {});
     if (typeof module === 'object' && module.exports) {
-        module.exports = factory(fallbackWindow, require('./folderviewplus.utils-foundation.js'));
+        module.exports = factory(fallbackWindow, require('./folderviewplus.utils-foundation.js'), require('./folderviewplus.membership.js').runtimeMemberModel);
         return;
     }
-    root.FolderViewPlusVmRuntimeLifecycle = factory(fallbackWindow, root.FolderViewPlusFoundationModules?.utilityFoundation);
+    root.FolderViewPlusVmRuntimeLifecycle = factory(fallbackWindow, root.FolderViewPlusFoundationModules?.utilityFoundation, root.FolderViewPlusFoundationModules?.runtimeMemberModel);
     root.FolderViewPlusVmRuntimeLifecycleModuleLoaded = true;
-}(typeof window !== 'undefined' ? window : {}, function vmRuntimeLifecycleFactory(fallbackWindow, utilityFoundation) {
+}(typeof window !== 'undefined' ? window : {}, function vmRuntimeLifecycleFactory(fallbackWindow, utilityFoundation, memberModel) {
     'use strict';
 
     const VM_LIFECYCLE_STORAGE_KEY = 'fv.support.bundle.vm.lifecycle.v1';
@@ -67,15 +67,15 @@
     const stateForEntry = (entry = {}) => String(entry?.state || 'unknown').trim().toLowerCase();
     const defaultIsSettled = (request, entry) => {
         if (!request || !entry) return false;
-        const state = stateForEntry(entry);
+        const state = memberModel.vmRuntimeStateKind(stateForEntry(entry));
         if (request.intent === 'start' || request.intent === 'resume' || request.intent === 'restart') {
-            return state === 'running';
+            return state === 'started';
         }
         if (request.intent === 'pause') {
-            return state === 'paused' || state === 'pmsuspended' || state === 'unknown';
+            return state === 'paused';
         }
         if (request.intent === 'stop') {
-            return state !== 'running' && state !== 'paused' && state !== 'pmsuspended' && state !== 'unknown';
+            return state === 'stopped';
         }
         return false;
     };
@@ -420,7 +420,7 @@
                 const name = String(args?.[0] || '').trim();
                 const uuid = String(args?.[1] || '').trim();
                 const entry = getRuntimeEntry(uuid, name);
-                if (entry && stateForEntry(entry)) {
+                if (entry && memberModel.vmRuntimeStateKind(stateForEntry(entry)) !== 'unknown') {
                     args[3] = stateForEntry(entry);
                     emit('lifecycleContextStateResolved', { uuid, state: args[3] });
                 }

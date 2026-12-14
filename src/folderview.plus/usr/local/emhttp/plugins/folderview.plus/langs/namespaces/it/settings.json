@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "it",
         "namespace": "settings",
-        "content-revision": "acc3e2b3d488652ea744406e4d3ccbf9f61bf5ff6303e26e413efb77b5898f72"
+        "content-revision": "c1b46151f8a382518c21bb11e2e101b2ebb1be0663cefb7e1e90e9eb9cb01609"
     },
     "settings.visibility.group-unassigned-items": "Raggruppa gli elementi non assegnati",
     "settings.visibility.group-unassigned-items-help": "Si applica anche al riquadro corrispondente della dashboard.",
@@ -289,5 +289,8 @@
     "settings.operations.item-pause-requires-running": "L'elemento deve essere avviato prima della pausa.",
     "settings.operations.item-stopped": "L'articolo è stato interrotto.",
     "settings.operations.item-action-unsupported": "L'azione non è supportata per questo elemento.",
-    "settings.operations.item-unavailable": "L’elemento non è presente nell’inventario di esecuzione."
+    "settings.operations.item-unavailable": "L’elemento non è presente nell’inventario di esecuzione.",
+    "settings.configuration.unavailable": "La configurazione salvata non è disponibile. Apri Ripristino per esaminare i backup o la diagnostica per i dettagli.",
+    "settings.order.saved-sync-queued": "Ordine delle cartelle salvato. La sincronizzazione dell'ordine di avvio Docker è in coda.",
+    "settings.order.saved-sync-failed": "Ordine delle cartelle salvato. La sincronizzazione dell'ordine di avvio di Docker non è riuscita."
 }

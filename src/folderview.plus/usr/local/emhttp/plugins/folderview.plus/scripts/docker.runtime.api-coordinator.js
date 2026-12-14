@@ -1,12 +1,13 @@
 // @ts-check
 (function dockerRuntimeApiCoordinatorModule(root, factory) {
     if (typeof module === 'object' && module.exports) {
-        module.exports = factory(require('./docker.runtime.container-model.js'), require('./docker.runtime.api-integration.js'));
+        module.exports = factory(require('./docker.runtime.container-model.js'), require('./docker.runtime.api-integration.js'), require('./folderviewplus.membership.js').runtimeMemberModel);
         return;
     }
     root.FolderViewPlusFoundationModules = root.FolderViewPlusFoundationModules || {};
-    root.FolderViewPlusFoundationModules.dockerApiCoordinator = factory(root.FolderViewPlusDockerContainerModel, root.FolderViewPlusFoundationModules.dockerApiIntegration);
-}(typeof window !== 'undefined' ? window : {}, function dockerRuntimeApiCoordinatorFactory(containerModel, integrationModule) {
+    root.FolderViewPlusFoundationModules.dockerApiCoordinator = factory(root.FolderViewPlusDockerContainerModel,
+        root.FolderViewPlusFoundationModules.dockerApiIntegration, root.FolderViewPlusFoundationModules.runtimeMemberModel);
+}(typeof window !== 'undefined' ? window : {}, function dockerRuntimeApiCoordinatorFactory(containerModel, integrationModule, memberModel) {
     'use strict';
 
     const PERMANENT_FAILURES = new Set([
@@ -33,25 +34,39 @@
     const runtimeIdentity = (entry = {}, fallbackName = '') => {
         const source = asObject(entry);
         const info = asObject(source.info);
-        return String(source.id || source.shortId || info.Id || fallbackName || '').trim();
+        return String(source.fullContainerId || info.Id || source.Id || source.id || source.shortId || fallbackName || '').trim();
     };
-    const findRuntimeKey = (container, runtimeMap = {}) => {
+    const buildRuntimeIdentityIndex = (runtimeMap) => {
+        const names = new Map(), exact = new Map(), prefixes = new Map();
+        const addUnique = (index, value, key) => {
+            if (value) index.set(value, index.has(value) ? '' : key);
+        };
+        for (const [key, entry] of Object.entries(runtimeMap)) {
+            addUnique(names, normalizeName(key), key);
+            const canonical = memberModel.runtimeMemberIdentityFacts('docker', entry).containerId;
+            const candidate = runtimeIdentity(entry).split(':').pop().trim().toLowerCase();
+            if (canonical) {
+                addUnique(exact, canonical, key);
+                addUnique(prefixes, canonical.slice(0, 12), key);
+            } else if (!memberModel.dockerIdentityId(candidate)) {
+                addUnique(exact, candidate, key);
+            }
+        }
+        return { names, exact, prefixes };
+    };
+    const findRuntimeKey = (container, runtimeMap = {}, index = buildRuntimeIdentityIndex(runtimeMap)) => {
         const names = new Set([
             container?.name,
             ...(Array.isArray(container?.names) ? container.names : [])
         ].map(normalizeName).filter(Boolean));
-        for (const key of Object.keys(runtimeMap)) {
-            if (names.has(normalizeName(key))) return key;
-        }
-        const containerId = String(container?.id || container?.shortId || '').split(':').pop() || '';
+        const containerId = String(container?.id || container?.shortId || '').split(':').pop().trim().toLowerCase();
         if (!containerId) return '';
-        const matches = Object.entries(runtimeMap).filter(([key, entry]) => {
-            const candidate = runtimeIdentity(entry, key).replace(/^sha256:/i, '').split(':').pop() || '';
-            return candidate === containerId
-                || (containerId.length >= 8 && candidate.startsWith(containerId))
-                || (candidate.length >= 8 && containerId.startsWith(candidate));
-        });
-        return matches.length === 1 ? matches[0][0] : '';
+        const normalized = memberModel.dockerIdentityId(containerId);
+        const prefix = normalized.slice(0, 12);
+        const fullMatch = index.exact.get(containerId);
+        const match = normalized.length === 12 ? index.prefixes.get(prefix)
+            : (fullMatch ?? (prefix && index.prefixes.get(prefix) && index.exact.get(prefix)));
+        return match && Array.from(names).every((name) => !index.names.has(name) || index.names.get(name) === match) ? match : '';
     };
     const mergeContainerIntoRuntimeEntry = (current = {}, container = {}, capabilities = {}) => {
         const source = asObject(current);
@@ -81,14 +96,12 @@
         }
         const next = {
             ...source,
-            name: normalizeName(container.name) || normalizeName(source.name), id: String(container.id || source.id || '').trim(),
-            shortId: String(container.shortId || source.shortId || '').trim(),
+            name: normalizeName(source.name) || normalizeName(container.name),
             state: String(container.state || source.state || '').trim(), status: String(container.status || source.status || '').trim(),
             running: flags.running, paused: flags.paused,
             autostart: container.autoStart === true,
             Labels: labels, info: {
                 ...info,
-                Id: String(container.id || info.Id || '').trim(),
                 Config: { ...asObject(info.Config), Labels: labels }, State: nextState
             }
         };
@@ -122,6 +135,7 @@
         const sourceMap = asObject(runtimeMap);
         const nextMap = { ...sourceMap };
         const matchedKeys = new Set();
+        const identityIndex = buildRuntimeIdentityIndex(sourceMap);
         const unmatchedProviderNames = [];
         const changed = [];
         for (const rawContainer of Array.isArray(containers) ? containers : []) {
@@ -129,8 +143,8 @@
                 ? rawContainer
                 : containerModel?.normalizeContainer?.(rawContainer, { source: 'unraid-graphql' });
             if (!container) continue;
-            const key = findRuntimeKey(container, sourceMap);
-            if (!key) {
+            const key = findRuntimeKey(container, sourceMap, identityIndex);
+            if (!key || matchedKeys.has(key)) {
                 unmatchedProviderNames.push(normalizeName(container.name));
                 continue;
             }

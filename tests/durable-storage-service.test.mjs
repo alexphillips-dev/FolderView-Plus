@@ -64,8 +64,10 @@ test('failed configuration compensation preserves recovery mirrors and reports t
         assert.deepEqual(result.after[`${suffix}.lastgood`], result.before[`${suffix}.lastgood`]);
         assert.deepEqual(result.after['.metadata.json'], result.before['.metadata.json']);
         assert.deepEqual(result.after['.metadata.json.lastgood'], result.before['.metadata.json.lastgood']);
-        assert.equal(result.metadata.externalChangeCount, 1, 'restart reconciliation must detect the uncertain payload');
-        assert.notEqual(result.tokenAfter, result.tokenBefore);
+        assert.equal(result.journalRetained, true, 'failed in-request rollback must preserve durable recovery data');
+        assert.deepEqual(result.recovered, result.before, 'the next lock acquisition restores the exact pre-write state');
+        assert.equal(result.metadata.externalChangeCount, 0);
+        assert.equal(result.tokenAfter, result.tokenBefore);
     }
 });
 
@@ -93,8 +95,7 @@ const directWriteAllowlist = new Map([
     ['lib.php', new Map([
         ['fv3_debug_log', 1],
         ['(debug-startup)', 1],
-        ['fv3_write_json_cache_payload', 1],
-        ['fvplus_log_api_exception', 1]
+        ['fv3_write_json_cache_payload', 1]
     ])],
     ['lib.docker-order.php', new Map([
         ['markDockerSyncOrderPending', 1]

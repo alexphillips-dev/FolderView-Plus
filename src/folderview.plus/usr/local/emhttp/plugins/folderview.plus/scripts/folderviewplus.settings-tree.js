@@ -4,21 +4,22 @@ const FOLDER_REORDER_PERSIST_IDLE_MS = 240;
 const createFolderReorderQueueState = () => ({
     active: false,
     debounceTimer: null,
-    inFlight: false,
-    baselinePrefs: null,
+    inFlight: null,
+    expectedRevision: null,
+    expectedPrefsRevision: null,
     baselineOrder: [],
     latestOrder: [],
     latestFocusFolderId: '',
     latestErrorFolderId: '',
     latestActivityMessage: '',
     changedFolderIds: new Set(),
-    revision: 0,
-    flushedRevision: 0
+    revision: 0
 });
 const folderReorderQueueByType = {
     docker: createFolderReorderQueueState(),
     vm: createFolderReorderQueueState()
 };
+const pendingManualOrderTypes = new Set();
 const normalizeTreeMovePlacement = (value) => (
     TREE_MOVE_PLACEMENTS.has(String(value || '').trim().toLowerCase())
         ? String(value || '').trim().toLowerCase()
@@ -265,7 +266,13 @@ const collapseAllFolderTrees = (type) => {
 
 const getOrderedFolderIdsForTreeOps = (type) => {
     const resolvedType = normalizeManagedType(type);
-    return utils.orderFolderIdsByPrefs(getFolderMap(resolvedType), prefsByType[resolvedType] || {});
+    return utils.orderFolderIdsByPrefs(getFolderMap(resolvedType), getSettingsFolderOrderPrefs(resolvedType));
+};
+
+const getSettingsFolderOrderPrefs = (type) => {
+    const session = folderReorderQueueByType[type];
+    const prefs = prefsByType[type] || {};
+    return session.active ? { ...prefs, sortMode: 'manual', manualOrder: session.latestOrder } : prefs;
 };
 
 const applyOptimisticManualOrder = (type, order) => {
@@ -294,6 +301,14 @@ const resetFolderReorderQueueState = (type) => {
     const resolvedType = normalizeManagedType(type);
     clearFolderReorderFlushTimer(resolvedType);
     folderReorderQueueByType[resolvedType] = createFolderReorderQueueState();
+    if (!pendingManualOrderTypes.size && !Object.values(folderReorderQueueByType).some(session => session.active)) {
+        window.removeEventListener?.('beforeunload', warnPendingFolderReorder);
+    }
+};
+
+const warnPendingFolderReorder = (event) => {
+    event.preventDefault();
+    event.returnValue = true;
 };
 
 const summarizeFolderReorderActivity = (session) => {
@@ -307,47 +322,46 @@ const flushQueuedFolderReorderPersist = async (type) => {
     const repairTae1bd5f9 = (key, fallback, ...params) => globalThis.FolderViewPlusI18n?.t?.(key, fallback, ...params) || fallback.replace(/\$(\d+)/g, (token, n) => String(params[Number(n) - 1] ?? token));
     const resolvedType = normalizeManagedType(type);
     const session = folderReorderQueueByType[resolvedType];
-    if (!session?.active || session.inFlight || session.revision <= session.flushedRevision) {
-        return;
-    }
-
+    if (!session?.active) return;
     clearFolderReorderFlushTimer(resolvedType);
-    session.inFlight = true;
-    const targetRevision = session.revision;
-    const orderToPersist = sanitizeManualOrderList(resolvedType, session.latestOrder);
-    const focusFolderId = String(session.latestFocusFolderId || '').trim();
-    const errorFolderId = String(session.latestErrorFolderId || focusFolderId).trim();
-
-    try {
-        await persistManualOrder(resolvedType, orderToPersist, { refresh: false });
-        session.flushedRevision = targetRevision;
-        session.inFlight = false;
-
-        if (session.revision > session.flushedRevision) {
-            clearFolderReorderFlushTimer(resolvedType);
-            session.debounceTimer = window.setTimeout(() => {
-                session.debounceTimer = null;
-                void flushQueuedFolderReorderPersist(resolvedType);
-            }, FOLDER_REORDER_PERSIST_IDLE_MS);
-            return;
+    if (session.inFlight) return session.inFlight;
+    session.inFlight = (async () => {
+        let committed = null;
+        let committedFocus = '';
+        try {
+            let targetRevision;
+            do {
+                targetRevision = session.revision;
+                const orderToPersist = session.latestOrder;
+                committedFocus = session.latestFocusFolderId;
+                const result = await persistManualOrder(resolvedType, orderToPersist, {
+                    refresh: false,
+                    expectedRevision: session.expectedRevision,
+                    expectedPrefsRevision: session.expectedPrefsRevision
+                });
+                committed = result;
+                session.expectedRevision = result.metadata.folderRevision;
+                session.expectedPrefsRevision = result.metadata.prefsRevision;
+            } while (session.revision > targetRevision);
+        } catch (error) {
+            resetFolderReorderQueueState(resolvedType);
+            renderTable(resolvedType);
+            try { await refreshType(resolvedType, { configOnly: true }); } catch (_refreshError) {}
+            setFolderTreeMoveError(resolvedType, session.latestErrorFolderId, error?.message || 'Order save failed.');
+            showError(repairTae1bd5f9("common.repair.order-save-failed-81785f", "Order save failed"), error);
+            if (!committed) return;
         }
-
+        if (folderReorderQueueByType[resolvedType] === session) {
+            resetFolderReorderQueueState(resolvedType);
+            addActivityEntry(summarizeFolderReorderActivity(session), 'success');
+        }
         pushTreeMoveHistoryEntry(resolvedType, {
-            kind: 'order', beforeOrder: session.baselineOrder, afterOrder: orderToPersist,
-            actionLabel: 'Reorder folders', focusFolderId
+            kind: 'order', beforeOrder: session.baselineOrder, afterOrder: committed.order,
+            actionLabel: 'Reorder folders', focusFolderId: committedFocus
         });
-        addActivityEntry(summarizeFolderReorderActivity(session), 'success');
-        resetFolderReorderQueueState(resolvedType);
-    } catch (error) {
-        session.inFlight = false;
-        const baselinePrefs = utils.normalizePrefs(session.baselinePrefs || {});
-        prefsByType[resolvedType] = baselinePrefs;
-        renderTable(resolvedType);
-        resetFolderReorderQueueState(resolvedType);
-        await refreshType(resolvedType);
-        setFolderTreeMoveError(resolvedType, errorFolderId, error?.message || 'Order save failed.');
-        showError(repairTae1bd5f9("common.repair.order-save-failed-81785f", "Order save failed"), error);
-    }
+        reportFolderReorderDockerSync(resolvedType, committed.dockerOrderSync);
+    })();
+    return session.inFlight;
 };
 
 const scheduleQueuedFolderReorderPersist = (type, delayMs = FOLDER_REORDER_PERSIST_IDLE_MS) => {
@@ -376,11 +390,10 @@ const queueFolderReorderPersist = (type, {
     const session = folderReorderQueueByType[resolvedType];
     if (!session.active) {
         session.active = true;
-        session.baselinePrefs = utils.normalizePrefs(previousPrefs || prefsByType[resolvedType] || {});
+        session.expectedRevision = readFolderConfigurationRevision(resolvedType);
+        session.expectedPrefsRevision = (previousPrefs || prefsByType[resolvedType])?._metadata?.prefsRevision;
         session.baselineOrder = Array.isArray(previousOrder) ? previousOrder.slice() : [];
-        session.flushedRevision = 0;
-        session.revision = 0;
-        session.changedFolderIds = new Set();
+        window.addEventListener?.('beforeunload', warnPendingFolderReorder);
     }
     session.latestOrder = sanitizeManualOrderList(resolvedType, order);
     session.latestFocusFolderId = String(focusFolderId || '').trim();
@@ -390,7 +403,7 @@ const queueFolderReorderPersist = (type, {
         session.changedFolderIds.add(String(changedFolderId).trim());
     }
     session.revision += 1;
-    scheduleQueuedFolderReorderPersist(resolvedType);
+    if (!session.inFlight) scheduleQueuedFolderReorderPersist(resolvedType);
 };
 
 const findLastMatchingOrderIndex = (orderIds, candidateIds) => {
@@ -493,15 +506,7 @@ const moveFolderRow = async (type, folderId, direction) => {
         return;
     }
 
-    let sortMode = prefsByType[resolvedType]?.sortMode || 'created';
-    if (sortMode !== 'manual') {
-        await changeSortMode(resolvedType, 'manual');
-        sortMode = 'manual';
-    }
-
-    if (sortMode !== 'manual') {
-        return;
-    }
+    if (pendingTreeMoveTypes.has(resolvedType) || treeMoveHistoryBusyByType[resolvedType]) return;
 
     if (direction !== -1 && direction !== 1) {
         return;
@@ -565,8 +570,6 @@ const moveFolderRow = async (type, folderId, direction) => {
 
     const previousPrefs = utils.normalizePrefs(prefsByType[resolvedType] || {});
     clearFolderTreeMoveError(resolvedType, safeFolderId, { rerender: false });
-    applyOptimisticManualOrder(resolvedType, nextOrder);
-    focusFolderRow(resolvedType, safeFolderId, { scroll: false });
     const sourceName = String(folders[safeFolderId]?.name || safeFolderId);
     const targetName = String(folders[targetSiblingId]?.name || targetSiblingId);
     queueFolderReorderPersist(resolvedType, {
@@ -578,6 +581,8 @@ const moveFolderRow = async (type, folderId, direction) => {
         activityMessage: `Reordered folder: ${sourceName} ${direction < 0 ? 'before' : 'after'} ${targetName}.`,
         changedFolderId: safeFolderId
     });
+    renderTable(resolvedType);
+    focusFolderRow(resolvedType, safeFolderId, { scroll: false });
 };
 
 const moveFolderRowBesideSibling = async (type, folderId, targetSiblingId, placement = 'before') => {
@@ -593,15 +598,7 @@ const moveFolderRowBesideSibling = async (type, folderId, targetSiblingId, place
         return;
     }
 
-    let sortMode = prefsByType[resolvedType]?.sortMode || 'created';
-    if (sortMode !== 'manual') {
-        await changeSortMode(resolvedType, 'manual');
-        sortMode = 'manual';
-    }
-
-    if (sortMode !== 'manual') {
-        return;
-    }
+    if (pendingTreeMoveTypes.has(resolvedType) || treeMoveHistoryBusyByType[resolvedType]) return;
 
     const folders = getFolderMap(resolvedType);
     if (!Object.prototype.hasOwnProperty.call(folders, safeFolderId)) {
@@ -645,8 +642,6 @@ const moveFolderRowBesideSibling = async (type, folderId, targetSiblingId, place
 
     const previousPrefs = utils.normalizePrefs(prefsByType[resolvedType] || {});
     clearFolderTreeMoveError(resolvedType, safeFolderId, { rerender: false });
-    applyOptimisticManualOrder(resolvedType, nextOrder);
-    focusFolderRow(resolvedType, safeFolderId, { scroll: false });
     const sourceName = String(folders[safeFolderId]?.name || safeFolderId);
     const targetName = String(folders[safeTargetSiblingId]?.name || safeTargetSiblingId);
     queueFolderReorderPersist(resolvedType, {
@@ -658,6 +653,8 @@ const moveFolderRowBesideSibling = async (type, folderId, targetSiblingId, place
         activityMessage: `Reordered folder: ${sourceName} ${normalizedPlacement} ${targetName}.`,
         changedFolderId: safeFolderId
     });
+    renderTable(resolvedType);
+    focusFolderRow(resolvedType, safeFolderId, { scroll: false });
 };
 
 const handleFolderRowKeydown = (type, folderId, event) => {

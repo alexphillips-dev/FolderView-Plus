@@ -830,15 +830,12 @@
         const getThirdPartyDuplicateGroups = () => {
             const groups = new Map();
             thirdPartyIconIndex.forEach((icon) => {
-                const hash = String(icon?.hash || '').trim();
-                const key = hash ? `hash:${hash}` : `name:${String(icon?.name || '').trim().toLowerCase()}`;
-                if (!key || key.endsWith(':')) {
-                    return;
+                const hash = String(icon?.hash || '').trim().toLowerCase();
+                if (!/^[a-f0-9]{40}$/.test(hash)) return;
+                if (!groups.has(hash)) {
+                    groups.set(hash, []);
                 }
-                if (!groups.has(key)) {
-                    groups.set(key, []);
-                }
-                groups.get(key).push(icon);
+                groups.get(hash).push(icon);
             });
             return [...groups.entries()]
                 .map(([key, icons]) => ({ key, icons: asArray(icons) }))
@@ -1195,46 +1192,6 @@
                 thirdPartyFavorites.add(url);
             }
             persistThirdPartyPreferences();
-        };
-
-        const buildThirdPartyDuplicateCleanupScript = () => {
-            const basePath = '/usr/local/emhttp/plugins/folderview.plus/images/third-party-icons';
-            const quotePath = (value) => `'${String(value || '').replace(/'/g, "'\\''")}'`;
-            const groups = getThirdPartyDuplicateGroups();
-            if (!groups.length) {
-                return '# No duplicate icons detected.';
-            }
-            const lines = [
-                '#!/bin/bash',
-                '# FolderView Plus duplicate third-party icon cleanup',
-                '# Review before running. Keeps the first icon in each duplicate set.',
-                ''
-            ];
-            groups.forEach((group) => {
-                const sorted = [...asArray(group.icons)].sort((a, b) => {
-                    const aFav = thirdPartyFavorites.has(String(a?.url || '')) ? 1 : 0;
-                    const bFav = thirdPartyFavorites.has(String(b?.url || '')) ? 1 : 0;
-                    if (aFav !== bFav) {
-                        return bFav - aFav;
-                    }
-                    const aUse = Number(thirdPartyIconLastUsedByUrl[String(a?.url || '')] || 0);
-                    const bUse = Number(thirdPartyIconLastUsedByUrl[String(b?.url || '')] || 0);
-                    return bUse - aUse;
-                });
-                const keep = sorted[0];
-                lines.push(`# Group ${group.key} (${sorted.length} files)`);
-                lines.push(`# Keep: ${String(keep?.relativePath || `${keep?.folder || ''}/${keep?.name || ''}`)}`);
-                sorted.slice(1).forEach((icon) => {
-                    const rel = String(icon?.relativePath || `${icon?.folder || ''}/${icon?.name || ''}`).trim();
-                    if (!rel) {
-                        return;
-                    }
-                    const fullPath = `${basePath}/${rel}`.replace(/\/+/g, '/');
-                    lines.push(`rm -f ${quotePath(fullPath)}`);
-                });
-                lines.push('');
-            });
-            return lines.join('\n');
         };
 
         const selectThirdPartyIconByKey = (iconKey, { apply = true } = {}) => {
@@ -2076,16 +2033,6 @@
                 thirdPartyShowHiddenFolders = !thirdPartyShowHiddenFolders;
                 await reflowThirdPartyPackSelection();
                 renderThirdPartyFilterUiState();
-            });
-            $('#fv-third-party-duplicates-cleanup').off('click.fviconpicker').on('click.fviconpicker', (event) => {
-                event.preventDefault();
-                const script = buildThirdPartyDuplicateCleanupScript();
-                swal({
-                    title: 'Duplicate cleanup helper',
-                    text: `<div class="fv-custom-icon-ref-list"><p>Review these commands before running:</p><textarea data-fvplus-style="fv-u-qso7pl">${escapeHtml(script)}</textarea></div>`,
-                    html: true,
-                    confirmButtonText: 'Close'
-                });
             });
             $('#fv-custom-icon-refresh').off('click.fviconpicker').on('click.fviconpicker', async (event) => {
                 event.preventDefault();

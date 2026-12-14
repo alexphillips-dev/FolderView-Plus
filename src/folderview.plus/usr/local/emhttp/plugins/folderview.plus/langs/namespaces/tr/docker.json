@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "tr",
         "namespace": "docker",
-        "content-revision": "50a4d213ae8b73864cdcf42f8c3c7078b64b891a0ed200edf1b3bd09873d6153"
+        "content-revision": "7328dd9e088b4944aebb84509dca119f8ad7f89e329597fd780370a29e56f315"
     },
     "docker.folder.move-reload": "Klasör yapılandırması değiştirildi. Klasörü tekrar taşımadan önce yenileyin.",
+    "docker.folder.delete-branch-review": "Bu daldaki $1 klasörler silinsin mi? FolderView Plus önce bir yedeği kaydedecektir.",
     "docker.actions.label": "Klasör Görünümü eylemleri",
     "docker.actions.add-folder": "Klasör Ekle",
     "docker.actions.expand-all": "Tümünü Genişlet",

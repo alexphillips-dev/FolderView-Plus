@@ -13,7 +13,7 @@ const libDiagnosticsPath = path.join(
 
 const phpSingleQuote = (value) => `'${String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 
-const buildSummaryHarnessPhp = ({ typesData, customIcons = {}, update = {}, runtimeConnectivity = {} }) => `<?php
+const buildSummaryHarnessPhp = (fixture) => `<?php
 const FVPLUS_DIAGNOSTICS_DEFAULT_PRIVACY = 'sanitized';
 const FVPLUS_DIAGNOSTICS_HISTORY_MAX = 80;
 const FVPLUS_DIAGNOSTICS_SCHEMA_VERSION = 7;
@@ -21,29 +21,24 @@ const FVPLUS_API_ERROR_LOG = '';
 
 require_once ${phpSingleQuote(libDiagnosticsPath)};
 
-$typesData = json_decode(<<<'JSON'
-${JSON.stringify(typesData)}
-JSON, true);
+$fixture = json_decode(<<<'JSON'
+${JSON.stringify(fixture)}
+JSON, true, flags: JSON_THROW_ON_ERROR);
 
-$customIcons = json_decode(<<<'JSON'
-${JSON.stringify(customIcons)}
-JSON, true);
-
-$update = json_decode(<<<'JSON'
-${JSON.stringify(update)}
-JSON, true);
-
-$runtimeConnectivity = json_decode(<<<'JSON'
-${JSON.stringify(runtimeConnectivity)}
-JSON, true);
-
-echo json_encode(diagnosticsBuildOverviewSummary($typesData, $customIcons, $update, [], [], $runtimeConnectivity), JSON_UNESCAPED_SLASHES);
+echo json_encode(diagnosticsBuildOverviewSummary(
+    $fixture['typesData'],
+    $fixture['customIcons'] ?? [],
+    $fixture['update'] ?? [],
+    $fixture['runtimeIntegrity'] ?? [],
+    $fixture['securityAudit'] ?? [],
+    $fixture['runtimeConnectivity'] ?? []
+), JSON_UNESCAPED_SLASHES);
 `;
 
-const runOverviewSummary = ({ typesData, customIcons = {}, update = {}, runtimeConnectivity = {} }) => {
+const runOverviewSummary = (fixture) => {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fvplus-diagnostics-summary-'));
     const harnessPath = path.join(tempDir, 'summary.php');
-    fs.writeFileSync(harnessPath, buildSummaryHarnessPhp({ typesData, customIcons, update, runtimeConnectivity }), 'utf8');
+    fs.writeFileSync(harnessPath, buildSummaryHarnessPhp(fixture), 'utf8');
     try {
         return JSON.parse(execFileSync('php', [harnessPath], {
             cwd: repoRoot,
@@ -86,6 +81,64 @@ const buildTypesData = (dockerIntegrity, vmIntegrity = buildIntegrityChecks()) =
         ruleCount: 0,
         backupCount: 5,
         integrityChecks: vmIntegrity
+    }
+});
+
+test('diagnostics and support export stay usable when both saved Docker preference copies are damaged', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fvplus-diagnostics-recovery-'));
+    const config = path.join(root, 'config');
+    const source = path.join(root, 'source');
+    fs.mkdirSync(config);
+    fs.mkdirSync(source);
+    const harnessPath = path.join(root, 'report.php');
+    const lib = path.join(path.dirname(libDiagnosticsPath), 'lib.php');
+    fs.writeFileSync(harnessPath, `<?php
+error_reporting(E_ALL);
+set_error_handler(static function ($severity, $message) {
+    if ((error_reporting() & $severity) !== 0) throw new ErrorException($message);
+});
+require_once ${phpSingleQuote(lib)};
+writeFolderMapAndManualOrder('docker', ['d1' => ['name' => 'Fixture-private-Docker-folder']]);
+writeFolderMapAndManualOrder('vm', ['v1' => ['name' => 'Fixture-private-VM-folder']]);
+createBackupSnapshot('docker', 'Fixture-private-backup-reason');
+$path = getTypePrefsPath('docker');
+file_put_contents($path, '{Fixture-private-damaged-primary');
+file_put_contents(getLastGoodJsonPath($path), '{Fixture-private-damaged-mirror');
+$report = getDiagnosticsSnapshot('sanitized');
+$bundle = getSupportBundleV3Snapshot('sanitized');
+echo json_encode([
+    'report' => $report, 'bundle' => $bundle,
+    'saved' => [file_get_contents($path), file_get_contents(getLastGoodJsonPath($path))]
+], JSON_THROW_ON_ERROR);
+`, 'utf8');
+    try {
+        const { report, bundle, saved } = JSON.parse(execFileSync('php', ['-d', 'allow_url_fopen=0', harnessPath], {
+            encoding: 'utf8',
+            maxBuffer: 4 * 1024 * 1024,
+            timeout: 30000,
+            env: {
+                ...process.env,
+                FVPLUS_TEST_CONFIG_DIR: config,
+                FVPLUS_TEST_SOURCE_DIR: source,
+                FVPLUS_TEST_STORAGE_DIR: root,
+                FVPLUS_TEST_SECURITY_STATE_PATH: path.join(root, 'security/state.json'),
+                FVPLUS_TEST_DOCKER_AUTOSTART_FILE: path.join(root, 'autostart')
+            }
+        }));
+        assert.equal(report.types.docker.configurationAvailable, false);
+        assert.equal(report.types.docker.backupCount, 1);
+        assert.equal(report.types.docker.stateSnapshot, undefined);
+        assert.equal(report.types.vm.folderCount, 1);
+        assert.equal(report.summary.cards.find(card => card.key === 'backup_readiness').states.docker.state, 'unknown');
+        assert.equal(report.customIcons.referencesAvailable, false);
+        assert.equal(bundle.pluginState.docker.configurationAvailable, false);
+        assert.deepEqual(bundle.pluginState.docker.counts, { backups: 1 });
+        assert.equal(bundle.runtimeState.docker.runtimeSnapshotAvailable, false);
+        assert.equal(bundle.runtimeState.vm.runtimeSnapshotAvailable, true);
+        assert.doesNotMatch(JSON.stringify([report, bundle]), /Fixture-private-/);
+        assert.deepEqual(saved, ['{Fixture-private-damaged-primary', '{Fixture-private-damaged-mirror']);
+    } finally {
+        fs.rmSync(root, { recursive: true, force: true });
     }
 });
 
@@ -176,4 +229,36 @@ test('diagnostics summary identifies stale hidden-folder preferences', () => {
     });
     const dockerCard = summary.cards.find((card) => card.key === 'docker');
     assert.equal(dockerCard?.detail, '1 hidden folder id no longer matches an existing folder.');
+});
+
+test('standalone runtime or audit failures count as issues in the exported headline', () => {
+    const typesData = buildTypesData(buildIntegrityChecks());
+    typesData.docker.folderCount = 0;
+    typesData.vm.folderCount = 0;
+    const base = { typesData, update: { ok: true }, runtimeConnectivity: { docker: 'ready', vm: 'ready' } };
+    const runtimeIntegrity = { status: 'critical', reason: 'Installed runtime integrity verification failed.' };
+    const securityAudit = { status: 'critical', chainValid: false };
+    for (const [findings, count] of [[{ runtimeIntegrity }, 1], [{ securityAudit }, 1], [{ runtimeIntegrity, securityAudit }, 2]]) {
+        const summary = runOverviewSummary({ ...base, ...findings });
+        assert.equal(summary.status, 'error');
+        assert.equal(summary.totalIssues, count);
+        assert.equal(summary.headline, `Detected ${count} issue(s) that may affect FolderView Plus.`);
+        assert.equal(summary.cards.find(card => card.key === 'storage')?.count, count);
+    }
+});
+
+test('folder-only regex and icon errors do not recommend rewriting preferences', () => {
+    const diagnostics = buildIntegrityChecks({
+        issuesCount: 2,
+        invalidFolderRegex: { count: 1, folderIds: ['fixture-root'] },
+        invalidFolderIconPaths: { count: 1, folderIds: ['fixture-root'] }
+    });
+    const folderIssues = runOverviewSummary({ typesData: buildTypesData(diagnostics) });
+    assert.equal(folderIssues.totalIssues, 2);
+    assert.ok(folderIssues.recommendedActions.every(action => action.action !== 'normalize_prefs'));
+
+    diagnostics.issuesCount += 1;
+    diagnostics.missingHiddenFolderIds = { count: 1, ids: ['removed-folder'] };
+    const mixedIssues = runOverviewSummary({ typesData: buildTypesData(diagnostics) });
+    assert.ok(mixedIssues.recommendedActions.some(action => action.action === 'normalize_prefs'));
 });

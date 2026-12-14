@@ -86,11 +86,6 @@ const markFatalBannerStep = (step) => {
         fatalBanner.markStep(step);
     }
 };
-const setFatalBannerModuleStatus = (name, status, detail = '') => {
-    if (fatalBanner && typeof fatalBanner.setModuleStatus === 'function') {
-        fatalBanner.setModuleStatus(name, status, detail);
-    }
-};
 const recordFatalBannerRequest = (entry = {}) => {
     if (fatalBanner && typeof fatalBanner.recordRequest === 'function') {
         fatalBanner.recordRequest(entry);
@@ -264,6 +259,214 @@ markSettingsBootstrapState({
     lastAction: 'Load Settings runtime',
     lastStep: 'Loaded settings runtime'
 });
+const renderBootstrapDependencyBanner = (missingModules) => {
+    if (fatalBanner && typeof fatalBanner.reportMissingModules === 'function') {
+        fatalBanner.reportMissingModules(missingModules, {
+            context: 'Settings',
+            hostSelector: '#fv-settings-root',
+            code: 'FVPLUS-SET-BOOT-001',
+            phase: 'module-load'
+        });
+        return;
+    }
+};
+
+const bootstrapMissingModules = [];
+const checkSettingsDependency = (name, missing, missingDetail = '', readyDetail = '') => {
+    if (missing) bootstrapMissingModules.push(name);
+    if (fatalBanner && typeof fatalBanner.setModuleStatus === 'function') {
+        fatalBanner.setModuleStatus(name, missing ? 'missing' : 'ok', missing ? missingDetail : readyDetail);
+    }
+};
+checkSettingsDependency(
+    'folderviewplus.utils.js',
+    typeof utils?.normalizePrefs !== 'function' || typeof utils.resolveBrowserStorage !== 'function',
+    'settings utilities unavailable', 'settings utilities ready'
+);
+checkSettingsDependency(
+    'folderviewplus.request.js',
+    !requestClient || typeof requestClient.getJson !== 'function' || typeof requestClient.postJson !== 'function',
+    'request client unavailable', 'request client ready'
+);
+checkSettingsDependency(
+    'folderviewplus.runtime-snapshot.js',
+    !runtimeSnapshotApi || typeof runtimeSnapshotApi.buildUrl !== 'function' || typeof runtimeSnapshotApi.parsePayload !== 'function',
+    'runtime snapshot client unavailable', 'runtime snapshot client ready'
+);
+checkSettingsDependency(
+    'folderviewplus.theme-resolver.js',
+    window.FolderViewPlusThemeResolverModuleLoaded !== true || !themeResolver,
+    'theme resolver unavailable', 'theme resolver ready'
+);
+checkSettingsDependency(
+    'folderviewplus.chrome.js',
+    !settingsChrome || typeof settingsChrome.getTopbarHtml !== 'function',
+    'settings chrome exports unavailable', 'settings chrome ready'
+);
+checkSettingsDependency(
+    'folderviewplus.dirty.js',
+    !dirtyTracker
+    || typeof dirtyTracker.getTrackedInputs !== 'function'
+    || typeof dirtyTracker.captureBaseline !== 'function',
+    'dirty tracking exports unavailable', 'dirty tracking ready'
+);
+checkSettingsDependency(
+    'folderviewplus.membership.js',
+    typeof window.FolderViewPlusFoundationModules?.runtimeMemberModel?.vmRuntimeStateKind !== 'function'
+    || typeof window.FolderViewPlusFoundationModules?.legacyMembership?.build !== 'function',
+    'membership helpers unavailable', 'membership helpers ready'
+);
+checkSettingsDependency('folderviewplus.runtime-parity.js', window.FolderViewPlusRuntimeParityModuleLoaded !== true);
+checkSettingsDependency(
+    'folderviewplus.settings-registry.js',
+    !settingsRegistry || typeof settingsRegistry.resolveChange !== 'function' || !Array.isArray(settingsRegistry.definitions),
+    'Filter/View registry unavailable', `${settingsRegistry?.definitions?.length} settings registered`
+);
+checkSettingsDependency(
+    'folderviewplus.view-settings.js',
+    !viewSettingsModule || typeof viewSettingsModule.createUiStateStore !== 'function' || !viewSettingsChangeController,
+    'view settings controller unavailable', 'view settings lifecycle ready'
+);
+checkSettingsDependency(
+    'folderviewplus.settings-metadata.js',
+    !settingsMetadata || !settingsMetadata.SETTINGS_TABLE_COLUMN_SCHEMA_BY_TYPE,
+    'column schema unavailable', 'column schema loaded'
+);
+checkSettingsDependency('folderviewplus.settings-sections.js', window.FolderViewPlusSettingsSectionsModuleLoaded !== true);
+checkSettingsDependency(
+    'folderviewplus.settings-search.js',
+    !settingsSearchModule || typeof settingsSearchModule.createApi !== 'function',
+    'settings search controller unavailable', 'settings search controller ready'
+);
+checkSettingsDependency(
+    'folderviewplus.settings-table.js',
+    !settingsTableModule || ![
+        'normalizeSettingsTableColumnWidthPreset', 'normalizeSettingsTablePreset', 'buildPresetColumnVisibilityForType',
+        'buildDefaultColumnWidthsForType', 'normalizeColumnVisibilityForType', 'normalizeSingleColumnWidth', 'buildEffectiveSettingsTableWidths'
+    ].every((name) => typeof settingsTableModule[name] === 'function') || ![
+        'TABLE_COLUMN_SELECTOR_MAP', 'SETTINGS_TABLE_WIDTH_PRESET_VALUES',
+        'TABLE_COLUMN_RESIZE_CONFIG_BY_TYPE', 'TABLE_COLUMN_RESIZE_KEYS_BY_TYPE'
+    ].every((name) => settingsTableModule[name] && typeof settingsTableModule[name] === 'object'),
+    'settings table helpers unavailable', 'settings table helpers loaded'
+);
+checkSettingsDependency('folderviewplus.setup-assistant.js', window.FolderViewPlusSetupAssistantSupportModuleLoaded !== true);
+checkSettingsDependency('folderviewplus.smart-detect-config.js', window.FolderViewPlusSmartDetectConfigModuleLoaded !== true);
+checkSettingsDependency('folderviewplus.starter-templates.js', window.FolderViewPlusStarterTemplatesModuleLoaded !== true);
+checkSettingsDependency(
+    'folderviewplus.diagnostics-view-model.js',
+    window.FolderViewPlusDiagnosticsViewModelModuleLoaded !== true
+    || typeof window.FolderViewPlusDiagnosticsViewModel?.buildDiagnosticsViewModel !== 'function',
+    'diagnostics view model unavailable', 'diagnostics view model ready'
+);
+checkSettingsDependency(
+    'folderviewplus.diagnostics-view.js',
+    window.FolderViewPlusDiagnosticsViewModuleLoaded !== true
+    || typeof window.FolderViewPlusDiagnosticsView?.createApi !== 'function',
+    'diagnostics renderer unavailable', 'diagnostics renderer ready'
+);
+checkSettingsDependency('folderviewplus.activity-diagnostics.js', window.FolderViewPlusDiagnosticsModuleLoaded !== true);
+checkSettingsDependency('folderviewplus.folder-editor.js', window.FolderViewPlusFolderEditorModuleLoaded !== true);
+checkSettingsDependency(
+    'folderviewplus.row-details.js',
+    !rowDetailsModule || window.FolderViewPlusRowDetailsModuleLoaded !== true || typeof rowDetailsModule.createApi !== 'function',
+    'row detail api unavailable', 'row detail api ready'
+);
+checkSettingsDependency(
+    'folderviewplus.settings-health.js',
+    !settingsHealthModule || window.FolderViewPlusSettingsHealthModuleLoaded !== true || ![
+        'createApi', 'applyHealthProfilePreset', 'syncHealthSummaryVisibility', 'classifyDockerFolderHealth'
+    ].every((name) => typeof settingsHealthModule[name] === 'function') || !settingsHealthModule.HEALTH_PROFILE_PRESETS,
+    'settings health api unavailable', 'settings health api ready'
+);
+checkSettingsDependency(
+    'folderviewplus.settings-workspaces.js',
+    !settingsWorkspacesModule || window.FolderViewPlusSettingsWorkspacesModuleLoaded !== true || typeof settingsWorkspacesModule.createApi !== 'function',
+    'settings workspace api unavailable', 'settings workspace api ready'
+);
+checkSettingsDependency(
+    'folder.settings-transfer.js',
+    !folderSettingsTransferModule || window.FolderViewPlusFolderSettingsTransferModuleLoaded !== true || typeof folderSettingsTransferModule.createApi !== 'function',
+    'folder settings transfer api unavailable', 'folder settings transfer api ready'
+);
+checkSettingsDependency(
+    'folderviewplus.theme-workspace.js',
+    !themeWorkspaceModule || window.FolderViewPlusThemeWorkspaceModuleLoaded !== true || typeof themeWorkspaceModule.createApi !== 'function',
+    'theme workspace api unavailable', 'theme workspace api ready'
+);
+checkSettingsDependency(
+    'folderviewplus.settings-tree.js',
+    !settingsTreeModule || window.FolderViewPlusSettingsTreeModuleLoaded !== true,
+    'settings tree helpers unavailable', 'settings tree helpers ready'
+);
+checkSettingsDependency(
+    'folderviewplus.tree-integrity.js',
+    !treeIntegrityModule || window.FolderViewPlusTreeIntegrityModuleLoaded !== true || typeof treeIntegrityModule.createApi !== 'function',
+    'tree integrity api unavailable', 'tree integrity api ready'
+);
+checkSettingsDependency(
+    'folderviewplus.mobile-reorder.js',
+    !mobileReorderModule || window.FolderViewPlusMobileReorderModuleLoaded !== true || typeof mobileReorderModule.createApi !== 'function',
+    'mobile reorder api unavailable', 'mobile reorder api ready'
+);
+checkSettingsDependency(
+    'folderviewplus.bulk-assignment.shared.js',
+    !bulkAssignmentSharedModule || window.FolderViewPlusBulkAssignmentSharedModuleLoaded !== true || typeof bulkAssignmentSharedModule.createApi !== 'function',
+    'bulk assignment shared api unavailable', 'bulk assignment shared api ready'
+);
+checkSettingsDependency(
+    'folderviewplus.bulk-assignment.js',
+    !bulkAssignmentModule || window.FolderViewPlusBulkAssignmentModuleLoaded !== true || typeof bulkAssignmentModule.createApi !== 'function',
+    'bulk assignment api unavailable', 'bulk assignment api ready'
+);
+checkSettingsDependency(
+    'folderviewplus.bulk-assignment.view.js',
+    window.FolderViewPlusBulkAssignmentViewModuleLoaded !== true || typeof window.FolderViewPlusBulkAssignmentView?.createApi !== 'function',
+    'bulk move view unavailable', 'bulk move view ready'
+);
+checkSettingsDependency(
+    'folderviewplus.runtime-actions.js',
+    !settingsRuntimeActionsModule || window.FolderViewPlusSettingsRuntimeActionsModuleLoaded !== true || typeof settingsRuntimeActionsModule.createApi !== 'function',
+    'settings runtime action api unavailable', 'settings runtime action api ready'
+);
+checkSettingsDependency('folderviewplus.wizard-smart-detect.js', window.FolderViewPlusWizardSmartDetectModuleLoaded !== true);
+checkSettingsDependency(
+    'folderviewplus.wizard-persistence.js',
+    typeof window.FolderViewPlusFoundationModules?.wizardPersistence?.createApi !== 'function',
+    'wizard persistence api unavailable', 'wizard persistence api ready'
+);
+checkSettingsDependency(
+    'folderviewplus.wizard-review.js',
+    typeof window.FolderViewPlusFoundationModules?.wizardReview?.createApi !== 'function',
+    'wizard review api unavailable', 'wizard review api ready'
+);
+checkSettingsDependency(
+    'folderviewplus.prefs-store.js',
+    !prefsStoreModule
+    || window.FolderViewPlusPrefsStoreModuleLoaded !== true
+    || typeof prefsStoreModule.getDefaultCoordinator !== 'function'
+);
+checkSettingsDependency('folderviewplus.wizard.js', window.FolderViewPlusWizardModuleLoaded !== true);
+checkSettingsDependency('folderviewplus.import.js', window.FolderViewPlusImportModuleLoaded !== true);
+checkSettingsDependency(
+    'folderviewplus.actions-support.js',
+    !settingsActionSupportModule
+    || window.FolderViewPlusSettingsActionSupportModuleLoaded !== true
+    || typeof settingsActionSupportModule.createSupportActions !== 'function'
+    || typeof settingsActionSupportModule.registerActions !== 'function',
+    'support action exports unavailable', 'support actions ready'
+);
+if (bootstrapMissingModules.length > 0) {
+    renderBootstrapDependencyBanner(bootstrapMissingModules);
+    const error = new Error(`FolderView Plus bootstrap failed. Missing modules: ${bootstrapMissingModules.join(', ')}`);
+    error.fvplusBannerShown = true;
+    error.fvplusPhase = 'module-load';
+    error.fvplusCategory = 'missing-module';
+    throw error;
+}
+setFatalBannerPhase('bootstrap-state');
+recordFatalBannerAction('Validated required Settings modules');
+markFatalBannerStep('Validated required settings modules');
+
 const settingsBrowserStorage = utils.resolveBrowserStorage(undefined, window),
     settingsStorageWriter = settingsBrowserStorage && typeof utils.createBatchedStorageWriter === 'function'
     ? utils.createBatchedStorageWriter(settingsBrowserStorage, {
@@ -307,291 +510,6 @@ const REMOVED_SETTINGS_STORAGE_KEYS = Object.freeze([
 for (const storageKey of REMOVED_SETTINGS_STORAGE_KEYS) {
     removeSettingsStorage(storageKey, { delayMs: 0 });
 }
-const renderBootstrapDependencyBanner = (missingModules) => {
-    if (fatalBanner && typeof fatalBanner.reportMissingModules === 'function') {
-        fatalBanner.reportMissingModules(missingModules, {
-            context: 'Settings',
-            hostSelector: '#fv-settings-root',
-            code: 'FVPLUS-SET-BOOT-001',
-            phase: 'module-load'
-        });
-        return;
-    }
-};
-
-const bootstrapMissingModules = [];
-if (!utils || typeof utils.normalizePrefs !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.utils.js');
-    setFatalBannerModuleStatus('folderviewplus.utils.js', 'missing', 'normalizePrefs unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.utils.js', 'ok', 'normalizePrefs available');
-}
-if (!requestClient || typeof requestClient.getJson !== 'function' || typeof requestClient.postJson !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.request.js');
-    setFatalBannerModuleStatus('folderviewplus.request.js', 'missing', 'request client unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.request.js', 'ok', 'request client ready');
-}
-if (!runtimeSnapshotApi || typeof runtimeSnapshotApi.buildUrl !== 'function' || typeof runtimeSnapshotApi.parsePayload !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.runtime-snapshot.js');
-    setFatalBannerModuleStatus('folderviewplus.runtime-snapshot.js', 'missing', 'runtime snapshot client unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.runtime-snapshot.js', 'ok', 'runtime snapshot client ready');
-}
-if (window.FolderViewPlusThemeResolverModuleLoaded !== true || !themeResolver) {
-    bootstrapMissingModules.push('folderviewplus.theme-resolver.js');
-    setFatalBannerModuleStatus('folderviewplus.theme-resolver.js', 'missing', 'theme resolver unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.theme-resolver.js', 'ok', 'theme resolver ready');
-}
-if (!settingsChrome || typeof settingsChrome.getTopbarHtml !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.chrome.js');
-    setFatalBannerModuleStatus('folderviewplus.chrome.js', 'missing', 'settings chrome exports unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.chrome.js', 'ok', 'settings chrome ready');
-}
-if (
-    !dirtyTracker
-    || typeof dirtyTracker.getTrackedInputs !== 'function'
-    || typeof dirtyTracker.captureBaseline !== 'function'
-) {
-    bootstrapMissingModules.push('folderviewplus.dirty.js');
-    setFatalBannerModuleStatus('folderviewplus.dirty.js', 'missing', 'dirty tracking exports unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.dirty.js', 'ok', 'dirty tracking ready');
-}
-if (window.FolderViewPlusRuntimeParityModuleLoaded !== true) {
-    bootstrapMissingModules.push('folderviewplus.runtime-parity.js');
-    setFatalBannerModuleStatus('folderviewplus.runtime-parity.js', 'missing');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.runtime-parity.js', 'ok');
-}
-if (!settingsRegistry || typeof settingsRegistry.resolveChange !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.settings-registry.js');
-    setFatalBannerModuleStatus('folderviewplus.settings-registry.js', 'missing', 'Filter/View registry unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.settings-registry.js', 'ok', `${settingsRegistry.definitions.length} settings registered`);
-}
-if (!viewSettingsModule || typeof viewSettingsModule.createUiStateStore !== 'function' || !viewSettingsChangeController) {
-    bootstrapMissingModules.push('folderviewplus.view-settings.js');
-    setFatalBannerModuleStatus('folderviewplus.view-settings.js', 'missing', 'view settings controller unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.view-settings.js', 'ok', 'view settings lifecycle ready');
-}
-if (!settingsMetadata || !settingsMetadata.SETTINGS_TABLE_COLUMN_SCHEMA_BY_TYPE) {
-    bootstrapMissingModules.push('folderviewplus.settings-metadata.js');
-    setFatalBannerModuleStatus('folderviewplus.settings-metadata.js', 'missing', 'column schema unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.settings-metadata.js', 'ok', 'column schema loaded');
-}
-if (window.FolderViewPlusSettingsSectionsModuleLoaded !== true) {
-    bootstrapMissingModules.push('folderviewplus.settings-sections.js');
-    setFatalBannerModuleStatus('folderviewplus.settings-sections.js', 'missing');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.settings-sections.js', 'ok');
-}
-if (!settingsSearchModule || typeof settingsSearchModule.createApi !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.settings-search.js');
-    setFatalBannerModuleStatus('folderviewplus.settings-search.js', 'missing', 'settings search controller unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.settings-search.js', 'ok', 'settings search controller ready');
-}
-if (!settingsTableModule || ![
-    'normalizeSettingsTableColumnWidthPreset', 'normalizeSettingsTablePreset', 'buildPresetColumnVisibilityForType',
-    'buildDefaultColumnWidthsForType', 'normalizeColumnVisibilityForType', 'normalizeSingleColumnWidth', 'buildEffectiveSettingsTableWidths'
-].every((name) => typeof settingsTableModule[name] === 'function') || ![
-    'TABLE_COLUMN_SELECTOR_MAP', 'SETTINGS_TABLE_WIDTH_PRESET_VALUES',
-    'TABLE_COLUMN_RESIZE_CONFIG_BY_TYPE', 'TABLE_COLUMN_RESIZE_KEYS_BY_TYPE'
-].every((name) => settingsTableModule[name] && typeof settingsTableModule[name] === 'object')) {
-    bootstrapMissingModules.push('folderviewplus.settings-table.js');
-    setFatalBannerModuleStatus('folderviewplus.settings-table.js', 'missing', 'settings table helpers unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.settings-table.js', 'ok', 'settings table helpers loaded');
-}
-if (window.FolderViewPlusSetupAssistantSupportModuleLoaded !== true) {
-    bootstrapMissingModules.push('folderviewplus.setup-assistant.js');
-    setFatalBannerModuleStatus('folderviewplus.setup-assistant.js', 'missing');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.setup-assistant.js', 'ok');
-}
-if (window.FolderViewPlusSmartDetectConfigModuleLoaded !== true) {
-    bootstrapMissingModules.push('folderviewplus.smart-detect-config.js');
-    setFatalBannerModuleStatus('folderviewplus.smart-detect-config.js', 'missing');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.smart-detect-config.js', 'ok');
-}
-if (window.FolderViewPlusStarterTemplatesModuleLoaded !== true) {
-    bootstrapMissingModules.push('folderviewplus.starter-templates.js');
-    setFatalBannerModuleStatus('folderviewplus.starter-templates.js', 'missing');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.starter-templates.js', 'ok');
-}
-if (
-    window.FolderViewPlusDiagnosticsViewModelModuleLoaded !== true
-    || typeof window.FolderViewPlusDiagnosticsViewModel?.buildDiagnosticsViewModel !== 'function'
-) {
-    bootstrapMissingModules.push('folderviewplus.diagnostics-view-model.js');
-    setFatalBannerModuleStatus('folderviewplus.diagnostics-view-model.js', 'missing', 'diagnostics view model unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.diagnostics-view-model.js', 'ok', 'diagnostics view model ready');
-}
-if (
-    window.FolderViewPlusDiagnosticsViewModuleLoaded !== true
-    || typeof window.FolderViewPlusDiagnosticsView?.createApi !== 'function'
-) {
-    bootstrapMissingModules.push('folderviewplus.diagnostics-view.js');
-    setFatalBannerModuleStatus('folderviewplus.diagnostics-view.js', 'missing', 'diagnostics renderer unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.diagnostics-view.js', 'ok', 'diagnostics renderer ready');
-}
-if (window.FolderViewPlusDiagnosticsModuleLoaded !== true) {
-    bootstrapMissingModules.push('folderviewplus.activity-diagnostics.js');
-    setFatalBannerModuleStatus('folderviewplus.activity-diagnostics.js', 'missing');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.activity-diagnostics.js', 'ok');
-}
-if (window.FolderViewPlusFolderEditorModuleLoaded !== true) {
-    bootstrapMissingModules.push('folderviewplus.folder-editor.js');
-    setFatalBannerModuleStatus('folderviewplus.folder-editor.js', 'missing');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.folder-editor.js', 'ok');
-}
-if (!rowDetailsModule || window.FolderViewPlusRowDetailsModuleLoaded !== true || typeof rowDetailsModule.createApi !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.row-details.js');
-    setFatalBannerModuleStatus('folderviewplus.row-details.js', 'missing', 'row detail api unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.row-details.js', 'ok', 'row detail api ready');
-}
-if (!settingsHealthModule || window.FolderViewPlusSettingsHealthModuleLoaded !== true || ![
-    'createApi', 'applyHealthProfilePreset', 'syncHealthSummaryVisibility', 'classifyDockerFolderHealth'
-].every((name) => typeof settingsHealthModule[name] === 'function') || !settingsHealthModule.HEALTH_PROFILE_PRESETS) {
-    bootstrapMissingModules.push('folderviewplus.settings-health.js');
-    setFatalBannerModuleStatus('folderviewplus.settings-health.js', 'missing', 'settings health api unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.settings-health.js', 'ok', 'settings health api ready');
-}
-if (!settingsWorkspacesModule || window.FolderViewPlusSettingsWorkspacesModuleLoaded !== true || typeof settingsWorkspacesModule.createApi !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.settings-workspaces.js');
-    setFatalBannerModuleStatus('folderviewplus.settings-workspaces.js', 'missing', 'settings workspace api unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.settings-workspaces.js', 'ok', 'settings workspace api ready');
-}
-if (!folderSettingsTransferModule || window.FolderViewPlusFolderSettingsTransferModuleLoaded !== true || typeof folderSettingsTransferModule.createApi !== 'function') {
-    bootstrapMissingModules.push('folder.settings-transfer.js');
-    setFatalBannerModuleStatus('folder.settings-transfer.js', 'missing', 'folder settings transfer api unavailable');
-} else {
-    setFatalBannerModuleStatus('folder.settings-transfer.js', 'ok', 'folder settings transfer api ready');
-}
-if (!themeWorkspaceModule || window.FolderViewPlusThemeWorkspaceModuleLoaded !== true || typeof themeWorkspaceModule.createApi !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.theme-workspace.js');
-    setFatalBannerModuleStatus('folderviewplus.theme-workspace.js', 'missing', 'theme workspace api unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.theme-workspace.js', 'ok', 'theme workspace api ready');
-}
-if (!settingsTreeModule || window.FolderViewPlusSettingsTreeModuleLoaded !== true) {
-    bootstrapMissingModules.push('folderviewplus.settings-tree.js');
-    setFatalBannerModuleStatus('folderviewplus.settings-tree.js', 'missing', 'settings tree helpers unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.settings-tree.js', 'ok', 'settings tree helpers ready');
-}
-if (!treeIntegrityModule || window.FolderViewPlusTreeIntegrityModuleLoaded !== true || typeof treeIntegrityModule.createApi !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.tree-integrity.js');
-    setFatalBannerModuleStatus('folderviewplus.tree-integrity.js', 'missing', 'tree integrity api unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.tree-integrity.js', 'ok', 'tree integrity api ready');
-}
-if (!mobileReorderModule || window.FolderViewPlusMobileReorderModuleLoaded !== true || typeof mobileReorderModule.createApi !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.mobile-reorder.js');
-    setFatalBannerModuleStatus('folderviewplus.mobile-reorder.js', 'missing', 'mobile reorder api unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.mobile-reorder.js', 'ok', 'mobile reorder api ready');
-}
-if (!bulkAssignmentSharedModule || window.FolderViewPlusBulkAssignmentSharedModuleLoaded !== true || typeof bulkAssignmentSharedModule.createApi !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.bulk-assignment.shared.js');
-    setFatalBannerModuleStatus('folderviewplus.bulk-assignment.shared.js', 'missing', 'bulk assignment shared api unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.bulk-assignment.shared.js', 'ok', 'bulk assignment shared api ready');
-}
-if (!bulkAssignmentModule || window.FolderViewPlusBulkAssignmentModuleLoaded !== true || typeof bulkAssignmentModule.createApi !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.bulk-assignment.js');
-    setFatalBannerModuleStatus('folderviewplus.bulk-assignment.js', 'missing', 'bulk assignment api unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.bulk-assignment.js', 'ok', 'bulk assignment api ready');
-}
-if (window.FolderViewPlusBulkAssignmentViewModuleLoaded !== true || typeof window.FolderViewPlusBulkAssignmentView?.createApi !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.bulk-assignment.view.js');
-    setFatalBannerModuleStatus('folderviewplus.bulk-assignment.view.js', 'missing', 'bulk move view unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.bulk-assignment.view.js', 'ok', 'bulk move view ready');
-}
-if (!settingsRuntimeActionsModule || window.FolderViewPlusSettingsRuntimeActionsModuleLoaded !== true || typeof settingsRuntimeActionsModule.createApi !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.runtime-actions.js');
-    setFatalBannerModuleStatus('folderviewplus.runtime-actions.js', 'missing', 'settings runtime action api unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.runtime-actions.js', 'ok', 'settings runtime action api ready');
-}
-if (window.FolderViewPlusWizardSmartDetectModuleLoaded !== true) {
-    bootstrapMissingModules.push('folderviewplus.wizard-smart-detect.js');
-    setFatalBannerModuleStatus('folderviewplus.wizard-smart-detect.js', 'missing');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.wizard-smart-detect.js', 'ok');
-}
-if (typeof window.FolderViewPlusFoundationModules?.wizardPersistence?.createApi !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.wizard-persistence.js');
-    setFatalBannerModuleStatus('folderviewplus.wizard-persistence.js', 'missing', 'wizard persistence api unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.wizard-persistence.js', 'ok', 'wizard persistence api ready');
-}
-if (typeof window.FolderViewPlusFoundationModules?.wizardReview?.createApi !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.wizard-review.js');
-    setFatalBannerModuleStatus('folderviewplus.wizard-review.js', 'missing', 'wizard review api unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.wizard-review.js', 'ok', 'wizard review api ready');
-}
-if (
-    !prefsStoreModule
-    || window.FolderViewPlusPrefsStoreModuleLoaded !== true
-    || typeof prefsStoreModule.getDefaultCoordinator !== 'function'
-) {
-    bootstrapMissingModules.push('folderviewplus.prefs-store.js');
-    setFatalBannerModuleStatus('folderviewplus.prefs-store.js', 'missing');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.prefs-store.js', 'ok');
-}
-if (window.FolderViewPlusWizardModuleLoaded !== true) {
-    bootstrapMissingModules.push('folderviewplus.wizard.js');
-    setFatalBannerModuleStatus('folderviewplus.wizard.js', 'missing');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.wizard.js', 'ok');
-}
-if (window.FolderViewPlusImportModuleLoaded !== true) {
-    bootstrapMissingModules.push('folderviewplus.import.js');
-    setFatalBannerModuleStatus('folderviewplus.import.js', 'missing');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.import.js', 'ok');
-}
-if (
-    !settingsActionSupportModule
-    || window.FolderViewPlusSettingsActionSupportModuleLoaded !== true
-    || typeof settingsActionSupportModule.createSupportActions !== 'function'
-    || typeof settingsActionSupportModule.registerActions !== 'function'
-) {
-    bootstrapMissingModules.push('folderviewplus.actions-support.js');
-    setFatalBannerModuleStatus('folderviewplus.actions-support.js', 'missing', 'support action exports unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.actions-support.js', 'ok', 'support actions ready');
-}
-if (bootstrapMissingModules.length > 0) {
-    renderBootstrapDependencyBanner(bootstrapMissingModules);
-    const error = new Error(`FolderView Plus bootstrap failed. Missing modules: ${bootstrapMissingModules.join(', ')}`);
-    error.fvplusBannerShown = true;
-    error.fvplusPhase = 'module-load';
-    error.fvplusCategory = 'missing-module';
-    throw error;
-}
-setFatalBannerPhase('bootstrap-state');
-recordFatalBannerAction('Validated required Settings modules');
-markFatalBannerStep('Validated required settings modules');
 
 const folderSnapshotsByType = {
     docker: { folders: {}, revision: null, sequence: 0 },
@@ -600,6 +518,15 @@ const folderSnapshotsByType = {
 const optimisticFoldersByType = { docker: null, vm: null };
 const settingsRefreshSequence = { docker: 0, vm: 0 };
 const settingsRuntimeRefreshSequence = { docker: 0, vm: 0 };
+const settingsConfigAvailability = {
+    docker: { unavailable: false, sequence: 0 },
+    vm: { unavailable: false, sequence: 0 }
+};
+const isSettingsConfigurationUnavailable = (type) => settingsConfigAvailability[type]?.unavailable === true;
+const settingsConfigurationUnavailableMessage = () => surfaceT(
+    'settings.configuration.unavailable',
+    'Saved configuration is unavailable. Open Recovery to review backups or Diagnostics for details.'
+);
 let pluginVersion = '0.0.0';
 let prefsByType = {
     docker: utils.normalizePrefs({}),
@@ -1915,6 +1842,7 @@ const hasExistingPluginData = () => {
 };
 
 const persistSetupPrefsToServer = async ({ mode = null, completed = null, setupApply } = {}) => {
+    if (['docker', 'vm'].some(isSettingsConfigurationUnavailable)) return;
     const nextMode = mode === 'advanced' ? 'advanced' : 'basic';
     const completedValue = completed === true;
     for (const type of ['docker', 'vm']) {
@@ -2116,6 +2044,10 @@ const updateRuleLiveMatch = (type) => {
 };
 
 const runQuickSetupWizard = (force = false, options = {}) => {
+    if (['docker', 'vm'].some(isSettingsConfigurationUnavailable)) {
+        if (force) showError(surfaceT('wizard.title', 'Setup Assistant'), settingsConfigurationUnavailableMessage());
+        return false;
+    }
     const source = String(options?.source || (force === true ? 'manual' : 'auto')).trim() || 'auto';
     try {
         markSettingsBootstrapState({
@@ -2455,6 +2387,7 @@ const hasVisibleSettingsSurface = () => {
     }
     const selectors = [
         '#fvplus-fatal-banner',
+        '#fv-settings-search-empty:not([hidden])',
         'h2[data-fv-advanced="1"]:not(.fv-section-hidden)',
         '.settings-mini-card:not(.fv-section-hidden)',
         '.folder-table:not(.fv-section-hidden)',
@@ -3076,7 +3009,7 @@ const normalizeStatusPrefs = (type, prefsOverride = null) => {
 
 const normalizeStatusFilterMode = (value) => {
     const mode = String(value || 'all').trim().toLowerCase();
-    return ['all', 'started', 'paused', 'stopped', 'mixed', 'empty'].includes(mode) ? mode : 'all';
+    return ['all', 'started', 'paused', 'stopped', 'mixed', 'empty', 'unknown'].includes(mode) ? mode : 'all';
 };
 
 const normalizeQuickFolderFilterMode = (value, type = 'docker') => {
@@ -3119,14 +3052,7 @@ const getStatusFilterLabel = (mode) => {
 const getItemRuntimeStateKind = (type, itemInfo) => {
     const source = itemInfo && typeof itemInfo === 'object' ? itemInfo : {};
     if (type === 'vm') {
-        const raw = String(source.state || source.State || '').toLowerCase();
-        if (raw === 'running') {
-            return 'started';
-        }
-        if (raw === 'paused' || raw === 'unknown' || raw === 'pmsuspended') {
-            return 'paused';
-        }
-        return 'stopped';
+        return window.FolderViewPlusFoundationModules.runtimeMemberModel.vmRuntimeStateKind(source.state || source.State);
     }
     const nested = source?.info?.State || source?.State || {};
     const rawState = String(source?.state || source?.State || '').trim().toLowerCase();
@@ -3176,7 +3102,7 @@ const deriveFolderStatusKey = (countsByState, totalMembers) => {
     if (paused > 0) {
         return 'paused';
     }
-    return 'stopped';
+    return stopped > 0 ? 'stopped' : 'unknown';
 };
 
 const statusClassForKey = (statusKey) => {
@@ -3208,6 +3134,9 @@ const statusLabelForKey = (statusKey) => {
     if (statusKey === 'mixed') {
         return 'Mixed';
     }
+    if (statusKey === 'unknown') {
+        return surfaceT('common.runtime.unknown', 'Unknown');
+    }
     return 'Empty';
 };
 
@@ -3226,6 +3155,8 @@ const formatStatusSummaryText = (countsByState, totalMembers) => {
     if ((countsByState?.stopped || 0) > 0) {
         parts.push(`${countsByState.stopped} stopped`);
     }
+    const unknown = total - (countsByState.started + countsByState.paused + countsByState.stopped);
+    if (unknown > 0) parts.push(`${statusLabelForKey('unknown')} ${unknown}`);
     return parts.join(' | ');
 };
 
@@ -3235,9 +3166,7 @@ const formatStatusDominantText = (statusKey, countsByState, totalMembers) => {
         return 'Empty';
     }
     const label = statusLabelForKey(statusKey);
-    if (statusKey === 'mixed') {
-        return 'Mixed';
-    }
+    if (statusKey === 'mixed' || statusKey === 'unknown') return label;
     const count = statusKey === 'started'
         ? Number(countsByState?.started || 0)
         : (statusKey === 'paused' ? Number(countsByState?.paused || 0) : Number(countsByState?.stopped || 0));
@@ -3271,6 +3200,7 @@ const folderMatchesStatusFilter = (statusFilterMode, countsByState, totalMembers
     if (mode === 'mixed') {
         return [started, paused, stopped].filter((value) => value > 0).length > 1;
     }
+    if (mode === 'unknown') return started + paused + stopped < total;
     return true;
 };
 
@@ -3397,12 +3327,13 @@ const getThemeWorkspaceApi = (() => {
 })();
 
 const flushRecoveryPreferenceSaves = async () => {
-    await Promise.all(['docker', 'vm'].map((type) => (
+    const availableTypes = ['docker', 'vm'].filter(type => !isSettingsConfigurationUnavailable(type));
+    await Promise.all(availableTypes.map((type) => (
         diagnosticsPrefsCoordinator?.getSnapshot?.(type)?.hydrated === false
             ? diagnosticsPrefsCoordinator.hydrateFromServer(type, { replay: false })
             : null
     )));
-    await Promise.all([flushDockerStartOrderSaveQueue(), diagnosticsPrefsCoordinator?.flush?.('vm')]);
+    await Promise.all(availableTypes.map(type => diagnosticsPrefsCoordinator?.flush?.(type)));
 };
 
 const getSettingsWorkspacesApi = (() => {
@@ -3565,7 +3496,9 @@ const readSettingsFolderRevision = (metadata) => Number.isSafeInteger(metadata?.
 
 const readFolderConfigurationRevision = (type) => {
     const resolvedType = normalizeManagedType(type);
-    return optimisticFoldersByType[resolvedType] === null ? folderSnapshotsByType[resolvedType].revision : null;
+    return !isSettingsConfigurationUnavailable(resolvedType) && optimisticFoldersByType[resolvedType] === null
+        ? folderSnapshotsByType[resolvedType].revision
+        : null;
 };
 
 const refreshTreeIntegrityState = async (type, { reason } = {}) => {
@@ -4783,7 +4716,7 @@ const fetchBackupSnapshot = async (type, name) => {
 const restoreBackupByName = async (type, name, createSafetyBackup, reviewHash) => {
     const resolvedType = normalizeManagedType(type);
     assertRuntimeConflictActionAllowed(`Restore ${resolvedType === 'docker' ? 'Docker' : 'VM'} backup`);
-    await diagnosticsPrefsCoordinator?.flush?.(resolvedType);
+    if (!isSettingsConfigurationUnavailable(resolvedType)) await diagnosticsPrefsCoordinator?.flush?.(resolvedType);
     const response = await apiPostJson('/plugins/folderview.plus/server/backup.php', {
         type: resolvedType,
         action: 'restore',
@@ -5370,7 +5303,8 @@ const applyTreeMoveHistoryEntry = async (type, entry, direction) => {
         optimisticFoldersByType[resolvedType] = latest.folders;
         try {
             applyOptimisticManualOrder(resolvedType, order);
-            await persistManualOrder(resolvedType, order, { refresh: false, expectedRevision, expectedPrefsRevision });
+            const result = await persistManualOrder(resolvedType, order, { refresh: false, expectedRevision, expectedPrefsRevision });
+            reportFolderReorderDockerSync(resolvedType, result.dockerOrderSync);
         } finally {
             optimisticFoldersByType[resolvedType] = null;
         }
@@ -5884,6 +5818,7 @@ const buildNameCellMetricsHtml = (type, memberCount, subfolderCount, membersTitl
 };
 
 const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = false, healthMetrics = null, statusContext = null) => {
+    if (isSettingsConfigurationUnavailable(type)) return '';
     const isDockerType = type === 'docker';
     const runtimeState = ['ready', 'unavailable'].includes(String(statusContext?.runtimeState || ''))
         ? String(statusContext.runtimeState)
@@ -5981,7 +5916,7 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
             } else if (runtimeState === 'paused') {
                 countsByState.paused += 1;
                 namesByState.paused.push(String(member));
-            } else {
+            } else if (runtimeState === 'stopped') {
                 countsByState.stopped += 1;
                 namesByState.stopped.push(String(member));
             }
@@ -6059,10 +5994,7 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
         const statusWarnThreshold = statusWarnThresholdInfo.value;
         const statusDisplayMode = normalizeStatusDisplayMode(statusPrefs.displayMode);
         const stoppedPercent = members.length > 0 ? Math.round((countsByState.stopped / members.length) * 100) : 0;
-        const allStopped = members.length > 0
-            && countsByState.started === 0
-            && countsByState.paused === 0
-            && countsByState.stopped > 0;
+        const allStopped = members.length > 0 && countsByState.stopped === members.length;
         const pausedOnly = members.length > 0
             && countsByState.started === 0
             && countsByState.paused > 0
@@ -6430,31 +6362,60 @@ const sanitizeManualOrderList = (type, order) => {
 
 const persistManualOrder = async (type, order, { refresh = true, expectedRevision, expectedPrefsRevision } = {}) => {
     const resolvedType = normalizeManagedType(type);
+    if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0
+        || !Number.isSafeInteger(expectedPrefsRevision) || expectedPrefsRevision < 0) {
+        throw new Error(surfaceT('legacy.surface.84d5e5d264943e57', 'Unable to verify the current folder configuration revision. Refresh and try again.'));
+    }
     const safeOrder = sanitizeManualOrderList(resolvedType, order);
     const reorderResponse = await apiPostJson('/plugins/folderview.plus/server/reorder.php', {
         type: resolvedType,
         order: JSON.stringify(safeOrder),
-        ...(Number.isSafeInteger(expectedRevision) ? { expectedRevision } : {}),
-        ...(Number.isSafeInteger(expectedPrefsRevision) ? { expectedPrefsRevision } : {})
+        forceManual: '1',
+        expectedRevision,
+        expectedPrefsRevision
     });
 
     if (!reorderResponse.ok) {
         throw new Error(reorderResponse.error || 'Failed to persist folder order.');
     }
 
-    const persistedOrder = sanitizeManualOrderList(
-        resolvedType,
-        Array.isArray(reorderResponse.order) ? reorderResponse.order : safeOrder
-    );
-    const nextPrefs = utils.normalizePrefs({
-        ...prefsByType[resolvedType],
-        sortMode: 'manual',
-        manualOrder: persistedOrder
-    });
-    prefsByType[resolvedType] = nextPrefs;
+    const { order: persistedOrder, metadata, prefs, dockerOrderSync } = reorderResponse;
+    const revision = readSettingsFolderRevision(metadata);
+    if (revision === null || revision < expectedRevision || !Number.isSafeInteger(metadata?.prefsRevision)
+        || metadata.prefsRevision < expectedPrefsRevision || !Array.isArray(persistedOrder)
+        || prefs?.sortMode !== 'manual') {
+        throw new Error(surfaceT('legacy.surface.d23addee127033e3', 'Unable to refresh the current folder configuration.'));
+    }
+    const snapshot = folderSnapshotsByType[resolvedType];
+    if (snapshot.revision === expectedRevision) {
+        const folders = Object.fromEntries(persistedOrder
+            .filter(id => Object.hasOwn(snapshot.folders, id))
+            .map(id => [id, snapshot.folders[id]]));
+        folderSnapshotsByType[resolvedType] = { ...snapshot, folders, revision };
+    }
+    const confirmedPrefs = utils.normalizePrefs({ ...prefs, _metadata: metadata });
+    if (diagnosticsPrefsCoordinator) {
+        prefsByType[resolvedType] = diagnosticsPrefsCoordinator.reconcile(resolvedType, confirmedPrefs, { restoreOutbox: false });
+    } else if (metadata.prefsRevision >= Number(prefsByType[resolvedType]?._metadata?.prefsRevision ?? -1)) {
+        prefsByType[resolvedType] = confirmedPrefs;
+    }
 
     if (refresh) {
-        await refreshType(resolvedType);
+        renderTable(resolvedType);
+    }
+    return { order: persistedOrder, metadata, dockerOrderSync };
+};
+
+const reportFolderReorderDockerSync = (type, outcome) => {
+    if (type !== 'docker') return;
+    dockerStartOrderSyncOutcome = outcome || 'failed';
+    renderDockerStartOrderSyncOutcome();
+    if (outcome === 'queued' || dockerStartOrderSyncOutcome === 'failed') {
+        const message = outcome === 'queued'
+            ? surfaceT('settings.order.saved-sync-queued', 'Folder order saved. Docker start order sync is queued.')
+            : surfaceT('settings.order.saved-sync-failed', 'Folder order saved. Docker start order sync failed.');
+        addActivityEntry(message, 'warning');
+        showActionSummaryToast({ title: message, level: 'warning', type });
     }
 };
 
@@ -6783,7 +6744,7 @@ const VIEW_ORGANIZATION_SORT_DETAILS = Object.freeze({
 
 const updateViewOrganizationGuidance = (type) => {
     const resolvedType = type === 'vm' ? 'vm' : 'docker';
-    const prefs = utils.normalizePrefs(prefsByType[resolvedType]);
+    const prefs = utils.normalizePrefs(getSettingsFolderOrderPrefs(resolvedType));
     const sortMode = prefs.sortMode || 'created';
     const details = VIEW_ORGANIZATION_SORT_DETAILS[sortMode] || VIEW_ORGANIZATION_SORT_DETAILS.created;
     const folders = getFolderMap(resolvedType);
@@ -7418,12 +7379,14 @@ const buildRuleRowHtml = (type, rule, globalIndex, isSelected) => {
     </tr>`;
 };
 
+const renderedRulesTableMarkup = new WeakMap();
 const renderRulesTable = (type) => {
-    getRulesWorkspaceApi().closeMenu();
     getRulesWorkspaceApi().hydrateIcons();
     const rulesBody = $(`#${type}-rules`);
+    const rulesNode = rulesBody[0];
+    if (!rulesNode) return;
     const active = document.activeElement;
-    const activeRowId = rulesBody[0]?.contains(active) ? active.closest('[data-fv-rule-id]')?.dataset.fvRuleId : '';
+    const activeRowId = rulesNode.contains(active) ? active.closest('[data-fv-rule-id]')?.dataset.fvRuleId : '';
     const focusSelector = active?.matches('[data-rule-drag]') ? '[data-rule-drag]' : 'input[type="checkbox"]';
     const rules = prefsByType[type]?.autoRules || [];
     const selected = selectedRuleIdsByType[type] || new Set();
@@ -7446,23 +7409,27 @@ const renderRulesTable = (type) => {
             + (validSelected.size ? surfaceT('settings.rules.selected', ' · $1 selected ($2 shown)', validSelected.size, selectedShownCount) : '');
     }
 
+    let markup;
     if (!filteredRules.length) {
         const hasFilter = filter.length > 0;
         const title = hasFilter ? surfaceT("common.runtime.no-rules-match-your-search", "No rules match your search.") : surfaceT("common.runtime.no-rules-defined-yet", "No rules defined yet.");
         const help = hasFilter
             ? 'Try a different search term or clear the rule filter.'
             : (type === 'docker' ? surfaceT("common.runtime.create-your-first-docker-container-rule-above", "Create your first Docker container rule above.") : surfaceT("common.runtime.create-your-first-vm-rule-above", "Create your first VM rule above."));
-        rulesBody.html(buildModuleEmptyTableRow(title, help, 8));
-        return;
+        markup = buildModuleEmptyTableRow(title, help, 8);
+    } else {
+        markup = filteredRules.map((rule) => {
+            const globalIndex = rules.findIndex((item) => item.id === rule.id);
+            return buildRuleRowHtml(type, rule, globalIndex, validSelected.has(String(rule.id || '')));
+        }).join('');
     }
 
-    const cards = filteredRules.map((rule) => {
-        const globalIndex = rules.findIndex((item) => item.id === rule.id);
-        return buildRuleRowHtml(type, rule, globalIndex, validSelected.has(String(rule.id || '')));
-    });
-    rulesBody.html(cards.join(''));
+    if (renderedRulesTableMarkup.get(rulesNode) === markup) return;
+    getRulesWorkspaceApi().closeMenu(type);
+    rulesBody.html(markup);
+    renderedRulesTableMarkup.set(rulesNode, markup);
     if (activeRowId) {
-        Array.from(rulesBody[0].querySelectorAll('[data-fv-rule-id]'))
+        Array.from(rulesNode.querySelectorAll('[data-fv-rule-id]'))
             .find(row => row.dataset.fvRuleId === activeRowId)?.querySelector(focusSelector)?.focus({ preventScroll: true });
     }
 };
@@ -8127,6 +8094,32 @@ const scheduleActiveAdvancedSecondarySurfaces = ({ immediate = false } = {}) => 
     });
 };
 
+const syncSettingsConfigurationAvailability = (type) => {
+    const table = document.getElementById(tableIdByType[type])?.closest('.folder-table');
+    if (!table) return;
+    const unavailable = isSettingsConfigurationUnavailable(type);
+    const notice = table.querySelector('[data-fv-config-unavailable]');
+    if (unavailable && !notice) {
+        const status = document.createElement('div');
+        status.className = 'fv-recovery-empty-state';
+        status.setAttribute('role', 'status');
+        status.dataset.fvConfigUnavailable = '';
+        status.textContent = settingsConfigurationUnavailableMessage();
+        table.prepend(status);
+    } else if (!unavailable) {
+        notice?.remove();
+    }
+    for (const child of table.children) {
+        if (unavailable && !child.hasAttribute('data-fv-config-unavailable') && !child.hasAttribute('inert')) {
+            child.setAttribute('data-fv-config-blocked', '');
+            child.setAttribute('inert', '');
+        } else if (!unavailable && child.hasAttribute('data-fv-config-blocked')) {
+            child.removeAttribute('data-fv-config-blocked');
+            child.removeAttribute('inert');
+        }
+    }
+};
+
 const renderTable = (type) => {
     const resolvedType = normalizeSettingsTableRenderType(type);
     if (pendingTableRenderFrameByType[resolvedType] !== null) {
@@ -8135,7 +8128,8 @@ const renderTable = (type) => {
     }
     type = resolvedType;
     const ordered = getFolderMap(type);
-    const hierarchyMeta = buildFolderHierarchyMeta(ordered, utils.orderFolderIdsByPrefs(ordered, prefsByType[type]));
+    const orderPrefs = getSettingsFolderOrderPrefs(type);
+    const hierarchyMeta = buildFolderHierarchyMeta(ordered, utils.orderFolderIdsByPrefs(ordered, orderPrefs));
     const collapsedParents = syncCollapsedTreeParentsForType(type, ordered, hierarchyMeta);
     const memberSnapshot = getEffectiveMemberSnapshot(type, ordered, hierarchyMeta.orderedIds);
     const previousStatusSnapshot = statusSnapshotByType[type] && typeof statusSnapshotByType[type] === 'object'
@@ -8161,7 +8155,7 @@ const renderTable = (type) => {
     const hideEmptyFolders = runtimeReady
         && utils.normalizePrefs(prefsByType[type]).hideEmptyFolders === true;
 
-    const sortMode = prefsByType[type]?.sortMode || 'created';
+    const sortMode = orderPrefs.sortMode || 'created';
     $(`#${type}-sort-mode`).val(sortMode);
     const tbodyId = tableIdByType[type];
     $(`tbody#${tbodyId}`).html(buildRowsHtml(type, ordered, memberSnapshot, hideEmptyFolders, healthMetrics, {
@@ -8172,6 +8166,7 @@ const renderTable = (type) => {
         collapsedParents
     }));
     statusSnapshotByType[type] = nextStatusSnapshot;
+    syncSettingsConfigurationAvailability(type);
     bindRowTouchQuickActions(type);
     bindBasicFolderDragHandles(type);
     syncSettingsTableStateFromPrefs(type);
@@ -8258,6 +8253,7 @@ const refreshType = async (type, options = {}) => {
     let info = configOnly ? (infoByType[type] || {}) : {};
     let prefsFetched = false;
     let runtimeFetched = false;
+    let configUnavailable = false;
     const suppliedSnapshot = forceRuntimeRefresh ? null : options?.snapshot || null;
     let dataSource = suppliedSnapshot ? 'combined-config-snapshot' : (configOnly ? 'config-snapshot' : 'runtime-snapshot');
     let requestCount = suppliedSnapshot ? 0 : 1;
@@ -8275,7 +8271,7 @@ const refreshType = async (type, options = {}) => {
         dataSource = configOnly ? 'config-legacy-fallback' : 'runtime-legacy-fallback';
         requestCount = configOnly ? 3 : 4;
         recordFatalBannerAction(`${type.toUpperCase()} Settings snapshot unavailable; using compatibility requests`);
-        const fallbackRequests = [fetchFolders(type), fetchPrefs(type)];
+        const fallbackRequests = [fetchFolders(type), fetchPrefs(type, { requireVerified: true })];
         if (!configOnly) {
             fallbackRequests.push(fetchTypeInfo(type, forceRuntimeRefresh));
         }
@@ -8293,6 +8289,9 @@ const refreshType = async (type, options = {}) => {
             runtimeFetched = infoResult?.status === 'fulfilled';
         }
         prefsFetched = prefsResult.status === 'fulfilled';
+        const storageFailure = error => error?.reasonCode === 'config-unavailable' || error?.status === 503;
+        configUnavailable = (folders === null || !prefsFetched)
+            && [snapshotError, foldersResult.reason, prefsResult.reason].some(storageFailure);
         if (foldersResult.status !== 'fulfilled') {
             degradedReasons.push(buildSettingsBootstrapDegradedReason(type, 'folders', foldersResult.reason));
         }
@@ -8302,6 +8301,10 @@ const refreshType = async (type, options = {}) => {
         if (!configOnly && infoResult?.status !== 'fulfilled') {
             degradedReasons.push(buildSettingsBootstrapDegradedReason(type, 'runtime info', infoResult.reason));
         }
+    }
+    const availability = settingsConfigAvailability[type];
+    if (sequence >= availability.sequence && (configUnavailable || (folders !== null && prefsFetched))) {
+        settingsConfigAvailability[type] = { unavailable: configUnavailable, sequence };
     }
 
     const currentFolderSnapshot = folderSnapshotsByType[type];
@@ -8317,7 +8320,7 @@ const refreshType = async (type, options = {}) => {
     let normalizeErrorMessage = '';
     try {
         normalizedPrefs = utils.normalizePrefs(rawPrefs || {});
-        if (prefsFetched && !dataSource.endsWith('legacy-fallback') && typeof diagnosticsPrefsCoordinator?.reconcile === 'function') {
+        if (prefsFetched && !isSettingsConfigurationUnavailable(type) && typeof diagnosticsPrefsCoordinator?.reconcile === 'function') {
             normalizedPrefs = diagnosticsPrefsCoordinator.reconcile(type, normalizedPrefs, { force: true, restoreOutbox: true, replay: true });
         }
     } catch (error) {
@@ -8691,56 +8694,21 @@ const downloadType = async (type, id) => {
         progressOpen = true;
         setProgress(0, `Preparing ${resolvedType === 'docker' ? 'Docker' : 'VM'} export...`);
 
-        if (id) {
-            const folder = folders[id];
-            if (!folder) {
-                throw new Error('Folder not found for export.');
-            }
-            const payload = utils.buildSingleExportPayload({
-                type: resolvedType,
-                folderId: id,
-                folder,
-                pluginVersion
-            });
-            const downloadAttempt = downloadFile(`${folder.name}.json`, toPrettyJson(payload), {
-                type: resolvedType,
-                mode: 'single',
-                surface: 'settings',
-                folderCount: 1,
-                schemaVersion: utils.EXPORT_SCHEMA_VERSION
-            });
-            setProgress(progressTotal, surfaceT("common.repair.export-download-requested-0c4d2a", "Export download requested."));
-            await trackDiagnosticsEvent({
-                eventType: 'export',
-                type: resolvedType,
-                details: downloadAttempt
-                    ? buildDownloadDiagnosticsEventDetails(downloadAttempt)
-                    : {
-                        mode: 'single',
-                        folderCount: 1,
-                        schemaVersion: utils.EXPORT_SCHEMA_VERSION,
-                        lifecycle: 'download-dispatch-attempted',
-                        verdict: 'indeterminate',
-                        verdictCode: 'telemetry-module-unavailable'
-                    }
-            });
-            await new Promise((resolve) => setTimeout(resolve, 140));
-            return;
-        }
-
-        const payload = utils.buildFullExportPayload({
-            type: resolvedType,
-            folders,
-            pluginVersion
-        });
-
-        const name = resolvedType === 'docker' ? `${EXPORT_BASENAME}.json` : `${EXPORT_BASENAME} VM.json`;
-        const downloadAttempt = downloadFile(name, toPrettyJson(payload), {
-            type: resolvedType,
-            mode: 'full',
-            surface: 'settings',
-            folderCount: Object.keys(folders).length,
+        const folder = id ? folders[id] : null;
+        if (id && !folder) throw new Error('Folder not found for export.');
+        const payload = id
+            ? utils.buildSingleExportPayload({ type: resolvedType, folderId: id, folder, pluginVersion })
+            : utils.buildFullExportPayload({ type: resolvedType, folders, pluginVersion });
+        const name = id ? folder.name : (resolvedType === 'docker' ? EXPORT_BASENAME : EXPORT_BASENAME + ' VM');
+        const exportScope = {
+            mode: id ? 'single' : 'full',
+            folderCount: id ? 1 : Object.keys(folders).length,
             schemaVersion: utils.EXPORT_SCHEMA_VERSION
+        };
+        const downloadAttempt = downloadFile(name + '.json', toPrettyJson(payload), {
+            type: resolvedType,
+            surface: 'settings',
+            ...exportScope
         });
         setProgress(progressTotal, surfaceT("common.repair.export-download-requested-0c4d2a", "Export download requested."));
         await trackDiagnosticsEvent({
@@ -8749,9 +8717,7 @@ const downloadType = async (type, id) => {
             details: downloadAttempt
                 ? buildDownloadDiagnosticsEventDetails(downloadAttempt)
                 : {
-                    mode: 'full',
-                    folderCount: Object.keys(folders).length,
-                    schemaVersion: utils.EXPORT_SCHEMA_VERSION,
+                    ...exportScope,
                     lifecycle: 'download-dispatch-attempted',
                     verdict: 'indeterminate',
                     verdictCode: 'telemetry-module-unavailable'
@@ -9092,6 +9058,7 @@ const clearType = (type, id) => {
 
 const updatePrefsPartial = async (type, patch, options = {}) => {
     const resolvedType = normalizeManagedType(type);
+    if (isSettingsConfigurationUnavailable(resolvedType)) throw new Error(settingsConfigurationUnavailableMessage());
     const current = utils.normalizePrefs(prefsByType[resolvedType] || {});
     const partial = typeof patch === 'function' ? patch(current) : patch;
     if (!partial || typeof partial !== 'object' || Array.isArray(partial)) {
@@ -9154,6 +9121,7 @@ const broadcastPinnedFolderChange = (payload = {}) => {
 
 const changeSortMode = async (type, mode) => {
     const resolvedType = normalizeManagedType(type);
+    await flushQueuedFolderReorderPersist(resolvedType);
     const current = utils.normalizePrefs(prefsByType[resolvedType]);
     const patch = {
         sortMode: mode
@@ -9172,6 +9140,8 @@ const changeSortMode = async (type, mode) => {
 
 const saveCurrentFolderOrderAsManual = async (type) => {
     const resolvedType = normalizeManagedType(type);
+    await flushQueuedFolderReorderPersist(resolvedType);
+    if (pendingTreeMoveTypes.has(resolvedType) || treeMoveHistoryBusyByType[resolvedType]) return;
     const folders = getFolderMap(resolvedType);
     const order = utils.orderFolderIdsByPrefs(folders, prefsByType[resolvedType]);
     if (!order.length) {
@@ -9179,11 +9149,25 @@ const saveCurrentFolderOrderAsManual = async (type) => {
         return;
     }
 
+    pendingTreeMoveTypes.add(resolvedType);
+    pendingManualOrderTypes.add(resolvedType);
+    window.addEventListener('beforeunload', warnPendingFolderReorder);
     try {
-        await persistManualOrder(resolvedType, order);
+        const result = await persistManualOrder(resolvedType, order, {
+            expectedRevision: readFolderConfigurationRevision(resolvedType),
+            expectedPrefsRevision: prefsByType[resolvedType]?._metadata?.prefsRevision
+        });
+        reportFolderReorderDockerSync(resolvedType, result.dockerOrderSync);
         addActivityEntry(`Saved current ${resolvedType === 'vm' ? 'VM' : 'Docker'} folder order as Manual.`, 'success');
     } catch (error) {
+        try { await refreshType(resolvedType, { configOnly: true }); } catch (_refreshError) {}
         showError(surfaceT("common.repair.manual-order-save-failed-dbf01d", "Manual order save failed"), error);
+    } finally {
+        pendingTreeMoveTypes.delete(resolvedType);
+        pendingManualOrderTypes.delete(resolvedType);
+        if (!pendingManualOrderTypes.size && !Object.values(folderReorderQueueByType).some(session => session.active)) {
+            window.removeEventListener('beforeunload', warnPendingFolderReorder);
+        }
     }
 };
 
@@ -10054,7 +10038,9 @@ const restoreBackupEntry = (type, name, reviewHash = '') => {
     }
     swal({
         title: 'Restore this backup?',
-        text: surfaceT('legacy.surface.170796299d00e8f9', 'Restore this snapshot’s folders and saved preferences? A safety backup is created first.'),
+        text: isSettingsConfigurationUnavailable(resolvedType)
+            ? formatTimestamp((backupsByType[resolvedType] || []).find(backup => backup.name === name)?.createdAt)
+            : surfaceT('legacy.surface.170796299d00e8f9', 'Restore this snapshot’s folders and saved preferences? A safety backup is created first.'),
         type: 'warning',
         showCancelButton: true,
         confirmButtonText: 'Restore',
@@ -10099,7 +10085,9 @@ const restoreLatestBackup = async (type) => {
     }
     swal({
         title: 'Restore latest backup?',
-        text: [surfaceT('legacy.surface.170796299d00e8f9', 'Restore this snapshot’s folders and saved preferences? A safety backup is created first.'), formatTimestamp(target.createdAt)].join('\n'),
+        text: isSettingsConfigurationUnavailable(resolvedType)
+            ? formatTimestamp(target.createdAt)
+            : [surfaceT('legacy.surface.170796299d00e8f9', 'Restore this snapshot’s folders and saved preferences? A safety backup is created first.'), formatTimestamp(target.createdAt)].join('\n'),
         type: 'warning',
         showCancelButton: true,
         confirmButtonText: 'Restore',
@@ -10122,10 +10110,12 @@ const restoreLatestBackup = async (type) => {
             try {
                 openImportApplyProgressDialog(resolvedType, progressTotal);
                 progressOpen = true;
-                setProgress(0, surfaceT("common.repair.creating-safety-backup-99eaaf", "Creating safety backup..."));
+                if (!isSettingsConfigurationUnavailable(resolvedType)) {
+                    setProgress(0, surfaceT("common.repair.creating-safety-backup-99eaaf", "Creating safety backup..."));
+                }
 
                 const restore = await restoreLatest(resolvedType, target.name, target.reviewHash), undoBackup = restore.backup;
-                setProgress(1, `Safety backup created: ${undoBackup?.name || 'ready'}`);
+                if (undoBackup?.name) setProgress(1, `Safety backup created: ${undoBackup.name}`);
 
                 setProgress(2, 'Restored latest backup snapshot.');
 
@@ -10992,16 +10982,17 @@ if (window.FolderViewPlusUI?.registerAction) {
             if (hasLocalModePreference && serverMode && serverMode !== settingsUiState.mode) {
                 void persistSetupPrefsToServer({ mode: settingsUiState.mode });
             }
-            if (isWizardCompletedServerSide()) {
+            const canOfferWizard = !['docker', 'vm'].some(isSettingsConfigurationUnavailable);
+            if (canOfferWizard && isWizardCompletedServerSide()) {
                 markSetupAssistantCompletedLocal();
-            } else if (hasExistingPluginData()) {
+            } else if (canOfferWizard && hasExistingPluginData()) {
                 markSetupAssistantCompletedLocal();
                 await persistSetupPrefsToServer({
                     mode: settingsUiState.mode,
                     completed: true
                 });
             }
-            const shouldRunWizard = !isWizardCompletedServerSide() && !isSetupAssistantCompletedLocal();
+            const shouldRunWizard = canOfferWizard && !isWizardCompletedServerSide() && !isSetupAssistantCompletedLocal();
             if (shouldRunWizard) {
                 runQuickSetupWizard(false, { source: 'auto-first-run' });
             } else {

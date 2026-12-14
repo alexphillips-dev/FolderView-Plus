@@ -3,7 +3,7 @@ import { createDockerHierarchyMoveHost } from './docker-hierarchy-move-host.mjs'
 export const createDockerFolderMenuHost = async (page, { nativeLayout = false } = {}) => {
     const host = await createDockerHierarchyMoveHost(page);
     await page.addInitScript(({ nativeLayout }) => document.addEventListener('DOMContentLoaded', () => {
-        const style = document.createElement('style'); style.textContent = '.contextMenuPlugin a,.contextMenuPlugin ul a{display:block;padding:6px 10px;white-space:nowrap}.contextMenuPlugin ul{min-width:180px}'; document.head.append(style);
+        const style = document.createElement('style'); style.textContent = '.contextMenuPlugin a{display:block;padding:6px 10px;white-space:nowrap}.contextMenuPlugin ul{min-width:180px}'; document.head.append(style);
         // Synthetic geometry for Unraid ContextJS, including its margins and floated arrow.
         if (nativeLayout) style.textContent += '.dropdown-menu{margin:2px 0 30px;min-width:160px}.dropdown-menu a{line-height:24px;padding:2px 20px 2px 6px}.dropdown-submenu>a:after{display:block;float:right;width:0;height:0;margin-top:5px;margin-right:-10px;border-color:transparent;border-left-color:#ccc;border-style:solid;border-width:5px 0 5px 5px;content:" "}';
         const options = new Map();

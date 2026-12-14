@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "uk",
         "namespace": "docker",
-        "content-revision": "57d7cf7c34c74cf655412d691f71851b4e399eeeb1aeba21cb3ad4c3164ba6c4"
+        "content-revision": "1377d68ec0cd3a7ea412298c06a1bd9f44982cd141452ce6f8d5316a2fa2b49b"
     },
     "docker.folder.move-reload": "Змінено конфігурацію папки. Оновіть перед повторним переміщенням папки.",
+    "docker.folder.delete-branch-review": "Видалити $1 папки в цій гілці? FolderView Plus спочатку збереже резервну копію.",
     "docker.actions.label": "Дії FolderView",
     "docker.actions.add-folder": "Додати папку",
     "docker.actions.expand-all": "Розгорнути всі",

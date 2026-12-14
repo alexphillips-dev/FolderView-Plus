@@ -236,6 +236,7 @@ run_lane() {
       run_timed_step phpstan bash scripts/phpstan_guard.sh
       ;;
     tests)
+      run_timed_step php-fixture-isolation "${NODE_BIN}" "$(fvplus::path_for_command "${NODE_BIN}" "scripts/verify_php_fixture_isolation.mjs")"
       run_timed_step node-test-suite "${NODE_BIN}" --test tests/*.mjs
       run_timed_step javascript-coverage "${NPM_BIN}" run test:coverage
       ;;

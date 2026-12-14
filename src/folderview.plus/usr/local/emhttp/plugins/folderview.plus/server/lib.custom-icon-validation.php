@@ -240,10 +240,17 @@ function readImageDimensions(string $path): array {
     ];
 }
 
+function assertCustomIconPixelBudget(int $width, int $height): void {
+    if ($width > 0 && $height > 0 && $width > intdiv(FVPLUS_CUSTOM_ICON_MAX_SOURCE_PIXELS, $height)) {
+        throw new RuntimeException('Uploaded image dimensions are too large.');
+    }
+}
+
 function optimizeUploadedRasterIcon(string $tmpPath, string $extension): array {
     $dims = readImageDimensions($tmpPath);
     $width = (int)$dims['width'];
     $height = (int)$dims['height'];
+    assertCustomIconPixelBudget($width, $height);
     if ($width <= 0 || $height <= 0) {
         return [
             'optimized' => false,

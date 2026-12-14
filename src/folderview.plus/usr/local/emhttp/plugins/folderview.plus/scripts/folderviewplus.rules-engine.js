@@ -1,11 +1,12 @@
 (function(root, factory) {
     if (typeof module === 'object' && module.exports) {
-        module.exports = factory(require('./folderviewplus.utils-foundation.js'), require('./folderviewplus.utils-normalization.js'), require('./folderviewplus.utils-transfer.js'), require('./folderviewplus.membership.js'));
+        const membership = require('./folderviewplus.membership.js');
+        module.exports = factory(require('./folderviewplus.utils-foundation.js'), require('./folderviewplus.utils-normalization.js'), require('./folderviewplus.utils-transfer.js'), membership.legacyMembership, membership.runtimeMemberModel);
         return;
     }
     const modules = root.FolderViewPlusFoundationModules = root.FolderViewPlusFoundationModules || {};
-    modules.rulesEngine = factory(modules.utilityFoundation, modules.utilityNormalization, modules.utilityTransfer, modules.legacyMembership);
-}(typeof globalThis !== 'undefined' ? globalThis : this, function(foundation, normalization, transfer, membership) {
+    modules.rulesEngine = factory(modules.utilityFoundation, modules.utilityNormalization, modules.utilityTransfer, modules.legacyMembership, modules.runtimeMemberModel);
+}(typeof globalThis !== 'undefined' ? globalThis : this, function(foundation, normalization, transfer, membership, memberModel) {
     'use strict';
     const { isPlainObject } = foundation;
     const { LEGACY_FOLDER_LABEL_KEYS, RULE_KINDS, ruleBackreferencesArePortable } = normalization;
@@ -22,17 +23,14 @@
             return false;
         }
     };
-
     const getDockerLabels = (infos, name) => {
         const item = infos[name] || {};
         return item.Labels || item.info?.Config?.Labels || {};
     };
-
     const getDockerImage = (infos, name) => {
         const item = infos[name] || {};
         return String(item.image ?? item.Image ?? item.info?.Config?.Image ?? '');
     };
-
     const basenameFromPathish = (value) => {
         const trimmed = String(value || '').trim();
         if (!trimmed) {
@@ -49,7 +47,6 @@
         const parts = normalized.split('/');
         return String(parts[parts.length - 1] || '').trim();
     };
-
     const getComposeProjectFromLabels = (labels) => {
         const source = isPlainObject(labels) ? labels : {};
 
@@ -91,7 +88,6 @@
     };
 
     const getFolderLabelValue = (labels) => membership.labelValue(isPlainObject(labels) ? labels : {}, LEGACY_FOLDER_LABEL_KEYS);
-
 
     const compilePredicate = (rule, type) => {
         if (!isPlainObject(rule) || !RULE_KINDS.includes(rule.kind)) throw new Error('invalid-rule-kind');
@@ -149,7 +145,8 @@
             return rule && String(rule.folderId || '') === String(folderId || '');
         }));
     };
-    const buildLegacyMembership = (options) => membership.build({ ...options, getAutoRuleDecision, getFolderLabelValue, getDockerLabels, normalizeMemberList });
+    const buildLegacyMembership = (options) => membership.build({ ...options, getAutoRuleDecision, getFolderLabelValue, getDockerLabels, normalizeMemberList,
+        matchesManual: memberModel.buildManualMatcher(options.type, options.infoByName) });
     const reconcileLegacyMatchCache = (cache, options) => membership.reconcileCache(cache, buildLegacyMembership(options));
     const snapshotInputs = ({ type = 'docker', folders = {}, rules = [], infoByName = {}, names = [], displayFolderIds = [], validateTargets = true, restrictNames = false, ruleTargetIds }) => {
         folders = folders && typeof folders === 'object' ? folders : {};
@@ -159,7 +156,8 @@
         displayFolderIds = Array.isArray(displayFolderIds) ? displayFolderIds.map(String) : [];
         const folderMap = Object.fromEntries(Object.entries(folders).filter(([, folder]) => isPlainObject(folder)).map(([id, folder]) => [id, {
             name: String(folder.name || ''), parentId: String(folder.parentId || ''), membershipPolicy: String(folder.membershipPolicy || ''),
-            containers: unique(normalizeMemberList(folder.containers)), regex: String(folder.regex || '')
+            containers: unique(normalizeMemberList(folder.containers)), regex: String(folder.regex || ''),
+            memberIdentities: memberModel.normalizeSavedIdentityMap(type, folder.memberIdentities || folder.member_identities)
         }]));
         const labelKeys = new Set(LEGACY_FOLDER_LABEL_KEYS);
         for (const rule of rules || []) {
@@ -168,6 +166,7 @@
             if (rule?.kind === 'compose_project_regex') for (const key of ['com.docker.compose.project', 'com.docker.compose.project.working_dir', 'com.docker.compose.project.config_files']) labelKeys.add(key);
         }
         const info = Object.fromEntries(Object.keys(infoByName).sort().map(name => [name, {
+            identity: memberModel.runtimeMemberIdentityFacts(type, infoByName[name]),
             id: type === 'vm' ? String(infoByName[name]?.uuid || infoByName[name]?.id || '') : String(infoByName[name]?.shortId || infoByName[name]?.id || infoByName[name]?.Id || infoByName[name]?.info?.Id || '').split(':').pop().slice(0, 12),
             Labels: Object.fromEntries(Object.entries(getDockerLabels(infoByName, name)).filter(([key]) => labelKeys.has(key)).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)),
             Image: getDockerImage(infoByName, name)
@@ -187,11 +186,12 @@
         const input = snapshotInputs(options), { type, folders, rules, infoByName, names } = input;
         const compiled = compileRuleSet({ rules, type, folders: input.validateTargets ? Object.fromEntries(input.ruleTargetIds.map(id => [id, true])) : undefined });
         const decisionsByName = Object.fromEntries(Object.keys(infoByName).map(name => [name, Object.freeze(compiled.decide(name, infoByName))]));
-        const legacy = membership.build({ ...input, getAutoRuleDecision: ({ name }) => decisionsByName[name], getFolderLabelValue, getDockerLabels, normalizeMemberList });
+        const matchesManual = memberModel.buildManualMatcher(type, infoByName);
+        const legacy = membership.build({ ...input, getAutoRuleDecision: ({ name }) => decisionsByName[name], getFolderLabelValue, getDockerLabels, normalizeMemberList, matchesManual });
         const byFolder = Object.create(null), matchCache = Object.create(null), primaryOwnerByName = Object.create(null), issues = [...compiled.issues];
         for (const [id, folder] of Object.entries(folders)) {
             const manualMembers = [...folder.containers], reasonsByName = Object.create(null);
-            const buckets = { explicit: manualMembers.filter(name => own(infoByName, name)), regex: [], label: [], rules: [] };
+            const buckets = { explicit: manualMembers.filter(name => matchesManual(folder, name)), regex: [], label: [], rules: [] };
             const add = (name, reason) => { (reasonsByName[name] ||= []).push(reason); };
             manualMembers.forEach(name => add(name, 'manual'));
             let regex = null;
@@ -205,12 +205,13 @@
             }
             if (own(legacy, id)) {
                 for (const name of Object.keys(reasonsByName)) delete reasonsByName[name];
+                manualMembers.filter(name => !matchesManual(folder, name)).forEach(name => add(name, 'manual'));
                 legacy[id].forEach(name => add(name, 'legacy'));
                 buckets.explicit = [...legacy[id]]; buckets.regex = []; buckets.label = []; buckets.rules = [];
             }
-            const members = own(legacy, id) ? [...legacy[id]] : Object.keys(reasonsByName).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true }));
+            const members = own(legacy, id) ? unique([...legacy[id], ...Object.keys(reasonsByName)])
+                : Object.keys(reasonsByName).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true }));
             const liveMembers = unique(Object.values(buckets).flat());
-
             for (const reasons of Object.values(reasonsByName)) Object.freeze(reasons);
             for (const value of Object.values(buckets)) Object.freeze(value);
             matchCache[id] = Object.freeze(buckets);
@@ -221,10 +222,13 @@
             display.forEach(name => { primaryOwnerByName[name] = id; });
             byFolder[id].displayMembers = Object.freeze(display); Object.freeze(byFolder[id]);
         }
-        for (const folder of Object.values(folders)) { Object.freeze(folder.containers); Object.freeze(folder); }
+        for (const folder of Object.values(folders)) {
+            for (const identity of Object.values(folder.memberIdentities)) Object.freeze(identity);
+            Object.freeze(folder.memberIdentities); Object.freeze(folder.containers); Object.freeze(folder);
+        }
         const configuration = Object.freeze({ type, folders: Object.freeze(folders), rules: Object.freeze(rules), displayFolderIds: Object.freeze(input.displayFolderIds) });
         for (const rule of rules) Object.freeze(rule);
-        for (const item of Object.values(infoByName)) { Object.freeze(item.Labels); Object.freeze(item); }
+        for (const item of Object.values(infoByName)) { Object.freeze(item.identity); Object.freeze(item.Labels); Object.freeze(item); }
         return Object.freeze({ schemaVersion: 1, type, configuration, displayFolderIds: Object.freeze(input.displayFolderIds), signature: JSON.stringify([1, input]), names: Object.freeze(names), factsByName: Object.freeze(infoByName),
             decisionsByName: Object.freeze(decisionsByName), byFolder: Object.freeze(byFolder), matchCache: Object.freeze(matchCache), primaryOwnerByName: Object.freeze(primaryOwnerByName), issues: Object.freeze(issues) });
     };
@@ -236,7 +240,7 @@
             folders: map[id]?.membershipPolicy === 'folderview3' ? map : { ...map, [id]: nativeFolder },
             validateTargets: Boolean(folders), ruleTargetIds: Object.keys(map), restrictNames: true });
         const result = resolved.byFolder[id];
-        return result ? { members: [...result.members], reasonsByName: Object.fromEntries(Object.entries(result.reasonsByName).map(([name, reasons]) => [name, [...reasons]])) } : { members: [], reasonsByName: {} };
+        return result ? { members: [...result.members], liveMembers: [...result.liveMembers], reasonsByName: Object.fromEntries(Object.entries(result.reasonsByName).map(([name, reasons]) => [name, [...reasons]])) } : { members: [], liveMembers: [], reasonsByName: {} };
     };
     const getMembershipBranchMembers = (snapshot, folderId, includeDescendants = true, projection = 'liveMembers') => {
         if (!own(snapshot.byFolder, String(folderId || ''))) return [];

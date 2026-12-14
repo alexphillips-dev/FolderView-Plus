@@ -1,7 +1,7 @@
 // @ts-check
 (function(root, factory) {
     if (typeof module === 'object' && module.exports) {
-        module.exports = factory(require('./folder.webui-profiles.js'), require('./runtime.member-model.js'));
+        module.exports = factory(require('./folder.webui-profiles.js'), require('./folderviewplus.membership.js').runtimeMemberModel);
         return;
     }
     root.FolderViewPlusMemberIdentity = factory(root.FolderViewPlusFoundationModules?.folderWebuiProfiles, root.FolderViewPlusFoundationModules?.runtimeMemberModel);

@@ -1,6 +1,7 @@
 (function(root, factory) {
     if (typeof module === 'object' && module.exports) {
-        module.exports = factory(require('./folderviewplus.utils-foundation.js'), require('./folderviewplus.utils-normalization.js'), require('./folderviewplus.utils-transfer.js'), require('./folderviewplus.membership.js'), require('./runtime.member-model.js'));
+        const membership = require('./folderviewplus.membership.js');
+        module.exports = factory(require('./folderviewplus.utils-foundation.js'), require('./folderviewplus.utils-normalization.js'), require('./folderviewplus.utils-transfer.js'), membership.legacyMembership, membership.runtimeMemberModel);
         return;
     }
     const modules = root.FolderViewPlusFoundationModules = root.FolderViewPlusFoundationModules || {};
@@ -87,7 +88,6 @@
     };
 
     const getFolderLabelValue = (labels) => membership.labelValue(isPlainObject(labels) ? labels : {}, LEGACY_FOLDER_LABEL_KEYS);
-
 
     const compilePredicate = (rule, type) => {
         if (!isPlainObject(rule) || !RULE_KINDS.includes(rule.kind)) throw new Error('invalid-rule-kind');

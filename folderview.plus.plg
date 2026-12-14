@@ -6,9 +6,9 @@
 <!ENTITY launch "Settings/FolderViewPlus">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/dev/folderview.plus.plg">
-<!ENTITY version "2026.12.14.02">
-<!ENTITY md5 "63ef69f24b7ffae468c0047a96c6abbc">
-<!ENTITY sha256 "f42cee88edc7a0869945b341db062df2d4e8dff6ce8fe07ff6a463ca44bf2567">
+<!ENTITY version "2026.12.14.04">
+<!ENTITY md5 "af47083fb7cd62a8d508716bb7c2d8c3">
+<!ENTITY sha256 "de11bf90df48e11b29534db886513773c6875c3d7a0dea929ae0d325e8921c41">
 <!ENTITY iconPackVersion "1.0.0">
 <!ENTITY iconPackMd5 "a149c36b41339949bb5c1eecad550704">
 <!ENTITY iconPackSha256 "992f6c3544a8a3c1db80b861472fdd8b3d499f20f81796ed71405a10beb750bd">
@@ -17,6 +17,13 @@
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="folder-icon.png" support="https://forums.unraid.net/topic/197631-plugin-folderview-plus/" min="7.0.0">
     <CHANGES>
+
+###2026.12.14.04
+- Performance: Load Docker and VM membership checks with the existing membership script. Consolidate repeated Settings, Diagnostics, and runtime stylesheet code.
+- Reliability: Report missing Settings utilities before initializing browser storage. Rebuild archives from the staged source so checkout line endings do not change the package.
+- Fix: Clean up the superseded membership script during updates from the earlier dev package.
+
+
 
 ###2026.12.14.02
 - Keep damaged folder, preference, and theme files intact. Recovery can list available backups, and Diagnostics and sanitized support exports show which configuration could not be read.
@@ -10867,7 +10874,7 @@ FOLDER_VIEW_PLUS_RECOVERY
             mkdir -p "${config_dir}/styles" "${config_dir}/scripts"
             install_stage="obsolete runtime cleanup"
             rm -f "&plugdir;/scripts/folderviewplus.native-organizer.js" "&plugdir;/scripts/docker.member-menu.js" \
-                "&plugdir;/scripts/docker.runtime.layout-geometry.js"
+                "&plugdir;/scripts/docker.runtime.layout-geometry.js" "&plugdir;/scripts/runtime.member-model.js"
             install_stage="icon pack activation"
             FVPLUS_ICON_PACK_STATUS_FILE="${icon_status}" /bin/bash "&plugdir;/scripts/install_icon_asset_pack.sh" "&iconPackVersion;" "&iconPackSha256;"
             install_stage="scheduled backup registration"

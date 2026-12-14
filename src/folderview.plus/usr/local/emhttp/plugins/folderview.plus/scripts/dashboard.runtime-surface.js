@@ -4,7 +4,7 @@
         ? globalThis
         : (typeof window !== 'undefined' ? window : {});
     if (typeof module === 'object' && module.exports) {
-        module.exports = factory(fallbackWindow, require('./runtime.member-model.js'));
+        module.exports = factory(fallbackWindow, require('./folderviewplus.membership.js').runtimeMemberModel);
         return;
     }
     root.FolderViewPlusDashboardRuntimeSurface = factory(fallbackWindow, root.FolderViewPlusFoundationModules?.runtimeMemberModel);

@@ -216,8 +216,7 @@ body[data-fvplus-docker-command-view-mounted="true"] table#docker_containers {
 }
 
 .fv-docker-command-flag.pinned,
-.fv-docker-command-stat.update,
-.fv-docker-command-member-update {
+.fv-docker-command-stat.update {
     color: var(--fv-docker-command-accent);
 }
 

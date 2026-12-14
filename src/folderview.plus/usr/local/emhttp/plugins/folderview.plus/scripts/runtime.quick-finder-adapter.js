@@ -1,7 +1,7 @@
 // @ts-check
 (function(root, factory) {
     if (typeof module === 'object' && module.exports) {
-        module.exports = factory(require('./runtime.quick-finder.js'), require('./runtime.member-model.js'));
+        module.exports = factory(require('./runtime.quick-finder.js'), require('./folderviewplus.membership.js').runtimeMemberModel);
         return;
     }
     const modules = root.FolderViewPlusFoundationModules = root.FolderViewPlusFoundationModules || {};

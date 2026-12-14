@@ -289,7 +289,7 @@ test('folder page ships the modern editor runtime only', () => {
     assert.match(folderJs, /summary:\s*'Folder editor runtime script loaded\.'/);
     assert.match(folderPreviewJs, /#fvLivePreviewCanvas/);
     assert.match(settingsJs, /const settingsTableModule = window\.FolderViewPlusSettingsTable \|\| null;/);
-    assert.match(settingsJs, /bootstrapMissingModules\.push\('folderviewplus\.settings-table\.js'\)/);
+    assert.match(settingsJs, /checkSettingsDependency\(\s*'folderviewplus\.settings-table\.js',/);
     assert.match(folderCss, /\.canvas form\.folder-editor-form,\s*[\s\S]*#fvEditorChrome\s*\{[\s\S]*--fv-editor-text-primary:\s*var\(--fvplus-editor-text-primary/);
     assert.match(folderCss, /\.fv-modern-editor-stage\s*\{/);
     assert.match(folderCss, /\.fv-modern-editor-stage\.is-pending > #fvEditorChrome,/);

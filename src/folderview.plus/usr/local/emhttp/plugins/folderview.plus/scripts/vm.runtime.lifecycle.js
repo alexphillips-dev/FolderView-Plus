@@ -4,7 +4,7 @@
         ? globalThis
         : (typeof window !== 'undefined' ? window : {});
     if (typeof module === 'object' && module.exports) {
-        module.exports = factory(fallbackWindow, require('./folderviewplus.utils-foundation.js'), require('./runtime.member-model.js'));
+        module.exports = factory(fallbackWindow, require('./folderviewplus.utils-foundation.js'), require('./folderviewplus.membership.js').runtimeMemberModel);
         return;
     }
     root.FolderViewPlusVmRuntimeLifecycle = factory(fallbackWindow, root.FolderViewPlusFoundationModules?.utilityFoundation, root.FolderViewPlusFoundationModules?.runtimeMemberModel);

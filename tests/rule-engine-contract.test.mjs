@@ -457,8 +457,7 @@ test('one snapshot compiles each regex once rather than once per folder and item
         utilityFoundation: require(path.join(plugin, 'scripts/folderviewplus.utils-foundation.js')),
         utilityNormalization: require(path.join(plugin, 'scripts/folderviewplus.utils-normalization.js')),
         utilityTransfer: require(path.join(plugin, 'scripts/folderviewplus.utils-transfer.js')),
-        legacyMembership: require(path.join(plugin, 'scripts/folderviewplus.membership.js')),
-        runtimeMemberModel: require(path.join(plugin, 'scripts/runtime.member-model.js'))
+        ...require(path.join(plugin, 'scripts/folderviewplus.membership.js'))
     };
     const root = { FolderViewPlusFoundationModules: modules };
     vm.runInNewContext(fs.readFileSync(path.join(plugin, 'scripts/folderviewplus.rules-engine.js'), 'utf8'), { globalThis: root, RegExp: CountedRegExp });
@@ -601,7 +600,7 @@ test('lightweight Docker and Dashboard metadata refreshes replace images and rem
     const dashboardRuntimeSurfaceModule = require(path.join(plugin, 'scripts/dashboard.runtime-surface.js'));
     const normalize = loadFunction('dashboard.js', 'normalizeDashboardRuntimeInfoMap', 'getDashboardRuntimeStateMeta', {
         dashboardRuntimeSurfaceModule,
-        window: { FolderViewPlusFoundationModules: { runtimeMemberModel: require(path.join(plugin, 'scripts/runtime.member-model.js')) } },
+        window: { FolderViewPlusFoundationModules: { runtimeMemberModel: require(path.join(plugin, 'scripts/folderviewplus.membership.js')).runtimeMemberModel } },
         getDashboardRuntimeStateMeta: dashboardRuntimeSurfaceModule.getRuntimeStateMeta
     });
     const dashboard = normalize('docker', raw, previous);

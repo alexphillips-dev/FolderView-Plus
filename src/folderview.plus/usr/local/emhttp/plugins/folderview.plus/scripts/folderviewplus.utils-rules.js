@@ -1,6 +1,7 @@
 (function(root, factory) {
     if (typeof module === 'object' && module.exports) {
-        module.exports = factory(require('./folderviewplus.utils-foundation.js'), require('./folderviewplus.utils-normalization.js'), require('./folderviewplus.utils-prefs.js'), require('./folderviewplus.utils-transfer.js'), require('./folderviewplus.membership.js'), require('./folderviewplus.rules-engine.js'), require('./runtime.member-model.js'));
+        const membership = require('./folderviewplus.membership.js');
+        module.exports = factory(require('./folderviewplus.utils-foundation.js'), require('./folderviewplus.utils-normalization.js'), require('./folderviewplus.utils-prefs.js'), require('./folderviewplus.utils-transfer.js'), membership.legacyMembership, require('./folderviewplus.rules-engine.js'), membership.runtimeMemberModel);
         return;
     }
     const modules = root.FolderViewPlusFoundationModules = root.FolderViewPlusFoundationModules || {};
@@ -212,7 +213,6 @@
             rows
         };
     };
-
 
     return Object.freeze({
         buildFolderMatchCache, getMembershipSnapshotFromCache, buildMembershipSnapshot, getMembershipSignature, getMembershipBranchMembers, compileRuleSet, regexMatches,

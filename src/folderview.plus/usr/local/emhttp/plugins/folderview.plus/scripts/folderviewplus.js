@@ -86,11 +86,6 @@ const markFatalBannerStep = (step) => {
         fatalBanner.markStep(step);
     }
 };
-const setFatalBannerModuleStatus = (name, status, detail = '') => {
-    if (fatalBanner && typeof fatalBanner.setModuleStatus === 'function') {
-        fatalBanner.setModuleStatus(name, status, detail);
-    }
-};
 const recordFatalBannerRequest = (entry = {}) => {
     if (fatalBanner && typeof fatalBanner.recordRequest === 'function') {
         fatalBanner.recordRequest(entry);
@@ -264,6 +259,214 @@ markSettingsBootstrapState({
     lastAction: 'Load Settings runtime',
     lastStep: 'Loaded settings runtime'
 });
+const renderBootstrapDependencyBanner = (missingModules) => {
+    if (fatalBanner && typeof fatalBanner.reportMissingModules === 'function') {
+        fatalBanner.reportMissingModules(missingModules, {
+            context: 'Settings',
+            hostSelector: '#fv-settings-root',
+            code: 'FVPLUS-SET-BOOT-001',
+            phase: 'module-load'
+        });
+        return;
+    }
+};
+
+const bootstrapMissingModules = [];
+const checkSettingsDependency = (name, missing, missingDetail = '', readyDetail = '') => {
+    if (missing) bootstrapMissingModules.push(name);
+    if (fatalBanner && typeof fatalBanner.setModuleStatus === 'function') {
+        fatalBanner.setModuleStatus(name, missing ? 'missing' : 'ok', missing ? missingDetail : readyDetail);
+    }
+};
+checkSettingsDependency(
+    'folderviewplus.utils.js',
+    typeof utils?.normalizePrefs !== 'function' || typeof utils.resolveBrowserStorage !== 'function',
+    'settings utilities unavailable', 'settings utilities ready'
+);
+checkSettingsDependency(
+    'folderviewplus.request.js',
+    !requestClient || typeof requestClient.getJson !== 'function' || typeof requestClient.postJson !== 'function',
+    'request client unavailable', 'request client ready'
+);
+checkSettingsDependency(
+    'folderviewplus.runtime-snapshot.js',
+    !runtimeSnapshotApi || typeof runtimeSnapshotApi.buildUrl !== 'function' || typeof runtimeSnapshotApi.parsePayload !== 'function',
+    'runtime snapshot client unavailable', 'runtime snapshot client ready'
+);
+checkSettingsDependency(
+    'folderviewplus.theme-resolver.js',
+    window.FolderViewPlusThemeResolverModuleLoaded !== true || !themeResolver,
+    'theme resolver unavailable', 'theme resolver ready'
+);
+checkSettingsDependency(
+    'folderviewplus.chrome.js',
+    !settingsChrome || typeof settingsChrome.getTopbarHtml !== 'function',
+    'settings chrome exports unavailable', 'settings chrome ready'
+);
+checkSettingsDependency(
+    'folderviewplus.dirty.js',
+    !dirtyTracker
+    || typeof dirtyTracker.getTrackedInputs !== 'function'
+    || typeof dirtyTracker.captureBaseline !== 'function',
+    'dirty tracking exports unavailable', 'dirty tracking ready'
+);
+checkSettingsDependency(
+    'folderviewplus.membership.js',
+    typeof window.FolderViewPlusFoundationModules?.runtimeMemberModel?.vmRuntimeStateKind !== 'function'
+    || typeof window.FolderViewPlusFoundationModules?.legacyMembership?.build !== 'function',
+    'membership helpers unavailable', 'membership helpers ready'
+);
+checkSettingsDependency('folderviewplus.runtime-parity.js', window.FolderViewPlusRuntimeParityModuleLoaded !== true);
+checkSettingsDependency(
+    'folderviewplus.settings-registry.js',
+    !settingsRegistry || typeof settingsRegistry.resolveChange !== 'function' || !Array.isArray(settingsRegistry.definitions),
+    'Filter/View registry unavailable', `${settingsRegistry?.definitions?.length} settings registered`
+);
+checkSettingsDependency(
+    'folderviewplus.view-settings.js',
+    !viewSettingsModule || typeof viewSettingsModule.createUiStateStore !== 'function' || !viewSettingsChangeController,
+    'view settings controller unavailable', 'view settings lifecycle ready'
+);
+checkSettingsDependency(
+    'folderviewplus.settings-metadata.js',
+    !settingsMetadata || !settingsMetadata.SETTINGS_TABLE_COLUMN_SCHEMA_BY_TYPE,
+    'column schema unavailable', 'column schema loaded'
+);
+checkSettingsDependency('folderviewplus.settings-sections.js', window.FolderViewPlusSettingsSectionsModuleLoaded !== true);
+checkSettingsDependency(
+    'folderviewplus.settings-search.js',
+    !settingsSearchModule || typeof settingsSearchModule.createApi !== 'function',
+    'settings search controller unavailable', 'settings search controller ready'
+);
+checkSettingsDependency(
+    'folderviewplus.settings-table.js',
+    !settingsTableModule || ![
+        'normalizeSettingsTableColumnWidthPreset', 'normalizeSettingsTablePreset', 'buildPresetColumnVisibilityForType',
+        'buildDefaultColumnWidthsForType', 'normalizeColumnVisibilityForType', 'normalizeSingleColumnWidth', 'buildEffectiveSettingsTableWidths'
+    ].every((name) => typeof settingsTableModule[name] === 'function') || ![
+        'TABLE_COLUMN_SELECTOR_MAP', 'SETTINGS_TABLE_WIDTH_PRESET_VALUES',
+        'TABLE_COLUMN_RESIZE_CONFIG_BY_TYPE', 'TABLE_COLUMN_RESIZE_KEYS_BY_TYPE'
+    ].every((name) => settingsTableModule[name] && typeof settingsTableModule[name] === 'object'),
+    'settings table helpers unavailable', 'settings table helpers loaded'
+);
+checkSettingsDependency('folderviewplus.setup-assistant.js', window.FolderViewPlusSetupAssistantSupportModuleLoaded !== true);
+checkSettingsDependency('folderviewplus.smart-detect-config.js', window.FolderViewPlusSmartDetectConfigModuleLoaded !== true);
+checkSettingsDependency('folderviewplus.starter-templates.js', window.FolderViewPlusStarterTemplatesModuleLoaded !== true);
+checkSettingsDependency(
+    'folderviewplus.diagnostics-view-model.js',
+    window.FolderViewPlusDiagnosticsViewModelModuleLoaded !== true
+    || typeof window.FolderViewPlusDiagnosticsViewModel?.buildDiagnosticsViewModel !== 'function',
+    'diagnostics view model unavailable', 'diagnostics view model ready'
+);
+checkSettingsDependency(
+    'folderviewplus.diagnostics-view.js',
+    window.FolderViewPlusDiagnosticsViewModuleLoaded !== true
+    || typeof window.FolderViewPlusDiagnosticsView?.createApi !== 'function',
+    'diagnostics renderer unavailable', 'diagnostics renderer ready'
+);
+checkSettingsDependency('folderviewplus.activity-diagnostics.js', window.FolderViewPlusDiagnosticsModuleLoaded !== true);
+checkSettingsDependency('folderviewplus.folder-editor.js', window.FolderViewPlusFolderEditorModuleLoaded !== true);
+checkSettingsDependency(
+    'folderviewplus.row-details.js',
+    !rowDetailsModule || window.FolderViewPlusRowDetailsModuleLoaded !== true || typeof rowDetailsModule.createApi !== 'function',
+    'row detail api unavailable', 'row detail api ready'
+);
+checkSettingsDependency(
+    'folderviewplus.settings-health.js',
+    !settingsHealthModule || window.FolderViewPlusSettingsHealthModuleLoaded !== true || ![
+        'createApi', 'applyHealthProfilePreset', 'syncHealthSummaryVisibility', 'classifyDockerFolderHealth'
+    ].every((name) => typeof settingsHealthModule[name] === 'function') || !settingsHealthModule.HEALTH_PROFILE_PRESETS,
+    'settings health api unavailable', 'settings health api ready'
+);
+checkSettingsDependency(
+    'folderviewplus.settings-workspaces.js',
+    !settingsWorkspacesModule || window.FolderViewPlusSettingsWorkspacesModuleLoaded !== true || typeof settingsWorkspacesModule.createApi !== 'function',
+    'settings workspace api unavailable', 'settings workspace api ready'
+);
+checkSettingsDependency(
+    'folder.settings-transfer.js',
+    !folderSettingsTransferModule || window.FolderViewPlusFolderSettingsTransferModuleLoaded !== true || typeof folderSettingsTransferModule.createApi !== 'function',
+    'folder settings transfer api unavailable', 'folder settings transfer api ready'
+);
+checkSettingsDependency(
+    'folderviewplus.theme-workspace.js',
+    !themeWorkspaceModule || window.FolderViewPlusThemeWorkspaceModuleLoaded !== true || typeof themeWorkspaceModule.createApi !== 'function',
+    'theme workspace api unavailable', 'theme workspace api ready'
+);
+checkSettingsDependency(
+    'folderviewplus.settings-tree.js',
+    !settingsTreeModule || window.FolderViewPlusSettingsTreeModuleLoaded !== true,
+    'settings tree helpers unavailable', 'settings tree helpers ready'
+);
+checkSettingsDependency(
+    'folderviewplus.tree-integrity.js',
+    !treeIntegrityModule || window.FolderViewPlusTreeIntegrityModuleLoaded !== true || typeof treeIntegrityModule.createApi !== 'function',
+    'tree integrity api unavailable', 'tree integrity api ready'
+);
+checkSettingsDependency(
+    'folderviewplus.mobile-reorder.js',
+    !mobileReorderModule || window.FolderViewPlusMobileReorderModuleLoaded !== true || typeof mobileReorderModule.createApi !== 'function',
+    'mobile reorder api unavailable', 'mobile reorder api ready'
+);
+checkSettingsDependency(
+    'folderviewplus.bulk-assignment.shared.js',
+    !bulkAssignmentSharedModule || window.FolderViewPlusBulkAssignmentSharedModuleLoaded !== true || typeof bulkAssignmentSharedModule.createApi !== 'function',
+    'bulk assignment shared api unavailable', 'bulk assignment shared api ready'
+);
+checkSettingsDependency(
+    'folderviewplus.bulk-assignment.js',
+    !bulkAssignmentModule || window.FolderViewPlusBulkAssignmentModuleLoaded !== true || typeof bulkAssignmentModule.createApi !== 'function',
+    'bulk assignment api unavailable', 'bulk assignment api ready'
+);
+checkSettingsDependency(
+    'folderviewplus.bulk-assignment.view.js',
+    window.FolderViewPlusBulkAssignmentViewModuleLoaded !== true || typeof window.FolderViewPlusBulkAssignmentView?.createApi !== 'function',
+    'bulk move view unavailable', 'bulk move view ready'
+);
+checkSettingsDependency(
+    'folderviewplus.runtime-actions.js',
+    !settingsRuntimeActionsModule || window.FolderViewPlusSettingsRuntimeActionsModuleLoaded !== true || typeof settingsRuntimeActionsModule.createApi !== 'function',
+    'settings runtime action api unavailable', 'settings runtime action api ready'
+);
+checkSettingsDependency('folderviewplus.wizard-smart-detect.js', window.FolderViewPlusWizardSmartDetectModuleLoaded !== true);
+checkSettingsDependency(
+    'folderviewplus.wizard-persistence.js',
+    typeof window.FolderViewPlusFoundationModules?.wizardPersistence?.createApi !== 'function',
+    'wizard persistence api unavailable', 'wizard persistence api ready'
+);
+checkSettingsDependency(
+    'folderviewplus.wizard-review.js',
+    typeof window.FolderViewPlusFoundationModules?.wizardReview?.createApi !== 'function',
+    'wizard review api unavailable', 'wizard review api ready'
+);
+checkSettingsDependency(
+    'folderviewplus.prefs-store.js',
+    !prefsStoreModule
+    || window.FolderViewPlusPrefsStoreModuleLoaded !== true
+    || typeof prefsStoreModule.getDefaultCoordinator !== 'function'
+);
+checkSettingsDependency('folderviewplus.wizard.js', window.FolderViewPlusWizardModuleLoaded !== true);
+checkSettingsDependency('folderviewplus.import.js', window.FolderViewPlusImportModuleLoaded !== true);
+checkSettingsDependency(
+    'folderviewplus.actions-support.js',
+    !settingsActionSupportModule
+    || window.FolderViewPlusSettingsActionSupportModuleLoaded !== true
+    || typeof settingsActionSupportModule.createSupportActions !== 'function'
+    || typeof settingsActionSupportModule.registerActions !== 'function',
+    'support action exports unavailable', 'support actions ready'
+);
+if (bootstrapMissingModules.length > 0) {
+    renderBootstrapDependencyBanner(bootstrapMissingModules);
+    const error = new Error(`FolderView Plus bootstrap failed. Missing modules: ${bootstrapMissingModules.join(', ')}`);
+    error.fvplusBannerShown = true;
+    error.fvplusPhase = 'module-load';
+    error.fvplusCategory = 'missing-module';
+    throw error;
+}
+setFatalBannerPhase('bootstrap-state');
+recordFatalBannerAction('Validated required Settings modules');
+markFatalBannerStep('Validated required settings modules');
+
 const settingsBrowserStorage = utils.resolveBrowserStorage(undefined, window),
     settingsStorageWriter = settingsBrowserStorage && typeof utils.createBatchedStorageWriter === 'function'
     ? utils.createBatchedStorageWriter(settingsBrowserStorage, {
@@ -307,291 +510,6 @@ const REMOVED_SETTINGS_STORAGE_KEYS = Object.freeze([
 for (const storageKey of REMOVED_SETTINGS_STORAGE_KEYS) {
     removeSettingsStorage(storageKey, { delayMs: 0 });
 }
-const renderBootstrapDependencyBanner = (missingModules) => {
-    if (fatalBanner && typeof fatalBanner.reportMissingModules === 'function') {
-        fatalBanner.reportMissingModules(missingModules, {
-            context: 'Settings',
-            hostSelector: '#fv-settings-root',
-            code: 'FVPLUS-SET-BOOT-001',
-            phase: 'module-load'
-        });
-        return;
-    }
-};
-
-const bootstrapMissingModules = [];
-if (!utils || typeof utils.normalizePrefs !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.utils.js');
-    setFatalBannerModuleStatus('folderviewplus.utils.js', 'missing', 'normalizePrefs unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.utils.js', 'ok', 'normalizePrefs available');
-}
-if (!requestClient || typeof requestClient.getJson !== 'function' || typeof requestClient.postJson !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.request.js');
-    setFatalBannerModuleStatus('folderviewplus.request.js', 'missing', 'request client unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.request.js', 'ok', 'request client ready');
-}
-if (!runtimeSnapshotApi || typeof runtimeSnapshotApi.buildUrl !== 'function' || typeof runtimeSnapshotApi.parsePayload !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.runtime-snapshot.js');
-    setFatalBannerModuleStatus('folderviewplus.runtime-snapshot.js', 'missing', 'runtime snapshot client unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.runtime-snapshot.js', 'ok', 'runtime snapshot client ready');
-}
-if (window.FolderViewPlusThemeResolverModuleLoaded !== true || !themeResolver) {
-    bootstrapMissingModules.push('folderviewplus.theme-resolver.js');
-    setFatalBannerModuleStatus('folderviewplus.theme-resolver.js', 'missing', 'theme resolver unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.theme-resolver.js', 'ok', 'theme resolver ready');
-}
-if (!settingsChrome || typeof settingsChrome.getTopbarHtml !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.chrome.js');
-    setFatalBannerModuleStatus('folderviewplus.chrome.js', 'missing', 'settings chrome exports unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.chrome.js', 'ok', 'settings chrome ready');
-}
-if (
-    !dirtyTracker
-    || typeof dirtyTracker.getTrackedInputs !== 'function'
-    || typeof dirtyTracker.captureBaseline !== 'function'
-) {
-    bootstrapMissingModules.push('folderviewplus.dirty.js');
-    setFatalBannerModuleStatus('folderviewplus.dirty.js', 'missing', 'dirty tracking exports unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.dirty.js', 'ok', 'dirty tracking ready');
-}
-if (window.FolderViewPlusRuntimeParityModuleLoaded !== true) {
-    bootstrapMissingModules.push('folderviewplus.runtime-parity.js');
-    setFatalBannerModuleStatus('folderviewplus.runtime-parity.js', 'missing');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.runtime-parity.js', 'ok');
-}
-if (!settingsRegistry || typeof settingsRegistry.resolveChange !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.settings-registry.js');
-    setFatalBannerModuleStatus('folderviewplus.settings-registry.js', 'missing', 'Filter/View registry unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.settings-registry.js', 'ok', `${settingsRegistry.definitions.length} settings registered`);
-}
-if (!viewSettingsModule || typeof viewSettingsModule.createUiStateStore !== 'function' || !viewSettingsChangeController) {
-    bootstrapMissingModules.push('folderviewplus.view-settings.js');
-    setFatalBannerModuleStatus('folderviewplus.view-settings.js', 'missing', 'view settings controller unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.view-settings.js', 'ok', 'view settings lifecycle ready');
-}
-if (!settingsMetadata || !settingsMetadata.SETTINGS_TABLE_COLUMN_SCHEMA_BY_TYPE) {
-    bootstrapMissingModules.push('folderviewplus.settings-metadata.js');
-    setFatalBannerModuleStatus('folderviewplus.settings-metadata.js', 'missing', 'column schema unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.settings-metadata.js', 'ok', 'column schema loaded');
-}
-if (window.FolderViewPlusSettingsSectionsModuleLoaded !== true) {
-    bootstrapMissingModules.push('folderviewplus.settings-sections.js');
-    setFatalBannerModuleStatus('folderviewplus.settings-sections.js', 'missing');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.settings-sections.js', 'ok');
-}
-if (!settingsSearchModule || typeof settingsSearchModule.createApi !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.settings-search.js');
-    setFatalBannerModuleStatus('folderviewplus.settings-search.js', 'missing', 'settings search controller unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.settings-search.js', 'ok', 'settings search controller ready');
-}
-if (!settingsTableModule || ![
-    'normalizeSettingsTableColumnWidthPreset', 'normalizeSettingsTablePreset', 'buildPresetColumnVisibilityForType',
-    'buildDefaultColumnWidthsForType', 'normalizeColumnVisibilityForType', 'normalizeSingleColumnWidth', 'buildEffectiveSettingsTableWidths'
-].every((name) => typeof settingsTableModule[name] === 'function') || ![
-    'TABLE_COLUMN_SELECTOR_MAP', 'SETTINGS_TABLE_WIDTH_PRESET_VALUES',
-    'TABLE_COLUMN_RESIZE_CONFIG_BY_TYPE', 'TABLE_COLUMN_RESIZE_KEYS_BY_TYPE'
-].every((name) => settingsTableModule[name] && typeof settingsTableModule[name] === 'object')) {
-    bootstrapMissingModules.push('folderviewplus.settings-table.js');
-    setFatalBannerModuleStatus('folderviewplus.settings-table.js', 'missing', 'settings table helpers unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.settings-table.js', 'ok', 'settings table helpers loaded');
-}
-if (window.FolderViewPlusSetupAssistantSupportModuleLoaded !== true) {
-    bootstrapMissingModules.push('folderviewplus.setup-assistant.js');
-    setFatalBannerModuleStatus('folderviewplus.setup-assistant.js', 'missing');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.setup-assistant.js', 'ok');
-}
-if (window.FolderViewPlusSmartDetectConfigModuleLoaded !== true) {
-    bootstrapMissingModules.push('folderviewplus.smart-detect-config.js');
-    setFatalBannerModuleStatus('folderviewplus.smart-detect-config.js', 'missing');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.smart-detect-config.js', 'ok');
-}
-if (window.FolderViewPlusStarterTemplatesModuleLoaded !== true) {
-    bootstrapMissingModules.push('folderviewplus.starter-templates.js');
-    setFatalBannerModuleStatus('folderviewplus.starter-templates.js', 'missing');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.starter-templates.js', 'ok');
-}
-if (
-    window.FolderViewPlusDiagnosticsViewModelModuleLoaded !== true
-    || typeof window.FolderViewPlusDiagnosticsViewModel?.buildDiagnosticsViewModel !== 'function'
-) {
-    bootstrapMissingModules.push('folderviewplus.diagnostics-view-model.js');
-    setFatalBannerModuleStatus('folderviewplus.diagnostics-view-model.js', 'missing', 'diagnostics view model unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.diagnostics-view-model.js', 'ok', 'diagnostics view model ready');
-}
-if (
-    window.FolderViewPlusDiagnosticsViewModuleLoaded !== true
-    || typeof window.FolderViewPlusDiagnosticsView?.createApi !== 'function'
-) {
-    bootstrapMissingModules.push('folderviewplus.diagnostics-view.js');
-    setFatalBannerModuleStatus('folderviewplus.diagnostics-view.js', 'missing', 'diagnostics renderer unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.diagnostics-view.js', 'ok', 'diagnostics renderer ready');
-}
-if (window.FolderViewPlusDiagnosticsModuleLoaded !== true) {
-    bootstrapMissingModules.push('folderviewplus.activity-diagnostics.js');
-    setFatalBannerModuleStatus('folderviewplus.activity-diagnostics.js', 'missing');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.activity-diagnostics.js', 'ok');
-}
-if (window.FolderViewPlusFolderEditorModuleLoaded !== true) {
-    bootstrapMissingModules.push('folderviewplus.folder-editor.js');
-    setFatalBannerModuleStatus('folderviewplus.folder-editor.js', 'missing');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.folder-editor.js', 'ok');
-}
-if (!rowDetailsModule || window.FolderViewPlusRowDetailsModuleLoaded !== true || typeof rowDetailsModule.createApi !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.row-details.js');
-    setFatalBannerModuleStatus('folderviewplus.row-details.js', 'missing', 'row detail api unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.row-details.js', 'ok', 'row detail api ready');
-}
-if (!settingsHealthModule || window.FolderViewPlusSettingsHealthModuleLoaded !== true || ![
-    'createApi', 'applyHealthProfilePreset', 'syncHealthSummaryVisibility', 'classifyDockerFolderHealth'
-].every((name) => typeof settingsHealthModule[name] === 'function') || !settingsHealthModule.HEALTH_PROFILE_PRESETS) {
-    bootstrapMissingModules.push('folderviewplus.settings-health.js');
-    setFatalBannerModuleStatus('folderviewplus.settings-health.js', 'missing', 'settings health api unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.settings-health.js', 'ok', 'settings health api ready');
-}
-if (!settingsWorkspacesModule || window.FolderViewPlusSettingsWorkspacesModuleLoaded !== true || typeof settingsWorkspacesModule.createApi !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.settings-workspaces.js');
-    setFatalBannerModuleStatus('folderviewplus.settings-workspaces.js', 'missing', 'settings workspace api unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.settings-workspaces.js', 'ok', 'settings workspace api ready');
-}
-if (!folderSettingsTransferModule || window.FolderViewPlusFolderSettingsTransferModuleLoaded !== true || typeof folderSettingsTransferModule.createApi !== 'function') {
-    bootstrapMissingModules.push('folder.settings-transfer.js');
-    setFatalBannerModuleStatus('folder.settings-transfer.js', 'missing', 'folder settings transfer api unavailable');
-} else {
-    setFatalBannerModuleStatus('folder.settings-transfer.js', 'ok', 'folder settings transfer api ready');
-}
-if (!themeWorkspaceModule || window.FolderViewPlusThemeWorkspaceModuleLoaded !== true || typeof themeWorkspaceModule.createApi !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.theme-workspace.js');
-    setFatalBannerModuleStatus('folderviewplus.theme-workspace.js', 'missing', 'theme workspace api unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.theme-workspace.js', 'ok', 'theme workspace api ready');
-}
-if (!settingsTreeModule || window.FolderViewPlusSettingsTreeModuleLoaded !== true) {
-    bootstrapMissingModules.push('folderviewplus.settings-tree.js');
-    setFatalBannerModuleStatus('folderviewplus.settings-tree.js', 'missing', 'settings tree helpers unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.settings-tree.js', 'ok', 'settings tree helpers ready');
-}
-if (!treeIntegrityModule || window.FolderViewPlusTreeIntegrityModuleLoaded !== true || typeof treeIntegrityModule.createApi !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.tree-integrity.js');
-    setFatalBannerModuleStatus('folderviewplus.tree-integrity.js', 'missing', 'tree integrity api unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.tree-integrity.js', 'ok', 'tree integrity api ready');
-}
-if (!mobileReorderModule || window.FolderViewPlusMobileReorderModuleLoaded !== true || typeof mobileReorderModule.createApi !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.mobile-reorder.js');
-    setFatalBannerModuleStatus('folderviewplus.mobile-reorder.js', 'missing', 'mobile reorder api unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.mobile-reorder.js', 'ok', 'mobile reorder api ready');
-}
-if (!bulkAssignmentSharedModule || window.FolderViewPlusBulkAssignmentSharedModuleLoaded !== true || typeof bulkAssignmentSharedModule.createApi !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.bulk-assignment.shared.js');
-    setFatalBannerModuleStatus('folderviewplus.bulk-assignment.shared.js', 'missing', 'bulk assignment shared api unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.bulk-assignment.shared.js', 'ok', 'bulk assignment shared api ready');
-}
-if (!bulkAssignmentModule || window.FolderViewPlusBulkAssignmentModuleLoaded !== true || typeof bulkAssignmentModule.createApi !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.bulk-assignment.js');
-    setFatalBannerModuleStatus('folderviewplus.bulk-assignment.js', 'missing', 'bulk assignment api unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.bulk-assignment.js', 'ok', 'bulk assignment api ready');
-}
-if (window.FolderViewPlusBulkAssignmentViewModuleLoaded !== true || typeof window.FolderViewPlusBulkAssignmentView?.createApi !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.bulk-assignment.view.js');
-    setFatalBannerModuleStatus('folderviewplus.bulk-assignment.view.js', 'missing', 'bulk move view unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.bulk-assignment.view.js', 'ok', 'bulk move view ready');
-}
-if (!settingsRuntimeActionsModule || window.FolderViewPlusSettingsRuntimeActionsModuleLoaded !== true || typeof settingsRuntimeActionsModule.createApi !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.runtime-actions.js');
-    setFatalBannerModuleStatus('folderviewplus.runtime-actions.js', 'missing', 'settings runtime action api unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.runtime-actions.js', 'ok', 'settings runtime action api ready');
-}
-if (window.FolderViewPlusWizardSmartDetectModuleLoaded !== true) {
-    bootstrapMissingModules.push('folderviewplus.wizard-smart-detect.js');
-    setFatalBannerModuleStatus('folderviewplus.wizard-smart-detect.js', 'missing');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.wizard-smart-detect.js', 'ok');
-}
-if (typeof window.FolderViewPlusFoundationModules?.wizardPersistence?.createApi !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.wizard-persistence.js');
-    setFatalBannerModuleStatus('folderviewplus.wizard-persistence.js', 'missing', 'wizard persistence api unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.wizard-persistence.js', 'ok', 'wizard persistence api ready');
-}
-if (typeof window.FolderViewPlusFoundationModules?.wizardReview?.createApi !== 'function') {
-    bootstrapMissingModules.push('folderviewplus.wizard-review.js');
-    setFatalBannerModuleStatus('folderviewplus.wizard-review.js', 'missing', 'wizard review api unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.wizard-review.js', 'ok', 'wizard review api ready');
-}
-if (
-    !prefsStoreModule
-    || window.FolderViewPlusPrefsStoreModuleLoaded !== true
-    || typeof prefsStoreModule.getDefaultCoordinator !== 'function'
-) {
-    bootstrapMissingModules.push('folderviewplus.prefs-store.js');
-    setFatalBannerModuleStatus('folderviewplus.prefs-store.js', 'missing');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.prefs-store.js', 'ok');
-}
-if (window.FolderViewPlusWizardModuleLoaded !== true) {
-    bootstrapMissingModules.push('folderviewplus.wizard.js');
-    setFatalBannerModuleStatus('folderviewplus.wizard.js', 'missing');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.wizard.js', 'ok');
-}
-if (window.FolderViewPlusImportModuleLoaded !== true) {
-    bootstrapMissingModules.push('folderviewplus.import.js');
-    setFatalBannerModuleStatus('folderviewplus.import.js', 'missing');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.import.js', 'ok');
-}
-if (
-    !settingsActionSupportModule
-    || window.FolderViewPlusSettingsActionSupportModuleLoaded !== true
-    || typeof settingsActionSupportModule.createSupportActions !== 'function'
-    || typeof settingsActionSupportModule.registerActions !== 'function'
-) {
-    bootstrapMissingModules.push('folderviewplus.actions-support.js');
-    setFatalBannerModuleStatus('folderviewplus.actions-support.js', 'missing', 'support action exports unavailable');
-} else {
-    setFatalBannerModuleStatus('folderviewplus.actions-support.js', 'ok', 'support actions ready');
-}
-if (bootstrapMissingModules.length > 0) {
-    renderBootstrapDependencyBanner(bootstrapMissingModules);
-    const error = new Error(`FolderView Plus bootstrap failed. Missing modules: ${bootstrapMissingModules.join(', ')}`);
-    error.fvplusBannerShown = true;
-    error.fvplusPhase = 'module-load';
-    error.fvplusCategory = 'missing-module';
-    throw error;
-}
-setFatalBannerPhase('bootstrap-state');
-recordFatalBannerAction('Validated required Settings modules');
-markFatalBannerStep('Validated required settings modules');
 
 const folderSnapshotsByType = {
     docker: { folders: {}, revision: null, sequence: 0 },
@@ -8776,56 +8694,21 @@ const downloadType = async (type, id) => {
         progressOpen = true;
         setProgress(0, `Preparing ${resolvedType === 'docker' ? 'Docker' : 'VM'} export...`);
 
-        if (id) {
-            const folder = folders[id];
-            if (!folder) {
-                throw new Error('Folder not found for export.');
-            }
-            const payload = utils.buildSingleExportPayload({
-                type: resolvedType,
-                folderId: id,
-                folder,
-                pluginVersion
-            });
-            const downloadAttempt = downloadFile(`${folder.name}.json`, toPrettyJson(payload), {
-                type: resolvedType,
-                mode: 'single',
-                surface: 'settings',
-                folderCount: 1,
-                schemaVersion: utils.EXPORT_SCHEMA_VERSION
-            });
-            setProgress(progressTotal, surfaceT("common.repair.export-download-requested-0c4d2a", "Export download requested."));
-            await trackDiagnosticsEvent({
-                eventType: 'export',
-                type: resolvedType,
-                details: downloadAttempt
-                    ? buildDownloadDiagnosticsEventDetails(downloadAttempt)
-                    : {
-                        mode: 'single',
-                        folderCount: 1,
-                        schemaVersion: utils.EXPORT_SCHEMA_VERSION,
-                        lifecycle: 'download-dispatch-attempted',
-                        verdict: 'indeterminate',
-                        verdictCode: 'telemetry-module-unavailable'
-                    }
-            });
-            await new Promise((resolve) => setTimeout(resolve, 140));
-            return;
-        }
-
-        const payload = utils.buildFullExportPayload({
-            type: resolvedType,
-            folders,
-            pluginVersion
-        });
-
-        const name = resolvedType === 'docker' ? `${EXPORT_BASENAME}.json` : `${EXPORT_BASENAME} VM.json`;
-        const downloadAttempt = downloadFile(name, toPrettyJson(payload), {
-            type: resolvedType,
-            mode: 'full',
-            surface: 'settings',
-            folderCount: Object.keys(folders).length,
+        const folder = id ? folders[id] : null;
+        if (id && !folder) throw new Error('Folder not found for export.');
+        const payload = id
+            ? utils.buildSingleExportPayload({ type: resolvedType, folderId: id, folder, pluginVersion })
+            : utils.buildFullExportPayload({ type: resolvedType, folders, pluginVersion });
+        const name = id ? folder.name : (resolvedType === 'docker' ? EXPORT_BASENAME : EXPORT_BASENAME + ' VM');
+        const exportScope = {
+            mode: id ? 'single' : 'full',
+            folderCount: id ? 1 : Object.keys(folders).length,
             schemaVersion: utils.EXPORT_SCHEMA_VERSION
+        };
+        const downloadAttempt = downloadFile(name + '.json', toPrettyJson(payload), {
+            type: resolvedType,
+            surface: 'settings',
+            ...exportScope
         });
         setProgress(progressTotal, surfaceT("common.repair.export-download-requested-0c4d2a", "Export download requested."));
         await trackDiagnosticsEvent({
@@ -8834,9 +8717,7 @@ const downloadType = async (type, id) => {
             details: downloadAttempt
                 ? buildDownloadDiagnosticsEventDetails(downloadAttempt)
                 : {
-                    mode: 'full',
-                    folderCount: Object.keys(folders).length,
-                    schemaVersion: utils.EXPORT_SCHEMA_VERSION,
+                    ...exportScope,
                     lifecycle: 'download-dispatch-attempted',
                     verdict: 'indeterminate',
                     verdictCode: 'telemetry-module-unavailable'

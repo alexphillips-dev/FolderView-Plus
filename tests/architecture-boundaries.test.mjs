@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
+import vm from 'node:vm';
 
 import { validateLoadOrderContracts } from '../scripts/include_order_guard.mjs';
 
@@ -15,13 +17,37 @@ test('all FolderView Plus page and loader script graphs are contract-guarded', (
     assert.deepEqual(result.failures, []);
     assert.equal(result.pageCount, 5);
     assert.equal(result.sourceCount, 8);
-    assert.equal(result.referenceCount, 404);
+    assert.equal(result.referenceCount, 399);
+});
+
+test('the membership script preserves both foundation namespaces in browser and CommonJS', () => {
+    const filename = path.join(pluginRoot, 'scripts/folderviewplus.membership.js');
+    const commonjs = createRequire(import.meta.url)(filename);
+    const registeredSibling = {};
+    const browser = { FolderViewPlusFoundationModules: { registeredSibling } };
+    vm.runInNewContext(fs.readFileSync(filename, 'utf8'), { globalThis: browser });
+
+    const expected = {
+        runtimeMemberModel: [
+            'dockerIdentityId', 'matchesDockerIdentityId', 'matchesSavedMemberIdentity',
+            'memberIdentityPrefixCounts', 'runtimeMemberIdentityFacts', 'buildManualMatcher',
+            'getLiveManualNames', 'normalizeSavedIdentityMap', 'vmRuntimeStateKind', 'vmRuntimeStateMeta'
+        ],
+        legacyMembership: ['build', 'reconcileCache', 'labelValue', 'effective', 'appendConflict']
+    };
+    assert.equal(browser.FolderViewPlusFoundationModules.registeredSibling, registeredSibling);
+    for (const [name, exports] of Object.entries(expected)) {
+        for (const modules of [commonjs, browser.FolderViewPlusFoundationModules]) {
+            assert.deepEqual(Object.keys(modules[name]).sort(), [...exports].sort());
+            assert.ok(Object.isFrozen(modules[name]));
+        }
+    }
 });
 
 test('entrypoints and contracted modules declare ownership boundaries', () => {
     assert.equal(architecture.schemaVersion, 2);
     assert.equal(architecture.entrypointContracts.length, 11);
-    assert.equal(architecture.moduleContracts.length, 96);
+    assert.equal(architecture.moduleContracts.length, 95);
     assert.equal(architecture.serverModuleContracts.length, 88);
     const allowedConsumers = new Set(architecture.consumerScopes);
     for (const contract of [...architecture.entrypointContracts, ...architecture.moduleContracts, ...architecture.serverModuleContracts]) {

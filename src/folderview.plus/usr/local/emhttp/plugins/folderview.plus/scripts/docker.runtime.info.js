@@ -1,7 +1,7 @@
 // @ts-check
 (function(root, factory) {
     if (typeof module === 'object' && module.exports) {
-        module.exports = factory(require('./runtime.member-model.js'));
+        module.exports = factory(require('./folderviewplus.membership.js').runtimeMemberModel);
         return;
     }
     root.FolderViewPlusDockerRuntimeInfo = factory(root.FolderViewPlusFoundationModules?.runtimeMemberModel);

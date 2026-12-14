@@ -300,12 +300,12 @@ test('scheduled backup entry restricts execution before loading server state', (
     assert.match(source, /^<\?php\s+if \(PHP_SAPI !== 'cli'\) \{\s+http_response_code\(404\);\s+return;\s+\}\s+require_once/);
 });
 
-test('update cleanup removes retired geometry once and preserves current runtime, saved data and unknown-file detection', () => {
+test('update cleanup removes retired runtime scripts and preserves current runtime, saved data and unknown-file detection', () => {
     const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'fv-runtime-upgrade-'));
     try {
         const runtime = path.join(temp, 'runtime');
         fs.mkdirSync(path.join(runtime, 'scripts'), { recursive: true });
-        const currentFiles = ['docker.runtime.layout-diagnostics.js', 'docker.runtime.diagnostics.js'];
+        const currentFiles = ['docker.runtime.layout-diagnostics.js', 'docker.runtime.diagnostics.js', 'folderviewplus.membership.js'];
         for (const file of currentFiles) {
             const target = path.join(runtime, 'scripts', file);
             fs.copyFileSync(path.join(pluginRoot, 'scripts', file), target);
@@ -317,6 +317,7 @@ test('update cleanup removes retired geometry once and preserves current runtime
             ['persistent/backups/fixture.json', '{"fixture":true}'],
             ['persistent/images/custom/fixture.svg', '<svg/>'],
             ['persistent/scripts/docker.runtime.layout-geometry.js', '// user override'],
+            ['persistent/scripts/runtime.member-model.js', '// user override with the retired name'],
             ['other-plugin/scripts/docker.runtime.layout-geometry.js', '// other plugin']
         ]);
         for (const [file, contents] of preserved) {
@@ -349,9 +350,9 @@ test('update cleanup removes retired geometry once and preserves current runtime
         };
         runCleanup(); // Fresh installation has no retired files.
         assert.equal(snapshot().status, 'healthy');
-        const retired = ['folderviewplus.native-organizer.js', 'docker.member-menu.js', 'docker.runtime.layout-geometry.js'];
+        const retired = ['folderviewplus.native-organizer.js', 'docker.member-menu.js', 'docker.runtime.layout-geometry.js', 'runtime.member-model.js'];
         for (const file of retired) fs.writeFileSync(path.join(runtime, 'scripts', file), '// retired installed module');
-        assert.equal(snapshot().unexpectedCount, 3);
+        assert.equal(snapshot().unexpectedCount, retired.length);
         runCleanup();
         assert.equal(snapshot().status, 'healthy');
         runCleanup(); // Subsequent updates must remain harmless.

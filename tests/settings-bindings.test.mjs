@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 
 const repoRoot = path.resolve(process.cwd());
 const pagePath = path.join(repoRoot, 'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/FolderViewPlus.page');
@@ -104,16 +105,16 @@ test('settings page loads extracted settings metadata before the main runtime', 
     assert.match(script, /FolderViewPlusSettingsTreeModuleLoaded = true/);
     assert.match(script, /FolderViewPlusBulkAssignmentModuleLoaded = true/);
     assert.match(script, /FolderViewPlusSettingsRuntimeActionsModuleLoaded = true/);
-    assert.match(script, /bootstrapMissingModules\.push\('folder\.settings-transfer\.js'\)/);
-    assert.match(script, /bootstrapMissingModules\.push\('folderviewplus\.theme-workspace\.js'\)/);
-    assert.match(script, /bootstrapMissingModules\.push\('folderviewplus\.settings-metadata\.js'\)/);
-    assert.match(script, /bootstrapMissingModules\.push\('folderviewplus\.settings-table\.js'\)/);
-    assert.match(script, /bootstrapMissingModules\.push\('folderviewplus\.settings-health\.js'\)/);
-    assert.match(script, /bootstrapMissingModules\.push\('folderviewplus\.settings-workspaces\.js'\)/);
-    assert.match(script, /bootstrapMissingModules\.push\('folderviewplus\.settings-tree\.js'\)/);
-    assert.match(script, /bootstrapMissingModules\.push\('folderviewplus\.bulk-assignment\.js'\)/);
-    assert.match(script, /bootstrapMissingModules\.push\('folderviewplus\.runtime-actions\.js'\)/);
-    assert.match(script, /bootstrapMissingModules\.push\('folderviewplus\.actions-support\.js'\)/);
+    assert.match(script, /checkSettingsDependency\(\s*'folder\.settings-transfer\.js',/);
+    assert.match(script, /checkSettingsDependency\(\s*'folderviewplus\.theme-workspace\.js',/);
+    assert.match(script, /checkSettingsDependency\(\s*'folderviewplus\.settings-metadata\.js',/);
+    assert.match(script, /checkSettingsDependency\(\s*'folderviewplus\.settings-table\.js',/);
+    assert.match(script, /checkSettingsDependency\(\s*'folderviewplus\.settings-health\.js',/);
+    assert.match(script, /checkSettingsDependency\(\s*'folderviewplus\.settings-workspaces\.js',/);
+    assert.match(script, /checkSettingsDependency\(\s*'folderviewplus\.settings-tree\.js',/);
+    assert.match(script, /checkSettingsDependency\(\s*'folderviewplus\.bulk-assignment\.js',/);
+    assert.match(script, /checkSettingsDependency\(\s*'folderviewplus\.runtime-actions\.js',/);
+    assert.match(script, /checkSettingsDependency\(\s*'folderviewplus\.actions-support\.js',/);
     assert.match(script, /const folderSettingsTransferModule = window\.FolderViewPlusFolderSettingsTransfer \|\| null;/);
     assert.match(script, /const themeWorkspaceModule = window\.FolderViewPlusThemeWorkspace \|\| null;/);
     assert.match(script, /const settingsTableModule = window\.FolderViewPlusSettingsTable \|\| null;/);
@@ -122,6 +123,42 @@ test('settings page loads extracted settings metadata before the main runtime', 
     assert.match(script, /const settingsTreeModule = window\.FolderViewPlusSettingsTree \|\| null;/);
     assert.match(script, /const bulkAssignmentModule = window\.FolderViewPlusBulkAssignment \|\| null;/);
     assert.match(script, /const settingsRuntimeActionsModule = window\.FolderViewPlusSettingsRuntimeActions \|\| null;/);
+});
+
+test('Settings dependency reporting handles a partially loaded preferences registry', () => {
+    const start = script.indexOf('const bootstrapMissingModules =');
+    const end = script.indexOf('checkSettingsDependency(', start);
+    const registry = script.indexOf("'folderviewplus.settings-registry.js',", end);
+    const call = script.slice(script.lastIndexOf('checkSettingsDependency(', registry), script.indexOf(');', registry) + 2);
+    for (const [settingsRegistry, status, detail] of [
+        [{ resolveChange() {} }, 'missing', 'Filter/View registry unavailable'],
+        [{ resolveChange() {}, definitions: [{}, {}] }, 'ok', '2 settings registered']
+    ]) {
+        const recorded = [];
+        const missing = vm.runInNewContext(script.slice(start, end) + call + '\nbootstrapMissingModules.includes("folderviewplus.settings-registry.js")', {
+            settingsRegistry,
+            fatalBanner: { setModuleStatus: (...args) => recorded.push(args) }
+        });
+        assert.equal(missing, status === 'missing');
+        assert.deepEqual(recorded, [['folderviewplus.settings-registry.js', status, detail]]);
+    }
+});
+
+test('Settings reports missing utilities before initializing browser storage', () => {
+    const entry = fs.readFileSync(settingsScriptPaths.at(-1), 'utf8');
+    const start = entry.slice(0, entry.indexOf('const folderSnapshotsByType ='));
+    const cases = [undefined, { normalizePrefs() {} }];
+    for (const FolderViewPlusUtils of cases) {
+        const reported = [];
+        const window = {
+            FolderViewPlusUtils,
+            FolderViewPlusFatalBanner: { reportMissingModules: (modules, options) => reported.push([Array.from(modules), options.code]) }
+        };
+        assert.throws(() => vm.runInNewContext(start, { window }), { fvplusBannerShown: true, fvplusCategory: 'missing-module' });
+        assert.equal(reported.length, 1);
+        assert.ok(reported[0][0].includes('folderviewplus.utils.js'));
+        assert.equal(reported[0][1], 'FVPLUS-SET-BOOT-001');
+    }
 });
 
 test('settings page exposes theme workspace and saved folder defaults controls', () => {

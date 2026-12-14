@@ -1,7 +1,7 @@
 // @ts-check
 (function dockerRuntimeApiCoordinatorModule(root, factory) {
     if (typeof module === 'object' && module.exports) {
-        module.exports = factory(require('./docker.runtime.container-model.js'), require('./docker.runtime.api-integration.js'), require('./runtime.member-model.js'));
+        module.exports = factory(require('./docker.runtime.container-model.js'), require('./docker.runtime.api-integration.js'), require('./folderviewplus.membership.js').runtimeMemberModel);
         return;
     }
     root.FolderViewPlusFoundationModules = root.FolderViewPlusFoundationModules || {};

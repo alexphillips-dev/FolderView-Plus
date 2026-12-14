@@ -124,12 +124,10 @@ artifact upload. Candidate CI 45740549715 reached the old 15-minute WebKit
 limit after 438 passing cases. The longer window preserves the same cases,
 assertions, and artifact requirements.
 
-The layout job reserves 20 minutes for setup, the complete existing desktop/mobile
-light/dark suite, and artifact upload. Candidate CI 43494738697 completed all 468
-layout checks successfully in 877 seconds, then hit the old 15-minute job limit
-before artifact publication. Only that job's execution timeout changed; case
-selection, assertions, tolerances, artifact requirements and performance jobs
-remain unchanged.
+The layout job reserves 27 minutes for setup, all desktop/mobile light/dark
+fixtures, and artifact upload. Candidate CI 49336347428 reached the 20-minute
+job limit after 450 passing cases while running the final viewport. The longer
+job window accommodates the full layout matrix and its result upload.
 
 Performance-sensitive shared runtime modules select both Settings and Docker
 startup benchmarks. Settings-only or Docker-only modules select the affected

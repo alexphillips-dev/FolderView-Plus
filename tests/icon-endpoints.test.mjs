@@ -124,7 +124,9 @@ test('upload endpoint guarantees JSON output even on fatal failures', () => {
     assert.match(uploadPhp, /\$GLOBALS\['fvplus_custom_icon_response_sent'\]\s*=\s*false/);
     assert.match(uploadPhp, /FVPLUS_CUSTOM_ICON_FATAL_TYPES/);
     assert.match(uploadPhp, /ob_end_clean/);
-    assert.match(uploadPhp, /Icon upload failed due to a server error/);
+    const shutdownHandler = uploadPhp.slice(uploadPhp.indexOf('register_shutdown_function'), uploadPhp.indexOf('register_shutdown_function') + 1100);
+    assert.match(shutdownHandler, /'Upload failed\.'/);
+    assert.doesNotMatch(shutdownHandler, /\$error\[['"](?:message|file)['"]]/);
     assert.match(uploadPhp, /\$GLOBALS\['fvplus_custom_icon_response_sent'\]\s*=\s*true/);
 });
 

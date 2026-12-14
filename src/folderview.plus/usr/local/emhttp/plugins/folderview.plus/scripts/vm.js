@@ -16,6 +16,7 @@ const vmRuntimePerformanceTelemetry = runtimePerformanceTelemetryModule?.getOrCr
     document
 }) || null;
 const vmLifecycleModule = window.FolderViewPlusVmRuntimeLifecycle || null;
+const vmMemberModel = window.FolderViewPlusFoundationModules.runtimeMemberModel;
 let vmLifecycleApi = null, vmQuickFinderApi = null;
 let vmRuntimePageDisposed = false;
 const applyVmThemeResolverTokens = (reason = 'vm-runtime:initial', options = {}) => (
@@ -1116,11 +1117,11 @@ const normalizeVmStateToken = (entry, fromStateMode = false) => {
     if (fromStateMode) {
         const state = String(entry.state || '').toLowerCase();
         const autostart = entry.autostart === true ? '1' : '0';
-        return `${state || 'stopped'}:${autostart}`;
+        return `${state || 'unknown'}:${autostart}`;
     }
     const state = String(entry.state || '').toLowerCase();
     const autostart = entry.autostart ? '1' : '0';
-    return `${state || 'stopped'}:${autostart}`;
+    return `${state || 'unknown'}:${autostart}`;
 };
 
 const buildVmStateSignature = (source, fromStateMode = false) => {
@@ -1159,17 +1160,17 @@ const renderRuntimeHealthBadge = (folders, prefs) => {
     let startedFolders = 0;
     let pausedFolders = 0;
     let stoppedFolders = 0;
+    let unknownFolders = 0;
     for (const folder of Object.values(folderMap)) {
         const status = folder?.status || {};
         const started = Number(status.started || 0);
         const paused = Number(status.paused || 0);
-        const stopped = Number(status.stopped || 0);
         if (started > 0) {
             startedFolders += 1;
         } else if (paused > 0) {
             pausedFolders += 1;
-        } else if (stopped > 0) {
-            stoppedFolders += 1;
+        } else if (Number(status.unknown || 0) > 0) {
+            unknownFolders += 1;
         } else {
             stoppedFolders += 1;
         }
@@ -1190,10 +1191,12 @@ const renderRuntimeHealthBadge = (folders, prefs) => {
     badge.classList.remove('is-warning', 'is-danger');
     if (stoppedFolders > 0) {
         badge.classList.add('is-danger');
-    } else if (pausedFolders > 0) {
+    } else if (pausedFolders > 0 || unknownFolders > 0) {
         badge.classList.add('is-warning');
     }
-    badge.textContent = translateVmText("common.health.folder-summary", "Folder health: $1 running | $2 paused | $3 stopped", startedFolders, pausedFolders, stoppedFolders);
+    badge.textContent = unknownFolders > 0
+        ? translateVmText("common.health.vm-folder-summary-unknown", "Folder health: $1 running | $2 paused | $3 stopped | $4 unknown", startedFolders, pausedFolders, stoppedFolders, unknownFolders)
+        : translateVmText("common.health.folder-summary", "Folder health: $1 running | $2 paused | $3 stopped", startedFolders, pausedFolders, stoppedFolders);
 };
 
 const showVmRuntimeLoadingRow = () => {
@@ -1832,6 +1835,7 @@ const renderVmFolder = (folder, id, position, order, vmInfo, foldersDone, matchC
     let started = 0;
     let paused = 0;
     let stopped = 0;
+    let unknown = 0;
     let autostart = 0;
     let autostartStarted = 0;
     let remBefore = 0;
@@ -1849,7 +1853,7 @@ const renderVmFolder = (folder, id, position, order, vmInfo, foldersDone, matchC
     };
     const explicit = precomputed
         ? (Array.isArray(precomputed.explicit) ? precomputed.explicit : [])
-        : (Array.isArray(folder.containers) ? folder.containers : []);
+        : vmMemberModel.getLiveManualNames('vm', folder, vmInfo);
     explicit.forEach(pushCombined);
 
     let regexMatches = [];
@@ -1984,6 +1988,7 @@ const renderVmFolder = (folder, id, position, order, vmInfo, foldersDone, matchC
     foldersDone = foldersDone.map(e => 'folder-'+e);
 
     const hiddenPreviewSet = new Set(Array.isArray(folder?.hiddenPreviewMembers) ? folder.hiddenPreviewMembers : []);
+    const mayHidePreview = hiddenPreviewSet.size ? vmMemberModel.buildManualMatcher('vm', vmInfo) : null;
     // loop over the containers
     for (const container of combinedMembers) {
 
@@ -2042,7 +2047,7 @@ const renderVmFolder = (folder, id, position, order, vmInfo, foldersDone, matchC
             }
 
             
-            if (!hiddenPreviewSet.has(container)) {
+            if (vmRowNode && !(hiddenPreviewSet.has(container) && mayHidePreview?.(folder, container))) {
             const $previewMember = addPreview(id, ct.autostart);
             if ($previewMember && $previewMember.length) {
                 $previewMember.attr('data-fv-runtime-name', container);
@@ -2050,7 +2055,7 @@ const renderVmFolder = (folder, id, position, order, vmInfo, foldersDone, matchC
             $(`tr[class~="folder-id-${id}"] div.folder-preview span.inner > a`).css("width", folder.settings.preview_text_width || '');
 
             // element to set the preview options
-            const element = $(`tr[class~="folder-id-${id}"] div.folder-preview > span:last`);
+            const element = $previewMember || $();
 
             //temp var
             let sel;
@@ -2070,7 +2075,12 @@ const renderVmFolder = (folder, id, position, order, vmInfo, foldersDone, matchC
                 if (!sel.length) {
                     sel = element;
                 }
-                sel.append($(`<span class="folder-element-custom-btn folder-element-logs"><a href="#" data-fv-onclick="openTerminal('log', '${container}', '${ct.logs}')"><i class="fa fa-bars" aria-hidden="true"></i></a></span>`));
+                const $logs = $('<span class="folder-element-custom-btn folder-element-logs"><a href="#"><i class="fa fa-bars" aria-hidden="true"></i></a></span>');
+                $logs.children('a').on('click', (event) => {
+                    event.preventDefault();
+                    window.openTerminal('log', container, ct.logs);
+                });
+                sel.append($logs);
             }
             }
 
@@ -2080,6 +2090,8 @@ const renderVmFolder = (folder, id, position, order, vmInfo, foldersDone, matchC
                 started += 1;
             } else if (meta.paused) {
                 paused += 1;
+            } else if (meta.key === 'unknown') {
+                unknown += 1;
             } else {
                 stopped += 1;
             }
@@ -2137,13 +2149,16 @@ const renderVmFolder = (folder, id, position, order, vmInfo, foldersDone, matchC
     applyFolderDropdownStyle($folderRow, folder.settings);
     const $folderIcon = $folderRow.find(`i[id="load-folder-${id}"]`);
     const $folderState = $folderRow.find('span.folder-state');
-    $folderState.removeClass('fv-folder-state-started fv-folder-state-paused fv-folder-state-stopped');
+    $folderState.removeClass('fv-folder-state-started fv-folder-state-paused fv-folder-state-stopped fv-folder-state-unknown');
     if (started > 0) {
         $folderIcon.attr('class', 'fa fa-play started folder-load-status');
         $folderState.text(`${started}/${total} ${$.i18n('started')}`).addClass('fv-folder-state-started');
     } else if (paused > 0) {
         $folderIcon.attr('class', 'fa fa-pause paused folder-load-status');
         $folderState.text(`${paused}/${total} ${$.i18n('paused')}`).addClass('fv-folder-state-paused');
+    } else if (unknown > 0) {
+        $folderIcon.attr('class', 'fa fa-question-circle unknown folder-load-status');
+        $folderState.text(translateVmText("common.runtime.1-2-unknown", "$1/$2 unknown", unknown, total)).addClass('fv-folder-state-unknown');
     } else {
         $folderIcon.attr('class', 'fa fa-square stopped folder-load-status');
         $folderState.text(`${stopped}/${total} ${$.i18n('stopped')}`).addClass('fv-folder-state-stopped');
@@ -2173,6 +2188,7 @@ const renderVmFolder = (folder, id, position, order, vmInfo, foldersDone, matchC
     folder.status.started = started;
     folder.status.paused = paused;
     folder.status.stopped = stopped;
+    folder.status.unknown = unknown;
     folder.status.autostart = autostart;
     folder.status.autostartStarted = autostartStarted;
     folder.status.expanded = false;
@@ -2310,12 +2326,12 @@ const summarizeVmFolderActionCounts = (containersMap) => {
         destroyable: 0
     };
     for (const entry of Object.values(containersMap || {})) {
-        const state = String(entry?.state || '').toLowerCase();
+        const state = vmMemberModel.vmRuntimeStateKind(entry?.state);
         summary.total += 1;
-        const canStart = state !== 'running' && state !== 'pmsuspended' && state !== 'paused' && state !== 'unknown';
-        const canRunningOnly = state === 'running';
-        const canResume = state === 'paused' || state === 'unknown' || state === 'pmsuspended';
-        const canForceStop = state === 'running' || state === 'pmsuspended' || state === 'paused' || state === 'unknown';
+        const canStart = state === 'stopped';
+        const canRunningOnly = state === 'started';
+        const canResume = state === 'paused';
+        const canForceStop = canRunningOnly || canResume;
         if (canStart) summary.startable += 1;
         if (canRunningOnly) {
             summary.stoppable += 1;
@@ -2483,20 +2499,20 @@ const editFolder = (id) => {
 };
 
 const resolveVmFolderAction = (action, state) => {
-    const current = String(state || '').toLowerCase();
+    const current = vmMemberModel.vmRuntimeStateKind(state);
     switch (action) {
         case 'domain-start':
-            return ['running', 'pmsuspended', 'paused', 'unknown'].includes(current) ? '' : action;
+            return current === 'stopped' ? action : '';
         case 'domain-stop':
         case 'domain-pause':
         case 'domain-restart':
         case 'domain-pmsuspend':
-            return current === 'running' ? action : '';
+            return current === 'started' ? action : '';
         case 'domain-resume':
-            if (current === 'pmsuspended') return 'domain-pmwakeup';
-            return current === 'paused' || current === 'unknown' ? action : '';
+            if (String(state || '').trim().toLowerCase() === 'pmsuspended') return 'domain-pmwakeup';
+            return current === 'paused' ? action : '';
         case 'domain-destroy':
-            return ['running', 'pmsuspended', 'paused', 'unknown'].includes(current) ? action : '';
+            return current === 'started' || current === 'paused' ? action : '';
         default:
             return '';
     }
@@ -2597,9 +2613,10 @@ const folderCustomAction = async (id, action) => {
                 }
                 const actionContainers = Array.isArray(act.conatiners) ? act.conatiners
                     : (Array.isArray(act.containers) ? act.containers : []);
+                const matchesSaved = vmMemberModel.buildManualMatcher('vm', vmRuntimeInfoByName);
                 const requests = [...new Set(actionContainers)].flatMap(name => {
                     const entry = folder.containers?.[name];
-                    if (!entry) return [];
+                    if (!entry || !matchesSaved(folder, name)) return [];
                     const state = String(entry.state || '').toLowerCase();
                     let intent = '';
                     if (act.action === 0 && act.modes === 0) intent = state === 'running' ? 'domain-stop' : 'domain-start';
@@ -3207,34 +3224,26 @@ const normalizeVmRuntimeInfoMap = (source, previousMap = null) => {
             return;
         }
         normalized[safeName] = {
-            ...(previous[safeName] || {}),
+            ...(entry.uuid && String(previous[safeName]?.uuid || '').toLowerCase() === String(entry.uuid).toLowerCase() ? previous[safeName] : {}),
             ...entry,
             name: safeName,
-            uuid: String(entry.uuid || previous[safeName]?.uuid || '').trim(),
-            state: String(entry.state || previous[safeName]?.state || 'unknown').trim().toLowerCase(),
+            uuid: String(entry.uuid || '').trim(),
+            state: String(entry.state || 'unknown').trim().toLowerCase(),
             autostart: entry.autostart === true
         };
     });
     return normalized;
 };
 
-const getVmRuntimeStateMeta = (entry = {}) => {
-    const state = String(entry?.state || 'unknown').trim().toLowerCase();
-    if (state === 'running') {
-        return { state, key: 'started', icon: 'fa-play', className: 'started', colorClass: 'green-text', active: true, paused: false };
-    }
-    if (state === 'paused' || state === 'pmsuspended' || state === 'unknown') {
-        return { state, key: 'paused', icon: 'fa-pause', className: 'paused', colorClass: 'orange-text', active: true, paused: true };
-    }
-    return { state, key: 'stopped', icon: 'fa-square', className: 'stopped', colorClass: 'red-text', active: false, paused: false };
-};
+const getVmRuntimeStateMeta = vmMemberModel.vmRuntimeStateMeta;
 
 const syncVmRuntimeStateSurface = ($surface, entry = {}) => {
     if (!$surface || !$surface.length) {
         return;
     }
     const meta = getVmRuntimeStateMeta(entry);
-    const label = typeof $.i18n === 'function' ? String($.i18n(meta.key) || meta.key) : meta.key;
+    const label = meta.key === 'unknown' ? translateVmText("common.runtime.unknown", "Unknown")
+        : (typeof $.i18n === 'function' ? String($.i18n(meta.key) || meta.key) : meta.key);
     const $outer = $surface.hasClass('outer') ? $surface : $surface.find('span.outer').first();
     const $scope = $outer.length ? $outer : $surface;
     const $state = $scope.find('span.state').first();
@@ -3244,12 +3253,12 @@ const syncVmRuntimeStateSurface = ($surface, entry = {}) => {
         .addClass(meta.className);
     $surface.attr('data-fv-runtime-state', meta.state);
     if ($icon.length && !$icon.is('[data-fvplus-vm-host-icon-classes]')) {
-        $icon.removeClass('fa-play fa-pause fa-square fa-refresh fa-spin fa-spinner fa-circle-o-notch started paused stopped running shutoff pmsuspended unknown green-text orange-text red-text')
+        $icon.removeClass('fa-play fa-pause fa-square fa-question-circle fa-refresh fa-spin fa-spinner fa-circle-o-notch started paused stopped running shutoff pmsuspended unknown green-text orange-text red-text')
             .addClass(`fa ${meta.icon} ${meta.className} ${meta.colorClass}`)
             .removeAttr('aria-busy');
     }
     if ($state.length) {
-        $state.text(` ${label}`).removeClass('started paused stopped').addClass(meta.className);
+        $state.text(` ${label}`).removeClass('started paused stopped unknown').addClass(meta.className);
     }
     $scope.toggleClass('autostart', entry?.autostart === true);
     if ($surface.is('tr')) runtimeHostAdapters?.syncNativeSwitch?.($surface.find('input.autostart[type="checkbox"]').first(), entry?.autostart);
@@ -3286,12 +3295,14 @@ const updateVmFolderRuntimeSummary = (id, folder) => {
     let started = 0;
     let paused = 0;
     let stopped = 0;
+    let unknown = 0;
     let autostart = 0;
     let autostartStarted = 0;
     entries.forEach((entry) => {
         const meta = getVmRuntimeStateMeta(entry);
         if (meta.className === 'started') started += 1;
         else if (meta.className === 'paused') paused += 1;
+        else if (meta.key === 'unknown') unknown += 1;
         else stopped += 1;
         if (entry.autostart === true) {
             autostart += 1;
@@ -3310,16 +3321,17 @@ const updateVmFolderRuntimeSummary = (id, folder) => {
         ? { count: started, key: 'started', icon: 'fa-play', className: 'started' }
         : (paused > 0
             ? { count: paused, key: 'paused', icon: 'fa-pause', className: 'paused' }
-            : { count: stopped, key: 'stopped', icon: 'fa-square', className: 'stopped' });
+            : (unknown > 0 ? { count: unknown, key: 'unknown', icon: 'fa-question-circle', className: 'unknown' }
+                : { count: stopped, key: 'stopped', icon: 'fa-square', className: 'stopped' }));
     const aggregateColorClass = aggregate.className === 'started'
         ? 'green-text'
-        : (aggregate.className === 'paused' ? 'orange-text' : 'red-text');
-    $folderIcon.removeClass('fa-play fa-pause fa-square fa-refresh fa-spin fa-spinner fa-circle-o-notch started paused stopped green-text orange-text red-text')
+        : (aggregate.className === 'paused' ? 'orange-text' : (aggregate.className === 'stopped' ? 'red-text' : ''));
+    $folderIcon.removeClass('fa-play fa-pause fa-square fa-question-circle fa-refresh fa-spin fa-spinner fa-circle-o-notch started paused stopped unknown green-text orange-text red-text')
         .addClass(`fa ${aggregate.icon} ${aggregate.className} ${aggregateColorClass} folder-load-status`)
         .removeAttr('aria-busy');
     folderBadgeApi.applyStatus($folderIcon, folderTypePrefs?.badges);
-    $folderState.removeClass('fv-folder-state-started fv-folder-state-paused fv-folder-state-stopped')
-        .text(aggregate.key === 'started' ? translateVmText("common.runtime.1-2-started", "$1/$2 Running", aggregate.count, total) : aggregate.key === 'paused' ? translateVmText("common.runtime.1-2-paused", "$1/$2 paused", aggregate.count, total) : translateVmText("common.runtime.1-2-stopped", "$1/$2 stopped", aggregate.count, total))
+    $folderState.removeClass('fv-folder-state-started fv-folder-state-paused fv-folder-state-stopped fv-folder-state-unknown')
+        .text(aggregate.key === 'started' ? translateVmText("common.runtime.1-2-started", "$1/$2 Running", aggregate.count, total) : aggregate.key === 'paused' ? translateVmText("common.runtime.1-2-paused", "$1/$2 paused", aggregate.count, total) : aggregate.key === 'unknown' ? translateVmText("common.runtime.1-2-unknown", "$1/$2 unknown", aggregate.count, total) : translateVmText("common.runtime.1-2-stopped", "$1/$2 stopped", aggregate.count, total))
         .addClass(`fv-folder-state-${aggregate.className}`);
     $folderRow.removeClass('no-autostart autostart-off autostart-partial autostart-full');
     if (autostart === 0) $folderRow.addClass('no-autostart');
@@ -3328,7 +3340,7 @@ const updateVmFolderRuntimeSummary = (id, folder) => {
     else $folderRow.addClass('autostart-full');
     runtimeHostAdapters?.syncNativeSwitch?.($(`[id="folder-${id}-auto"]`), autostart > 0);
     const expanded = folder?.status?.expanded === true;
-    folder.status = { started, paused, stopped, autostart, autostartStarted, expanded };
+    folder.status = { started, paused, stopped, unknown, autostart, autostartStarted, expanded };
 };
 
 const syncVmRuntimeRows = (changedNames) => {

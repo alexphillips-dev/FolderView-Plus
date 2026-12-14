@@ -6,7 +6,7 @@ import path from 'node:path';
 const repoRoot = path.resolve(process.cwd());
 const serverRoot = path.join(repoRoot, 'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/server');
 const libPhp = ['lib.php', 'lib.environment-snapshot.php', 'lib.environment-transaction.php', 'lib.backup-schedule.php',
-    'lib.global-rollback.php', 'lib.global-rollback-restore.php']
+    'lib.global-rollback.php', 'lib.global-rollback-restore.php', 'lib.recovery-checkpoints.php']
     .map((name) => fs.readFileSync(path.join(serverRoot, name), 'utf8'))
     .join('\n');
 const endpointPhp = fs.readFileSync(

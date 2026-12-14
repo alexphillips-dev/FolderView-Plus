@@ -440,7 +440,7 @@
     ];
     const FVPLUS_REQUEST_TOKEN_ENFORCEMENT = 'strict';
     const FVPLUS_VERBOSE_API_ERRORS = false;
-    const FVPLUS_API_ERROR_LOG = '/tmp/folderview.plus.api-error.log';
+    const FVPLUS_API_ERROR_LOG = '/var/run/folderview.plus/api-error.log';
     const FVPLUS_INFO_CACHE_TTL_FULL = 8;
     const FVPLUS_INFO_CACHE_TTL_STATE = 12;
     const FVPLUS_DOCKER_TEMPLATE_CACHE_TTL = 300;
@@ -954,22 +954,7 @@
     }
 
     function fvplus_log_api_exception(Throwable $error): void {
-        $timestamp = gmdate('c');
-        $traceId = getRequestTraceId();
-        $transactionId = getRequestTransactionId();
-        $line = sprintf(
-            "[%s] [trace:%s] [transaction:%s] [audit:%s] %s in %s:%d | %s\n",
-            $timestamp,
-            $traceId,
-            $transactionId,
-            fvplus_get_current_api_audit_category() ?: 'unclassified',
-            get_class($error),
-            (string)$error->getFile(),
-            (int)$error->getLine(),
-            (string)$error->getMessage()
-        );
-        @file_put_contents(FVPLUS_API_ERROR_LOG, $line, FILE_APPEND);
-        @error_log(trim($line));
+        fvplus_write_api_exception_record($error);
     }
 
     function fvplus_get_api_error_status(Throwable $error): int {
@@ -995,7 +980,8 @@
         if (FVPLUS_VERBOSE_API_ERRORS || FV3_DEBUG_MODE) {
             return (string)$error->getMessage();
         }
-        if ($error instanceof FVPlusStorageException && !($error instanceof FVPlusTransactionCaptureException)) {
+        if ($error instanceof FVPlusStorageException
+            && !($error instanceof FVPlusTransactionCaptureException || $error instanceof FVPlusConfigUnavailableException)) {
             return 'Request failed.';
         }
         if ($error instanceof InvalidArgumentException || $error instanceof RuntimeException) {
@@ -1021,7 +1007,8 @@
             fvplus_log_api_exception($e);
             $details = $e instanceof FVPlusSecurityRequestException && $e->reasonCode !== ''
                 ? ['requestFailure' => ['source' => 'folderview-plus', 'reasonCode' => $e->reasonCode]]
-                : [];
+                : ($e instanceof FVPlusConfigUnavailableException
+                    ? ['requestFailure' => ['source' => 'folderview-plus', 'reasonCode' => 'config-unavailable']] : []);
             fvplus_json_error(fvplus_get_api_error_message($e), fvplus_get_api_error_status($e), $details);
         }
     }
@@ -1185,6 +1172,10 @@
                 'template' => truncateUtf8String(trim((string)($rawIdentity['template'] ?? '')), 512),
                 'mountDestinations' => $mountDestinations
             ];
+            $composeService = truncateUtf8String(trim((string)($rawIdentity['composeService'] ?? '')), 256);
+            if ($composeService !== '') $identity['composeService'] = $composeService;
+            $templateFingerprint = (string)($rawIdentity['templateFingerprint'] ?? '');
+            if (preg_match('/^[a-f0-9]{64}$/D', $templateFingerprint)) $identity['templateFingerprint'] = $templateFingerprint;
             if ($identity['containerId'] !== '' || $identity['image'] !== '' || $identity['imageId'] !== '') {
                 $normalizedMemberIdentities[$memberName] = $identity;
             }
@@ -1475,6 +1466,8 @@
 
     require_once(__DIR__ . '/lib.storage.php');
     require_once(__DIR__ . '/lib.transaction-files.php');
+    require_once(__DIR__ . '/lib.config-read.php');
+    require_once(__DIR__ . '/lib.config-journal.php');
     require_once(__DIR__ . '/lib.config-write.php');
 
     require_once(__DIR__ . '/lib.theme-profiles.php'); require_once(__DIR__ . '/lib.theme-update-plan.php'); require_once(__DIR__ . '/lib.theme-workspace.php');
@@ -1669,7 +1662,7 @@
         $folders = readJsonObjectFile($path);
         $mirror = getLastGoodJsonPath($path);
         if ($folders === null && (file_exists($path) || is_link($path) || file_exists($mirror) || is_link($mirror))) {
-            throw new UnexpectedValueException('Unable to refresh the current folder configuration.');
+            throw new FVPlusConfigUnavailableException('Unable to refresh the current folder configuration.');
         }
         return normalizeFolderMapPayload($folders, false);
     }
@@ -1678,8 +1671,7 @@
         $type = ensureType($type);
         return withConfigMutationLock(static function () use ($type, $requireVerified, $preserveHierarchy): array {
             $path = getFolderFilePath($type);
-            $decoded = readJsonObjectFile($path);
-            $verify = !$requireVerified ? null : static function (array $folders): bool {
+            $verify = static function (array $folders): bool {
                 $ids = [];
                 foreach ($folders as $id => $folder) {
                     $id = normalizeFolderIdValue($id);
@@ -1695,15 +1687,11 @@
                 }
                 return true;
             };
-            $recoveredFromLastGood = false;
-            if (!is_array($decoded) || ($verify !== null && !$verify($decoded))) {
-                $decoded = recoverJsonObjectFromLastGood($path, $verify);
-                $recoveredFromLastGood = is_array($decoded);
-            }
+            [$decoded, $recoveredFromLastGood] = fvplusReadVerifiedConfigPayload($path, $verify);
             if (!$recoveredFromLastGood) {
                 $decoded = migrateLegacyTypeDataIfNeeded($type, 'folders', $decoded) ?? $decoded;
             }
-            if (!is_array($decoded) || ($verify !== null && !$verify($decoded))) {
+            if ($decoded === null) {
                 if ($requireVerified) {
                     throw new UnexpectedValueException('Docker start order sync failed');
                 }
@@ -1754,40 +1742,35 @@
         });
     }
 
-    function reorderFoldersByIdList(string $type, array $orderedIds): array {
+    function reorderFoldersByIdList(string $type, array $orderedIds, $expectedRevision = '', $expectedPrefsRevision = '',
+        bool $forceManual = false, ?array &$metadata = null, ?string &$dockerOrderSync = null, ?array &$prefs = null): array {
         $type = ensureType($type);
-        $folders = readRawFolderMap($type);
-        $reordered = [];
-
-        foreach ($orderedIds as $id) {
-            $id = (string)$id;
-            if ($id === '' || !array_key_exists($id, $folders)) {
-                continue;
+        return withConfigMutationLock(static function () use ($type, $orderedIds, $expectedRevision, $expectedPrefsRevision,
+            $forceManual, &$metadata, &$dockerOrderSync, &$prefs): array {
+            $current = assertExpectedConfigRevision($type, 'folder', $expectedRevision);
+            assertExpectedConfigRevision($type, 'prefs', $expectedPrefsRevision, $current);
+            $folders = readRawFolderMap($type);
+            $reordered = array_replace(array_intersect_key(array_fill_keys(normalizeStringIdList($orderedIds), null), $folders), $folders);
+            writeFolderMapAndManualOrder($type, $reordered, true, $forceManual);
+            $prefs = readTypePrefs($type);
+            $metadata = readConfigMetadata($type, false);
+            if ($type === 'docker') {
+                try {
+                    $dockerOrderSync = syncContainerOrder('docker')['syncOutcome'] ?? 'failed';
+                } catch (Throwable $error) {
+                    $dockerOrderSync = 'failed';
+                }
             }
-            $reordered[$id] = $folders[$id];
-            unset($folders[$id]);
-        }
-
-        foreach ($folders as $id => $folder) {
-            $reordered[$id] = $folder;
-        }
-
-        writeFolderMapAndManualOrder($type, $reordered, true);
-
-        if ($type === 'docker') {
-            syncContainerOrder('docker');
-        }
-
-        try {
-            appendDiagnosticsHistoryEvent('reorder', $type, [
-                'folderCount' => count($reordered),
-                'orderedIdsCount' => count($orderedIds)
-            ], 'ok', 'server');
-        } catch (Throwable $err) {
-            // Keep core behavior non-fatal if diagnostics logging fails.
-        }
-
-        return $reordered;
+            try {
+                appendDiagnosticsHistoryEvent('reorder', $type, [
+                    'folderCount' => count($reordered),
+                    'orderedIdsCount' => count($orderedIds)
+                ], 'ok', 'server');
+            } catch (Throwable $err) {
+                // Keep core behavior non-fatal if diagnostics logging fails.
+            }
+            return $reordered;
+        });
     }
 
     // Keep this fold and numeric comparison in sync with folderviewplus.utils-ordering.js.
@@ -1875,22 +1858,10 @@
                 return null;
             }
         };
-        $applyPinnedOrder = function(array $ordered) use ($prefs): array {
-            $pinnedIds = normalizeStringIdList($prefs['pinnedFolderIds'] ?? []);
-            if (count($pinnedIds) === 0) {
-                return $ordered;
-            }
-            $next = [];
-            foreach ($pinnedIds as $id) {
-                if (array_key_exists($id, $ordered)) {
-                    $next[$id] = $ordered[$id];
-                    unset($ordered[$id]);
-                }
-            }
-            foreach ($ordered as $id => $folder) {
-                $next[$id] = $folder;
-            }
-            return $next;
+        $applyPinnedOrder = static function (array $ordered) use ($prefs): array {
+            $pins = normalizeStringIdList($prefs['pinnedFolderIds'] ?? []);
+            $branchOrder = orderFolderBranchIds(normalizeFolderParentLinks($ordered), $pins);
+            return array_replace(array_fill_keys($branchOrder, null), $ordered);
         };
 
         if ($sortMode === 'alpha' || $sortMode === 'name_desc') {
@@ -2010,23 +1981,23 @@
     function runtimeActionAllowed(string $type, string $action, string $stateKind): bool {
         $type = ensureType($type);
         $normalizedAction = strtolower(trim($action));
-        $normalizedState = in_array($stateKind, ['started', 'paused', 'stopped'], true) ? $stateKind : 'stopped';
-        if (!in_array($normalizedAction, ['start', 'stop', 'pause', 'resume'], true)) {
+        if (!in_array($normalizedAction, ['start', 'stop', 'pause', 'resume'], true)
+            || !in_array($stateKind, ['started', 'paused', 'stopped'], true)) {
             return false;
         }
         if ($normalizedAction === 'start') {
-            return $normalizedState === 'stopped';
+            return $stateKind === 'stopped';
         }
         if ($normalizedAction === 'stop') {
             return $type === 'docker'
-                ? ($normalizedState === 'started' || $normalizedState === 'paused')
-                : ($normalizedState === 'started');
+                ? ($stateKind === 'started' || $stateKind === 'paused')
+                : ($stateKind === 'started');
         }
         if ($normalizedAction === 'pause') {
-            return $normalizedState === 'started';
+            return $stateKind === 'started';
         }
         if ($normalizedAction === 'resume') {
-            return $normalizedState === 'paused';
+            return $stateKind === 'paused';
         }
         return false;
     }
@@ -2086,8 +2057,9 @@
 
         foreach ($names as $name) {
             $identity = $current[$name];
+            $hostState = null;
             try {
-                $stateKind = fvplusReadRuntimeActionTargetState($type, $name, $identity);
+                $stateKind = fvplusReadRuntimeActionTargetState($type, $name, $identity, $hostState);
             } catch (Throwable $_error) {
                 $stateKind = null;
             }
@@ -2112,7 +2084,7 @@
             $processProfile = $type === 'docker' ? 'docker-runtime' : 'virsh-runtime';
             try {
                 // Native IDs keep a same-name replacement out of the accepted batch.
-                $commandResult = fvplusRunRuntimeItemAction($type, $normalizedAction, $identity);
+                $commandResult = fvplusRunRuntimeItemAction($type, $normalizedAction, $identity, $hostState === 'pmsuspended');
                 $commandResult['output'] = array_map(
                     static fn(string $line): string => str_ireplace($identity, $name, $line),
                     $commandResult['output']
@@ -2393,20 +2365,10 @@
         $checkedAt = gmdate('c');
         $currentVersion = readInstalledVersion();
         $startedAt = microtime(true);
-        $context = stream_context_create([
-            'http' => [
-                'timeout' => 8,
-                'ignore_errors' => true,
-                'header' => "Cache-Control: no-cache\r\nPragma: no-cache\r\nUser-Agent: FolderViewPlus/1.0\r\n"
-            ]
-        ]);
-        $content = @file_get_contents($requestUrl, false, $context);
+        $response = fvplusFetchRemoteTextBounded($requestUrl, ['raw.githubusercontent.com'], 2 * 1024 * 1024, 8);
         $durationMs = (int)round((microtime(true) - $startedAt) * 1000);
-        $statusLine = '';
-        if (isset($http_response_header) && is_array($http_response_header) && isset($http_response_header[0])) {
-            $statusLine = (string)$http_response_header[0];
-        }
-        if ($content === false) {
+        $statusLine = (string)($response['status'] ?? '');
+        if (empty($response['ok']) || !preg_match('/\AHTTP\/\d+(?:\.\d+)?\s+2\d{2}\b/', $statusLine)) {
             return [
                 'ok' => false,
                 'checkedAt' => $checkedAt,
@@ -2420,7 +2382,7 @@
                 'error' => 'Unable to fetch remote plugin manifest.'
             ];
         }
-        if (!preg_match('/<!ENTITY version "([^"]+)">/', $content, $match)) {
+        if (!preg_match('/<!ENTITY version "([^"]+)">/', (string)($response['content'] ?? ''), $match)) {
             return [
                 'ok' => false,
                 'checkedAt' => $checkedAt,

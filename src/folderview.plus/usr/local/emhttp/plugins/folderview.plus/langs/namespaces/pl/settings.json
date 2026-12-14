@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "pl",
         "namespace": "settings",
-        "content-revision": "4d9ba8329121a80fa1f612eeaa129e20f2add1ab321b17bdba77c16d4e9f0f9a"
+        "content-revision": "cc69a7fe636ab6917813c08515aded9cfd49ad2ad4e672d77c17d66845dd7e27"
     },
     "settings.visibility.group-unassigned-items": "Grupuj nieprzypisane elementy",
     "settings.visibility.group-unassigned-items-help": "Dotyczy także odpowiedniego kafelka na pulpicie.",
@@ -289,5 +289,8 @@
     "settings.operations.item-pause-requires-running": "Element musi zostać rozpoczęty przed pauzą.",
     "settings.operations.item-stopped": "Element został zatrzymany.",
     "settings.operations.item-action-unsupported": "Akcja nie jest obsługiwana w przypadku tego elementu.",
-    "settings.operations.item-unavailable": "Elementu brakuje w aktualnym wykazie uruchomieniowym."
+    "settings.operations.item-unavailable": "Elementu brakuje w aktualnym wykazie uruchomieniowym.",
+    "settings.configuration.unavailable": "Zapisana konfiguracja jest niedostępna. Otwórz Odzyskiwanie, aby przejrzeć kopie zapasowe lub Diagnostykę w celu uzyskania szczegółowych informacji.",
+    "settings.order.saved-sync-queued": "Kolejność folderów została zapisana. Synchronizacja kolejności uruchamiania platformy Docker znajduje się w kolejce.",
+    "settings.order.saved-sync-failed": "Kolejność folderów została zapisana. Synchronizacja kolejności uruchamiania platformy Docker nie powiodła się."
 }

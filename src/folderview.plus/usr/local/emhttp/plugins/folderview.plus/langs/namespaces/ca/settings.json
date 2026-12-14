@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ca",
         "namespace": "settings",
-        "content-revision": "47161d911edd653e666dec823744227c89e52cf821b4ff9175f294afb2cce60c"
+        "content-revision": "26ba85d6240daff73a19e631841c514ebc5ff36a7b867540e87047c5c550a3b4"
     },
     "settings.visibility.group-unassigned-items": "Agrupa els elements sense assignar",
     "settings.visibility.group-unassigned-items-help": "També s’aplica al bloc corresponent del tauler.",
@@ -289,5 +289,8 @@
     "settings.operations.item-pause-requires-running": "L'element s'ha de començar abans de fer una pausa.",
     "settings.operations.item-stopped": "L'article està aturat.",
     "settings.operations.item-action-unsupported": "L'acció no s'admet per a aquest element.",
-    "settings.operations.item-unavailable": "L’element no és a l’inventari d’execució."
+    "settings.operations.item-unavailable": "L’element no és a l’inventari d’execució.",
+    "settings.configuration.unavailable": "La configuració desada no està disponible. Obriu la recuperació per revisar les còpies de seguretat o els diagnòstics per obtenir més informació.",
+    "settings.order.saved-sync-queued": "S'ha desat l'ordre de la carpeta. La sincronització de l'ordre d'inici de Docker està a la cua.",
+    "settings.order.saved-sync-failed": "S'ha desat l'ordre de la carpeta. La sincronització de l'ordre d'inici de Docker ha fallat."
 }

@@ -57,17 +57,14 @@ export const registerFolderBadgeCases = ({ test, baseUrl }) => {
     test('Folder badges restore VM icon visibility after each runtime state and preference change', async ({ page }) => {
         await mountVmBadgeHost(page, baseUrl);
         const icon = page.locator('#load-folder-media');
-        for (const state of ['running', 'shutoff']) {
-            await page.evaluate(state => window.fixtureVmBadges({}, state), state);
-            assert.equal(await icon.evaluate(node => getComputedStyle(node).display !== 'none'), true, `default ${state}`);
-        }
-        for (const badges of profiles) {
+        for (const badges of [{}, ...profiles]) {
             await icon.evaluate(node => { node.style.display = 'none'; });
-            for (const state of ['running', 'shutoff', 'paused', 'pmsuspended', 'running']) {
+            for (const state of ['running', 'shutoff', 'paused', 'pmsuspended', 'unknown', 'running']) {
                 await page.evaluate(({ badges, state }) => window.fixtureVmBadges(badges, state), { badges, state });
-                const visible = state === 'running' ? badges.running : state === 'shutoff' ? badges.stopped : true;
+                const visible = state === 'running' ? badges.running !== false : state === 'shutoff' ? badges.stopped !== false : true;
                 assert.equal(await icon.evaluate(node => getComputedStyle(node).display !== 'none'), visible, `${state}: ${JSON.stringify(badges)}`);
                 assert.match(await page.locator('.folder-state').textContent(), /1\/1/);
+                if (state === 'unknown') assert.match(await page.locator('.folder-state').textContent(), /unknown/i);
                 assert.doesNotMatch(await icon.getAttribute('class'), /fa-spin|fa-refresh/);
             }
         }

@@ -368,25 +368,35 @@ test('docker branch cloning preserves nested hierarchy across clone-of-clone gen
     assert.equal(currentFolders.copyGrand2.parentId !== 'copyChild1', true);
 });
 
-test('docker branch delete helper deletes descendants before deleting the root folder', async () => {
+test('Docker branch delete reviews the authoritative branch and applies one revision-checked batch', async () => {
     const calls = [];
+    let confirm;
     const actionsApi = createActionsApi({
-        getFolderDescendants: () => ['childA', 'childB', 'grandChild'],
+        getFolderDescendants: () => ['obsolete-client-child'],
+        swal: (options, callback) => {
+            assert.match(options.text, /Authoritative root/);
+            assert.match(options.text, /Live child/);
+            assert.doesNotMatch(options.text, /obsolete-client-child/);
+            confirm = callback;
+        },
+        window: { setTimeout: () => {} },
         requestClient: {
-            postJson: async (url, payload) => {
-                calls.push({ url, payload: cloneJson(payload) });
-                return { ok: true };
+            postJson: async (url, payload, options) => {
+                calls.push({ url, payload: cloneJson(payload), options });
+                return { ok: true, result: JSON.parse(payload.operations).preview ? { folderRevision: 12,
+                    folders: [{ id: 'root', name: 'Authoritative root' }, { id: 'child', name: 'Live child' }] }
+                    : { deletedIds: ['child', 'root'] } };
             }
         }
     });
-
-    await actionsApi.deleteDockerFolderBranch('root');
-
-    assert.deepEqual(
-        calls.map((entry) => entry.payload.id),
-        ['grandChild', 'childB', 'childA', 'root']
-    );
-    assert.ok(calls.every((entry) => entry.url === '/plugins/folderview.plus/server/delete.php'));
+    await actionsApi.rmFolderBranch('root');
+    assert.equal(calls.length, 1);
+    await confirm(false);
+    assert.equal(calls.length, 1);
+    await confirm(true);
+    assert.deepEqual(calls.map(({ payload }) => [payload.expectedRevision, JSON.parse(payload.operations)]),
+        [['', { deleteBranch: 'root', preview: true }], [12, { deleteBranch: 'root', preview: false }]]);
+    assert.ok(calls.every(({ url, options }) => url === '/plugins/folderview.plus/server/batch.php' && options.retries === 0));
 });
 
 test('docker branch clone leaves rollback to one failed transaction and never issues individual deletes', async () => {

@@ -103,13 +103,14 @@ function diagnosticsSanitizeReport(array $report): array {
     $redactor = diagnosticsCreateSupportBundleRedactor('sanitized');
     foreach ($report['types'] as $type => &$typeData) {
         $fieldPath = 'types.' . $type;
+        $typeData['lastBackup'] = diagnosticsProjectBackupRecord($typeData['lastBackup'], $fieldPath . '.lastBackup', $redactor);
+        if (($typeData['configurationAvailable'] ?? true) === false) continue;
         foreach (['pinnedFolderIds', 'hiddenFolderIds'] as $key) {
             $typeData[$key] = diagnosticsSupportBundleRedactFolderIdList($redactor, $type, $fieldPath . '.' . $key . '.*', $typeData[$key]);
         }
         $typeData['expandedFolderState'] = diagnosticsSupportBundleRedactExpandedFolderState(
             $redactor, $type, $fieldPath . '.expandedFolderState', $typeData['expandedFolderState']
         );
-        $typeData['lastBackup'] = diagnosticsProjectBackupRecord($typeData['lastBackup'], $fieldPath . '.lastBackup', $redactor);
         if (is_array($typeData['configurationMetadata'] ?? null)) {
             $typeData['configurationMetadata'] = diagnosticsProjectCorrelationIds(
                 $typeData['configurationMetadata'], $fieldPath . '.configurationMetadata', $redactor

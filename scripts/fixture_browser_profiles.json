@@ -56,6 +56,7 @@
   "folder-menu": ["Docker folder menu", "Docker child-folder preview", "Docker folder feedback"],
   "folder-effects": ["Dashboard folder effects", "Docker folder hover animations"],
   "privacy-diagnostics": ["^Runtime privacy", "^Docker Privacy toggle", "^Privacy classifier", "^Diagnostics workspace"],
+  "audit-remediation": ["^Audit ", "^Folder editor retains unavailable explicit members", "^Folder editor assignment explanations", "^VM view preferences"],
   "smoke": [
     "Settings alerts", "Dashboard.*expansion", "Manage Folders keeps populated ancestors", "Docker hide-empty", "Docker Move to root",
     "Lifecycle reconciliation", "Folder action sheet traps focus", "Snapshot comparison opens"

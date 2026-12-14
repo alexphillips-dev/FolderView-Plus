@@ -61,6 +61,7 @@ const buildHarness = () => `<?php
 function fvplus_assert_folder_payload_shape(array $payload): void {}
 $_SERVER['DOCUMENT_ROOT'] = getenv('FVPLUS_TEST_DOCUMENT_ROOT');
 require_once ${phpSingleQuote(libPath)};
+require_once ${phpSingleQuote(path.join(pluginRoot, 'server/lib.folder-branch-delete.php'))};
 
 $initial = [
     'parent' => [
@@ -215,6 +216,27 @@ try {
 $profilePreserved = $profileBefore === readRawFolderMap('docker') && empty(listBackupSnapshots('docker'))
     && $profileRevision === readConfigMetadata('docker', true)['folderRevision'];
 
+writeRawFolderMap('docker', ['root' => ['name' => 'Root'], 'child' => ['name' => 'Child', 'parentId' => 'root'],
+    'grand' => ['name' => 'Grand', 'parentId' => 'child'], 'unrelated' => ['name' => 'Unrelated']]);
+$originalBranch = readRawFolderMap('docker');
+$branchPreview = applyFolderBranchDeletion('docker', ['deleteBranch' => 'root', 'preview' => true], '');
+$previewWasReadOnly = $originalBranch === readRawFolderMap('docker') && !listBackupSnapshots('docker');
+updateFolder('docker', json_encode(['name' => 'Peer edit']), 'unrelated', $branchPreview['folderRevision']);
+$staleBranchRejected = false;
+try { applyFolderBranchDeletion('docker', ['deleteBranch' => 'root'], $branchPreview['folderRevision']); }
+catch (FVPlusConfigConflictException $error) { $staleBranchRejected = true; }
+$afterStaleBranch = readRawFolderMap('docker');
+$staleBranchHasNoBackup = !listBackupSnapshots('docker');
+$freshBranchPreview = applyFolderBranchDeletion('docker', ['deleteBranch' => 'root', 'preview' => true], '');
+$confirmedBranch = applyFolderBranchDeletion('docker', ['deleteBranch' => 'root'], $freshBranchPreview['folderRevision']);
+$branchBackup = readBackupSnapshot('docker', $confirmedBranch['backup']['name']);
+$branchResult = [
+    'preview' => $branchPreview, 'previewWasReadOnly' => $previewWasReadOnly, 'staleRejected' => $staleBranchRejected,
+    'staleHasNoBackup' => $staleBranchHasNoBackup, 'staleIds' => array_keys($afterStaleBranch),
+    'confirmed' => $confirmedBranch, 'confirmedRevision' => $freshBranchPreview['folderRevision'],
+    'remaining' => readRawFolderMap('docker'), 'backupMatches' => $branchBackup['folders'] === $afterStaleBranch
+];
+
 echo json_encode([
     'result' => $result,
     'before' => $before,
@@ -236,6 +258,7 @@ echo json_encode([
     'stalePrefsRejected' => $stalePrefsRejected,
     'stalePrefsPreservedFolders' => $stalePrefsPreservedFolders,
     'stalePrefsPreservedPrefs' => $stalePrefsPreservedPrefs,
+    'branchResult' => $branchResult,
     'settings' => [
         'genuine' => $genuine, 'rejected' => $rejected, 'stalePreserved' => $staleSettingsPreserved,
         'retainedAfterStale' => $retainedAfterStale, 'confirmedBackup' => $fresh['backup']['name'],
@@ -271,6 +294,17 @@ const runHarness = () => {
 
 test('server batch mutation validates first and commits one atomic folder revision', () => {
     const output = runHarness();
+    const branch = output.branchResult;
+    assert.deepEqual(branch.preview.folders.map(({ id }) => id), ['root', 'child', 'grand']);
+    assert.equal(branch.previewWasReadOnly, true);
+    assert.equal(branch.staleRejected, true);
+    assert.equal(branch.staleHasNoBackup, true);
+    assert.deepEqual(branch.staleIds, ['root', 'child', 'grand', 'unrelated']);
+    assert.deepEqual(branch.confirmed.deletedIds, ['grand', 'child', 'root']);
+    assert.equal(branch.confirmed.metadata.folderRevision, branch.confirmedRevision + 1);
+    assert.equal(branch.remaining.unrelated.name, 'Peer edit');
+    assert.deepEqual(Object.keys(branch.remaining), ['unrelated']);
+    assert.equal(branch.backupMatches, true);
     assert.equal(output.result.requestedCount, 3);
     assert.deepEqual(output.result.deletedIds, ['parent']);
     assert.deepEqual(output.result.updatedIds, ['keep']);

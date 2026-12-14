@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "bn",
         "namespace": "docker",
-        "content-revision": "a76a65e58596bbb387dbd264c748c3fd351d9688c7c70fc789ef27a90538ff84"
+        "content-revision": "44481bffa6917a8ce25e70ade5876644d7f60920055737662bb3846ccc30f6f5"
     },
     "docker.folder.move-reload": "ফোল্ডার কনফিগারেশন পরিবর্তন করা হয়েছে. ফোল্ডারটি আবার সরানোর আগে রিফ্রেশ করুন।",
+    "docker.folder.delete-branch-review": "এই শাখায় $1 ফোল্ডার মুছবেন? FolderView Plus প্রথমে একটি ব্যাকআপ সংরক্ষণ করবে।",
     "docker.actions.label": "ফোল্ডারভিউ অ্যাকশন",
     "docker.actions.add-folder": "ফোল্ডার যোগ করুন",
     "docker.actions.expand-all": "সমস্ত প্রসারিত করুন",

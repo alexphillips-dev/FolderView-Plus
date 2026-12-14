@@ -40,22 +40,25 @@ function fvplusThemeWorkspaceApplyAtomic(array $workspace, bool $persistWorkspac
     $normalized = normalizeThemeWorkspacePayload($workspace);
     return withConfigMutationLock(static function() use ($normalized, $persistWorkspace): array {
         $snapshots = fvplusThemeUpdateSnapshotPaths($persistWorkspace);
-        try {
-            if ($persistWorkspace) {
-                writeJsonObjectWithLastGood(getThemeWorkspacePath(), $normalized);
-            }
-            writeThemeWorkspaceManagedAssetsUnprotected($normalized, array_column($snapshots, null, 'path'));
-            return $normalized;
-        } catch (Throwable $error) {
-            $changed = array_filter($snapshots, static function (array $snapshot): bool {
-                try {
-                    return fvplusThemeUpdateCaptureFile($snapshot['path']) !== $snapshot;
-                } catch (Throwable $_error) {
-                    return true;
+        $apply = static function () use ($normalized, $persistWorkspace, $snapshots): array {
+            try {
+                if ($persistWorkspace) {
+                    writeJsonObjectWithLastGood(getThemeWorkspacePath(), $normalized);
                 }
-            });
-            fvplusTransactionRestoreAfterFailure($changed, $error, static function(array $files): void { fvplusThemeUpdateRestoreFiles($files); });
-            throw $error;
-        }
+                writeThemeWorkspaceManagedAssetsUnprotected($normalized, array_column($snapshots, null, 'path'));
+                return $normalized;
+            } catch (Throwable $error) {
+                $changed = array_filter($snapshots, static function (array $snapshot): bool {
+                    try {
+                        return fvplusThemeUpdateCaptureFile($snapshot['path']) !== $snapshot;
+                    } catch (Throwable $_error) {
+                        return true;
+                    }
+                });
+                fvplusTransactionRestoreAfterFailure($changed, $error, static function(array $files): void { fvplusThemeUpdateRestoreFiles($files); });
+                throw $error;
+            }
+        };
+        return $persistWorkspace ? fvplusWithConfigJournal($snapshots, $apply) : $apply();
     });
 }

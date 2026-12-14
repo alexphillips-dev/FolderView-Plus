@@ -27,7 +27,12 @@ test('every detected legacy UI phrase is represented by one stable generated key
     const promotedRuntimeKeys = ['confirm-action', 'confirm-details', 'no-eligible-detail', 'item-already-running',
         'item-already-stopped', 'item-already-paused', 'item-pause-requires-running', 'item-stopped', 'item-action-unsupported'];
     const retiredStartupNotices = ['Stale autostart entry will be removed: $1'];
-    const retiredNotices = [...retiredImportNotices, ...retiredCheckpointNotices, ...retiredStartupNotices];
+    const retiredDiagnosticsAndIconNotices = [
+        'Docker diagnostics captured', 'Docker diagnostics unavailable', 'The $1 page was not ready to capture.',
+        'The Docker page was not ready to capture.', 'Duplicate cleanup helper', 'Find duplicates',
+        'Generate duplicate cleanup commands', 'Review these commands before running:'
+    ];
+    const retiredNotices = [...retiredImportNotices, ...retiredCheckpointNotices, ...retiredStartupNotices, ...retiredDiagnosticsAndIconNotices];
     assert.ok(surface.byPhrase.size >= 2993 - retiredNotices.length - retiredEditorNotices.length - promotedRuntimeKeys.length - 2,
         'retain the audited surfaces after replacing legacy runtime messages and result badges');
     for (const phrase of retiredNotices) assert.equal(surface.byPhrase.has(phrase), false, phrase);
@@ -40,6 +45,10 @@ test('every detected legacy UI phrase is represented by one stable generated key
     }
     const common = readJson(path.join(namespacesRoot, 'en/common.json'));
     for (const key of ['common.server.rules-preview-changed', 'common.server.rules-preview-invalid', 'common.repair.rules-preview-moves-manual']) assert.ok(common[key]);
+    const diagnostics = readJson(path.join(namespacesRoot, 'en/diagnostics.json'));
+    for (const key of ['diagnostics.capture.success-title', 'diagnostics.capture.unavailable-title', 'diagnostics.capture.save-failed']) {
+        assert.ok(diagnostics[key], key);
+    }
     assert.deepEqual(english, expected);
     assert.equal(new Set(Object.keys(english)).size, surface.byPhrase.size);
 });

@@ -610,7 +610,7 @@ const pendingTreeMoveTypes = new Set();
 const persistOptimisticTreeMove = async (type, { sourceId, sourceFolder, nextParentId, nextOrder, positionalMove, activityMessage, errorTitle = '' }) => {
     const repairTac0a8e31 = (key, fallback) => globalThis.FolderViewPlusI18n?.t?.(key, fallback) || fallback;
     const resolvedType = normalizeManagedType(type);
-    if (pendingTreeMoveTypes.has(resolvedType)) return setFolderTreeMoveError(resolvedType, sourceId, repairTac0a8e31('common.repair.wait-for-tree-move', 'Wait for the current folder move to finish.'));
+    if (pendingTreeMoveTypes.has(resolvedType) || folderReorderQueueByType[resolvedType]?.active) return setFolderTreeMoveError(resolvedType, sourceId, repairTac0a8e31('common.repair.wait-for-tree-move', 'Wait for the current folder move to finish.'));
     const expectedRevision = readFolderConfigurationRevision(resolvedType);
     const expectedPrefsRevision = Number(prefsByType[resolvedType]?._metadata?.prefsRevision);
     if (expectedRevision === null || (positionalMove && !Number.isInteger(expectedPrefsRevision))) return setFolderTreeMoveError(resolvedType, sourceId, 'Current folder or preference revision is unavailable. Refresh and try again.');

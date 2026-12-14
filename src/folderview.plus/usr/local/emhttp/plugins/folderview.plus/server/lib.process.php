@@ -103,6 +103,8 @@ if (!function_exists('fvplusBuildProcessArguments')) {
         }
         if ($profile === 'virsh-runtime') {
             $action = strtolower(trim((string)($input['action'] ?? '')));
+            if ($action === 'dompmwakeup' && ($input['vmPmSuspended'] ?? false) === true
+                && preg_match('/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/iD', $name)) return [$action, $name];
             if (!in_array($action, ['start', 'shutdown', 'suspend', 'resume'], true)) {
                 throw new RuntimeException('VM runtime action is invalid.');
             }
@@ -226,7 +228,7 @@ if (!function_exists('fvplusRunProcessProfile')) {
 }
 
 if (!function_exists('fvplusRunRuntimeItemAction')) {
-    function fvplusRunRuntimeItemAction(string $type, string $action, string $name): array {
+    function fvplusRunRuntimeItemAction(string $type, string $action, string $name, bool $vmPmSuspended = false): array {
         $profile = $type === 'docker' ? 'docker-runtime' : 'virsh-runtime';
         $mappedAction = $action;
         if ($type === 'docker' && $action === 'resume') {
@@ -235,7 +237,9 @@ if (!function_exists('fvplusRunRuntimeItemAction')) {
             $mappedAction = 'shutdown';
         } elseif ($type === 'vm' && $action === 'pause') {
             $mappedAction = 'suspend';
+        } elseif ($type === 'vm' && $action === 'resume' && $vmPmSuspended) {
+            $mappedAction = 'dompmwakeup';
         }
-        return fvplusRunProcessProfile($profile, ['name' => $name, 'action' => $mappedAction]);
+        return fvplusRunProcessProfile($profile, ['name' => $name, 'action' => $mappedAction, 'vmPmSuspended' => $vmPmSuspended]);
     }
 }

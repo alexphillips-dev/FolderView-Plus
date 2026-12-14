@@ -304,7 +304,7 @@ $diagnostics = [
                 'nestedFolderCount' => 1,
                 'maxDepth' => 1,
                 'updateCounts' => ['available' => 1, 'upToDate' => 1, 'unknown' => 1, 'total' => 3],
-                'managerCounts' => ['composeman' => 1, 'dockerman' => 1, 'unclassified' => 1],
+                'managerCounts' => ['composeman' => 1, 'dockerman' => 1, 'fixture-private-manager' => 1],
                 'entityDetails' => [
                     'total' => 3,
                     'maxEntries' => 200,
@@ -336,7 +336,7 @@ $diagnostics = [
                             'name' => 'LegacyTool',
                             'state' => 'stopped',
                             'assigned' => false,
-                            'manager' => null,
+                            'manager' => 'fixture-private-manager',
                             'managed' => false,
                             'updated' => true,
                             'updateState' => 'upToDate',
@@ -362,7 +362,7 @@ $diagnostics = [
                             'action' => 'applyUpdate',
                             'actionRequiresAdvancedView' => true,
                             'forceUpdateEligible' => false,
-                            'managerTypes' => ['composeman', 'dockerman']
+                            'managerTypes' => ['composeman', 'dockerman', 'fixture-private-manager']
                         ]
                     ],
                     [
@@ -502,7 +502,8 @@ $payload = [
         'vm',
         [],
         [],
-        ['Orion VM Secret' => ['name' => 'Orion VM Secret', 'state' => 'stopped']],
+        ['Orion VM Secret' => ['name' => 'Orion VM Secret', 'state' => 'stopped'],
+         'Transition Fixture' => ['name' => 'Transition Fixture', 'state' => 'shutdown']],
         'sanitized'
     )
 ];
@@ -673,7 +674,8 @@ test('support bundle v3 fixture exposes the exact top-level contract', () => {
         assert.equal(bundle.runtimeState.docker.folderHierarchySummary.folders[0].settings.hideUpdateColumn, false);
         assert.equal(bundle.runtimeState.docker.folderHierarchySummary.folders[0].renderExpectations.statusToken, 'updateReady');
         assert.equal(bundle.runtimeState.docker.folderHierarchySummary.folders[0].renderExpectations.action, 'applyUpdate');
-        assert.deepEqual(bundle.runtimeState.docker.folderHierarchySummary.folders[0].renderExpectations.managerTypes, ['composeman', 'dockerman']);
+        const managerLabel = mode === 'sanitized' ? 'thirdParty' : 'fixture-private-manager';
+        assert.deepEqual(bundle.runtimeState.docker.folderHierarchySummary.folders[0].renderExpectations.managerTypes, ['composeman', 'dockerman', managerLabel]);
         assert.equal(bundle.runtimeState.docker.folderHierarchySummary.folders[1].settings.hideUpdateColumn, true);
         assert.equal(bundle.runtimeState.docker.folderHierarchySummary.folders[1].renderExpectations.updateColumnVisible, false);
         assert.equal(bundle.runtimeState.docker.entityDetails.total, 3);
@@ -681,7 +683,8 @@ test('support bundle v3 fixture exposes the exact top-level contract', () => {
         assert.equal(bundle.runtimeState.docker.entityDetails.truncated, false);
         assert.equal(bundle.runtimeState.docker.entityDetails.managerCounts.dockerman, 1);
         assert.equal(bundle.runtimeState.docker.entityDetails.managerCounts.composeman, 1);
-        assert.equal(bundle.runtimeState.docker.entityDetails.managerCounts.unclassified, 1);
+        assert.equal(bundle.runtimeState.docker.entityDetails.managerCounts[managerLabel], 1);
+        assert.equal(bundle.runtimeState.docker.entityDetails.entries[2].manager, managerLabel);
         assert.equal(bundle.runtimeState.docker.entityDetails.entries[0].state, 'started');
         assert.equal(bundle.runtimeState.docker.entityDetails.entries[0].assigned, true);
         assert.equal(bundle.runtimeState.docker.entityDetails.entries[0].manager, 'dockerman');
@@ -837,7 +840,8 @@ test('sanitized support bundle fixture redacts paths, names, URLs, IPs, and user
     assert.match(bundle.runtimeState.docker.entityDetails.entries[0].nameHash, /^[0-9a-f]{16}$/);
     assert.equal(bundle.runtimeState.docker.entityDetails.entries[0].provenance.managerSource, 'infoState');
     assert.equal(bundle.runtimeState.docker.entityDetails.entries[2].provenance.updateSource, 'topLevelFallback');
-    assert.equal(bundle.runtimeState.docker.entityDetails.entries[2].manager, null);
+    assert.equal(bundle.runtimeState.docker.entityDetails.entries[2].manager, 'thirdParty');
+    assert.doesNotMatch(JSON.stringify(bundle), /fixture-private-manager/);
     assert.equal(bundle.runtimeState.docker.entityDetails.entries[2].updateState, 'upToDate');
     assert.equal(bundle.runtimeState.docker.entityDetails.entries[2].renderExpectations.action, 'forceUpdate');
     assert.equal(bundle.healthAndHistory.integrityFindings.docker.duplicateFolderNames.examples[0].name, null);
@@ -955,7 +959,7 @@ test('full support bundle fixture keeps raw troubleshooting fields and disables 
     assert.equal(bundle.runtimeState.docker.entityDetails.entries[0].updated, false);
     assert.equal(bundle.runtimeState.docker.entityDetails.entries[0].provenance.managerSource, 'infoState');
     assert.equal(bundle.runtimeState.docker.entityDetails.entries[0].renderExpectations.action, 'applyUpdate');
-    assert.equal(bundle.runtimeState.docker.entityDetails.entries[2].manager, null);
+    assert.equal(bundle.runtimeState.docker.entityDetails.entries[2].manager, 'fixture-private-manager');
     assert.equal(bundle.runtimeState.docker.entityDetails.entries[2].updateState, 'upToDate');
     assert.equal(bundle.runtimeState.docker.entityDetails.entries[2].provenance.updateSource, 'topLevelFallback');
     assert.equal(bundle.runtimeState.docker.entityDetails.entries[2].renderExpectations.action, 'forceUpdate');
@@ -979,17 +983,19 @@ test('full support bundle fixture keeps raw troubleshooting fields and disables 
 });
 
 test('vm state snapshot marks all entities as unknown for update totals', () => {
-    assert.equal(fixture.vmStateSnapshot.totalItems, 1);
-    assert.equal(fixture.vmStateSnapshot.unassignedItems, 1);
+    assert.equal(fixture.vmStateSnapshot.totalItems, 2);
+    assert.equal(fixture.vmStateSnapshot.unassignedItems, 2);
     assert.equal(fixture.vmStateSnapshot.stateCounts.stopped, 1);
+    assert.equal(fixture.vmStateSnapshot.stateCounts.unknown, 1);
     assert.equal(fixture.vmStateSnapshot.updateCounts.available, 0);
     assert.equal(fixture.vmStateSnapshot.updateCounts.upToDate, 0);
-    assert.equal(fixture.vmStateSnapshot.updateCounts.unknown, 1);
-    assert.equal(fixture.vmStateSnapshot.updateCounts.total, 1);
-    assert.equal(fixture.vmStateSnapshot.entityDetails.total, 1);
+    assert.equal(fixture.vmStateSnapshot.updateCounts.unknown, 2);
+    assert.equal(fixture.vmStateSnapshot.updateCounts.total, 2);
+    assert.equal(fixture.vmStateSnapshot.entityDetails.total, 2);
     assert.equal(fixture.vmStateSnapshot.entityDetails.truncated, false);
     assert.equal(fixture.vmStateSnapshot.entityDetails.entries[0].name, null);
     assert.equal(fixture.vmStateSnapshot.entityDetails.entries[0].state, 'stopped');
+    assert.equal(fixture.vmStateSnapshot.entityDetails.entries[1].state, 'unknown');
     assert.equal(fixture.vmStateSnapshot.entityDetails.entries[0].managed, false);
     assert.equal(fixture.vmStateSnapshot.entityDetails.entries[0].updateState, 'unknown');
     assert.equal(fixture.vmStateSnapshot.entityDetails.entries[0].provenance.managerSource, 'missing');

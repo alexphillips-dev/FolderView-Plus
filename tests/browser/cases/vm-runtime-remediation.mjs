@@ -98,6 +98,9 @@ export const registerVmRuntimeRemediationCases = ({ test }) => {
             await check(/stopped/, 'autostart-off');
             member.state = 'shutdown';
             assert.equal(await page.evaluate(() => refreshVmRuntimeStateInPlace()), true);
+            await check(/unknown/, 'autostart-off');
+            member.state = 'shutoff';
+            assert.equal(await page.evaluate(() => refreshVmRuntimeStateInPlace()), true);
             await check(/stopped/, 'autostart-off');
             member.state = 'paused';
             assert.equal(await page.evaluate(() => refreshVmRuntimeStateInPlace()), true);

@@ -10,6 +10,7 @@ const require = createRequire(import.meta.url);
 const repoRoot = path.resolve(process.cwd());
 const read = (relativePath) => fs.readFileSync(path.join(repoRoot, relativePath), 'utf8');
 const identity = require('../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folder.member-identity.js');
+const utils = require('../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folderviewplus.utils.js');
 
 const persistPatches = (request) => {
     const temporary = fs.realpathSync(os.tmpdir());
@@ -37,6 +38,7 @@ test('a uniquely identified renamed Docker member keeps folder state and action 
             memberIdentities: {
                 'old-name': {
                     kind: 'docker',
+                    containerId: '1234567890ab',
                     image: 'lscr.io/linuxserver/sonarr:latest',
                     composeProject: 'media',
                     mountDestinations: ['/config', '/tv']
@@ -68,7 +70,7 @@ test('a uniquely identified renamed Docker member keeps folder state and action 
     assert.equal(result.patches.media.renames['old-name'], 'new-name');
 });
 
-test('duplicate Docker images remain unresolved unless a stable discriminator produces one winner', () => {
+test('duplicate Docker images cannot authorize a rename', () => {
     const folders = {
         tools: {
             containers: ['old-tool'],
@@ -83,11 +85,11 @@ test('duplicate Docker images remain unresolved unless a stable discriminator pr
     };
     const result = identity.reconcileFolders('docker', folders, runtime);
     assert.deepEqual(result.folders.tools.containers, ['old-tool']);
-    assert.equal(result.diagnostics.ambiguous.length, 1);
+    assert.equal(result.diagnostics.unresolved.length, 1);
     assert.equal(Object.keys(result.patches).length, 0);
 });
 
-test('a duplicate image stays ambiguous even when one matching runtime name is already claimed', () => {
+test('a duplicate image stays unresolved even when one matching runtime name is already claimed', () => {
     const result = identity.reconcileFolders('docker', {
         tools: {
             containers: ['alpha', 'old-tool'],
@@ -102,7 +104,7 @@ test('a duplicate image stays ambiguous even when one matching runtime name is a
     });
 
     assert.deepEqual(result.folders.tools.containers, ['alpha', 'old-tool']);
-    assert.equal(result.diagnostics.ambiguous.length, 1);
+    assert.equal(result.diagnostics.unresolved.length, 2);
     assert.equal(result.patches.tools?.renames?.['old-tool'], undefined);
 });
 
@@ -149,7 +151,7 @@ test('a renamed VM keeps its UUID even after another VM takes its old name', () 
     const inventory = { Old: { name: 'Old', uuid: replacementUuid }, Renamed: { name: 'Renamed', uuid } };
     const { folders: optimistic, patches } = identity.reconcileFolders('vm', folders, inventory);
     assert.deepEqual(optimistic[folderId].containers, ['Renamed']);
-    const saved = persistPatches({ folders, patches });
+    const saved = persistPatches({ folders, patches, inventory });
     assert.equal(saved.result.renameCount, 1);
     assert.deepEqual(saved.folders[prefix].containers, ['Old']);
     assert.deepEqual(saved.folders[folderId].containers, ['Renamed']);
@@ -158,10 +160,71 @@ test('a renamed VM keeps its UUID even after another VM takes its old name', () 
     assert.equal(Object.hasOwn(unavailable.patches, folderId), false);
 });
 
+test('a same-name replacement cannot inherit saved Docker or VM membership, identity, or folder actions', () => {
+    for (const type of ['docker', 'vm']) {
+        const savedId = type === 'docker' ? 'a'.repeat(64) : '00000000-0000-0000-0000-000000000001';
+        const newId = type === 'docker' ? 'b'.repeat(64) : '00000000-0000-0000-0000-000000000002';
+        const previous = type === 'docker' ? { kind: type, containerId: savedId, image: 'fixture/image:1' } : { kind: type, uuid: savedId };
+        const runtime = { same: type === 'docker'
+            ? { name: 'same', Id: newId, Image: 'fixture/image:1', state: 'running' } : { name: 'same', uuid: newId, state: 'running' } };
+        const folders = { selected: { name: 'Selected', containers: ['same'], memberIdentities: { same: previous } } };
+        const rejected = identity.reconcileFolders(type, folders, runtime);
+        assert.deepEqual(rejected.patches, {});
+        const plan = utils.planFolderRuntimeAction({ type, folderId: 'selected', folder: folders.selected, folders, names: ['same'], infoByName: runtime, rules: [], action: 'stop' });
+        assert.equal(plan.eligible.length, 0);
+        assert.equal(plan.skipped[0].name, 'same');
+        const unsafePatch = { selected: { previousIdentities: { same: previous }, memberIdentities: { same: identity.buildRuntimeIdentity(type, runtime.same) } } };
+        const stored = persistPatches({ type, folders, inventory: runtime, patches: unsafePatch });
+        assert.equal(stored.result.identityCount, 0);
+        assert.deepEqual(stored.membership.selected.liveMembers, []);
+        assert.deepEqual(stored.membership.selected.members, ['same']);
+    }
+});
+
+test('same-name Docker recreation requires the same trusted owner and provider aliases stay unambiguous', () => {
+    const oldId = 'a'.repeat(64), currentId = 'b'.repeat(64);
+    const templateFingerprint = 'c'.repeat(64);
+    for (const [saved, current] of [
+        [{ templateFingerprint }, { templateFingerprint }],
+        [{ composeProject: 'project', composeService: 'service' }, { Labels: { 'com.docker.compose.project': 'project', 'com.docker.compose.service': 'service' } }]
+    ]) {
+        const folders = { owner: { containers: ['same'], memberIdentities: { same: { kind: 'docker', containerId: oldId, ...saved } } } };
+        const inventory = { same: { name: 'same', Id: currentId, ...current } };
+        const { patches } = identity.reconcileFolders('docker', folders, inventory);
+        assert.equal(patches.owner.memberIdentities.same.containerId, currentId);
+        const stored = persistPatches({ type: 'docker', folders, inventory, patches });
+        assert.equal(stored.result.identityCount, 1);
+        assert.deepEqual(stored.membership.owner.liveMembers, ['same']);
+        const differentName = identity.reconcileFolders('docker', folders, { new: { ...inventory.same, name: 'new' } });
+        assert.deepEqual(differentName.patches, {});
+    }
+    const prefix = '012345abcdef';
+    const folders = { owner: { containers: ['one'], memberIdentities: { one: { kind: 'docker', containerId: prefix } } } };
+    const inventory = { one: { Id: prefix + '1'.repeat(52) }, two: { Id: prefix + '2'.repeat(52) } };
+    assert.deepEqual(identity.reconcileFolders('docker', folders, inventory).patches, {});
+    assert.deepEqual(utils.buildMembershipSnapshot({ type: 'docker', folders, infoByName: inventory }).byFolder.owner.liveMembers, []);
+});
+
+test('automatic rule and label membership remain independent of an unresolved manual reference', () => {
+    const folders = {
+        owner: { name: 'Owner', containers: ['same'], memberIdentities: { same: { kind: 'docker', containerId: 'a'.repeat(64) } } },
+        other: { name: 'Other', containers: [] }
+    };
+    const inventory = { same: { Id: 'b'.repeat(64), Labels: { 'folderview.plus': 'Owner' } },
+        separate: { Id: 'c'.repeat(64) } };
+    const rules = [{ id: 'rule', enabled: true, effect: 'include', kind: 'name_regex', pattern: '^separate$', folderId: 'other' }];
+    const js = utils.buildMembershipSnapshot({ type: 'docker', folders, infoByName: inventory, rules });
+    const php = persistPatches({ type: 'docker', folders, inventory, rules, patches: {} });
+    for (const [id, expected] of [['owner', ['same']], ['other', ['separate']]]) {
+        assert.deepEqual(js.byFolder[id].liveMembers, expected);
+        assert.deepEqual(php.membership[id].liveMembers, expected);
+    }
+});
+
 test('editor, server, and runtime wire identity and per-member preview persistence', () => {
     const folderPage = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/Folder.page');
     const folderJs = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folder.js');
-    const serverLib = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/server/lib.folder-mutations.php');
+    const serverLib = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/server/lib.member-identity.php');
     const dockerJs = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/docker.js');
     const vmJs = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/vm.js');
 

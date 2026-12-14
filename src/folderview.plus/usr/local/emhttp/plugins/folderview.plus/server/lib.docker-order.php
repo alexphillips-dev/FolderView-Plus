@@ -299,7 +299,7 @@ function dockerSyncOrderLockPath(): string {
         $evidence['outcome'] = 'unavailable';
         try {
             $context = buildDockerStartOrderContext(fvplusReadRepairInventory('docker'));
-        } catch (\UnexpectedValueException $error) {
+        } catch (\UnexpectedValueException | \FVPlusConfigUnavailableException $error) {
             fv3_debug_log('syncContainerOrder: Docker folders could not be verified');
             return ['syncOutcome' => 'failed', 'errorCode' => 'docker_order_folders_unavailable'];
         } catch (Throwable $error) {

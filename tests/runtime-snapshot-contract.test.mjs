@@ -133,6 +133,53 @@ test('bulk runtime dispatch rejects stale membership and stale eligibility befor
     }
 });
 
+test('VM folder Resume verifies UUID and native state before choosing Resume or Wake', () => {
+    const lib = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/server/lib.php');
+    const implementation = lib.slice(lib.indexOf('    function normalizeRuntimeItemNames('), lib.indexOf('    function getTemplatePath('));
+    const runtimeInfo = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/server/lib.runtime-info.php');
+    const readTarget = runtimeInfo.slice(runtimeInfo.indexOf('    function fvplusReadRuntimeActionTargetState('), runtimeInfo.indexOf('    function readUnraidOrder('));
+    const requireServerFile = (file) => `require ${JSON.stringify(path.join(repoRoot, path.dirname(runtimeSnapshotLibPath), file).replaceAll('\\', '/'))};`;
+    const php = `
+        class FVPlusConfigConflictException extends RuntimeException {}
+        function ensureType($type) { return $type; }
+        function readInfo($type) { return ['sample' => ['uuid' => $GLOBALS['uuid'], 'state' => 'pmsuspended']]; }
+        function readRuntimeSnapshotConfig($type) { return ['folders' => ['lab' => []], 'prefs' => []]; }
+        function fvplusBuildMembershipSnapshot($type, $folders, $rules, $info) {
+            return ['byFolder' => ['lab' => ['liveMembers' => ['sample']]]];
+        }
+        function fvplusRunProcessProfile($profile, $input) {
+            $GLOBALS['arguments'][] = fvplusBuildProcessArguments($profile, $input);
+            return ['ok' => true, 'exitCode' => 0, 'output' => []];
+        }
+        ${readTarget}
+        ${requireServerFile('lib.diagnostics-summary.php')}
+        ${requireServerFile('lib.process.php')}
+        ${implementation}
+        $uuid = '12345678-1234-1234-1234-123456789abc';
+        $lv = new class {
+            public function get_domain_by_name($name) { return $name === 'sample' ? 'fixture' : false; }
+            public function domain_get_uuid($domain) { return $GLOBALS['liveUuid']; }
+            public function domain_get_info($domain) { return ['state' => $GLOBALS['liveState']]; }
+            public function domain_state_translate($state) { return $state; }
+        };
+        $results = [];
+        foreach (['pmsuspended', 'paused', 'unknown', 'same-name replacement'] as $state) {
+            $liveUuid = $state === 'same-name replacement' ? '12345678-1234-1234-1234-123456789def' : $uuid;
+            $liveState = $state === 'same-name replacement' ? 'paused' : $state;
+            $arguments = [];
+            $result = executeFolderRuntimeAction('vm', 'resume', [['name' => 'sample', 'identity' => $uuid]], 'lab');
+            $results[$state] = [$arguments, $result['succeeded'], count($result['skipped']), $result['failed']];
+        }
+        echo json_encode($results);
+    `;
+    const result = JSON.parse(execFileSync('php', ['-r', php], { encoding: 'utf8' }));
+    const uuid = '12345678-1234-1234-1234-123456789abc';
+    assert.deepEqual(result.pmsuspended, [[['dompmwakeup', uuid]], 1, 0, 0]);
+    assert.deepEqual(result.paused, [[['resume', uuid]], 1, 0, 0]);
+    assert.deepEqual(result.unknown, [[], 0, 1, 0]);
+    assert.deepEqual(result['same-name replacement'], [[], 0, 0, 1]);
+});
+
 const loadClientApi = () => {
     const context = {
         window: {
@@ -171,8 +218,9 @@ test('state and full runtime shapes produce the same conditional signature', () 
     const php = [
         "function ensureType(string $type): string { return $type === 'vm' ? 'vm' : 'docker'; }",
         requireRuntimeSnapshotLibPhp,
-        "$state = ['app' => ['name' => 'app', 'id' => 'abc123000000', 'state' => 'running', 'running' => true, 'paused' => false, 'autostart' => true, 'Updated' => true]];",
-        "$full = ['app' => ['Id' => 'abc123000000full-docker-id', 'info' => ['Name' => 'app', 'State' => ['Running' => true, 'Paused' => false, 'Autostart' => true, 'Updated' => true]]]];",
+        "$id = 'abc123000000' . str_repeat('a', 52);",
+        "$state = ['app' => ['name' => 'app', 'id' => 'abc123000000', 'fullContainerId' => $id, 'state' => 'running', 'running' => true, 'paused' => false, 'autostart' => true, 'Updated' => true]];",
+        "$full = ['app' => ['Id' => $id, 'info' => ['Name' => 'app', 'State' => ['Running' => true, 'Paused' => false, 'Autostart' => true, 'Updated' => true]]]];",
         "echo json_encode([runtimeSnapshotSignature('docker', $state), runtimeSnapshotSignature('docker', $full)]);"
     ].join(' ');
     const signatures = JSON.parse(execFileSync('php', ['-r', php], { encoding: 'utf8', env: runtimeSnapshotPhpEnv }));
@@ -209,9 +257,10 @@ test('live snapshot tokens agree across state, full and check while config-only 
         `function readInfoCached(string $type, string $mode = 'full', ?int $ttl = null, bool $force = false): array {
             $runtime = [];
             foreach (['app' => 'abc123000000', 'folder-folder-a' => 'def123000000'] as $name => $id) {
+                $fullId = $id . str_repeat('a', 52);
                 $runtime[$name] = $mode === 'full'
-                    ? ['Id' => $id . 'full-docker-id', 'info' => ['Name' => $name, 'State' => ['Running' => true, 'Paused' => false, 'Autostart' => true, 'Updated' => true]]]
-                    : ['name' => $name, 'id' => $id, 'state' => 'running', 'running' => true, 'paused' => false, 'autostart' => true, 'Updated' => true];
+                    ? ['Id' => $fullId, 'info' => ['Name' => $name, 'State' => ['Running' => true, 'Paused' => false, 'Autostart' => true, 'Updated' => true]]]
+                    : ['name' => $name, 'id' => $id, 'fullContainerId' => $fullId, 'state' => 'running', 'running' => true, 'paused' => false, 'autostart' => true, 'Updated' => true];
             }
             return $runtime;
         }`,
@@ -493,7 +542,7 @@ test('Settings bootstrap paints config first and hydrates Docker and VM runtime 
     assert.match(settingsJs, /runtimeSnapshotApi\.parsePayload\(await apiGetJson\(url\)\)/);
     assert.match(settingsJs, /folderRevision: readSettingsFolderRevision\(snapshot\.metadata\)/);
     assert.match(settingsJs, /folderSnapshotsByType\[type\] = \{ folders, revision: folderRevision, sequence \};[\s\S]*diagnosticsPrefsCoordinator\.reconcile\(type, normalizedPrefs/);
-    assert.match(settingsJs, /const fallbackRequests = \[fetchFolders\(type\), fetchPrefs\(type\)\];[\s\S]*if \(!configOnly\) \{\s*fallbackRequests\.push\(fetchTypeInfo\(type, forceRuntimeRefresh\)\);/);
+    assert.match(settingsJs, /const fallbackRequests = \[fetchFolders\(type\), fetchPrefs\(type, \{ requireVerified: true \}\)\];[\s\S]*if \(!configOnly\) \{\s*fallbackRequests\.push\(fetchTypeInfo\(type, forceRuntimeRefresh\)\);/);
     assert.match(settingsJs, /fetchSettingsCombinedConfigSnapshots\(\)[\s\S]*snapshot: combined\.snapshots\.docker[\s\S]*snapshot: combined\.snapshots\.vm[\s\S]*per-type-config-fallback/);
     assert.match(settingsJs, /const runtimeHydrationPromise = hydrateSettingsRuntime\(options\.initialBootstrap === true\);/);
     assert.match(settingsJs, /window\.FolderViewPlusSettingsRuntimeHydrationPromise = runtimeHydrationPromise;/);

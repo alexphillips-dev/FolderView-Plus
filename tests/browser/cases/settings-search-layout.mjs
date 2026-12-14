@@ -80,6 +80,7 @@ export const verifyReachableSettingsSearch = async (page) => {
         text => document.getElementById('fv-settings-search-status').textContent === text, text
     );
     try {
+        await page.clock.install();
         await page.goto(`${host.baseUrl}/settings`);
         await page.waitForFunction(() => window.FolderViewPlusSettingsBootstrapState?.ready === true);
         await page.evaluate(async () => {
@@ -97,8 +98,12 @@ export const verifyReachableSettingsSearch = async (page) => {
         await titleFields.waitFor({ state: 'hidden' });
         await waitForSearchStatus('No settings found');
         assert.equal(await titleFields.locator('.fv-setting-search-match').count(), 0);
+        await page.clock.fastForward(5100);
+        assert.equal(await search.inputValue(), 'Title text', 'startup recovery must preserve a no-result query');
+        assert.equal(await page.locator('#fv-settings-search-empty').isVisible(), true);
 
         await search.fill('');
+        await waitForSearchStatus('');
         await page.locator('#docker-page-title-enabled').check();
         await titleFields.waitFor({ state: 'visible' });
         await page.locator('#docker-view-settings > summary').click();

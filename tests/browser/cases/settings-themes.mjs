@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { registerSettingsAppearanceValidationCases } from './settings-appearance-validation.mjs';
 import { registerSettingsAppearanceAlphaCase } from './settings-appearance-alpha.mjs';
-
+import { registerSettingsAppearanceScrollCase } from './settings-appearance-scroll.mjs';
 const settingsSource = fs.readFileSync('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folderviewplus.js', 'utf8');
 const functions = ['getSettingsSectionRegistrySignature', 'buildSettingsSections', 'getVisibleSections', 'renderAdvancedNav', 'readSettingsLaunchOverrides']
     .map(name => {
@@ -276,7 +276,7 @@ export const registerSettingsThemeCases = ({ test, baseUrl }) => {
 
     registerSettingsAppearanceValidationCases({ test, baseUrl, mount, chooseTab });
     registerSettingsAppearanceAlphaCase({ test, baseUrl, mount, chooseTab });
-
+    registerSettingsAppearanceScrollCase({ test, baseUrl, mount, chooseTab });
     test('Appearance keeps scoped preview, profile saves and errors visible after the tab split', async ({ page }) => {
         await mount(page, baseUrl);
         await chooseTab(page, 'appearance');

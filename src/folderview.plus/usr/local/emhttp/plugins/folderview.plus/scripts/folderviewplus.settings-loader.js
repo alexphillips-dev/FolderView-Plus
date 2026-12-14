@@ -25,6 +25,7 @@
         startedAt: Date.now(),
         completedAt: 0,
         retryCount: 0,
+        reloadRequired: false,
         workspaceOpportunityWaited: false
     };
 
@@ -158,6 +159,10 @@
             finish('failed', new Error(`Failed to load Settings module: ${name}`));
         }, { once: true });
         timer = win.setTimeout(() => {
+            if (settled) return;
+            // Removing a classic script does not guarantee cancellation of its execution.
+            state.reloadRequired = true;
+            fatal?.unregisterRecoveryHandler?.('retry');
             finish('timed-out', new Error(`Settings module timed out after ${moduleTimeoutMs} ms: ${name}`));
         }, moduleTimeoutMs);
         timer?.unref?.();
@@ -260,6 +265,9 @@
     };
 
     const retry = async () => {
+        if (state.reloadRequired) {
+            throw new Error('Reload the page to try loading Settings again.');
+        }
         if (state.phase !== 'failed') {
             return Object.freeze({ skipped: true, reason: 'loader-not-failed' });
         }

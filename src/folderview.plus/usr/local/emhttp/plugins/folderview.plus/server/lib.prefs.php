@@ -712,12 +712,10 @@
         $type = ensureType($type);
         return withConfigMutationLock(static function () use ($type): array {
             $path = getTypePrefsPath($type);
-            $decoded = readJsonObjectFile($path);
-            if ($decoded === null) {
-                $lastGood = readJsonObjectFile(getLastGoodJsonPath($path));
-                if ($lastGood !== null) {
-                    return writeTypePrefs($type, $lastGood);
-                }
+            [$decoded, $recovered] = fvplusReadVerifiedConfigPayload($path,
+                static fn(array $prefs): bool => $prefs === [] || !array_is_list($prefs));
+            if ($recovered) {
+                return writeTypePrefs($type, $decoded);
             }
             $decoded = migrateLegacyTypeDataIfNeeded($type, 'prefs', $decoded) ?? $decoded;
             if ($decoded === null) {

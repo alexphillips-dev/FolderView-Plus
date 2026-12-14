@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "es",
         "namespace": "docker",
-        "content-revision": "d1474e16b90297d2c04ccbc831de4284971662e49a52ba7234b2187abe291792"
+        "content-revision": "e4e5d5f00ee6de970dff5fd64105062ea70fdcd597039f0245e054dc407333a6"
     },
     "docker.folder.move-reload": "La configuración de la carpeta cambió. Actualice antes de mover la carpeta nuevamente.",
+    "docker.folder.delete-branch-review": "¿Eliminar carpetas $1 en esta rama? FolderView Plus guardará una copia de seguridad primero.",
     "docker.actions.label": "Acciones de Vista de Carpeta",
     "docker.actions.add-folder": "Agregar Carpeta",
     "docker.actions.expand-all": "Expandir Todo",

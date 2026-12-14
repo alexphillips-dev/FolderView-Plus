@@ -1,6 +1,8 @@
 <?php
 require_once("/usr/local/emhttp/plugins/folderview.plus/server/lib.php");
 
+require_once('/usr/local/emhttp/plugins/folderview.plus/server/lib.folder-branch-delete.php');
+
 fvplus_json_try(function (): array {
     requireMutationRequestGuard();
     $type = ensureType((string)($_POST['type'] ?? ''));
@@ -17,6 +19,8 @@ fvplus_json_try(function (): array {
     }
 
     return fvplusRunSetupAssistantMutation($_POST['setupCheckpoint'] ?? null, $_POST['setupFence'] ?? null, static fn(): array => [
-        'result' => applyFolderBatchOperations($type, $operations, $_POST['expectedRevision'] ?? '')
+        'result' => array_key_exists('deleteBranch', $operations)
+            ? applyFolderBranchDeletion($type, $operations, $_POST['expectedRevision'] ?? '')
+            : applyFolderBatchOperations($type, $operations, $_POST['expectedRevision'] ?? '')
     ]);
 });

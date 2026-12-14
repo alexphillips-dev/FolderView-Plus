@@ -55,6 +55,7 @@
         const getScopedRuntimeContainersForFolder = typeof deps.getScopedRuntimeContainersForFolder === 'function'
             ? deps.getScopedRuntimeContainersForFolder
             : (() => ({}));
+        const getProfileRuntimeEntries = deps.getProfileRuntimeEntries || ((id) => getScopedRuntimeContainersForFolder(id, false));
         const runDockerGuardedAction = typeof deps.runDockerGuardedAction === 'function'
             ? deps.runDockerGuardedAction
             : (async (_actionName, action) => ({ ok: true, value: await action() }));
@@ -366,32 +367,49 @@
             return false;
         };
 
-        const deleteDockerFolderBranch = async (id) => {
-            const deleteIds = [...getFolderDescendants(id)].reverse();
-            deleteIds.push(id);
-            for (const deleteId of deleteIds) {
-                await requestClient.postJson('/plugins/folderview.plus/server/delete.php', { type: 'docker', id: deleteId });
-            }
+        const requestDockerBranchDeletion = async (id, preview, expectedRevision) => {
+            const response = await requestClient.postJson('/plugins/folderview.plus/server/batch.php', {
+                type: 'docker', expectedRevision,
+                operations: JSON.stringify({ deleteBranch: id, preview })
+            }, { retries: 0 });
+            if (!response?.ok || !response.result) throw new Error(response?.error || 'Folder batch transaction failed.');
+            return response.result;
         };
 
-        const rmFolderBranch = (id) => {
+        const deleteDockerFolderBranch = async (id, expectedRevision) => {
+            if (!Number.isInteger(expectedRevision) || expectedRevision < 1) throw new Error('Folder revision is required.');
+            return requestDockerBranchDeletion(id, false, expectedRevision);
+        };
+
+        const rmFolderBranch = async (id) => {
             debugLog(`[FV3_DEBUG] rmFolderBranch (id: ${id}): Entry.`);
-            if (!ensureDockerBranchUnlocked(id, 'Delete branch folders')) {
+            if (!ensureDockerBranchUnlocked(id, 'Delete branch folders', [id])) {
                 return;
             }
-            const folders = getFolderMap();
-            const folder = folders[id] || {};
-            const folderName = escapeHtml(String(folder.name || id));
-            const descendantIds = getFolderDescendants(id);
-            const branchIds = [id, ...descendantIds];
-            const previewNames = branchIds
+            const review = await runDockerGuardedAction('review-delete-folder-branch', async () => {
+                const result = await requestDockerBranchDeletion(id, true, '');
+                if (!Array.isArray(result.folders) || result.folders[0]?.id !== id
+                    || !Number.isInteger(result.folderRevision) || result.folderRevision < 1) {
+                    throw new Error('Invalid folder branch review.');
+                }
+                return result;
+            }, { userVisible: true });
+            if (!review.ok || !review.value) {
+                defer(refreshDockerList, 0);
+                return;
+            }
+            const { folders, folderRevision } = review.value;
+            const branchIds = folders.map((folder) => folder.id);
+            if (!ensureDockerBranchUnlocked(id, 'Delete branch folders', branchIds)) return;
+            const folderName = escapeHtml(String(folders[0].name || id));
+            const previewNames = folders
                 .slice(0, 5)
-                .map((folderId) => escapeHtml(String(folders?.[folderId]?.name || folderId)))
+                .map((folder) => escapeHtml(String(folder.name || folder.id)))
                 .join(', ');
             const hiddenCount = Math.max(0, branchIds.length - Math.min(5, branchIds.length));
             const impactLines = [
                 `Delete branch folders: ${folderName}`,
-                escapeHtml(surfaceT("common.counts.delete-branch", "Permanently delete folders in this branch (count: $1)? This cannot be undone.", branchIds.length)),
+                escapeHtml(surfaceT("docker.folder.delete-branch-review", "Delete $1 folders in this branch? FolderView Plus will save a backup first.", branchIds.length)),
                 escapeHtml(surfaceT("common.actions.delete-children", "Child folders will also be deleted. They will not be moved to another parent."))
             ];
             if (previewNames) {
@@ -413,10 +431,11 @@
                     defer(refreshDockerList, 0);
                     return;
                 }
+                if (!ensureDockerBranchUnlocked(id, 'Delete branch folders', branchIds)) return;
                 getSpinner()?.show('slow');
                 try {
                     const result = await runDockerGuardedAction('delete-folder-branch', async () => {
-                        await deleteDockerFolderBranch(id);
+                        await deleteDockerFolderBranch(id, folderRevision);
                         defer(refreshDockerList, 500);
                     }, {
                         userMessage: getDockerMenuLabel('delete-branch-folders-failed', 'Failed to delete branch folders.'),
@@ -664,7 +683,7 @@
             runDockerGuardedAction('open-folder-webuis', async () => {
                 hideAllTips();
                 const profileResult = profileId && typeof webuiProfiles?.resolveProfileLaunch === 'function' ? webuiProfiles.resolveProfileLaunch(
-                    getFolderById(id)?.settings, profileId, getScopedRuntimeContainersForFolder(id, false), { runningOnly, getSafeWebuiUrl }
+                    getFolderById(id)?.settings, profileId, getProfileRuntimeEntries(id), { runningOnly, getSafeWebuiUrl }
                 ) : null;
                 const profile = profileResult?.profile || null;
                 const urls = Array.from(new Set(profileId ? (profileResult?.urls || []) : collectFolderWebuiTargets(id, includeDescendants, runningOnly)));

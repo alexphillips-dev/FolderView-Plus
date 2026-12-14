@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "fr",
         "namespace": "settings",
-        "content-revision": "16c074ed56562d8a6bc420fc3be663dbd0ec727574326cd4312dccdb0feb691a"
+        "content-revision": "cd35f91e1c9799299ebd9aa0915453a9f58e2adc93e8f039af2fe48d7803254a"
     },
     "settings.visibility.group-unassigned-items": "Regrouper les éléments non affectés",
     "settings.visibility.group-unassigned-items-help": "S’applique aussi à la tuile correspondante du tableau de bord.",
@@ -289,5 +289,8 @@
     "settings.operations.item-pause-requires-running": "L'élément doit être démarré avant la pause.",
     "settings.operations.item-stopped": "L'article est arrêté.",
     "settings.operations.item-action-unsupported": "L'action n'est pas prise en charge pour cet élément.",
-    "settings.operations.item-unavailable": "L’élément est absent de l’inventaire d’exécution."
+    "settings.operations.item-unavailable": "L’élément est absent de l’inventaire d’exécution.",
+    "settings.configuration.unavailable": "La configuration enregistrée n'est pas disponible. Ouvrez la récupération pour examiner les sauvegardes ou les diagnostics pour plus de détails.",
+    "settings.order.saved-sync-queued": "Ordre des dossiers enregistré. La synchronisation de l’ordre de démarrage Docker est mise en file d’attente.",
+    "settings.order.saved-sync-failed": "Ordre des dossiers enregistré. La synchronisation de l’ordre de démarrage Docker a échoué."
 }

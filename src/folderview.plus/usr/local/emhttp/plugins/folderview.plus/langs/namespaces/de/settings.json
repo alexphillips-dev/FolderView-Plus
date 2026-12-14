@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "de",
         "namespace": "settings",
-        "content-revision": "351ea741f428254e561ad7b5b2e39977695c330e7238f75c7ba597181bebf28a"
+        "content-revision": "b219a3be94a7a6f23b7ebc9e8c5f418e97264a866e19349a38b8a9040e05410a"
     },
     "settings.visibility.group-unassigned-items": "Nicht zugeordnete Elemente gruppieren",
     "settings.visibility.group-unassigned-items-help": "Gilt auch für die zugehörige Dashboard-Kachel.",
@@ -289,5 +289,8 @@
     "settings.operations.item-pause-requires-running": "Das Element muss vor der Pause gestartet werden.",
     "settings.operations.item-stopped": "Artikel ist gestoppt.",
     "settings.operations.item-action-unsupported": "Die Aktion wird für dieses Element nicht unterstützt.",
-    "settings.operations.item-unavailable": "Das Element fehlt in der aktuellen Laufzeitliste."
+    "settings.operations.item-unavailable": "Das Element fehlt in der aktuellen Laufzeitliste.",
+    "settings.configuration.unavailable": "Die gespeicherte Konfiguration ist nicht verfügbar. Öffnen Sie „Wiederherstellung“, um die Sicherungen zu überprüfen, oder „Diagnose“, um Einzelheiten zu erfahren.",
+    "settings.order.saved-sync-queued": "Ordnerreihenfolge gespeichert. Die Synchronisierung der Docker-Startreihenfolge steht in der Warteschlange.",
+    "settings.order.saved-sync-failed": "Ordnerreihenfolge gespeichert. Die Synchronisierung der Docker-Startreihenfolge ist fehlgeschlagen."
 }

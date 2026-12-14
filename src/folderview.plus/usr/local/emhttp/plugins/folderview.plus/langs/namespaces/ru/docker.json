@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ru",
         "namespace": "docker",
-        "content-revision": "aadd5bd8ceef394c836bf18869ff42a2f6469a46507a0ade4a19b80de91752e3"
+        "content-revision": "cbb5e6d117b1db1684b6ab7a66cbaefeb2f4ed0b164a8bbf9d90352ff4047325"
     },
     "docker.folder.move-reload": "Конфигурация папки изменена. Обновите перед повторным перемещением папки.",
+    "docker.folder.delete-branch-review": "Удалить папки $1 в этой ветке? FolderView Plus сначала сохранит резервную копию.",
     "docker.actions.label": "Действия FolderView",
     "docker.actions.add-folder": "Добавить папку",
     "docker.actions.expand-all": "Развернуть все",

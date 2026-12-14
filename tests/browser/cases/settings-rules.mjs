@@ -32,11 +32,16 @@ test('Rules workspace creates, edits, filters and reorders through guarded produ
         await submit.dblclick();
         assert.equal(await page.locator('#docker-rule-pattern').isDisabled(), true);
         release(); state.delay = null;
-        await page.waitForFunction(() => document.getElementById('docker-rule-pattern').value === '');
+        await page.waitForFunction(() => document.getElementById('docker-rule-pattern').value === ''
+            && !getRulesWorkspaceApi().isSaving('docker') && !diagnosticsPrefsCoordinator.getSnapshot('docker').pending);
         assert.equal(state.writes.length, 1, 'repeated submit must create one rule');
         assert.equal(state.saved.docker.autoRules.at(-1).pattern, '^fixture-app-1$');
         const row = id => page.locator(`#docker-rules [data-fv-rule-id="${id}"]`);
         await row('rule-5').locator('[data-rule-menu]').click();
+        await page.evaluate(() => {
+            renderRulesTable('vm');
+            renderRulesTable('docker');
+        });
         await page.locator('[data-rule-menu-action="edit"]').click();
         assert.equal(await page.locator('#docker-rule-pattern').inputValue(), 'test-');
         assert.equal(await page.locator('#docker-rule-submit-copy').textContent(), 'Save changes');

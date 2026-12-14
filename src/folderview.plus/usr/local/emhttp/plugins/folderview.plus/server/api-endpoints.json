@@ -146,7 +146,7 @@
     },
     "reorder.php": {
       "methods": ["POST"], "access": "mutation", "requestToken": "mutation",
-      "requiredParameters": ["type", "order"], "responseType": "json", "auditCategory": "folder.reorder"
+      "requiredParameters": ["type", "order", "expectedRevision", "expectedPrefsRevision"], "responseType": "json", "auditCategory": "folder.reorder"
     },
     "runtime_snapshot.php": {
       "methods": ["GET"], "access": "read-only", "requestToken": "none", "maxRequestBytes": 0,

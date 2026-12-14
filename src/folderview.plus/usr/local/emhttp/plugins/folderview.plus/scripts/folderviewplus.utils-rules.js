@@ -1,11 +1,11 @@
 (function(root, factory) {
     if (typeof module === 'object' && module.exports) {
-        module.exports = factory(require('./folderviewplus.utils-foundation.js'), require('./folderviewplus.utils-normalization.js'), require('./folderviewplus.utils-prefs.js'), require('./folderviewplus.utils-transfer.js'), require('./folderviewplus.membership.js'), require('./folderviewplus.rules-engine.js'));
+        module.exports = factory(require('./folderviewplus.utils-foundation.js'), require('./folderviewplus.utils-normalization.js'), require('./folderviewplus.utils-prefs.js'), require('./folderviewplus.utils-transfer.js'), require('./folderviewplus.membership.js'), require('./folderviewplus.rules-engine.js'), require('./runtime.member-model.js'));
         return;
     }
     const modules = root.FolderViewPlusFoundationModules = root.FolderViewPlusFoundationModules || {};
-    modules.utilityRules = factory(modules.utilityFoundation, modules.utilityNormalization, modules.utilityPrefs, modules.utilityTransfer, modules.legacyMembership, modules.rulesEngine);
-}(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this), function(utilityFoundation, utilityNormalization, utilityPrefs, utilityTransfer, membership, engine) {
+    modules.utilityRules = factory(modules.utilityFoundation, modules.utilityNormalization, modules.utilityPrefs, modules.utilityTransfer, modules.legacyMembership, modules.rulesEngine, modules.runtimeMemberModel);
+}(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this), function(utilityFoundation, utilityNormalization, utilityPrefs, utilityTransfer, membership, engine, memberModel) {
     'use strict';
     const utilityDependencies = Object.assign({}, utilityFoundation, utilityNormalization, utilityPrefs, utilityTransfer);
     const {
@@ -46,21 +46,12 @@
         return 'stopped';
     };
 
-    const vmRuntimeStateKind = (item) => {
-        const source = isPlainObject(item) ? item : {};
-        const raw = String(source.state || source.State || '').trim().toLowerCase();
-        if (raw === 'running') {
-            return 'started';
-        }
-        if (raw === 'paused' || raw === 'unknown' || raw === 'pmsuspended') {
-            return 'paused';
-        }
-        return 'stopped';
-    };
+    const vmRuntimeStateKind = (item) => memberModel.vmRuntimeStateKind(item?.state || item?.State);
 
     const isRuntimeActionAllowed = (type, action, state) => {
         const normalizedType = type === 'vm' ? 'vm' : 'docker';
-        const normalizedState = ['started', 'paused', 'stopped'].includes(state) ? state : 'stopped';
+        if (!['started', 'paused', 'stopped'].includes(state)) return false;
+        const normalizedState = state;
         const normalizedAction = String(action || '').toLowerCase();
 
         if (!RUNTIME_ACTIONS_BY_TYPE[normalizedType].includes(normalizedAction)) {
@@ -84,6 +75,7 @@
 
     const repairT40ba899d = (key, fallback, ...params) => globalThis.FolderViewPlusI18n?.t?.(key, fallback, ...params) || fallback.replace(/\$(\d+)/g, (token, n) => String(params[Number(n) - 1] ?? token));
     const skipReasonForAction = (action, state) => {
+        if (state === 'unknown') return repairT40ba899d("settings.operations.item-action-unsupported", "Action is not supported for this item.");
         const normalizedAction = String(action || '').toLowerCase();
         if (normalizedAction === 'start') {
             return state === 'paused' ? repairT40ba899d("common.repair.item-is-paused-resume-instead-09b805", "Item is paused, resume instead.") : repairT40ba899d("settings.operations.item-already-running", "Item already started.");
@@ -133,6 +125,7 @@
             rules, snapshot
         });
         const infos = isPlainObject(infoByName) ? infoByName : {};
+        const live = new Set(effectiveMembers.liveMembers);
         const countsByState = {
             started: 0,
             paused: 0,
@@ -143,7 +136,7 @@
 
         for (const name of effectiveMembers.members) {
             const item = infos[name] || {};
-            const known = Object.hasOwn(infos, name);
+            const known = Object.hasOwn(infos, name) && live.has(name);
             const state = !known ? 'unknown' : normalizedType === 'docker'
                 ? dockerRuntimeStateKind(item)
                 : vmRuntimeStateKind(item);

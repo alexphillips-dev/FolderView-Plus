@@ -140,12 +140,10 @@ test('stalled editor asset times out once and stops the queue', async () => {
     assert.equal(boot.reports.length, 1);
 });
 
-test('retry rejects when loaded editor assets still do not initialize the runtime', async () => {
+test('completed scripts without a startup marker require a clean reload', async () => {
     const boot = createBoot();
     await boot.finish(false);
-    const retry = boot.retry();
-    const rejected = assert.rejects(retry, /startup marker/);
-    await boot.finish(false);
-    await rejected;
+    await assert.rejects(boot.retry(), /Reload the page/);
+    assert.equal(boot.scripts.length, 20);
     assert.equal(boot.reports.at(-1).stage, 'runtime-script-still-pending');
 });

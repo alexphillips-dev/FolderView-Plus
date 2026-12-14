@@ -253,16 +253,23 @@
         host.addEventListener('scroll', reposition, true);
         host.requestAnimationFrame?.(reposition) || host.setTimeout(reposition, 0);
         const requestedFocus = initialFocus ? element.querySelector(initialFocus) : null;
-        const focusTarget = requestedFocus && !requestedFocus.disabled && requestedFocus.getAttribute('aria-disabled') !== 'true'
+        const focusTarget = isVisibleFocusTarget(requestedFocus)
             ? requestedFocus
             : getFocusable(element)[0];
         if (focus) (focusTarget || element).focus({ preventScroll: true });
         return controller;
     };
 
+    const isVisibleFocusTarget = (element) => Boolean(element?.isConnected
+        && !element.closest('[hidden], [inert], [aria-hidden="true"]')
+        && !element.matches(':disabled, input[type="hidden"]')
+        && element.getAttribute('aria-disabled') !== 'true'
+        && element.getClientRects().length > 0
+        && host.getComputedStyle(element).visibility === 'visible');
+
     const getFocusable = (container) => Array.from(container?.querySelectorAll?.(
-        'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), details > summary, [tabindex]:not([tabindex="-1"])'
-    ) || []).filter((element) => !element.hidden && element.getAttribute('aria-hidden') !== 'true');
+        'a[href], button, input, select, textarea, details > summary, [tabindex], [contenteditable="true"]'
+    ) || []).filter(element => element.tabIndex >= 0 && isVisibleFocusTarget(element));
 
     const syncBodyModalState = () => {
         if (!host?.document?.body) return;
@@ -301,11 +308,19 @@
             closed,
             close(reason = 'close') {
                 const index = modalStack.indexOf(controller);
-                if (index >= 0) modalStack.splice(index, 1);
+                if (index < 0) return;
+                const wasTop = modalStack.at(-1) === controller;
+                modalStack.splice(index, 1);
                 documentRef.removeEventListener('keydown', keydownHandler, true);
                 backdrop.remove();
                 syncBodyModalState();
-                if (opener instanceof host.HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+                if (wasTop) {
+                    const remainingModal = modalStack.at(-1)?.element;
+                    const focusTarget = isVisibleFocusTarget(opener) && (!remainingModal || remainingModal.contains(opener))
+                        ? opener
+                        : getFocusable(remainingModal)[0] || remainingModal;
+                    focusTarget?.focus({ preventScroll: true });
+                }
                 resolveClosed?.(reason);
                 if (typeof onClose === 'function') onClose(reason, controller);
             },
@@ -342,10 +357,14 @@
             }
             const first = focusable[0];
             const last = focusable.at(-1);
-            if (event.shiftKey && documentRef.activeElement === first) {
+            const active = documentRef.activeElement;
+            if (!focusable.includes(active)) {
+                event.preventDefault();
+                (event.shiftKey ? last : first).focus();
+            } else if (event.shiftKey && active === first) {
                 event.preventDefault();
                 last.focus();
-            } else if (!event.shiftKey && documentRef.activeElement === last) {
+            } else if (!event.shiftKey && active === last) {
                 event.preventDefault();
                 first.focus();
             }
@@ -360,7 +379,9 @@
         modalStack.push(controller);
         syncBodyModalState();
         host.requestAnimationFrame?.(() => {
-            const focusTarget = initialFocus ? modal.querySelector(initialFocus) : getFocusable(modal)[0];
+            if (modalStack.at(-1) !== controller) return;
+            const requestedFocus = initialFocus ? modal.querySelector(initialFocus) : null;
+            const focusTarget = isVisibleFocusTarget(requestedFocus) ? requestedFocus : getFocusable(modal)[0];
             (focusTarget || modal).focus({ preventScroll: true });
         });
         return controller;

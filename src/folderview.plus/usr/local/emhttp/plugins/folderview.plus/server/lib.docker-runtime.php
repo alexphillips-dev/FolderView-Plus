@@ -13,6 +13,50 @@ function fvplusReadDockerHostValue(callable $read, bool $requireQuietSuccess = f
 }
 
 
+function buildDockerTemplateIndex(array $templateFiles): array {
+    global $dockerManPaths;
+    $allXmlTemplates = [];
+    $memberTemplates = [];
+    $userTemplateRoot = realpath($dockerManPaths['templates-user'] ?? '/boot/config/plugins/dockerMan/templates-user');
+    foreach ($templateFiles as $templateFile) {
+        $path = trim((string)($templateFile['path'] ?? ''));
+        if ($path === '' || !is_file($path)) {
+            continue;
+        }
+        $doc = new DOMDocument();
+        if (!@$doc->load($path)) {
+            continue;
+        }
+        $templateName = trim((string)($doc->getElementsByTagName('Name')->item(0)->nodeValue ?? ''));
+        $templateImage = DockerUtil::ensureImageTag((string)($doc->getElementsByTagName('Repository')->item(0)->nodeValue ?? ''));
+        if ($templateName === '' || $templateImage === '') {
+            continue;
+        }
+        $key = $templateName . '|' . $templateImage;
+        $resolvedPath = realpath($path);
+        if ($userTemplateRoot !== false && $resolvedPath !== false
+            && str_starts_with($resolvedPath, $userTemplateRoot . DIRECTORY_SEPARATOR)) {
+            $fingerprint = hash('sha256', $resolvedPath);
+            $memberTemplates[$key] = !isset($memberTemplates[$key]) || $memberTemplates[$key] === $fingerprint ? $fingerprint : '';
+        }
+        $allXmlTemplates[$key] = [
+            'WebUi' => trim((string)($doc->getElementsByTagName('WebUI')->item(0)->nodeValue ?? '')),
+            'TSUrlRaw' => trim((string)($doc->getElementsByTagName('TailscaleWebUI')->item(0)->nodeValue ?? '')),
+            'TSServeMode' => trim((string)($doc->getElementsByTagName('TailscaleServe')->item(0)->nodeValue ?? 'no')),
+            'TSTailscaleEnabled' => strtolower(trim((string)($doc->getElementsByTagName('TailscaleEnabled')->item(0)->nodeValue ?? 'false'))) === 'true',
+            'registry' => trim((string)($doc->getElementsByTagName('Registry')->item(0)->nodeValue ?? '')),
+            'Support' => trim((string)($doc->getElementsByTagName('Support')->item(0)->nodeValue ?? '')),
+            'Project' => trim((string)($doc->getElementsByTagName('Project')->item(0)->nodeValue ?? '')),
+            'DonateLink' => trim((string)($doc->getElementsByTagName('DonateLink')->item(0)->nodeValue ?? '')),
+            'ReadMe' => trim((string)($doc->getElementsByTagName('ReadMe')->item(0)->nodeValue ?? '')),
+            'Shell' => trim((string)($doc->getElementsByTagName('Shell')->item(0)->nodeValue ?? 'sh')),
+            'path' => $path
+        ];
+    }
+    foreach ($memberTemplates as $key => $fingerprint) $allXmlTemplates[$key]['memberTemplateFingerprint'] = $fingerprint;
+    return $allXmlTemplates;
+}
+
 function getDockerTemplateIndexCached(DockerTemplates $dockerTemplates, ?array &$templateDiscovery = null): array {
     if ($templateDiscovery !== null) {
         $templateDiscovery = ['lookupStatus' => 'enumeration-failed', 'cacheStatus' => 'not-checked'];

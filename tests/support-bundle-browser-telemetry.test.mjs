@@ -60,6 +60,27 @@ const loadTelemetryModule = (root = {}, integrationAvailable = true) => {
     return context.module.exports;
 };
 
+test('sanitized v3 finalization accepts only fixed runtime manager labels', async () => {
+    const api = loadTelemetryModule().createApi();
+    const bundle = (manager) => ({
+        bundleMeta: { privacyMode: 'sanitized', bundleVersion: 3 },
+        runtimeState: { docker: {
+            entityDetails: { entries: [{ manager }], managerCounts: { [manager]: 1 } },
+            folderHierarchySummary: { folders: [{ renderExpectations: { managerTypes: [manager] } }] }
+        } },
+        incidentTimeline: { events: [], omittedCount: 0 },
+        captureStatus: { timeline: { status: 'empty' } },
+        healthAndHistory: {},
+        redactionManifest: { serverPrivacySelfCheck: { scope: 'server', status: 'passed' } },
+        uiTelemetry: {}
+    });
+    const safe = bundle('thirdParty');
+    const finalized = await api.finalizeV3SupportBundle(safe, safe.redactionManifest);
+    assert.equal(finalized.redactionManifest.privacySelfCheck.status, 'passed');
+    const unprojected = bundle('custom-manager-fixture');
+    await assert.rejects(api.finalizeV3SupportBundle(unprojected, unprojected.redactionManifest), /privacy validation failed/i);
+});
+
 test('sanitized folder editor diagnostics retain submit phase numbers and flags after navigation', () => {
     const telemetry = loadTelemetryModule();
     const redactor = telemetry.createUiTelemetryRedactor({}, 'sanitized');

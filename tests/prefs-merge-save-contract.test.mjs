@@ -539,17 +539,24 @@ $_POST = $_REQUEST = ['type' => 'vm', 'expectedRevision' => $argv[2], 'prefs' =>
 $injection = <<<'FAULT'
 namespace PrefsFixture;
 function writeTypePrefs(string $type, array $prefs, string $receipt, int $prefsStartupConflictCount = 0) {
-    putenv('FVPLUS_STORAGE_FAILURE_INJECTION=1');
-    putenv('FVPLUS_STORAGE_FAILURE_STAGE=rename');
-    try { return \\writeTypePrefs($type, $prefs, $receipt, prefsStartupConflictCount: $prefsStartupConflictCount); }
-    finally {
-        putenv('FVPLUS_STORAGE_FAILURE_INJECTION');
-        putenv('FVPLUS_STORAGE_FAILURE_STAGE');
+    $write = static function () use ($type, $prefs, $receipt, $prefsStartupConflictCount): array {
+        putenv('FVPLUS_STORAGE_FAILURE_INJECTION=1');
+        putenv('FVPLUS_STORAGE_FAILURE_STAGE=rename');
+        try { return \\writeTypePrefs($type, $prefs, $receipt, prefsStartupConflictCount: $prefsStartupConflictCount); }
+        finally {
+            putenv('FVPLUS_STORAGE_FAILURE_INJECTION');
+            putenv('FVPLUS_STORAGE_FAILURE_STAGE');
+        }
+    };
+    if (($GLOBALS['argv'][1] ?? '') === 'fault-payload') {
+        $before = array_map('fvplusTransactionCaptureFile', [getTypePrefsPath($type), getConfigMetadataPath($type)]);
+        fvplusWithConfigWriteJournal($before, $write);
     }
+    return $write();
 }
 FAULT;
 ob_start();
-eval((($argv[1] ?? '') === 'fault' ? $injection . "\n" : '') . ${phpQuote(endpoint)});
+eval((str_starts_with($argv[1] ?? '', 'fault-') ? $injection . "\n" : '') . ${phpQuote(endpoint)});
 $result = ['status' => http_response_code(), 'body' => json_decode(ob_get_clean(), true),
     'lastStorageTarget' => getDurableStorageRuntimeSnapshot()['target'] ?? ''];
 }
@@ -570,12 +577,14 @@ echo json_encode($result + ['prefs' => readTypePrefs('vm'),
         const changedOrderReplay = submit('write', initial.revision, { sortMode: 'manual', manualOrder: ['a'] }, 'fixture-order');
         assert.equal(changedOrderReplay.status, 409);
         const patch = { groupUnassignedItems: true };
-        const failure = submit('fault', order.revision, patch, 'fixture-grouping');
-        assert.equal(failure.status, 503);
-        assert.equal(failure.body.ok, false);
-        assert.equal(failure.lastStorageTarget, 'vm.prefs.json');
-        assert.equal(failure.prefs.groupUnassignedItems, false);
-        assert.equal(failure.revision, order.revision);
+        for (const [fault, target] of [['fault-journal', '.config-transaction.json'], ['fault-payload', 'vm.prefs.json']]) {
+            const failure = submit(fault, order.revision, patch, 'fixture-grouping');
+            assert.equal(failure.status, 503);
+            assert.equal(failure.body.ok, false);
+            assert.equal(failure.lastStorageTarget, target);
+            assert.equal(failure.prefs.groupUnassignedItems, false);
+            assert.equal(failure.revision, order.revision);
+        }
         const retry = submit('write', order.revision, patch, 'fixture-grouping');
         assert.equal(retry.status, 200);
         assert.equal(retry.prefs.groupUnassignedItems, true);

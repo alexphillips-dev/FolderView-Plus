@@ -27,27 +27,24 @@ function fvplusWriteConfigPayload(string $type, string $kind, string $path, arra
     withConfigMutationLock(static function () use ($type, $kind, $path, $payload, $prefsMutationReceipt, $authoritative, $prefsStartupConflictCount, $recoveryWrite): void {
         $metadataPath = getConfigMetadataPath($type);
         $before = array_map('fvplusTransactionCaptureFile', [$path, $metadataPath]);
-        $payloadCommitted = false;
-        try {
-            // Reconcile in memory; a rejected write must not publish a new sidecar.
-            $metadata = readConfigMetadata($type, true, false);
-            writeJsonObjectAtomic($path, $payload);
-            $payloadCommitted = true;
-            $metadata = commitConfigMetadataWrite($type, $kind, $path, $metadata, $prefsMutationReceipt, $authoritative, $prefsStartupConflictCount, $recoveryWrite);
-        } catch (Throwable $error) {
-            if (!$payloadCommitted) throw $error;
-            $failureSnapshot = getDurableStorageRuntimeSnapshot();
+        fvplusWithConfigWriteJournal($before, static function (array $mirrors) use (
+            $type, $kind, $path, $payload, $metadataPath, $prefsMutationReceipt, $authoritative,
+            $prefsStartupConflictCount, $recoveryWrite, $before
+        ): void {
+            $payloadCommitted = false;
             try {
-                fvplusTransactionRestoreAfterFailure($before, $error, 'fvplusTransactionRestoreFiles');
-            } catch (Throwable $rollbackError) {
-                throw new FVPlusConfigWriteRollbackException($rollbackError->getMessage(), 0, $error);
-            } finally {
-                $GLOBALS['fvplus_durable_storage_snapshot'] = $failureSnapshot;
+                // Reconcile in memory; a rejected write must not publish a new sidecar.
+                $metadata = readConfigMetadata($type, true, false);
+                writeJsonObjectAtomic($path, $payload);
+                $payloadCommitted = true;
+                $metadata = commitConfigMetadataWrite($type, $kind, $path, $metadata, $prefsMutationReceipt, $authoritative, $prefsStartupConflictCount, $recoveryWrite);
+            } catch (Throwable $error) {
+                if (!$payloadCommitted) throw $error;
+                fvplusCompensateConfigWrite($before, $error);
             }
-            throw $error;
-        }
-        // Mirrors stay untouched until both primaries commit. Their failures remain non-fatal.
-        fvplusWriteJsonLastGood($path, $payload);
-        fvplusWriteJsonLastGood($metadataPath, $metadata);
+            // Mirrors stay untouched until both primaries commit. Their failures remain non-fatal.
+            if (isset($mirrors[$path])) fvplusWriteJsonLastGood($path, $payload);
+            if (isset($mirrors[$metadataPath])) fvplusWriteJsonLastGood($metadataPath, $metadata);
+        });
     });
 }

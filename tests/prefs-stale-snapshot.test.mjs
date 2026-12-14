@@ -38,6 +38,7 @@ for (const type of ['docker', 'vm']) {
             coordinator.reconcile(type, newerCoordinator ? server : original);
             const context = vm.createContext({
                 diagnosticsPrefsStoreModule: store, diagnosticsPrefsCoordinator: coordinator,
+                isSettingsConfigurationUnavailable: () => false,
                 prefsByType: { [type]: original }, utils: { normalizePrefs: value => value }
             });
             vm.runInContext(`${extract(diagnostics, 'protectDashboardLayoutFromBroadPrefsWrite')}\n${extract(diagnostics, 'postPrefs')}\nthis.save = postPrefs;`, context);
@@ -70,6 +71,7 @@ test('delayed saves use the original baseline while explicit partial saves prese
     const original = { hiddenFolderIds: [], pinnedFolderIds: [], _metadata: { prefsRevision: 1 } };
     const context = vm.createContext({
         diagnosticsPrefsStoreModule: store,
+        isSettingsConfigurationUnavailable: () => false,
         diagnosticsPrefsCoordinator: { save: async (_type, patch) => { writes.push(plain(patch)); return patch; }, getSnapshot: () => ({}) },
         prefsByType: { docker: { ...original, hiddenFolderIds: ['new'] } }, utils: { normalizePrefs: value => value }
     });
@@ -82,6 +84,7 @@ test('delayed saves use the original baseline while explicit partial saves prese
 const createStartupHarness = (initial, coordinator, { showError = () => {}, render = () => {} } = {}) => {
     const context = vm.createContext({
         prefsStoreModule: store, utils: { normalizePrefs: value => value },
+        isSettingsConfigurationUnavailable: () => false,
         prefsByType: { docker: initial }, diagnosticsPrefsStoreModule: store,
         dockerStartOrderModel: { normalizePlan: value => value }, diagnosticsPrefsCoordinator: coordinator,
         recordWorkspaceRender: () => render(plain(context.current())),
@@ -124,6 +127,8 @@ test('Startup keeps a later batch delay and peer wait after the server rejects a
     let reject;
     let markStarted;
     const firstStarted = new Promise(resolve => { markStarted = resolve; });
+    let failBeforeWrite;
+    const startupFailed = new Promise((_, reject) => { failBeforeWrite = reject; });
     const writes = [], rendered = [], errors = [];
     const coordinator = store.createPreferenceSaveCoordinator({
         window: {}, debounceMs: 0,
@@ -135,11 +140,17 @@ test('Startup keeps a later batch delay and peer wait after the server rejects a
         }
     });
     coordinator.reconcile('docker', initial);
-    const context = createStartupHarness(initial, coordinator, { render: value => rendered.push(value), showError: (_label, error) => errors.push(error.message) });
+    const context = createStartupHarness(initial, coordinator, {
+        render: value => rendered.push(value),
+        showError: (_label, error) => {
+            if (writes.length === 0) failBeforeWrite(error);
+            errors.push(error.message);
+        }
+    });
     const rename = { action: 'set', id: 'batch-one', field: 'name', previous: 'First', value: 'Rejected rename' };
     const delay = { action: 'set', id: 'batch-two', field: 'delay', previous: 0, value: 24 };
     await context.save({ batchChanges: [rename] });
-    await firstStarted;
+    await Promise.race([firstStarted, startupFailed]);
     await context.save({ batchChanges: [delay] });
     await context.save({ containerWaits: { first: 0 } });
     server.dockerStartOrder.containerWaits.other = 55;

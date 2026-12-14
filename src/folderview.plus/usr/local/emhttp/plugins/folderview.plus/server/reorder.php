@@ -6,14 +6,24 @@ fvplus_json_try(function (): array {
     $type = ensureType((string)($_POST['type'] ?? ''));
     $orderRaw = (string)($_POST['order'] ?? '[]');
     $order = json_decode($orderRaw, true);
-    if (!is_array($order)) {
+    if (!is_array($order) || !array_is_list($order)) {
         throw new RuntimeException('Invalid order payload.');
     }
 
-    assertExpectedConfigRevision($type, 'folder', $_POST['expectedRevision'] ?? '');
-    assertExpectedConfigRevision($type, 'prefs', $_POST['expectedPrefsRevision'] ?? '');
-    $reordered = reorderFoldersByIdList($type, $order);
+    $reordered = reorderFoldersByIdList(
+        $type,
+        $order,
+        $_POST['expectedRevision'] ?? '',
+        $_POST['expectedPrefsRevision'] ?? '',
+        ($_POST['forceManual'] ?? '') === '1',
+        $metadata,
+        $dockerOrderSync,
+        $prefs
+    );
     return [
-        'order' => array_keys($reordered)
+        'order' => array_map('strval', array_keys($reordered)),
+        'metadata' => $metadata,
+        'prefs' => $prefs,
+        'dockerOrderSync' => $dockerOrderSync
     ];
 });

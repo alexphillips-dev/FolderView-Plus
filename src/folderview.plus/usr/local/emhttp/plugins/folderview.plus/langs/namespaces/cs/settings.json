@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "cs",
         "namespace": "settings",
-        "content-revision": "b7e3531aa9780ecce3e6a8a63801a0faad26e6353b9afd6a61bbaa40c77868f6"
+        "content-revision": "85be2f5858a0be08df35e117f45a4f8d10cebd0b904dc54ba2ed175e3d4094a1"
     },
     "settings.visibility.group-unassigned-items": "Seskupit nepřiřazené položky",
     "settings.visibility.group-unassigned-items-help": "Platí také pro příslušný panel na řídicím panelu.",
@@ -289,5 +289,8 @@
     "settings.operations.item-pause-requires-running": "Položka musí být spuštěna před pauzou.",
     "settings.operations.item-stopped": "Položka je zastavena.",
     "settings.operations.item-action-unsupported": "Akce není u této položky podporována.",
-    "settings.operations.item-unavailable": "Položka chybí v seznamu spuštěného prostředí."
+    "settings.operations.item-unavailable": "Položka chybí v seznamu spuštěného prostředí.",
+    "settings.configuration.unavailable": "Uložená konfigurace není k dispozici. Otevřete Obnovení a prohlédněte si zálohy nebo Diagnostiku pro podrobnosti.",
+    "settings.order.saved-sync-queued": "Pořadí složek bylo uloženo. Synchronizace pořadí spuštění dockeru je ve frontě.",
+    "settings.order.saved-sync-failed": "Pořadí složek bylo uloženo. Synchronizace objednávky spuštění dockeru se nezdařila."
 }

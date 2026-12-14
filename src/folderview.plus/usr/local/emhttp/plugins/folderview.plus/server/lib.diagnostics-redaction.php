@@ -1,4 +1,13 @@
 <?php
+function diagnosticsSanitizedDockerManager(string $manager): string {
+    return match (trim($manager)) {
+        '' => '',
+        'dockerman' => 'dockerman',
+        'composeman' => 'composeman',
+        default => 'thirdParty'
+    };
+}
+
 function diagnosticsHashShort(string $value): string {
         return substr(hash('sha256', $value), 0, 12);
     }
@@ -224,29 +233,39 @@ function diagnosticsHashShort(string $value): string {
     }
 
     function diagnosticsBuildSupportBundleServerLogTailSection(array &$redactor, int $limit = 40): array {
-        $logPath = defined('FVPLUS_API_ERROR_LOG') ? (string)FVPLUS_API_ERROR_LOG : '/tmp/folderview.plus.api-error.log';
+        $logPath = defined('FVPLUS_API_ERROR_LOG')
+            ? (function_exists('fvplus_api_exception_log_path') ? fvplus_api_exception_log_path() : (string)FVPLUS_API_ERROR_LOG)
+            : '/var/run/folderview.plus/api-error.log';
         $lines = [];
-        if (is_file($logPath)) {
-            $allLines = @file($logPath, FILE_IGNORE_NEW_LINES);
-            if (is_array($allLines)) {
-                $slice = array_slice($allLines, -max(1, $limit));
-                foreach ($slice as $line) {
-                    $normalized = trim((string)$line);
-                    if ($normalized === '') {
-                        continue;
+        $exists = is_file($logPath) && !is_link($logPath) && !is_link(dirname($logPath));
+        $handle = $exists ? @fopen($logPath, 'rb') : false;
+        if (is_resource($handle)) {
+            try {
+                $maxBytes = 131072;
+                $offset = max(0, (int)(@fstat($handle)['size'] ?? 0) - $maxBytes);
+                if (@fseek($handle, $offset) === 0) {
+                    $tail = @stream_get_contents($handle, $maxBytes);
+                    if (is_string($tail)) {
+                        $logLines = explode("\n", $tail);
+                        if ($offset > 0) array_shift($logLines);
+                        $lines = array_slice(array_filter(array_map('trim', $logLines), 'strlen'), -max(1, $limit));
                     }
-                    $lines[] = diagnosticsSupportBundleRedactInlineText(
-                        substr($normalized, 0, 600),
-                        'healthAndHistory.serverLogTail.lines.*',
-                        $redactor
-                    );
                 }
+            } finally {
+                @fclose($handle);
             }
+            $lines = array_map(static function (string $line) use (&$redactor): string {
+                return diagnosticsSupportBundleRedactInlineText(
+                    substr($line, 0, 600),
+                    'healthAndHistory.serverLogTail.lines.*',
+                    $redactor
+                );
+            }, $lines);
         }
         return [
             'path' => (($redactor['mode'] ?? FVPLUS_DIAGNOSTICS_DEFAULT_PRIVACY) === 'full') ? $logPath : basename(str_replace('\\', '/', $logPath)),
             'pathHash' => diagnosticsSupportBundleHashValue($redactor, 'healthAndHistory.serverLogTail.pathHash', $logPath),
-            'exists' => is_file($logPath),
+            'exists' => $exists,
             'lineCount' => count($lines),
             'maxLines' => max(1, $limit),
             'lines' => $lines

@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "cs",
         "namespace": "docker",
-        "content-revision": "098039bd3e509ec273380cee6e3583be5532ddcd18fa13a4ad60e5d40c0e7acc"
+        "content-revision": "d25d2069b1b1bf14c2d1cc67447791d74434afbbf21592664942e88ffd6efbea"
     },
     "docker.folder.move-reload": "Konfigurace složky se změnila. Před opětovným přesunem složky aktualizujte.",
+    "docker.folder.delete-branch-review": "Smazat $1 složky v této větvi? FolderView Plus nejprve uloží zálohu.",
     "docker.actions.label": "Akce FolderView",
     "docker.actions.add-folder": "Přidat složku",
     "docker.actions.expand-all": "Rozbalit vše",

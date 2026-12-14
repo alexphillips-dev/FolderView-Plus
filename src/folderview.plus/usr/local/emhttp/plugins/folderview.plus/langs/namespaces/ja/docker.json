@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ja",
         "namespace": "docker",
-        "content-revision": "7643a1f194bdca3b6f296ac6f364af0659d282d9943bd8560fb156bd1502e40a"
+        "content-revision": "f7108a80388ed85c8e301471f384783d57d2a4375a0195d4d9449d34608795f0"
     },
     "docker.folder.move-reload": "フォルダー構成が変更されました。フォルダーを再度移動する前に更新してください。",
+    "docker.folder.delete-branch-review": "このブランチ内の $1 フォルダーを削除しますか? FolderView Plus は最初にバックアップを保存します。",
     "docker.actions.label": "フォルダビューの操作",
     "docker.actions.add-folder": "フォルダを追加",
     "docker.actions.expand-all": "すべて展開",

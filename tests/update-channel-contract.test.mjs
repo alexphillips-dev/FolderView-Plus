@@ -32,3 +32,43 @@ test('installed update and diagnostics channel APIs share manifest parsing, prec
         }
     } finally { assert.equal(path.dirname(fs.realpathSync(root)), base); fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+test('installed update checks use the bounded GitHub fetch and reject unsuccessful responses before parsing', () => {
+    const source = fs.readFileSync(path.join(server, 'lib.php'), 'utf8');
+    const start = source.indexOf('    function checkRemotePluginUpdate(): array {');
+    const end = source.indexOf('    function readFolder(', start);
+    assert.ok(start >= 0 && end > start, 'locate the production update checker');
+    const code = `
+        function resolveInstalledPluginUpdateManifestUrl(): string {
+            return 'https://raw.githubusercontent.com/alexphillips-dev/FolderView-Plus/dev/folderview.plus.plg';
+        }
+        function readInstalledVersion(): string { return '2026.12.14.01'; }
+        function fvplusFetchRemoteTextBounded(string $url, array $hosts, int $maxBytes, int $timeout): array {
+            $GLOBALS['observed'] = [$url, $hosts, $maxBytes, $timeout];
+            return $GLOBALS['response'];
+        }
+        ${source.slice(start, end)}
+        $newVersion = '<!ENTITY version "2026.12.14.02">';
+        $cases = [
+            ['ok' => true, 'status' => 'HTTP/2 200', 'content' => $newVersion],
+            ['ok' => true, 'status' => 'HTTP/1.1 503 Service Unavailable', 'content' => $newVersion],
+            ['ok' => false, 'status' => 'HTTP/1.1 200 OK', 'content' => $newVersion],
+            ['ok' => true, 'status' => 'HTTP/1.1 200 OK', 'content' => 'No version entity']
+        ];
+        $results = [];
+        foreach ($cases as $response) {
+            $result = checkRemotePluginUpdate();
+            $results[] = [$result['ok'], $result['updateAvailable'], $result['remoteVersion'], $result['error']];
+        }
+        echo json_encode(['observed' => $observed, 'results' => $results], JSON_THROW_ON_ERROR);
+    `;
+    const result = JSON.parse(execFileSync('php', ['-r', code], { encoding: 'utf8', timeout: 10000 }));
+    assert.match(result.observed[0], /^https:\/\/raw\.githubusercontent\.com\/alexphillips-dev\/FolderView-Plus\/dev\/folderview\.plus\.plg\?_\=\d+$/);
+    assert.deepEqual(result.observed.slice(1), [['raw.githubusercontent.com'], 2 * 1024 * 1024, 8]);
+    assert.deepEqual(result.results, [
+        [true, true, '2026.12.14.02', null],
+        [false, false, null, 'Unable to fetch remote plugin manifest.'],
+        [false, false, null, 'Unable to fetch remote plugin manifest.'],
+        [false, false, null, 'Remote manifest did not include a version entity.']
+    ]);
+});

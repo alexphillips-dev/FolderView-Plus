@@ -398,6 +398,6 @@ test('transactional apply uses the configuration lock, readback verification, an
     assert.match(source, /withConfigMutationLock/);
     assert.match(source, /fvplusEnvironmentVerifyTarget/);
     assert.match(source, /fvplusEnvironmentRestoreFiles\(array_merge\(\$snapshots, array_values\(\$nativeWrites\)\)\)/);
-    assert.match(source, /createGlobalRollbackSnapshot/);
-    assert.match(source, /createBackupSnapshot/);
+    assert.match(source, /fvplusWithConfigJournal\(\$snapshots,/);
+    assert.match(source, /fvplusPrepareEnvironmentRecovery\(/);
 });

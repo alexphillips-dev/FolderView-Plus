@@ -4134,6 +4134,11 @@ h2[data-fv-advanced="1"] + .template-grid .rules-panel {
     overflow-x: hidden;
 }
 
+#fv-theme-appearance-panel {
+    max-height: none;
+    overflow: visible;
+}
+
 .rules-bottom-grid {
     display: grid;
     grid-template-columns: 1fr;

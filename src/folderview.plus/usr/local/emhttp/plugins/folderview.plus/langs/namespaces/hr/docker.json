@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "hr",
         "namespace": "docker",
-        "content-revision": "f2c3ea06ff925c5746ca2b8b63282ce19ff99c678ebbdd43e34957df0e684371"
+        "content-revision": "af2015d3db09c4b011448cc336ae452e4d3400c615e79b77265ad1e7378b0821"
     },
     "docker.folder.move-reload": "Konfiguracija mape promijenjena. Osvježite prije ponovnog premještanja mape.",
+    "docker.folder.delete-branch-review": "Izbrisati $1 mape u ovoj grani? FolderView Plus će prvo spremiti sigurnosnu kopiju.",
     "docker.actions.label": "FolderView radnje",
     "docker.actions.add-folder": "Dodaj mapu",
     "docker.actions.expand-all": "Proširi sve",

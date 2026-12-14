@@ -126,9 +126,12 @@ test('M08/M09: 300 assignments, long identity keys and action targets remain int
 });
 
 test('M16/M17/M18: legacy ownership is shared while native advanced-rule behavior stays unchanged', () => {
-    const r = runMigrationFixture(); assert.equal(r.error, '');
+    const bundle = copy();
+    const manualId = '1'.repeat(64);
+    bundle.docker.manual.containerIds = { 'service-manual': manualId };
+    const r = runMigrationFixture({ bundle }); assert.equal(r.error, '');
     const { folders, prefs } = r.plan.target.types.docker;
-    const infoByName = { 'service-manual': { Labels: {} }, 'service-label': { Labels: { 'folder.view3': 'Label' } }, 'service-auto': { Labels: {} } };
+    const infoByName = { 'service-manual': { Id: manualId, Labels: {} }, 'service-label': { Labels: { 'folder.view3': 'Label' } }, 'service-auto': { Labels: {} } };
     const membership = utils.buildLegacyMembership({ folders, names: Object.keys(infoByName), infoByName, type: 'docker', rules: prefs.autoRules });
     assert.deepEqual(membership.manual, ['service-manual']); assert.deepEqual(membership.label, ['service-label']); assert.deepEqual(membership.regex, ['service-auto']);
     assert.equal(utils.getConflictReport({ type: 'docker', folders, prefs, infoByName }).conflictingItems, 0);
@@ -343,8 +346,11 @@ test('exported and installed member identity objects remain keyed by name, inclu
 
 test('M15/M16/M17/M18/M19/M37: PHP startup and browser ownership/order equal the unchanged original evaluator', () => {
     const inventory = Object.fromEntries(['service-label', 'service-auto', 'service-manual', 'other', 'service-hidden'].map(name => [name, { Labels: name === 'service-label' ? { 'folder.view3': 'Label' } : {} }]));
+    const manualId = '1'.repeat(64);
+    inventory['service-manual'].Id = manualId;
     for (const reverse of [false, true]) {
         const bundle = copy(); bundle.docker.manual.containers.push('other');
+        bundle.docker.manual.containerIds = { 'service-manual': manualId };
         bundle.docker.second = { name: 'Second regex', regex: '^service-', containers: [], settings: {} };
         if (reverse) bundle.docker = Object.fromEntries(Object.entries(bundle.docker).reverse());
         const r = runMigrationFixture({ bundle, inventory, operation: 'apply' }); assert.equal(r.error, '');

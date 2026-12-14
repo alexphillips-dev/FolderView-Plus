@@ -22,6 +22,17 @@ export const runInventoryRepair = (request) => {
         const orderSource = fs.readFileSync(orderLibrary, 'utf8');
         const nativePagePath = path.join(root, 'config', 'native-userprefs').replaceAll('\\', '/');
         fs.writeFileSync(orderLibrary, orderSource.replace('/boot/config/plugins/dockerMan/userprefs.cfg', nativePagePath));
+        if (request.failNativeWrite) {
+            const storagePath = path.join(fixtureServer, 'lib.storage.php');
+            const storage = fs.readFileSync(storagePath, 'utf8');
+            const faultHook = 'function fvplusStorageThrowInjectedFailure(string $stage, string $path): void {';
+            if (!storage.includes(faultHook)) throw new Error('Native rename fault injection seam changed');
+            fs.writeFileSync(storagePath, storage.replace(faultHook, faultHook + `
+        if ($stage === 'rename' && $path === ($GLOBALS['inventory_native_path'] ?? null)) {
+            $GLOBALS['inventory_native_write_failed'] = true;
+            throw new FVPlusStorageException('Injected native rename failure.');
+        }`));
+        }
         return JSON.parse(execFileSync('php', [path.resolve('tests/fixtures/runtime-inventory.php'),
             fixtureServer, root], {
             encoding: 'utf8', timeout: 30000, env: { ...process.env,

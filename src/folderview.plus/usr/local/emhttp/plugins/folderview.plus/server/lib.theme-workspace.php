@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/lib.theme-workspace-render.php';
+
 function getThemeWorkspacePath(): string {
         global $configDir;
         return "$configDir/theme-workspace.json";
@@ -194,76 +196,6 @@ function getThemeWorkspacePath(): string {
             'lastCheckedAt' => normalizeIsoTimestamp((string)($incoming['lastCheckedAt'] ?? ''))
         ]);
     }
-    function fvplusThemeWorkspaceBuildVariablesCss(array $variables): string {
-        if (count($variables) <= 0) {
-            return '';
-        }
-        $lines = [':root {'];
-        foreach ($variables as $token => $value) {
-            $lines[] = "  $token: $value;";
-            if (in_array($token, ['--fvplus-theme-accent', '--fvplus-theme-surface-panel', '--fvplus-theme-border-subtle', '--fvplus-status-started', '--fvplus-status-paused', '--fvplus-status-stopped'], true)) $lines[] = '  --fvplus-custom-' . substr($token, strlen('--fvplus-')) . ": $value;";
-        }
-        $lines[] = '}';
-        return implode("\n", $lines);
-    }
-    function writeThemeWorkspaceManagedAssetsUnprotected(array $workspace, array $snapshots): void {
-        $normalized = normalizeThemeWorkspacePayload($workspace);
-        $activeTheme = null;
-        foreach ((array)($normalized['themes'] ?? []) as $theme) {
-            if (trim((string)($theme['id'] ?? '')) === trim((string)($normalized['activeThemeId'] ?? ''))) {
-                $activeTheme = $theme;
-                break;
-            }
-        }
-        foreach (['docker', 'vm', 'dashboard'] as $type) {
-            $resolvedLayer = fvplusThemeProfileResolvedLayer($normalized, $type);
-            $variablesCss = fvplusThemeWorkspaceBuildVariablesCss((array)$resolvedLayer['variables']);
-            $customCss = trim((string)$resolvedLayer['customCss']);
-            $chunks = [
-                '/* FolderView Plus generated Theme Workspace asset. Do not edit manually. */'
-            ];
-            if ($variablesCss !== '') {
-                $chunks[] = $variablesCss;
-            }
-            if (is_array($activeTheme)) {
-                foreach ((array)($activeTheme['files'] ?? []) as $file) {
-                    $tabs = is_array($file['tabs'] ?? null) ? $file['tabs'] : [];
-                    if (!in_array($type, $tabs, true)) {
-                        continue;
-                    }
-                    $content = (string)($file['content'] ?? '');
-                    $contentScan = fvplusThemeWorkspaceScanCss($content);
-                    if (count((array)($contentScan['severe'] ?? [])) > 0) {
-                        continue;
-                    }
-                    $fileName = trim((string)($file['name'] ?? $file['path'] ?? 'theme.css'));
-                    $chunks[] = "/* Imported theme: $fileName */\n" . $content;
-                }
-            }
-            if ($customCss !== '') {
-                $customScan = fvplusThemeWorkspaceScanCss($customCss);
-                if (count((array)($customScan['severe'] ?? [])) === 0) {
-                    $chunks[] = "/* Theme Workspace custom CSS */\n" . $customCss;
-                }
-            }
-            $output = trim(implode("\n\n", array_filter($chunks, static function($chunk): bool {
-                return trim((string)$chunk) !== '';
-            })));
-            $path = fvplusThemeWorkspaceGeneratedCssPath($type);
-            $before = $snapshots[$path];
-            if ($output === '' || $output === '/* FolderView Plus generated Theme Workspace asset. Do not edit manually. */') {
-                if ($before['exists'] && !@unlink($path)) {
-                    throw new FVPlusStorageException('Request failed.');
-                }
-                continue;
-            }
-            $contents = $output . "\n";
-            if (!$before['exists'] || $before['content'] !== $contents || $before['mode'] === 0) {
-                writeDurableFileAtomic($path, $contents);
-            }
-        }
-    }
-
     function writeThemeWorkspace(array $workspace): array {
         $normalized = normalizeThemeWorkspacePayload($workspace);
         return fvplusThemeWorkspaceApplyAtomic($normalized, true);
@@ -278,23 +210,31 @@ function getThemeWorkspacePath(): string {
     function readThemeWorkspace(bool $repair = true): array {
         $path = getThemeWorkspacePath();
         if (!$repair) {
-            return normalizeThemeWorkspacePayload(readJsonObjectFile($path) ?? readJsonObjectFile(getLastGoodJsonPath($path)) ?? defaultThemeWorkspace());
+            return normalizeThemeWorkspacePayload(fvplusReadThemeWorkspaceSource($path));
         }
         return withConfigMutationLock(static function () use ($path): array {
             fvplusTransactionCaptureFile($path);
-            $decoded = readJsonObjectFile($path);
-            if ($decoded === null) {
-                $lastGood = readJsonObjectFile(getLastGoodJsonPath($path));
-                if ($lastGood !== null || !file_exists($path)) {
-                    return writeThemeWorkspace($lastGood ?? defaultThemeWorkspace());
-                }
-                $decoded = defaultThemeWorkspace();
-            }
+            $primary = readJsonObjectFile($path);
+            $decoded = $primary ?? fvplusReadThemeWorkspaceSource($path);
             $normalized = normalizeThemeWorkspacePayload($decoded);
-            if (jsonObjectsDiffer($decoded, $normalized)) {
+            if ($primary === null || jsonObjectsDiffer($primary, $normalized)) {
                 return writeThemeWorkspace($normalized);
             }
+            // Generated assets can be rebuilt from the unchanged workspace if interrupted.
             fvplusThemeWorkspaceApplyAtomic($normalized, false);
             return $normalized;
         });
+    }
+
+    function fvplusReadThemeWorkspaceSource(string $path): array {
+        $mirror = getLastGoodJsonPath($path);
+        foreach ([$path, $mirror] as $candidate) {
+            if (is_link($candidate)) continue;
+            $decoded = readJsonObjectFile($candidate);
+            if ($decoded !== null) return $decoded;
+        }
+        if (file_exists($path) || is_link($path) || file_exists($mirror) || is_link($mirror)) {
+            throw new FVPlusConfigConflictException('Theme Workspace could not be recovered.');
+        }
+        return defaultThemeWorkspace();
     }

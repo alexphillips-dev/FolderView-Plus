@@ -82,27 +82,31 @@ test('backup deletion remains localized and requires both confirmations before m
     }
 });
 
-test('branch deletion translates its irreversible warning, escapes names, and cancels without deleting', async () => {
+test('branch deletion translates its backup-aware confirmation, escapes names, and cancels without deleting', async () => {
     const code = extract('scripts/docker.runtime.actions.js', 'rmFolderBranch');
     for (const locale of locales) for (const count of [1, 2, 5, 21]) {
         const messages = catalog(locale);
         let confirmation, deleted = 0;
         const escapeHtml = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+        const branchMessage = messages['docker.folder.delete-branch-review'] || 'Delete $1 folders in this branch? FolderView Plus will save a backup first.';
         const context = vm.createContext({
             debugLog: () => {}, ensureDockerBranchUnlocked: () => true,
+            requestDockerBranchDeletion: async () => ({ folderRevision: 12, folders: [
+                { id: 'root', name: '<private name>' }, ...Array.from({ length: count - 1 }, (_, index) => ({ id: `child-${index}` }))
+            ] }),
             getFolderMap: () => ({ root: { name: '<img src=x onerror=alert(1)>' } }),
             getFolderDescendants: () => Array.from({ length: count - 1 }, (_, i) => `child-${i}`),
             escapeHtml, surfaceT: (key, fallback, ...params) => interpolate(messages[key] || fallback, params),
             i18nLabel: (key, fallback) => messages[key] || fallback,
             swalFn: (options, callback) => { confirmation = { options, callback }; },
             defer: () => {}, refreshDockerList: () => {}, getSpinner: () => null,
-            runDockerGuardedAction: async (_name, action) => { await action(); return { ok: true }; },
+            runDockerGuardedAction: async (_name, action) => ({ ok: true, value: await action() }),
             deleteDockerFolderBranch: async () => { deleted++; }, getDockerMenuLabel: (_key, fallback) => fallback
         });
-        vm.runInContext(`(${code})`, context)('root');
-        assert.ok(confirmation.options.text.includes(escapeHtml(interpolate(messages['common.counts.delete-branch'], [count]))));
+        await vm.runInContext(`(${code})`, context)('root');
+        assert.ok(confirmation.options.text.includes(escapeHtml(interpolate(branchMessage, [count]))));
         assert.ok(confirmation.options.text.includes(escapeHtml(messages['common.actions.delete-children'])));
-        assert.ok(!confirmation.options.text.includes('<img'));
+        assert.ok(!confirmation.options.text.includes('<private name>'));
         await confirmation.callback(false); assert.equal(deleted, 0);
         await confirmation.callback(true); assert.equal(deleted, 1);
     }
@@ -155,7 +159,11 @@ test('all audited UI strings and native prompts are explicitly bound at their ca
             if (p.node.callee.property?.name === 'prompt') prompts.push({ file, first: text.slice(p.node.arguments[0].start, p.node.arguments[0].end) });
         } });
     }
-    for (const namespace of ['counts', 'audit', 'dialogs']) for (const key of reviews[namespace].keys) assert.ok(seen.has(`common.${namespace}.${key}`), key);
+    for (const namespace of ['counts', 'audit', 'dialogs']) for (const key of reviews[namespace].keys) {
+        const sourceKey = `common.${namespace}.${key}`;
+        assert.ok(seen.has(sourceKey), sourceKey);
+    }
+    assert.ok(seen.has('docker.folder.delete-branch-review'));
     for (const file of ['folderviewplus.import.js', 'folder.editor.icons.js', 'folderviewplus.js', 'vm.js', 'folderviewplus.starter-templates.js']) {
         const rows = prompts.filter(row => row.file === file);
         assert.ok(rows.length, file);

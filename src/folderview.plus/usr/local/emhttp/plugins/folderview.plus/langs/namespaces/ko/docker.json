@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ko",
         "namespace": "docker",
-        "content-revision": "627b062fce9b6f0939507d2f5acfd60a7641495d92c84536ef0270f42019675b"
+        "content-revision": "d5116984168dca4a619230da530e7360feb94cb4ba90f5cc05a0f5fcfd99579a"
     },
     "docker.folder.move-reload": "폴더 구성이 변경되었습니다. 폴더를 다시 이동하기 전에 새로 고침하세요.",
+    "docker.folder.delete-branch-review": "이 분기에서 $1 폴더를 삭제하시겠습니까? FolderView Plus는 먼저 백업을 저장합니다.",
     "docker.actions.label": "폴더 보기 작업",
     "docker.actions.add-folder": "폴더 추가",
     "docker.actions.expand-all": "모두 확장",

@@ -1,13 +1,13 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:cb4bf6ba-54cc-8c8f-8299-c79c49ab5a26",
+  "serialNumber": "urn:uuid:5f550b23-4fcf-8310-b6f4-0dcbc1a09ede",
   "version": 1,
   "metadata": {
     "component": {
       "type": "application",
       "name": "FolderView Plus",
-      "version": "2026.12.02.02",
+      "version": "2026.12.14.02",
       "properties": [
         {
           "name": "folderview-plus:runtime-dependencies",
@@ -80,9 +80,9 @@
     {
       "type": "application",
       "name": "actions/setup-node",
-      "version": "949feb2413d6458794dcd2491c4babbbce0c15c1",
+      "version": "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
       "scope": "optional",
-      "purl": "pkg:github/actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1",
+      "purl": "pkg:github/actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
       "properties": [
         {
           "name": "folderview-plus:usage",
@@ -106,9 +106,9 @@
     {
       "type": "application",
       "name": "github/codeql-action",
-      "version": "915412ff23e8b7659517e607487dbeae018f2934",
+      "version": "819595899d1cfe1cc8699600736abce75d59edb3",
       "scope": "optional",
-      "purl": "pkg:github/github/codeql-action@915412ff23e8b7659517e607487dbeae018f2934",
+      "purl": "pkg:github/github/codeql-action@819595899d1cfe1cc8699600736abce75d59edb3",
       "properties": [
         {
           "name": "folderview-plus:usage",
@@ -1604,7 +1604,7 @@
     {
       "type": "library",
       "name": "minimatch",
-      "version": "11.0.8",
+      "version": "11.0.10",
       "scope": "optional",
       "licenses": [
         {
@@ -1613,7 +1613,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/minimatch@11.0.8"
+      "purl": "pkg:npm/minimatch@11.0.10"
     },
     {
       "type": "library",
@@ -1754,7 +1754,7 @@
     {
       "type": "library",
       "name": "playwright-core",
-      "version": "1.64.1",
+      "version": "1.66.0",
       "scope": "optional",
       "licenses": [
         {
@@ -1763,12 +1763,12 @@
           }
         }
       ],
-      "purl": "pkg:npm/playwright-core@1.64.1"
+      "purl": "pkg:npm/playwright-core@1.66.0"
     },
     {
       "type": "library",
       "name": "playwright",
-      "version": "1.64.1",
+      "version": "1.66.0",
       "scope": "optional",
       "licenses": [
         {
@@ -1777,7 +1777,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/playwright@1.64.1"
+      "purl": "pkg:npm/playwright@1.66.0"
     },
     {
       "type": "library",

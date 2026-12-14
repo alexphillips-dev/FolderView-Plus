@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/lib.recovery-native-transaction.php';
+require_once __DIR__ . '/lib.recovery-checkpoints.php';
 
 function fvplusTypeTransactionPaths(string $type, bool $includeNative = true): array {
     $type = ensureType($type);
@@ -101,43 +102,43 @@ function applyEnvironmentSnapshotTransaction(array $snapshot, string $sourceName
         $notify();
         $snapshots = fvplusEnvironmentCaptureFiles(fvplusEnvironmentTransactionPaths());
         $nativeFiles = fvplusRecoveryCaptureNativeFiles($options);
-        $nativeWrites = [];
-        $recordNativeWrite = fvplusTransactionRecordFileWrites($nativeWrites);
-        $typeResults = [];
-        try {
-            fvplusEnvironmentTransactionStage($options, 'captured');
-            $rollback = createGlobalRollbackSnapshot('before-' . $reason, [], false,
-                $nativeFiles['autostart']['before'] ?? null, $nativeFiles['batchWaits']['before'] ?? null);
-            $checkpointAvailable = true;
-            $retention = [];
-            foreach (FVPLUS_ALLOWED_TYPES as $type) {
-                $retention[$type] = getTypeBackupRetention($type);
-                $typeResults[$type] = ['backup' => createBackupSnapshot($type, 'transaction-' . $reason, false)];
-            }
-            $phase = 'writing'; $notify();
-            $written = fvplusEnvironmentWriteTarget($normalized, $options, $nativeFiles, $recordNativeWrite);
-            $phase = 'verification'; $notify();
-            fvplusEnvironmentVerifyTarget($normalized, $preserveHierarchy);
-            foreach ($nativeFiles as ['target' => $target]) fvplusVerifyNativeAutostartTarget($target['path'], $target);
-            fvplusEnvironmentTransactionStage($options, 'verified');
-        } catch (Throwable $error) {
+        [$rollback, $retention, $typeResults, $written] = fvplusWithConfigJournal($snapshots, static function () use (
+            $snapshots, $nativeFiles, $options, $reason, $normalized, $preserveHierarchy, $notify, &$phase, &$checkpointAvailable
+        ): array {
+            $nativeWrites = [];
+            $recordNativeWrite = fvplusTransactionRecordFileWrites($nativeWrites);
+            $typeResults = [];
             try {
-                fvplusEnvironmentRestoreFiles(array_merge($snapshots, array_values($nativeWrites)));
-            } catch (Throwable $rollbackError) {
-                $notify('failed');
-                throw new RuntimeException($error->getMessage() . ' ' . $rollbackError->getMessage(), 0, $error);
+                fvplusEnvironmentTransactionStage($options, 'captured');
+                [$rollback, $retention] = fvplusPrepareEnvironmentRecovery($reason, $nativeFiles, $typeResults, $checkpointAvailable);
+                $phase = 'writing'; $notify();
+                $written = fvplusEnvironmentWriteTarget($normalized, $options, $nativeFiles, $recordNativeWrite);
+                $phase = 'verification'; $notify();
+                fvplusEnvironmentVerifyTarget($normalized, $preserveHierarchy);
+                foreach ($nativeFiles as ['target' => $target]) fvplusVerifyNativeAutostartTarget($target['path'], $target);
+                fvplusEnvironmentTransactionStage($options, 'verified');
+                return [$rollback, $retention, $typeResults, $written];
+            } catch (Throwable $error) {
+                try {
+                    fvplusEnvironmentRestoreFiles(array_merge($snapshots, array_values($nativeWrites)));
+                } catch (Throwable $rollbackError) {
+                    $notify('failed');
+                    throw new RuntimeException($error->getMessage() . ' ' . $rollbackError->getMessage(), 0, $error);
+                }
+                foreach ($typeResults as $type => $result) {
+                    if (isset($result['backup']['name'])) @unlink(getBackupSnapshotPath($type, $result['backup']['name']));
+                }
+                $notify('complete');
+                throw new RuntimeException($error->getMessage() . ' All changed configuration was restored.', 0, $error);
             }
-            foreach ($typeResults as $type => $result) {
-                if (isset($result['backup']['name'])) @unlink(getBackupSnapshotPath($type, $result['backup']['name']));
-            }
-            $notify('complete');
-            throw new RuntimeException($error->getMessage() . ' All changed configuration was restored.', 0, $error);
+        });
+        if ($rollback !== null) {
+            $protected = array_merge((array)($options['preserveRollbackNames'] ?? []), [$rollback['name']]);
+            $rollback['pruned'] = pruneGlobalRollbackSnapshots(FVPLUS_GLOBAL_ROLLBACK_HISTORY_MAX, $protected);
         }
-        $protected = array_merge((array)($options['preserveRollbackNames'] ?? []), [$rollback['name']]);
-        $rollback['pruned'] = pruneGlobalRollbackSnapshots(FVPLUS_GLOBAL_ROLLBACK_HISTORY_MAX, $protected);
         foreach (FVPLUS_ALLOWED_TYPES as $type) {
             $backup = $typeResults[$type]['backup'];
-            $backup['pruned'] = pruneBackupSnapshots($type, $retention[$type], [$backup['name']]);
+            if ($backup !== null) $backup['pruned'] = pruneBackupSnapshots($type, $retention[$type], [$backup['name']]);
             $typeResults[$type] = ['backup' => $backup, 'folderCount' => (int)($written['counts'][$type] ?? 0)];
         }
         $phase = 'verified'; $notify();

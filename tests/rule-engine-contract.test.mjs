@@ -457,7 +457,8 @@ test('one snapshot compiles each regex once rather than once per folder and item
         utilityFoundation: require(path.join(plugin, 'scripts/folderviewplus.utils-foundation.js')),
         utilityNormalization: require(path.join(plugin, 'scripts/folderviewplus.utils-normalization.js')),
         utilityTransfer: require(path.join(plugin, 'scripts/folderviewplus.utils-transfer.js')),
-        legacyMembership: require(path.join(plugin, 'scripts/folderviewplus.membership.js'))
+        legacyMembership: require(path.join(plugin, 'scripts/folderviewplus.membership.js')),
+        runtimeMemberModel: require(path.join(plugin, 'scripts/runtime.member-model.js'))
     };
     const root = { FolderViewPlusFoundationModules: modules };
     vm.runInNewContext(fs.readFileSync(path.join(plugin, 'scripts/folderviewplus.rules-engine.js'), 'utf8'), { globalThis: root, RegExp: CountedRegExp });
@@ -600,6 +601,7 @@ test('lightweight Docker and Dashboard metadata refreshes replace images and rem
     const dashboardRuntimeSurfaceModule = require(path.join(plugin, 'scripts/dashboard.runtime-surface.js'));
     const normalize = loadFunction('dashboard.js', 'normalizeDashboardRuntimeInfoMap', 'getDashboardRuntimeStateMeta', {
         dashboardRuntimeSurfaceModule,
+        window: { FolderViewPlusFoundationModules: { runtimeMemberModel: require(path.join(plugin, 'scripts/runtime.member-model.js')) } },
         getDashboardRuntimeStateMeta: dashboardRuntimeSurfaceModule.getRuntimeStateMeta
     });
     const dashboard = normalize('docker', raw, previous);
@@ -647,9 +649,10 @@ test('host update cells resolve short IDs without inventing membership inventory
 
 test('full detail hydration preserves omitted host metadata and respects explicit source values', () => {
     const api = require(path.join(plugin, 'scripts/docker.runtime.info.js')).createApi({window:{}});
-    const previous = { app: { info: {State:{Updated:true, manager:'dockerman'}, Config:{}} } };
+    const id = 'a'.repeat(64);
+    const previous = { app: { Id: id, info: {State:{Updated:true, manager:'dockerman'}, Config:{}} } };
     for (const supplied of [{}, {Updated:false}, {Updated:null}, {manager:'compose'}]) {
-        const source = {app:{info:{Name:'/app', State:{Running:true, ...supplied}, Config:{}}}};
+        const source = {app:{Id: id, info:{Name:'/app', State:{Running:true, ...supplied}, Config:{}}}};
         const normalized = api.normalizeDockerRuntimeInfoMap(source, previous).app;
         assert.equal(normalized.info.Name, 'app');
         const result = normalized.info.State;

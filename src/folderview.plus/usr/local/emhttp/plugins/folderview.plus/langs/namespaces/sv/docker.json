@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "sv",
         "namespace": "docker",
-        "content-revision": "0229c85552456c7fc1dd365dd27811cd5c89535f2a82ee0164f51705d50747e4"
+        "content-revision": "cd1fead066123135d1e05aae04ad36bd1dc1e4f30e0814eef2248173ed981671"
     },
     "docker.folder.move-reload": "Mappkonfigurationen har ändrats. Uppdatera innan du flyttar mappen igen.",
+    "docker.folder.delete-branch-review": "Ta bort $1 mappar i den här grenen? FolderView Plus sparar först en säkerhetskopia.",
     "docker.actions.label": "Åtgärder i mappvy",
     "docker.actions.add-folder": "Lägg till mapp",
     "docker.actions.expand-all": "Expandera alla",

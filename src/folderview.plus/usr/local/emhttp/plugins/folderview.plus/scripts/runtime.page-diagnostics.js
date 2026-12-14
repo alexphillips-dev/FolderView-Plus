@@ -113,13 +113,15 @@
         if (!storage?.setItem) return false;
         try {
             storage.setItem(STORAGE_KEY, JSON.stringify(record));
-            if (typeof win?.CustomEvent === 'function' && typeof win?.dispatchEvent === 'function') {
-                win.dispatchEvent(new win.CustomEvent('fvplus:runtime-page-diagnostics', { detail: { storageKey: STORAGE_KEY } }));
-            }
-            return true;
         } catch (_error) {
             return false;
         }
+        try {
+            if (typeof win?.CustomEvent === 'function' && typeof win?.dispatchEvent === 'function') {
+                win.dispatchEvent(new win.CustomEvent('fvplus:runtime-page-diagnostics', { detail: { storageKey: STORAGE_KEY } }));
+            }
+        } catch (_error) { /* Storage has already committed. */ }
+        return true;
     };
 
     const countVisible = (root, selector, win) => Array.from(root?.querySelectorAll?.(selector) || []).filter((node) => {
@@ -135,7 +137,6 @@
         const height = Math.max(0, Number(win?.innerHeight) || Number(doc?.documentElement?.clientHeight) || 0);
         const bodyOverflow = Math.max(0, Number(doc?.documentElement?.scrollWidth) || 0) > Math.max(0, Number(doc?.documentElement?.clientWidth) || 0) + 1;
         return normalizeSnapshot({
-            schemaVersion: SCHEMA_VERSION,
             surface: resolvedSurface,
             variant,
             trigger,
@@ -170,28 +171,27 @@
         if (!snapshot) return null;
         const record = readRecord({ window: win, now: options.now || Date.now });
         record.surfaces[snapshot.surface] = [...record.surfaces[snapshot.surface], snapshot].slice(-MAX_CAPTURES_PER_SURFACE);
-        writeRecord(record, win);
-        return snapshot;
+        return writeRecord(record, win) ? snapshot : null;
     };
 
     const captureAndAnnounce = (options = {}) => {
-    const repairT5561b52f = (key, fallback, ...params) => globalThis.FolderViewPlusI18n?.t?.(key, fallback, ...params) || fallback.replace(/\$(\d+)/g, (token, n) => String(params[Number(n) - 1] ?? token));
         const snapshot = capture(options);
-        const surface = normalizeEnum(options.surface, SURFACES, 'docker');
-        const label = surface === 'vm' ? 'VM' : (surface === 'dashboard' ? 'Dashboard' : 'Docker');
-        const win = options.window || defaultWindow;
-        win?.FolderViewPlusUI?.announce?.({
-            title: snapshot ? `${label} diagnostics captured` : `${label} diagnostics unavailable`,
-            message: snapshot ? repairT5561b52f("common.repair.the-sanitized-snapshot-is-ready-for-the-next-support-bundle-4912e0", "The sanitized snapshot is ready for the next support bundle.") : `The ${label} page was not ready to capture.`
+        const label = { docker: 'Docker', vm: 'VM', dashboard: 'Dashboard' }[normalizeEnum(options.surface, SURFACES, 'docker')];
+        const translate = defaultWindow.FolderViewPlusI18n?.t || ((_key, fallback) => fallback.replace('$1', label));
+        (options.window || defaultWindow).FolderViewPlusUI?.announce?.({
+            title: snapshot ? translate('diagnostics.capture.success-title', '$1 diagnostics captured', label)
+                : translate('diagnostics.capture.unavailable-title', '$1 diagnostics unavailable', label),
+            message: snapshot ? translate('common.repair.the-sanitized-snapshot-is-ready-for-the-next-support-bundle-4912e0', 'The sanitized snapshot is ready for the next support bundle.')
+                : translate('diagnostics.capture.save-failed', 'The snapshot could not be saved in this browser.')
         });
         return snapshot;
     };
 
     const createController = (options = {}) => Object.freeze({
         capture: (captureOptions = {}) => capture({ ...options, ...captureOptions }),
+        captureAndAnnounce: (captureOptions = {}) => captureAndAnnounce({ ...options, ...captureOptions }),
         read: () => readRecord(options)
     });
-
     return Object.freeze({
         SCHEMA_VERSION,
         STORAGE_KEY,

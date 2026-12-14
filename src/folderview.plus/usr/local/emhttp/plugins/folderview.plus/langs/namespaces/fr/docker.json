@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "fr",
         "namespace": "docker",
-        "content-revision": "db2f30e2b5c67c8115f041adf01708a737f569921dd1282748588f8b015a1dd9"
+        "content-revision": "380a80a68e477f0eb59db3c57431ad5b3cfc336355c2bb3921fa0496488cca5e"
     },
     "docker.folder.move-reload": "La configuration du dossier a été modifiée. Actualisez avant de déplacer à nouveau le dossier.",
+    "docker.folder.delete-branch-review": "Supprimer $1 dossiers dans cette branche ? FolderView Plus créera d'abord une sauvegarde.",
     "docker.actions.label": "Actions de la vue Dossier",
     "docker.actions.add-folder": "Ajouter un dossier",
     "docker.actions.expand-all": "Tout développer",

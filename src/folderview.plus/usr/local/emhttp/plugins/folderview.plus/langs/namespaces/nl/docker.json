@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "nl",
         "namespace": "docker",
-        "content-revision": "02ef6329d88629a9bc78306693baf614901d85c96c37542b2edf2b10ac5bce97"
+        "content-revision": "f8d1f29973f9c11fcd28729e7c04011871cad6a1ad823ebf4ea64d5c7a010271"
     },
     "docker.folder.move-reload": "Mapconfiguratie gewijzigd. Vernieuw voordat u de map opnieuw verplaatst.",
+    "docker.folder.delete-branch-review": "$1 mappen in deze vertakking verwijderen? FolderView Plus slaat eerst een back-up op.",
     "docker.actions.label": "Mapweergave acties",
     "docker.actions.add-folder": "Map toevoegen",
     "docker.actions.expand-all": "Alles uitvouwen",

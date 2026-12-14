@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "nb",
         "namespace": "settings",
-        "content-revision": "40bb9ea6c3fafc58eb87b7beead152e40c4ac526783b36a20e67ceb9816b3b20"
+        "content-revision": "ba9f5996f64dc5cd8e416c81e6e3b1c7b84ed0e089875d3f48dcd7d9976c04a1"
     },
     "settings.visibility.group-unassigned-items": "Grupper ikke-tilordnede elementer",
     "settings.visibility.group-unassigned-items-help": "Gjelder også den tilsvarende flisen på dashbordet.",
@@ -289,5 +289,8 @@
     "settings.operations.item-pause-requires-running": "Elementet må startes før pause.",
     "settings.operations.item-stopped": "Varen er stoppet.",
     "settings.operations.item-action-unsupported": "Handlingen støttes ikke for dette elementet.",
-    "settings.operations.item-unavailable": "Elementet mangler i den gjeldende kjøretidslisten."
+    "settings.operations.item-unavailable": "Elementet mangler i den gjeldende kjøretidslisten.",
+    "settings.configuration.unavailable": "Lagret konfigurasjon er utilgjengelig. Åpne Gjenoppretting for å se sikkerhetskopier eller diagnostikk for detaljer.",
+    "settings.order.saved-sync-queued": "Mappebestilling lagret. Docker startordresynkronisering er i kø.",
+    "settings.order.saved-sync-failed": "Mappebestilling lagret. Synkronisering av Docker-startordre mislyktes."
 }

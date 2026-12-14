@@ -49,26 +49,21 @@
             const folderName = configuredName || unnamedFolderName;
             const imported = snapshot.configuration.folders[id].membershipPolicy === 'folderview3';
             const importedManual = imported ? new Set(entry.manualMembers) : null;
+            const live = new Set(entry.liveMembers);
+            const explicit = new Set(snapshot.matchCache[id].explicit);
             for (const name of entry.liveMembers) liveCountByName.set(name, (liveCountByName.get(name) || 0) + 1);
             for (const [name, reasons] of Object.entries(entry.reasonsByName)) {
-                // The shared evaluator marks accepted FolderView3 matches as legacy. Describe only accepted matches.
-                let reason = ASSIGNMENT_REASONS.find((value) => reasons.includes(value));
+                let reason = ASSIGNMENT_REASONS.find(value => reasons.includes(value)
+                    && (value !== 'manual' || !live.has(name) || explicit.has(name)));
                 if (reasons.includes('legacy')) {
-                    if (importedManual?.has(name)) reason = 'manual';
+                    // On an imported folder, a separate manual reason preserves an unresolved reference.
+                    if (importedManual?.has(name) && !reasons.includes('manual')) reason = 'manual';
                     else if (type === 'docker' && configuredName && utils.getFolderLabelValue(snapshot.factsByName[name]?.Labels) === configuredName) reason = 'label';
                     else reason = snapshot.decisionsByName[name]?.assignedRule?.kind === 'name_regex' ? 'regex' : 'rule';
                 }
                 if (!reason) continue;
                 if (!assignments.has(name)) assignments.set(name, []);
                 assignments.get(name).push({ id, folderName, reason });
-            }
-            if (id === activeId && imported) {
-                for (const name of entry.manualMembers) {
-                    if (!Object.hasOwn(snapshot.factsByName, name)) {
-                        if (!assignments.has(name)) assignments.set(name, []);
-                        assignments.get(name).push({ id, folderName, reason: 'manual' });
-                    }
-                }
             }
         }
         return {

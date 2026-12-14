@@ -99,6 +99,13 @@
         };
     };
 
+    const readImportFolderMap = (value, allowIndexed = false) => {
+        if (!isPlainObject(value) && !(allowIndexed && Array.isArray(value))) return null;
+        const source = Array.isArray(value) ? { ...value } : value;
+        const folders = normalizeFolderMap(source);
+        return Object.keys(folders).length === Object.keys(source).length ? folders : null;
+    };
+
     const parseImportPayload = (payload, expectedType) => {
         if (!isPlainObject(payload) || Object.prototype.hasOwnProperty.call(payload, 'fv3_export_version')) {
             return !isPlainObject(payload) ? { ok: false, error: 'Import file must contain a JSON object.' } : { ok: false, migration: true, error: 'This is a complete FolderView3 backup. Use FolderView3 migration in Recovery to review both folder types, settings and appearance.' };
@@ -108,7 +115,7 @@
         const hasSchema = Object.prototype.hasOwnProperty.call(payload, 'schemaVersion');
         if (hasSchema) {
             const schemaVersion = Number(payload.schemaVersion);
-            if (!Number.isFinite(schemaVersion)) {
+            if (!Number.isInteger(schemaVersion) || schemaVersion < 1) {
                 return { ok: false, error: 'Invalid schema version in import file.' };
             }
             if (schemaVersion > EXPORT_SCHEMA_VERSION) {
@@ -159,7 +166,8 @@
             }
 
             // Older server exports could encode contiguous numeric folder IDs as array indexes.
-            const folders = normalizeFolderMap(Array.isArray(payload.folders) ? { ...payload.folders } : payload.folders);
+            const folders = readImportFolderMap(payload.folders, true);
+            if (folders === null) return { ok: false, error: 'Invalid import format.' };
             return {
                 ok: true,
                 schemaVersion,
@@ -219,25 +227,10 @@
             };
         }
 
-        const wrappedByType = normalizedExpectedType && isPlainObject(payload[normalizedExpectedType]) ? payload[normalizedExpectedType] : null;
-        const wrappedByFolders = isPlainObject(payload.folders) ? payload.folders : null;
-        const wrappedSource = wrappedByType || wrappedByFolders;
-        if (wrappedSource) {
-            return {
-                ok: true,
-                schemaVersion: null,
-                pluginVersion: null,
-                exportedAt: null,
-                type: normalizedExpectedType || null,
-                declaredType: null,
-                mode: 'full',
-                legacy: true,
-                trust: buildImportTrustMeta({ legacy: true }),
-                folder: null,
-                folderId: null,
-                folders: normalizeFolderMap(wrappedSource)
-            };
-        }
+        const folders = (normalizedExpectedType ? readImportFolderMap(payload[normalizedExpectedType]) : null)
+            ?? readImportFolderMap(payload.folders)
+            ?? readImportFolderMap(payload);
+        if (folders === null) return { ok: false, error: 'Invalid import format.' };
 
         return {
             ok: true,
@@ -251,7 +244,7 @@
             trust: buildImportTrustMeta({ legacy: true }),
             folder: null,
             folderId: null,
-            folders: normalizeFolderMap(payload)
+            folders
         };
     };
 

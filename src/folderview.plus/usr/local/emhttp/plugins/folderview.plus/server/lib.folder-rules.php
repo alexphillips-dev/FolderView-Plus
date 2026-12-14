@@ -127,26 +127,32 @@ require_once __DIR__ . '/lib.legacy-regex-conversion.php';
             $committedFolders = $originalFolders;
             if (count($changedFolderIds) > 0) {
                 $snapshots = fvplusEnvironmentCaptureFiles(fvplusTypeTransactionPaths($type, false));
-                $nativeWrites = [];
-                $recordNativeWrite = fvplusTransactionRecordFileWrites($nativeWrites);
-                try {
-                    if ($safetyBackupReason !== null) $backup = createBackupSnapshot($type, $safetyBackupReason, false);
-                    writeRawFolderMap($type, $nextFolders);
-                    if ($type === 'docker') $dockerSync = syncContainerOrder('docker', $recordNativeWrite);
-                    $committedFolders = readRawFolderMap($type);
-                    if (jsonObjectsDiffer($nextFolders, $committedFolders)) {
-                        throw new RuntimeException('Bulk assignment transaction verification failed.');
-                    }
-                } catch (Throwable $error) {
+                [$committedFolders, $dockerSync, $backup] = fvplusWithConfigJournal($snapshots, static function () use (
+                    $type, $nextFolders, $safetyBackupReason, $snapshots
+                ): array {
+                    $nativeWrites = [];
+                    $recordNativeWrite = fvplusTransactionRecordFileWrites($nativeWrites);
+                    $backup = null;
                     try {
-                        fvplusTransactionRestoreAfterFailure(array_merge($snapshots, array_values($nativeWrites)), $error, 'fvplusEnvironmentRestoreFiles');
-                    } catch (Throwable $rollbackError) {
-                        throw new RuntimeException('Bulk assignment transaction failed: ' . $rollbackError->getMessage(), 0, $error);
+                        if ($safetyBackupReason !== null) $backup = createBackupSnapshot($type, $safetyBackupReason, false);
+                        writeRawFolderMap($type, $nextFolders);
+                        $dockerSync = $type === 'docker' ? syncContainerOrder('docker', $recordNativeWrite) : null;
+                        $committed = readRawFolderMap($type);
+                        if (jsonObjectsDiffer($nextFolders, $committed)) {
+                            throw new RuntimeException('Bulk assignment transaction verification failed.');
+                        }
+                        return [$committed, $dockerSync, $backup];
+                    } catch (Throwable $error) {
+                        try {
+                            fvplusTransactionRestoreAfterFailure(array_merge($snapshots, array_values($nativeWrites)), $error, 'fvplusEnvironmentRestoreFiles');
+                        } catch (Throwable $rollbackError) {
+                            throw new RuntimeException('Bulk assignment transaction failed: ' . $rollbackError->getMessage(), 0, $error);
+                        }
+                        if (isset($backup['name'])) @unlink(getBackupSnapshotPath($type, $backup['name']));
+                        throw new RuntimeException('Bulk assignment transaction failed: ' . $error->getMessage()
+                            . ' Automatic rollback restored the original configuration.', 0, $error);
                     }
-                    if (isset($backup['name'])) @unlink(getBackupSnapshotPath($type, $backup['name']));
-                    throw new RuntimeException('Bulk assignment transaction failed: ' . $error->getMessage()
-                        . ' Automatic rollback restored the original configuration.', 0, $error);
-                }
+                });
                 if ($backup !== null) {
                     $backup['pruned'] = pruneBackupSnapshots($type, getTypeBackupRetention($type), [$backup['name']]);
                 }

@@ -57,6 +57,7 @@
     { "file": "tests/browser/helpers/script-preloads.mjs", "limit": 160, "owner": "Settings staged fetch and lazy chart fetch overlap with ordered retry" },
     { "file": "tests/browser/helpers/docker-script-preload.mjs", "limit": 100, "owner": "Docker runtime fetch overlap with compatibility preparation custom override and exit gates" },
     { "file": "tests/browser/helpers/docker-preview-name-edit.mjs", "limit": 260, "owner": "Native Docker preview name editing, independent icon menus and refresh-safe bindings" },
+    { "file": "tests/browser/helpers/docker-nested-preview-name-edit.mjs", "limit": 115, "owner": "Advanced Docker parent preview editing with native row replacement and independent popup and quick actions" },
     {"file": "tests/browser/cases/editor-member-roundtrip.mjs", "limit": 80, "owner": "Unavailable explicit Docker and VM members survive editor serialization until removed", "requiredImports": ["./editor-member-lifecycle.mjs", "./editor-member-render-readiness.mjs", "./editor-regex-reconciliation.mjs", "../helpers/folder-editor-settings-host.mjs"]},
     {"file": "tests/browser/cases/editor-member-render-readiness.mjs", "limit": 36, "owner": "Only the current complete editor member table becomes ready"},
     {"file": "tests/browser/cases/editor-regex-reconciliation.mjs", "limit": 70, "owner": "Regex worker reconciliation with current manual edits", "requiredImports": ["./editor-member-transition.mjs"]},
@@ -181,7 +182,7 @@
     { "file": "scripts/lib/fixture-icon-upload.mjs", "limit": 60, "owner": "fixture form uploads and bounded part assembly" },
     { "file": "scripts/lib/fixture-browser-runner.mjs", "limit": 130, "owner": "fixture Playwright execution and reporting" },
     { "file": "tests/browser/cases/foundation.mjs", "limit": 260, "owner": "fixture foundation cases" },
-    { "file": "tests/browser/cases/docker.mjs", "limit": 220, "owner": "fixture Docker cases", "requiredImports": ["../helpers/docker-folder-grouping.mjs", "../helpers/docker-page-start-order.mjs", "./docker-row-placement.mjs"] },
+    { "file": "tests/browser/cases/docker.mjs", "limit": 223, "owner": "fixture Docker cases", "requiredImports": ["../helpers/docker-folder-grouping.mjs", "../helpers/docker-page-start-order.mjs", "../helpers/docker-nested-preview-name-edit.mjs", "./docker-row-placement.mjs"] },
     { "file": "tests/browser/cases/docker-row-placement.mjs", "limit": 131, "owner": "Docker display order across preference changes and refresh", "requiredImports": ["../helpers/docker-hide-empty-host.mjs", "./docker-row-placement-lifecycle.mjs"] },
     { "file": "tests/browser/cases/docker-row-placement-lifecycle.mjs", "limit": 163, "owner": "Managed Docker startup synchronization through navigation and retry" },
     { "file": "tests/browser/helpers/docker-folder-grouping.mjs", "limit": 35, "owner": "canonical Docker grouping, standalone bottom placement and native node preservation" },
@@ -362,6 +363,7 @@
         "tests/browser/helpers/script-preloads.mjs",
         "tests/browser/helpers/docker-script-preload.mjs",
         "tests/browser/helpers/docker-preview-name-edit.mjs",
+        "tests/browser/helpers/docker-nested-preview-name-edit.mjs",
         "tests/browser/helpers/folder-editor-submit.mjs",
         "tests/browser/helpers/editor-startup-preload.mjs",
         "tests/browser/helpers/nested-folder-members.mjs",
@@ -427,10 +429,10 @@
         "tests/browser/helpers/icon-pack-filters.mjs",
         "tests/browser/helpers/host-theme.mjs"
       ],
-      "testCount": 262,
-      "assertionCount": 2798,
-      "pageEvaluateCount": 993,
-      "orderedTitleSha256": "58b3732c6b96c90a480358e84e35fc09eae937d6033b89a2ea94f172ef6508de"
+      "testCount": 263,
+      "assertionCount": 2813,
+      "pageEvaluateCount": 995,
+      "orderedTitleSha256": "ed7fb35b514bb827e49fb8c2386aa9577a5e41bc830426464cc4cad03efcc7bc"
     }
   }
 }

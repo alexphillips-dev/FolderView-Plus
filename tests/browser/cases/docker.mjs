@@ -5,6 +5,7 @@ import { exerciseDockerRuntimeAutostart } from '../helpers/docker-runtime-autost
 import { exerciseDockerPageStartOrder } from '../helpers/docker-page-start-order.mjs';
 import { exerciseDockerMembershipRefresh } from '../helpers/docker-membership-refresh.mjs'; import { exerciseDockerDetailHydration } from '../helpers/docker-detail-hydration.mjs';
 import { exerciseDockerPreviewNameEdit, exerciseDockerPreviewNameEditLifecycle } from '../helpers/docker-preview-name-edit.mjs';
+import { exerciseDockerNestedAdvancedNameEdit } from '../helpers/docker-nested-preview-name-edit.mjs';
 import { registerDockerRowPlacementCases } from './docker-row-placement.mjs';
 import {
     exerciseChildFolderPreviewContext,
@@ -89,6 +90,8 @@ test('Docker preview names edit native containers independently of icons across 
 test('Docker preview name editing survives source replacement, nested binding, and repeated reconciliation', async ({ page }) => {
     await exerciseDockerPreviewNameEditLifecycle({ page, baseUrl });
 });
+
+test('Docker child-folder preview names use native Edit in Advanced context', exerciseDockerNestedAdvancedNameEdit, { skipAccessibility: true });
 
 test('Docker child-folder preview chip opens its action menu after multi-row reflow', async ({ page }) => {
     await exerciseChildFolderPreviewContext({ page, baseUrl });

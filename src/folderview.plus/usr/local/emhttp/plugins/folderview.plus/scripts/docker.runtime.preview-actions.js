@@ -395,6 +395,30 @@
             return result.ok;
         };
 
+        const findDockerNativePreviewEditTarget = ($sourceRow) => $sourceRow
+            .find('td.ct-name > span.outer > span.inner > span.appname > a.exec').first();
+
+        const bindDockerNativePreviewEditLink = ($appName, resolveNativeEditTarget) => {
+            let $editTarget = $appName.children('a.exec').first();
+            if (!$appName.length || !resolveNativeEditTarget().length) {
+                // Use plain text for rows without a native editor, such as Compose containers.
+                $editTarget.contents().unwrap();
+                return jq();
+            }
+            if (!$editTarget.length) {
+                $editTarget = jq('<a class="exec"></a>').append($appName.contents()).appendTo($appName);
+            }
+            $editTarget.attr('role', 'link').attr('tabindex', '0').attr('data-fv-preview-edit', 'native')
+                .off('keydown.fvDockerNativePreviewContext')
+                .on('keydown.fvDockerNativePreviewContext', (event) => {
+                    if (event.key !== 'Enter') return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    dispatchDockerNativePreviewClick(resolveNativeEditTarget(), $editTarget, event);
+                });
+            return $editTarget;
+        };
+
         const bindDockerPreviewDefaultContextBridge = ($item, $sourceRow, settings = {}) => {
             const rowMode = resolveDockerPreviewContextRowMode($item, settings);
             if (!jq || !$item || !$item.length) {
@@ -424,26 +448,9 @@
                     id: $item.attr('data-fv-container-id')
                 });
             };
-            const resolveNativeEditTarget = () => resolveSourceRow()
-                .find('td.ct-name > span.outer > span.inner > span.appname > a.exec').first();
+            const resolveNativeEditTarget = () => findDockerNativePreviewEditTarget(resolveSourceRow());
             const $appName = $item.find('span.appname').first();
-            let $editTarget = $appName.children('a.exec').first();
-            if (resolveNativeEditTarget().length && $appName.length) {
-                if (!$editTarget.length) {
-                    $editTarget = jq('<a class="exec"></a>').append($appName.contents()).appendTo($appName);
-                }
-                $editTarget.attr('role', 'link').attr('tabindex', '0').attr('data-fv-preview-edit', 'native');
-                $editTarget.on('keydown.fvDockerNativePreviewContext', function(event) {
-                    if (event.key !== 'Enter') return;
-                    event.preventDefault();
-                    event.stopPropagation();
-                    dispatchDockerNativePreviewClick(resolveNativeEditTarget(), $editTarget, event);
-                });
-            } else {
-                // Model previews must not invent Edit for Compose/no-template rows.
-                $editTarget.contents().unwrap();
-                $editTarget = jq();
-            }
+            const $editTarget = bindDockerNativePreviewEditLink($appName, resolveNativeEditTarget);
             let $keyboardTarget = $item.find('span.hand, .fv-preview-status-compact, span.state').first();
             if (!$keyboardTarget.length) $keyboardTarget = $item;
             $item
@@ -530,11 +537,22 @@
                     settings
                 );
             }
-            if (contextMode !== 2 || typeof options.bindAdvancedContext !== 'function') return false;
+            if (contextMode !== 2) return false;
             const $trigger = options.$tooltipTrigger && options.$tooltipTrigger.length
                 ? options.$tooltipTrigger
                 : $item.find('.fv-preview-trigger').first();
             const entry = options.entry || {};
+            // A separate icon trigger leaves the name available for native Edit.
+            if ($trigger.is('span.hand')) {
+                const resolveNativeEditTarget = () => findDockerNativePreviewEditTarget(findDockerRuntimeSourceRow(entry));
+                const $editTarget = bindDockerNativePreviewEditLink($item.find('span.appname').first(), resolveNativeEditTarget);
+                $editTarget.off('click.fvDockerNativePreviewContext').on('click.fvDockerNativePreviewContext', (event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    dispatchDockerNativePreviewClick(resolveNativeEditTarget(), $editTarget, event);
+                });
+            }
+            if (typeof options.bindAdvancedContext !== 'function') return false;
             const containerId = String(entry?.shortId || entry?.id || entry?.info?.Id || '')
                 .replace(/^sha256:/i, '')
                 .trim();

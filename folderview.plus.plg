@@ -6,9 +6,9 @@
 <!ENTITY launch "Settings/FolderViewPlus">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/main/folderview.plus.plg">
-<!ENTITY version "2026.12.14.05">
-<!ENTITY md5 "0c52eef1a14cb7c9ce9ad7397cad3970">
-<!ENTITY sha256 "8fd63299e8ec7dfe0778f3cbb9fb1732583a7d2204a02e28d9b53f8bdc6f7917">
+<!ENTITY version "2026.12.15.02">
+<!ENTITY md5 "42905b719ef6c338000fafb260059f40">
+<!ENTITY sha256 "7c90b646b64bc3e2d67c009bd571b6d5cc6420dc8eef90b37a2756a074efe7a6">
 <!ENTITY iconPackVersion "1.0.0">
 <!ENTITY iconPackMd5 "a149c36b41339949bb5c1eecad550704">
 <!ENTITY iconPackSha256 "992f6c3544a8a3c1db80b861472fdd8b3d499f20f81796ed71405a10beb750bd">
@@ -17,6 +17,11 @@
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="folder-icon.png" support="https://forums.unraid.net/topic/197631-plugin-folderview-plus/" min="7.0.0">
     <CHANGES>
+
+###2026.12.15.02
+- Fix: Open Unraid’s container editor by clicking an editable name or pressing Enter in a one-row Advanced Docker parent folder preview. Use the container icon to open the Advanced popup.
+
+
 
 ###2026.12.14.05
 - Reliability: Preserve damaged folder, preference, and theme files. Recovery can list available backups, and Diagnostics identifies unavailable configuration.

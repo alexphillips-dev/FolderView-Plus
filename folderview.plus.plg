@@ -6,9 +6,9 @@
 <!ENTITY launch "Settings/FolderViewPlus">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/dev/folderview.plus.plg">
-<!ENTITY version "2026.12.14.04">
-<!ENTITY md5 "af47083fb7cd62a8d508716bb7c2d8c3">
-<!ENTITY sha256 "de11bf90df48e11b29534db886513773c6875c3d7a0dea929ae0d325e8921c41">
+<!ENTITY version "2026.12.15.01">
+<!ENTITY md5 "cd6346549e833204701fa1eaf363a978">
+<!ENTITY sha256 "f75b57708b5b0971cf611135b3874d379fe73174048a941e6c0e291cfb51028c">
 <!ENTITY iconPackVersion "1.0.0">
 <!ENTITY iconPackMd5 "a149c36b41339949bb5c1eecad550704">
 <!ENTITY iconPackSha256 "992f6c3544a8a3c1db80b861472fdd8b3d499f20f81796ed71405a10beb750bd">
@@ -17,6 +17,11 @@
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="folder-icon.png" support="https://forums.unraid.net/topic/197631-plugin-folderview-plus/" min="7.0.0">
     <CHANGES>
+
+###2026.12.15.01
+- Fix: Open the container editor from a container name in a one-row parent Docker folder preview with Advanced context. The container icon opens the Advanced popup.
+
+
 
 ###2026.12.14.04
 - Performance: Load Docker and VM membership checks with the existing membership script. Consolidate repeated Settings, Diagnostics, and runtime stylesheet code.

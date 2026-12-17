@@ -1,8 +1,9 @@
 import { waitForDockerExpansionSave } from '../helpers/docker-expansion-cleanup.mjs';
 import assert from 'node:assert/strict';
 import { createDockerHideEmptyHost, openDockerToolsAfterRefresh } from '../helpers/docker-hide-empty-host.mjs';
-
+import { registerDockerDeferredPreviewCases } from './docker-deferred-preview.mjs';
 export const registerDockerHideEmptyCases = ({ test }) => {
+    registerDockerDeferredPreviewCases({ test });
     test('Docker hide-empty keeps populated ancestors through expansion, toggles and refresh', async ({ page }) => {
         await page.emulateMedia({ reducedMotion: 'reduce' });
         for (const deep of [false, true]) {
@@ -73,8 +74,7 @@ export const registerDockerHideEmptyCases = ({ test }) => {
                 assert.equal(await row('emptyChild').count(), 0);
             } finally {
                 try {
-                    await waitForDockerExpansionSave(page);
-                    await page.waitForLoadState('networkidle');
+                    await waitForDockerExpansionSave(page); await page.waitForLoadState('networkidle');
                     await page.goto('about:blank');
                     await page.unrouteAll({ behavior: 'wait' });
                 } finally { await host.close(); }

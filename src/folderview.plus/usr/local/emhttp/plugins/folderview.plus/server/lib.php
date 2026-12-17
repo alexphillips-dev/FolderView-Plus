@@ -1949,12 +1949,16 @@
         return $nextPrefs;
     }
 
-    function syncManualOrderWithFolders(string $type, array $folders): void {
+    function syncManualOrderWithFolders(string $type, array $folders): array {
         $prefs = readTypePrefs($type);
         $nextPrefs = reconcileManualOrderPrefs($prefs, $folders);
-        if ($nextPrefs !== $prefs) {
-            writeTypePrefs($type, $nextPrefs);
-        }
+        return $nextPrefs !== $prefs ? writeTypePrefs($type, $nextPrefs) : $prefs;
+    }
+
+    function readOrderedFolderConfigUnlocked(string $type): array {
+        $folders = readRawFolderMap($type);
+        $prefs = syncManualOrderWithFolders($type, $folders);
+        return ['folders' => reorderFolderMapByPrefs($type, $folders, $prefs), 'prefs' => $prefs];
     }
 
     require_once(__DIR__ . '/lib.backup-schedule.php');
@@ -2422,10 +2426,7 @@
     function readFolder(string $type) : string {
         $type = ensureType($type);
         return withConfigMutationLock(static function () use ($type): string {
-            $folders = readRawFolderMap($type);
-            syncManualOrderWithFolders($type, $folders);
-            $ordered = reorderFolderMapByPrefs($type, $folders);
-            return json_encode(fvplusJsonKeyedMap($ordered));
+            return json_encode(fvplusJsonKeyedMap(readOrderedFolderConfigUnlocked($type)['folders']));
         });
     }
 

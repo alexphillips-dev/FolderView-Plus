@@ -142,6 +142,7 @@
     { "file": "tests/browser/helpers/upload-card-layout.mjs", "limit": 45, "owner": "uploaded icon card text containment and action target layout" },
     { "file": "tests/browser/helpers/icon-pack-filters.mjs", "limit": 65, "owner": "Icon Packs filter dropdown layout, checkbox filtering and lifecycle" },
     { "file": "tests/browser/cases/settings-tree-persistence.mjs", "limit": 45, "owner": "Settings tree order and latest intent persistence before navigation", "requiredImports": ["../helpers/settings-hide-empty-host.mjs", "../helpers/settings-numeric-order.mjs", "../helpers/settings-folder-labels.mjs"] },
+    { "file": "tests/browser/helpers/settings-filter-rendering.mjs", "limit": 40, "owner": "Settings folder filters, focus and retained rows" },
     { "file": "tests/browser/helpers/settings-folder-labels.mjs", "limit": 34, "owner": "Literal folder labels in a localized Settings tree and search" },
     { "file": "tests/browser/helpers/settings-numeric-order.mjs", "limit": 30, "owner": "numeric folder ordering in the rendered Settings table", "requiredImports": ["./settings-hide-empty-host.mjs"] },
     { "file": "tests/browser/cases/settings-search-unicode.mjs", "limit": 15, "owner": "Localized Settings search and private indexing boundary", "requiredImports": ["./settings-search-layout.mjs"] },
@@ -167,6 +168,7 @@
     { "file": "tests/browser/helpers/dashboard-row-expansion.mjs", "limit": 60, "owner": "production Dashboard expansion handlers in an isolated host" },
     { "file": "tests/browser/cases/settings-hide-empty.mjs", "limit": 65, "owner": "Manage Folders descendant visibility regression" },
     { "file": "tests/browser/helpers/settings-hide-empty-host.mjs", "limit": 88, "owner": "isolated production Settings hierarchy host" },
+    { "file": "tests/browser/cases/docker-deferred-preview.mjs", "limit": 65, "owner": "Docker offscreen previews and current runtime data" },
     { "file": "tests/browser/cases/docker-hide-empty.mjs", "limit": 85, "owner": "Docker runtime descendant visibility and refresh regression" },
     { "file": "tests/browser/helpers/docker-hide-empty-host.mjs", "limit": 80, "owner": "isolated production Docker hierarchy host" },
     { "file": "tests/browser/cases/docker-hierarchy-move.mjs", "limit": 100, "owner": "Docker hierarchy move interaction and rollback regression" },
@@ -338,6 +340,7 @@
         "tests/browser/cases/settings-hide-empty.mjs",
         "tests/browser/cases/settings-nested-display.mjs",
         "tests/browser/cases/settings-tree-persistence.mjs",
+        "tests/browser/cases/docker-deferred-preview.mjs",
         "tests/browser/cases/docker-hide-empty.mjs",
         "tests/browser/cases/docker-hierarchy-move.mjs",
         "tests/browser/cases/folder-badges.mjs",
@@ -361,6 +364,7 @@
       ],
       "supportFiles": [
         "tests/browser/helpers/runtime-nested-folders.mjs",
+        "tests/browser/helpers/settings-filter-rendering.mjs",
         "tests/browser/helpers/settings-folder-labels.mjs",
         "tests/browser/helpers/dashboard-privacy-scope.mjs",
         "tests/browser/helpers/script-preloads.mjs",
@@ -433,10 +437,10 @@
         "tests/browser/helpers/icon-pack-filters.mjs",
         "tests/browser/helpers/host-theme.mjs"
       ],
-      "testCount": 264,
-      "assertionCount": 2835,
-      "pageEvaluateCount": 1005,
-      "orderedTitleSha256": "f03affb06337bc8fa9066e671debb3203aac9c19ea9e4a50e4a8c4eb2a9b80c0"
+      "testCount": 266,
+      "assertionCount": 2862,
+      "pageEvaluateCount": 1013,
+      "orderedTitleSha256": "9478821518da921775a1ac4e7f37c33f095520a95f3a297df7b3299e85bd377b"
     }
   }
 }

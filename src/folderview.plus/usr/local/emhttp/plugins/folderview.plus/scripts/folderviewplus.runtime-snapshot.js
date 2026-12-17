@@ -59,6 +59,7 @@
         if (/^[a-f0-9]{64}$/.test(since)) {
             query.since = since;
         }
+        if (safeMode === 'check' && options?.includeState === true) query.includeState = 1;
         if (options?.liveUpdateStatus === true && safeType === 'docker' && safeMode !== 'full' && safeMode !== 'config') {
             query.liveupdate = 1;
         }

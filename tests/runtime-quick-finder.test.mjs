@@ -5,6 +5,21 @@ import test from 'node:test';
 const require = createRequire(import.meta.url);
 const { buildIndex, searchIndex, RESULT_LIMIT } = require('../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/runtime.quick-finder.js');
 
+test('VM row index preserves native UUID precedence, unlabelled fallback and DOM order', () => {
+    const { indexVmRows, matchesVmRow } = require('../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/runtime.quick-finder-adapter.js');
+    const row = (name, uuid, folder = false) => ({
+        classList: { contains: key => folder && key === 'folder' },
+        getAttribute: key => key === 'data-name' ? name : null,
+        querySelector: selector => selector.includes('input.autostart') && uuid ? { getAttribute: () => uuid } : null
+    });
+    const rows = [row('media', ''), row('different display', 'uuid-1'), row('media', 'uuid-2'),
+        row('media', 'uuid-1', true), row('media', ''), row('guest', 'uuid-3')];
+    const get = indexVmRows(rows);
+    for (const [name, uuid] of [['media', 'uuid-1'], ['media', 'uuid-2'], ['media', ''], ['', 'uuid-3'], ['removed', 'uuid-4']]) {
+        assert.deepEqual(get(name, uuid), rows.filter(node => matchesVmRow(node, name, uuid)));
+    }
+});
+
 test('Quick finder resolves direct and aggregated membership to the deepest nested owner', () => {
     const folders = {
         home: { name: 'Home', containers: { assistant: {}, mqtt: {} } },

@@ -28,7 +28,8 @@ const normalizeTreeMovePlacement = (value) => (
 
 const buildFolderPathLabel = (type, folderId, foldersInput = null, hierarchyMeta = null) => {
     const resolvedType = normalizeManagedType(type);
-    const folders = utils.normalizeFolderMap(foldersInput || getFolderMap(resolvedType));
+    // Callers supplying hierarchy metadata already have the normalized map.
+    const folders = hierarchyMeta && foldersInput ? foldersInput : utils.normalizeFolderMap(foldersInput || getFolderMap(resolvedType));
     const safeId = String(folderId || '').trim();
     if (!safeId || !Object.prototype.hasOwnProperty.call(folders, safeId)) {
         return safeId;
@@ -465,7 +466,7 @@ const getFolderInheritanceFlags = (folder) => {
 
 const resolveInheritedFolderIcon = (type, folderId, foldersInput = null, hierarchyMeta = null) => {
     const resolvedType = normalizeManagedType(type);
-    const folders = utils.normalizeFolderMap(foldersInput || getFolderMap(resolvedType));
+    const folders = hierarchyMeta && foldersInput ? foldersInput : utils.normalizeFolderMap(foldersInput || getFolderMap(resolvedType));
     const sourceId = String(folderId || '').trim();
     if (!sourceId || !Object.prototype.hasOwnProperty.call(folders, sourceId)) {
         return '/plugins/folderview.plus/images/folder-icon.png';

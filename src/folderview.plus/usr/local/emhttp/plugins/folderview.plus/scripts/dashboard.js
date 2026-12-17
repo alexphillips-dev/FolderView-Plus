@@ -1299,6 +1299,17 @@ const dashboardFolderRenderRecovery = Object.fromEntries(['docker', 'vm'].map((t
     window.FolderViewPlusFoundationModules.folderRenderRecovery.createForPage(type, type === 'docker' ? '#docker_view' : '#vm_view')
 ]));
 
+const insertDashboardFolderSlots = (order, unraidOrder, folders, info) => {
+    const saved = new Set(unraidOrder);
+    const newOnes = order.filter(name => !saved.has(name));
+    unraidOrder.forEach((token, index) => {
+        if (isDashboardFolderToken(token, info) && folders[token.slice(7)]) {
+            order.splice(index + newOnes.length, 0, token);
+        }
+    });
+    return newOnes;
+};
+
 const renderDashboardDockerFolders = (prom) => {
         // Parse the results
         let folders = parseDashboardPayloadOr(prom[0], {});
@@ -1321,18 +1332,7 @@ const renderDashboardDockerFolders = (prom) => {
             scheduleDashboardLayoutApplyForType('docker');
             syncDashboardWidgetLayoutQuickControlForType('docker');
         } else {
-        // Filter the order to get the container that aren't in the order, this happen when a new container is created
-        let newOnes = order.filter(x => !unraidOrder.includes(x));
-
-        // Insert the folder in the unraid folder into the order shifted by the unlisted containers
-        for (let index = 0; index < unraidOrder.length; index++) {
-            const element = unraidOrder[index];
-            if (isDashboardFolderToken(element, containersInfo) && folders[element.slice(7)]) {
-                order.splice(index+newOnes.length, 0, element);
-            }
-        }
-
-    
+        const newOnes = insertDashboardFolderSlots(order, unraidOrder, folders, containersInfo);
         let foldersDone = {};
 
         folderEvents.dispatchEvent(new CustomEvent('docker-pre-folders-creation', {detail: {
@@ -1491,18 +1491,7 @@ const renderDashboardVmFolders = (prom) => {
             scheduleDashboardLayoutApplyForType('vm');
             syncDashboardWidgetLayoutQuickControlForType('vm');
         } else {
-        // Filter the webui order to get the container that aren't in the order, this happen when a new container is created
-        let newOnes = order.filter(x => !unraidOrder.includes(x));
-
-        // Insert the folder in the unraid folder into the order shifted by the unlisted containers
-        for (let index = 0; index < unraidOrder.length; index++) {
-            const element = unraidOrder[index];
-            if (isDashboardFolderToken(element, vmInfo) && folders[element.slice(7)]) {
-                order.splice(index+newOnes.length, 0, element);
-            }
-        }
-
-    
+        const newOnes = insertDashboardFolderSlots(order, unraidOrder, folders, vmInfo);
         let foldersDone = {};
 
         folderEvents.dispatchEvent(new CustomEvent('vm-pre-folders-creation', {detail: {
@@ -2451,6 +2440,7 @@ const fetchDashboardTypeSnapshotCheck = async (type) => {
     }
     const payload = await requestClient.getJson(runtimeSnapshotApi.buildUrl(resolvedType, 'check', {
         since: lastDashboardSnapshotTokens[resolvedType],
+        includeState: true,
         forceRefresh: true
     }), { cache: false });
     return runtimeSnapshotApi.parsePayload(payload);
@@ -2663,7 +2653,7 @@ const syncDashboardRuntimeRows = (type, changedNames, runtimeMap) => {
     };
 };
 
-const refreshDashboardTypeRuntimeStateInPlace = async (type, { isCurrent = () => true } = {}) => {
+const refreshDashboardTypeRuntimeStateInPlace = async (type, { isCurrent = () => true, check = null } = {}) => {
     const resolvedType = type === 'vm' ? 'vm' : 'docker';
     const requests = folderReq[resolvedType];
     const reads = dashboardRuntimeReadsByType[resolvedType];
@@ -2674,7 +2664,8 @@ const refreshDashboardTypeRuntimeStateInPlace = async (type, { isCurrent = () =>
     if (!isActive()) return null;
     try {
         const useSnapshot = runtimeSnapshotApi && typeof runtimeSnapshotApi.buildUrl === 'function';
-        const payload = await requestClient.getJson(useSnapshot
+        const supplied = check?.mode === 'state' && check.type === resolvedType && check.runtimeIncluded === true;
+        const payload = supplied ? check : await requestClient.getJson(useSnapshot
             ? runtimeSnapshotApi.buildUrl(resolvedType, 'state', { forceRefresh: true })
             : '/plugins/folderview.plus/server/read_info.php', {
                 data: useSnapshot ? undefined : { type: resolvedType, mode: 'state', nocache: 1 },
@@ -2879,13 +2870,15 @@ const dashboardLiveRefreshController = runtimeLiveRefreshModule.createController
         const retry = dashboardHostAdapter?.retryFailedWidget?.(resolvedType,
             (options) => rerenderDashboardWidgetStructureForType(resolvedType, options));
         if (retry) return retry;
+        const reads = dashboardRuntimeReadsByType[resolvedType];
+        const revision = ++reads.requested;
         let check = null;
         try {
             check = await fetchDashboardTypeSnapshotCheck(resolvedType);
         } catch (_error) {
             check = null;
         }
-        if (!isCurrent()) return false;
+        if (!isCurrent() || revision !== reads.requested) return false;
         if (!check || (!check.snapshotToken && !check.runtimeSignature)) {
             queueLoadlistRefresh();
             return false;
@@ -2896,7 +2889,7 @@ const dashboardLiveRefreshController = runtimeLiveRefreshModule.createController
                 queueLoadlistRefresh();
                 return false;
             }
-            const patched = await refreshDashboardTypeRuntimeStateInPlace(resolvedType, { isCurrent });
+            const patched = await refreshDashboardTypeRuntimeStateInPlace(resolvedType, { isCurrent, check });
             if (patched === false && isCurrent()) queueLoadlistRefresh();
         }
         return true;

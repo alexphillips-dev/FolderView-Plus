@@ -456,8 +456,8 @@ test('nested folder expansion avoids duplicate parent previews and keeps child-o
     assert.match(dockerJs, /const resolvePreferredWebuiValue = \(\.\.\.candidates\) =>/);
     assert.match(dockerJs, /const appendDockerPreviewActionButtons = \(\$target,\s*settings = \{\},\s*containerName = '',\s*shellValue = '\/bin\/sh',\s*webuiUrl = '',\s*options = \{\}\) =>/);
     assert.match(dockerRuntimeHierarchyJs, /appendDockerPreviewActionButtons\(\$actionsTarget,\s*\{[\s\S]*preview_webui:\s*allowWebuiQuickAction,[\s\S]*preview_console:\s*allowConsoleQuickAction,[\s\S]*preview_logs:\s*allowLogsQuickAction[\s\S]*\},\s*containerName,\s*shellValue,\s*webuiUrl\);/);
-    assert.match(dockerJs, /const previewWebuiUrl = getSafeWebuiUrl\(newFolder\[container_name_in_folder\]\?\.webui \|\| ct\.info\.State\.WebUi \|\| ct\.info\.State\.TSWebUi \|\| ''\);/);
-    assert.match(dockerJs, /appendDockerPreviewActionButtons\([\s\S]*\$targetForAppend,[\s\S]*folder\.settings,[\s\S]*ct\.info\.Name,[\s\S]*ct\.info\.Shell,[\s\S]*previewWebuiUrl,[\s\S]*webuiCapability/);
+    assert.match(dockerJs, /const previewWebuiUrl = getSafeWebuiUrl\(entry\.webui\);/);
+    assert.match(dockerJs, /appendDockerPreviewActionButtons\([\s\S]*\$targetForAppend,[\s\S]*folder\.settings,[\s\S]*entry\.name,[\s\S]*entry\.shell,[\s\S]*previewWebuiUrl,[\s\S]*webuiCapability/);
     assert.match(dockerPreviewActionsJs, /utils\.resolvePreviewActionPrefs\(settings\)/);
     assert.match(dockerPreviewActionsJs, /if \(actionPrefs\.preview_webui\)/);
     assert.match(dockerPreviewActionsJs, /if \(actionPrefs\.preview_console && containerName\)/);

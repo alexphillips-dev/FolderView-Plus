@@ -477,7 +477,7 @@ const resolveVmRuntimePerformanceProfile = typeof runtimeShared.resolveRuntimePe
 const createVmDeferredPreviewController = typeof runtimeShared.createDeferredPreviewController === 'function'
     ? runtimeShared.createDeferredPreviewController
     : () => ({ start: () => {}, defer: () => false, refresh: () => {}, flush: () => {}, destroy: () => {}, snapshot: () => ({ active: false, pending: 0 }) });
-const vmDeferredPreviewController = createVmDeferredPreviewController();
+const vmDeferredPreviewController = createVmDeferredPreviewController({ layoutObserver: runtimeStateObserverModule?.createPreviewLayoutObserver?.(window) });
 const vmRuntimeStateStore = createVmRuntimeStateStore({
     expandedFolderIds: [],
     inFlightAction: '',
@@ -1539,7 +1539,7 @@ const createFolders = async (currentBundle) => {
     if (currentBundle !== folderReq || vmRuntimePageDisposed) return;
     vmUnassignedGroup?.clear();
     vmUnassignedNames.clear();
-    vmDeferredPreviewController.flush();
+    vmDeferredPreviewController.cancelPending?.();
     const vmRuntimeRoot = document.querySelector('#kvm_list, #vm_view');
     vmRuntimePerformanceTelemetry?.observe?.(vmRuntimeRoot);
     vmRuntimePerformanceTelemetry?.mark?.('nativeRowsVisible', {
@@ -1576,7 +1576,8 @@ const createFolders = async (currentBundle) => {
 
     
     // Filter the webui order to get the container that aren't in the order, this happen when a new container is created
-    let newOnes = order.filter(x => !unraidOrder.includes(x));
+    const savedOrder = new Set(unraidOrder);
+    const newOnes = order.filter(name => !savedOrder.has(name));
 
     // Insert the folder in the unraid folder into the order shifted by the unlisted containers
     for (let index = 0; index < unraidOrder.length; index++) {
@@ -1596,6 +1597,11 @@ const createFolders = async (currentBundle) => {
         vmInfo: vmInfo
     }}));
     const folderMatchCache = buildVmFolderMatchCache(order, vmInfo, folders, folderTypePrefs);
+    let matchesSaved;
+    const vmRenderIndex = {
+        rows: vmQuickFinderAdapter.indexVmRows(document.querySelectorAll('#kvm_list > tr.sortable')),
+        matches: (folder, name) => (matchesSaved ||= vmMemberModel.buildManualMatcher('vm', vmInfo))(folder, name)
+    };
     if (folderTypePrefs.groupUnassignedItems === true) {
         vmUnassignedNames = new Set(vmUnassignedGroupModule?.getNames(utils.getMembershipSnapshotFromCache(folderMatchCache)));
     }
@@ -1614,7 +1620,8 @@ const createFolders = async (currentBundle) => {
                     vmInfo,
                     Object.keys(foldersDone),
                     folderMatchCache[id] || null,
-                    folderDepthById[id] || 0
+                    folderDepthById[id] || 0,
+                    vmRenderIndex
                 );
                 if (!vmFolderRenderRecovery.hasFailed(id)) {
                     key -= newOnes.length;
@@ -1640,7 +1647,8 @@ const createFolders = async (currentBundle) => {
             vmInfo,
             Object.keys(foldersDone),
             folderMatchCache[id] || null,
-            folderDepthById[id] || 0
+            folderDepthById[id] || 0,
+            vmRenderIndex
         );
         // Move the folder to the done object and delete it from the undone one
         if (!vmFolderRenderRecovery.hasFailed(id)) foldersDone[id] = folders[id];
@@ -1806,7 +1814,7 @@ const createFolder = (folder, id, position, order, vmInfo, ...options) => vmFold
     isVmSavedFolderToken(`folder-${id}`, vmInfo)
 );
 
-const renderVmFolder = (folder, id, position, order, vmInfo, foldersDone, matchCacheEntry = null, depthLevel = 0) => {
+const renderVmFolder = (folder, id, position, order, vmInfo, foldersDone, matchCacheEntry, depthLevel, renderIndex) => {
     folderEvents.dispatchEvent(new CustomEvent('vm-pre-folder-creation', {detail: {
         folder: folder,
         id: id,
@@ -1905,61 +1913,77 @@ const renderVmFolder = (folder, id, position, order, vmInfo, foldersDone, matchC
             : collectExistingVmDetailRowsForVmRow(previousRow).at(-1);
         $(detailRow || previousRow).after($folderRows);
     }
-    const $createdFolderRow = $(`tr[class~="folder-id-${id}"]`).first();
+    const $createdFolderRow = $folderRows.first();
     vmFolderRowActionsController.decorate($createdFolderRow, id);
     const safeDepth = Math.max(0, Math.min(8, Number(depthLevel) || 0));
     const depthIndentPx = safeDepth * 20;
-    $(`tr[class~="folder-id-${id}"]`)
+    $createdFolderRow
         .attr('data-folder-depth', String(safeDepth))
         .find('.folder-name-sub')
         .css('padding-left', `${depthIndentPx}px`);
     applyVmFolderQuickActionState(id);
 
-    const $preview = $(`tr[class~="folder-id-${id}"] div.folder-preview`);
-    const previewNode = $preview.get(0);
-    applyPreviewBorderStyle(previewNode, folder.settings);
-    applyFolderDropdownStyle($(`tr[class~="folder-id-${id}"]`), folder.settings);
+    const $preview = $createdFolderRow.find('div.folder-preview');
+    const storage = $createdFolderRow.find('div.folder-storage').get(0);
+    const previewElement = $preview.get(0);
+    applyPreviewBorderStyle(previewElement, folder.settings);
+    applyFolderDropdownStyle($createdFolderRow, folder.settings);
     $preview.addClass(`folder-preview-${folder.settings.preview}`);
     applyFolderPreviewLayout($preview, folder.settings);
 
-    // select the preview function to use
-    let addPreview;
-    switch (folder.settings.preview) {
-        case 1:
-            addPreview = (id, autostart) => {
-                $(`tr[class~="folder-id-${id}"] div.folder-preview`).append($(`tr[class~="folder-id-${id}"] div.folder-storage > tr > td.vm-name > span.outer:last`).clone().addClass(`${autostart ? 'autostart' : ''}`));
-                return $(`tr[class~="folder-id-${id}"] div.folder-preview > span.outer:last`);
-            };
-            break;
-        case 2:
-            addPreview = (id, autostart) => {
-                $(`tr[class~="folder-id-${id}"] div.folder-preview`).append($(`tr[class~="folder-id-${id}"] div.folder-storage > tr > td.vm-name > span.outer > span.hand:last`).clone().addClass(`${autostart ? 'autostart' : ''}`));
-                return $(`tr[class~="folder-id-${id}"] div.folder-preview > span.hand:last`);
-            };
-            break;
-        case 3:
-            addPreview = (id, autostart) => {
-                $(`tr[class~="folder-id-${id}"] div.folder-preview`).append($(`tr[class~="folder-id-${id}"] div.folder-storage > tr > td.vm-name > span.outer > span.inner:last`).clone().addClass(`${autostart ? 'autostart' : ''}`));
-                return $(`tr[class~="folder-id-${id}"] div.folder-preview > span.inner:last`);
-            };
-            break;
-        case 4:
-            addPreview = (id, autostart) => {
-                let lstSpan = $(`tr[class~="folder-id-${id}"] div.folder-preview > span.outer:last`);
-                if(!lstSpan[0] || lstSpan.children().length >= 2) {
-                    $(`tr[class~="folder-id-${id}"] div.folder-preview`).append($('<span class="outer"></span>'));
-                    lstSpan = $(`tr[class~="folder-id-${id}"] div.folder-preview > span.outer:last`);
-                }
-                lstSpan.append($('<span class="inner"></span>'));
-                const $inner = lstSpan.children('span.inner:last');
-                $inner.append($(`tr[class~="folder-id-${id}"] div.folder-storage > tr > td.vm-name > span.outer > span.inner > a:last`).clone().addClass(`${autostart ? 'autostart' : ''}`));
-                return $inner;
-            };
-            break;
-        default:
-            addPreview = () => $();
-            break;
-    }
+    const previewMode = folder.settings.preview;
+    const selector = {
+        1: 'span.outer', 2: 'span.outer > span.hand', 3: 'span.outer > span.inner', 4: 'span.outer > span.inner > a'
+    }[previewMode];
+    const appendMember = ($target, { row, name, entry }) => {
+        const $source = $(row).children('td.vm-name').find(selector).last();
+        if (!$source.length) return;
+        const $clone = $source.clone().toggleClass('autostart', entry.autostart === true);
+        let $member = $clone;
+        if (previewMode === 4) {
+            let $pair = $target.children('span.outer').last();
+            if (!$pair.length || $pair.children().length >= 2) $pair = $('<span class="outer"></span>').appendTo($target);
+            $member = $('<span class="inner"></span>').append($clone).appendTo($pair);
+        } else $target.append($member);
+        $member.attr('data-fv-runtime-name', name);
+        if (folder.settings.preview_grayscale) $member.find('img.img').css('filter', 'grayscale(100%)');
+        if (folder.settings.preview_logs && entry.logs) {
+            const $inner = $member.children('span.inner').last();
+            const $logs = $('<span class="folder-element-custom-btn folder-element-logs"><a href="#"><i class="fa fa-bars" aria-hidden="true"></i></a></span>');
+            $logs.children('a').on('click', (event) => {
+                event.preventDefault();
+                window.openTerminal('log', name, entry.logs);
+            });
+            ($inner.length ? $inner : $member).append($logs);
+        }
+        return $member;
+    };
+    const finishPreview = () => {
+        $preview.find('span.inner > a').css('width', folder.settings.preview_text_width || '');
+        $preview.children('span').wrap('<div class="folder-preview-wrapper"></div>');
+        applyFolderPreviewLayout($preview, folder.settings);
+        layoutFolderPreviewRows($preview, folder.settings);
+        if (isCompactMultiRowPreview(folder.settings) && normalizeFolderPreviewOverflow(folder.settings) !== 'scroll') {
+            vmDeferredPreviewController.observeLayout?.(previewElement, () => layoutFolderPreviewRows($preview, folder.settings));
+        }
+    };
+    const delayed = [];
+    const deferred = lazyPreviewActive && selector && vmDeferredPreviewController.defer(previewElement, {
+        interactionTarget: $createdFolderRow.get(0),
+        placeholder: `${combinedMembers.length} members · preview deferred`,
+        build: () => {
+            if (vmRuntimePageDisposed || globalFolders[id] !== folder) return;
+            const $fragment = $(document.createDocumentFragment());
+            for (const member of delayed) {
+                const entry = vmRuntimeInfoByName[member.name];
+                if (!member.row.isConnected || !entry || entry.uuid !== String(member.entry.uuid || '').trim()) continue;
+                const $item = appendMember($fragment, { ...member, entry });
+                if ($item) syncVmRuntimeStateSurface($item, entry);
+            }
+            $preview.append($fragment);
+            finishPreview();
+        }
+    });
 
     // new folder is needed for not altering the old containers
     let newFolder = {};
@@ -1973,7 +1997,6 @@ const renderVmFolder = (folder, id, position, order, vmInfo, foldersDone, matchC
     foldersDone = foldersDone.map(e => 'folder-'+e);
 
     const hiddenPreviewSet = new Set(Array.isArray(folder?.hiddenPreviewMembers) ? folder.hiddenPreviewMembers : []);
-    const mayHidePreview = hiddenPreviewSet.size ? vmMemberModel.buildManualMatcher('vm', vmInfo) : null;
     // loop over the containers
     for (const container of combinedMembers) {
 
@@ -2015,9 +2038,9 @@ const renderVmFolder = (folder, id, position, order, vmInfo, foldersDone, matchC
             newFolder[container].id = ct.uuid;
             newFolder[container].state = ct.state;
 
-            const vmRowNode = $('#kvm_list > tr.sortable').get().find(row => vmQuickFinderAdapter.matchesVmRow(row, container, ct.uuid));
+            const vmRowNode = renderIndex.rows(container, ct.uuid).find(row =>
+                row.matches('#kvm_list > tr.sortable') && vmQuickFinderAdapter.matchesVmRow(row, container, ct.uuid));
             const detailRows = collectExistingVmDetailRowsForVmRow(vmRowNode);
-            const storage = $(`tr[class~="folder-id-${id}"] div.folder-storage`).get(0);
             if (vmRowNode && storage instanceof Element) {
                 // The member preview clones this anchor outside the native name cell.
                 vmRowNode.querySelector('td.vm-name span.outer span.inner a')?.setAttribute('data-fvplus-user-content', '');
@@ -2032,41 +2055,10 @@ const renderVmFolder = (folder, id, position, order, vmInfo, foldersDone, matchC
             }
 
             
-            if (vmRowNode && !(hiddenPreviewSet.has(container) && mayHidePreview?.(folder, container))) {
-            const $previewMember = addPreview(id, ct.autostart);
-            if ($previewMember && $previewMember.length) {
-                $previewMember.attr('data-fv-runtime-name', container);
-            }
-            $(`tr[class~="folder-id-${id}"] div.folder-preview span.inner > a`).css("width", folder.settings.preview_text_width || '');
-
-            // element to set the preview options
-            const element = $previewMember || $();
-
-            //temp var
-            let sel;
-
-            //set the preview option
-
-            if (folder.settings.preview_grayscale) {
-                sel = element.children('span.hand').children('img.img');
-                if (!sel.length) {
-                    sel = element.children('img.img');
-                }
-                sel.css('filter', 'grayscale(100%)');
-            }
-
-            if (folder.settings.preview_logs && ct.logs) {
-                sel = element.children('span.inner').last();
-                if (!sel.length) {
-                    sel = element;
-                }
-                const $logs = $('<span class="folder-element-custom-btn folder-element-logs"><a href="#"><i class="fa fa-bars" aria-hidden="true"></i></a></span>');
-                $logs.children('a').on('click', (event) => {
-                    event.preventDefault();
-                    window.openTerminal('log', container, ct.logs);
-                });
-                sel.append($logs);
-            }
+            if (selector && vmRowNode && !(hiddenPreviewSet.has(container) && renderIndex.matches(folder, container))) {
+                const member = { row: vmRowNode, name: container, entry: ct };
+                if (deferred) delayed.push(member);
+                else appendMember($preview, member);
             }
 
             // set the status of the folder
@@ -2111,24 +2103,12 @@ const renderVmFolder = (folder, id, position, order, vmInfo, foldersDone, matchC
     // replace the old containers array with the newFolder object
     folder.containers = newFolder;
 
-    // wrap the preview with a div
-    $preview.children('span').wrap('<div class="folder-preview-wrapper"></div>');
-    applyFolderPreviewLayout($preview, folder.settings);
-    layoutFolderPreviewRows($preview, folder.settings);
-    if (lazyPreviewActive) {
-        const previewElement = $preview.get(0);
-        const rowElement = $(`tr[class~="folder-id-${id}"]`).get(0);
-        vmDeferredPreviewController.defer(previewElement, {
-            interactionTarget: rowElement,
-            placeholder: `${combinedMembers.length} members · preview deferred`,
-            onHydrated: () => layoutFolderPreviewRows($(previewElement), folder.settings)
-        });
-    }
+    if (!deferred) finishPreview();
 
     //set tehe status of a folder
 
     const total = Object.entries(folder.containers).length;
-    const $folderRow = $(`tr[class~="folder-id-${id}"]`);
+    const $folderRow = $createdFolderRow;
     applyFolderStatusColorOverrides($folderRow, folder.settings);
     applyFolderAccentStyle($folderRow, folder.settings);
     applyFolderDropdownStyle($folderRow, folder.settings);
@@ -3145,18 +3125,20 @@ const queueLoadlistRefresh = () => {
 const fetchVmRuntimeSnapshotCheck = async () => {
     if (!runtimeSnapshotApi || typeof runtimeSnapshotApi.buildUrl !== 'function') {
         const parsed = await pluginRequestClient.getJson('/plugins/folderview.plus/server/read_info.php', {
-            data: { type: 'vm', mode: 'state' },
+            data: { type: 'vm', mode: 'state', nocache: 1 },
             cache: false
         });
         const signature = buildVmStateSignature(parsed, true);
         return {
             notModified: signature === lastLiveRefreshStateSignature,
             snapshotToken: '',
+            legacyRuntime: parsed,
             runtimeSignature: signature
         };
     }
     const payload = await pluginRequestClient.getJson(runtimeSnapshotApi.buildUrl('vm', 'check', {
         since: lastVmRuntimeSnapshotToken,
+        includeState: true,
         forceRefresh: true
     }), { cache: false });
     return runtimeSnapshotApi.parsePayload(payload);
@@ -3307,15 +3289,18 @@ const updateVmFolderRuntimeSummary = (id, folder) => {
 };
 
 const syncVmRuntimeRows = (changedNames) => {
-    vmDeferredPreviewController.flush();
     const changedSet = changedNames instanceof Set ? changedNames : new Set(Array.isArray(changedNames) ? changedNames : []);
+    if (!changedSet.size) return;
+    const rows = changedSet.size > 1 ? vmQuickFinderAdapter.indexVmRows(document.querySelectorAll('#kvm_list tr')) : null;
     changedSet.forEach((name) => {
         const entry = vmRuntimeInfoByName[name];
         if (!entry) return;
-        findVmRuntimeRowsByName(name).each((_, row) => syncVmRuntimeStateSurface($(row), entry));
-        $('[data-fv-runtime-name]').filter(function matchVmPreviewMember() {
-            return String($(this).attr('data-fv-runtime-name') || '') === name;
-        }).each((_, node) => syncVmRuntimeStateSurface($(node), entry));
+        const $rows = rows ? $(rows(name, entry.uuid)) : findVmRuntimeRowsByName(name);
+        $rows.each((_, row) => syncVmRuntimeStateSurface($(row), entry));
+    });
+    $('#kvm_list [data-fv-runtime-name]').each((_, node) => {
+        const name = node.getAttribute('data-fv-runtime-name');
+        if (changedSet.has(name) && vmRuntimeInfoByName[name]) syncVmRuntimeStateSurface($(node), vmRuntimeInfoByName[name]);
     });
     let patchedFolders = 0;
     Object.entries(globalFolders || {}).forEach(([id, folder]) => {
@@ -3324,9 +3309,7 @@ const syncVmRuntimeRows = (changedNames) => {
         updateVmFolderRuntimeSummary(id, folder);
         patchedFolders += 1;
     });
-    renderRuntimeHealthBadge(globalFolders, folderTypePrefs);
-    refreshVmFolderQuickActionStates();
-    applyVmFocusedFolderState();
+    if (patchedFolders) renderRuntimeHealthBadge(globalFolders, folderTypePrefs);
     vmRuntimeStateStore.set({
         rowReconciliation: {
             mode: 'incremental',
@@ -3346,7 +3329,11 @@ const refreshVmRuntimeStateInPlace = async (options = {}) => {
     vmRuntimePerformanceTelemetry?.begin?.('incrementalReconciliation');
     try {
         const useSnapshot = runtimeSnapshotApi && typeof runtimeSnapshotApi.buildUrl === 'function';
-        const payload = await pluginRequestClient.getJson(useSnapshot
+        const check = options.check;
+        const checkedState = useSnapshot
+            ? (check?.mode === 'state' && check.type === 'vm' && check.runtimeIncluded === true ? check : null)
+            : check?.legacyRuntime;
+        const payload = checkedState ?? await pluginRequestClient.getJson(useSnapshot
             ? runtimeSnapshotApi.buildUrl('vm', 'state', { forceRefresh: true })
             : '/plugins/folderview.plus/server/read_info.php?type=vm&mode=state&nocache=1', { cache: false });
         if (!isVmRefreshCurrent()) return false;
@@ -3427,7 +3414,7 @@ const vmLiveRefreshController = runtimeLiveRefreshModule.createController({
             queueLoadlistRefresh();
             return false;
         }
-        if (check.notModified !== true) await refreshVmRuntimeStateInPlace();
+        if (check.notModified !== true) await refreshVmRuntimeStateInPlace({ check });
         return true;
     }
 });
@@ -3615,10 +3602,10 @@ const bindVmRuntimeThemeReflow = () => {
 const applyRuntimePrefs = (prefs) => {
     const normalized = utils.normalizePrefs(prefs || {});
     lastAppliedRuntimePrefs = normalized;
-    if (normalized.lazyPreviewEnabled !== true) {
+    resolveVmStrictPerformanceProfile(normalized, globalFolders, vmRuntimeInfoByName);
+    if (!vmRuntimePerformanceProfile.deferredPreviews && normalized.lazyPreviewEnabled !== true) {
         vmDeferredPreviewController.flush();
     }
-    resolveVmStrictPerformanceProfile(normalized, globalFolders, vmRuntimeInfoByName);
     const appColumnWidth = typeof utils.normalizeAppColumnWidth === 'function'
         ? utils.normalizeAppColumnWidth(normalized.appColumnWidth)
         : (['compact', 'wide'].includes(String(normalized.appColumnWidth || '').toLowerCase()) ? String(normalized.appColumnWidth || '').toLowerCase() : 'standard');

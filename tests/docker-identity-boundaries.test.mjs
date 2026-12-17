@@ -212,8 +212,10 @@ test('incremental preview actions follow rendered identity after any hidden memb
         }));
         targets.push({ length: 1, identity: 'unknown', closest: () => owner('unknown', ''), hasClass: () => false });
         targets.push({ length: 1, identity: 'conflict', closest: () => owner('first', runtime.last.id), hasClass: () => false });
-        const preview = { length: 1, find: () => empty };
+        let pending = true;
+        const preview = { length: 1, find: () => empty, get: () => preview };
         const sync = loadFunction('docker.runtime.preview-actions.js', 'syncDockerLeafFolderPreviewActions', '\n        return Object.freeze({', {
+            deps: { deferredPreviewController: { isPending: target => target === preview && pending } },
             grouping, jq: () => preview, collectDockerPreviewActionTargets: () => targets,
             syncDockerFolderMemberRows: (_id, all) => updated.push(Object.keys(all)),
             getSafeWebuiUrl: value => value, normalizePreviewStatusMode: () => 'none',
@@ -221,7 +223,11 @@ test('incremental preview actions follow rendered identity after any hidden memb
             reconcileDockerPreviewActionButtons: (target, _settings, name) => actions.push([target.identity, name]),
             applyFolderPreviewLayout: noop, layoutFolderPreviewRows: noop, auditDockerPreviewContextBridges: noop
         });
-        sync('fixture', { settings: { preview: mode, preview_rows: compact ? 2 : 1 }, hiddenPreviewMembers: [hidden] }, runtime);
+        const folder = { settings: { preview: mode, preview_rows: compact ? 2 : 1 }, hiddenPreviewMembers: [hidden] };
+        sync('fixture', folder, runtime);
+        assert.deepEqual(actions, [], 'pending previews do not build action slots during a status refresh');
+        pending = false;
+        sync('fixture', folder, runtime, null, false);
         assert.deepEqual(actions, Object.keys(runtime).filter(name => name !== hidden).map(name => [name, name]));
         assert.deepEqual(updated, [Object.keys(runtime)], 'hidden previews remain part of full member/native reconciliation');
     }

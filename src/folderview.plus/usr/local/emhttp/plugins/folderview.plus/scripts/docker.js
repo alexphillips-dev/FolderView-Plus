@@ -636,7 +636,7 @@ const resolveDockerRuntimePerformanceProfile = typeof dockerRuntimeShared.resolv
 const createDockerDeferredPreviewController = typeof dockerRuntimeShared.createDeferredPreviewController === 'function'
     ? dockerRuntimeShared.createDeferredPreviewController
     : () => ({ start: () => {}, defer: () => false, refresh: () => {}, flush: () => {}, destroy: () => {}, snapshot: () => ({ active: false, pending: 0 }) });
-const dockerDeferredPreviewController = createDockerDeferredPreviewController();
+const dockerDeferredPreviewController = createDockerDeferredPreviewController({ layoutObserver: runtimeStateObserverModule?.createPreviewLayoutObserver?.(window) });
 const runtimeContracts = dockerRuntimeShared.runtimeContracts && typeof dockerRuntimeShared.runtimeContracts === 'object'
     ? dockerRuntimeShared.runtimeContracts
     : {};
@@ -857,6 +857,7 @@ const getDockerPreviewActionsApi = () => {
             $,
             utils,
             grouping: dockerFolderGroupingModule,
+            deferredPreviewController: dockerDeferredPreviewController,
             escapeHtml: (value) => escapeHtml(value),
             getSafeWebuiUrl: (value) => getSafeWebuiUrl(value),
             openWebuiInNewTab: (url) => openWebuiInNewTab(url),
@@ -864,7 +865,7 @@ const getDockerPreviewActionsApi = () => {
             getDirectMemberRowsForFolder: (id) => getDirectMemberRowsForFolder(id),
             isCompactMultiRowPreview: (settings) => isCompactMultiRowPreview(settings),
             applyFolderPreviewLayout: ($preview, settings) => applyFolderPreviewLayout($preview, settings),
-            layoutFolderPreviewRows: ($preview, settings) => layoutFolderPreviewRows($preview, settings),
+            layoutFolderPreviewRows: refreshDockerPreviewLayout,
             appendRequestBundleTrace: (eventType, details) => appendDockerRequestBundleTrace(eventType, details),
             debug: FOLDER_VIEW_DEBUG_MODE,
             webuiLinkRel: WEBUI_LINK_REL
@@ -905,7 +906,8 @@ const getDockerRuntimeHierarchyApi = () => {
             applyFolderDropdownStyle: ($row, settings) => applyFolderDropdownStyle($row, settings),
             applyPreviewBorderStyle: (previewNode, settings) => applyPreviewBorderStyle(previewNode, settings),
             applyFolderPreviewLayout: ($preview, settings) => applyFolderPreviewLayout($preview, settings),
-            layoutFolderPreviewRows: ($preview, settings) => layoutFolderPreviewRows($preview, settings),
+            layoutFolderPreviewRows: refreshDockerPreviewLayout,
+            deferredPreviewController: dockerDeferredPreviewController,
             previewModelModule: folderPreviewModelModule,
             childFolderPreviewMenuModule: dockerChildFolderPreviewMenuModule,
             buildDockerPreviewItem: (options) => buildDockerPreviewItem(options),
@@ -1549,6 +1551,16 @@ const buildDockerPreviewItem = ({ entry = {}, settings = {}, autostart = false }
         $tooltipTrigger: $item.find(triggerSelector).first()
     };
 };
+const refreshDockerPreviewLayout = ($preview, settings) => {
+    if (isCompactMultiRowPreview(settings) && normalizeFolderPreviewOverflow(settings) !== 'scroll') {
+        dockerDeferredPreviewController.observeLayout?.($preview.get(0), () => {
+            const $more = $preview.children('.fv-preview-show-more').detach();
+            try { layoutFolderPreviewRows($preview, settings); }
+            finally { $preview.append($more); }
+        });
+    }
+    layoutFolderPreviewRows($preview, settings);
+};
 const layoutFolderPreviewRows = ($preview, settings = {}) => {
     if (!$preview || !$preview.length) {
         return;
@@ -1562,7 +1574,7 @@ const layoutFolderPreviewRows = ($preview, settings = {}) => {
         return;
     }
     const overflowMode = normalizeFolderPreviewOverflow(settings);
-    if (overflowMode === 'scroll') {
+    if (overflowMode === 'scroll' || wrappers.length === 1) {
         finalizePreviewRows($preview, [wrappers], settings);
         return;
     }
@@ -1595,7 +1607,6 @@ const layoutFolderPreviewRows = ($preview, settings = {}) => {
                 border: '0',
                 background: 'transparent'
             })
-            .appendTo(document.body)
         : null;
     if ($measurement) {
         const measurementWrappers = wrappers.map((wrapper, index) => {
@@ -1606,6 +1617,7 @@ const layoutFolderPreviewRows = ($preview, settings = {}) => {
             }
             return $clone.get(0);
         });
+        $measurement.appendTo(document.body);
         let currentTop = null;
         measurementWrappers.forEach((measurementWrapper, index) => {
             const wrapperTop = Number(measurementWrapper?.offsetTop ?? 0);
@@ -3837,7 +3849,6 @@ window.FolderViewPlusDockerRuntimeInternals = Object.assign(window.FolderViewPlu
     setDockerRuntimePageViewMode: (mode) => dockerRuntimeActionBarApi?.setPageViewMode(mode)
 });
 const syncDockerVisibleFoldersFromRuntimeCache = (changedNames = null) => {
-    dockerDeferredPreviewController.flush();
     const changedSet = changedNames instanceof Set
         ? changedNames
         : (Array.isArray(changedNames) ? new Set(changedNames.map((name) => String(name || '').trim()).filter(Boolean)) : null);
@@ -4610,7 +4621,7 @@ const createFolders = async () => {
     const isCurrent = () => !dockerRuntimePageDisposed && renderGeneration === dockerBootstrapGeneration;
     if (!isCurrent()) return false;
     clearDockerUnassignedGroup();
-    dockerDeferredPreviewController.flush();
+    dockerDeferredPreviewController.cancelPending?.();
     dockerAdvancedPreviewContextBindersByName.clear();
     const dockerRuntimeRoot = document.querySelector('#docker_list, #docker_view');
     dockerRuntimePerformanceTelemetry?.observe?.(dockerRuntimeRoot);
@@ -4736,6 +4747,13 @@ const createFolders = async () => {
         containersInfo: containersInfo
     }}));
     const folderMatchCache = buildDockerFolderMatchCache(order, containersInfo, folders, folderTypePrefs);
+    let hiddenMemberMatcher;
+    const renderMatch = id => {
+        const match = folderMatchCache[id] || null;
+        if (!match || !folders[id]?.hiddenPreviewMembers?.length) return match;
+        hiddenMemberMatcher ??= window.FolderViewPlusFoundationModules.runtimeMemberModel.buildManualMatcher('docker', containersInfo);
+        return { ...match, hiddenMemberMatcher };
+    };
     const membershipSnapshot = utils.getMembershipSnapshotFromCache(folderMatchCache);
     getDockerRuntimeInfoApi().setMembershipSnapshot(membershipSnapshot);
     dockerRuntimePerformanceTelemetry?.end?.('renderPreparation');
@@ -4754,7 +4772,7 @@ const createFolders = async () => {
                     order,
                     containersInfo,
                     Object.keys(foldersDone),
-                    folderMatchCache[id] || null,
+                    renderMatch(id),
                     folderDepthById[id] || 0
                 );
                 key -= removedCount; // Adjust key by the number of items that were before the folder and moved into it.
@@ -4779,7 +4797,7 @@ const createFolders = async () => {
             order,
             containersInfo,
             Object.keys(foldersDone),
-            folderMatchCache[id] || null,
+            renderMatch(id),
             folderDepthById[id] || 0
         );
         // Move the folder to the done object and delete it from the undone one
@@ -5105,8 +5123,8 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
         .css('padding-left', `${depthIndentPx}px`);
 
     const $createdFolderPreview = $createdFolderRow.find('div.folder-preview').first();
-    const previewNode = $createdFolderPreview.get(0);
-    applyPreviewBorderStyle(previewNode, folder.settings);
+    const previewElement = $createdFolderPreview.get(0);
+    applyPreviewBorderStyle(previewElement, folder.settings);
     applyFolderDropdownStyle($createdFolderRow, folder.settings);
     applyFolderPreviewLayout($createdFolderPreview, folder.settings);
     $createdFolderPreview.addClass(`folder-preview-${folder.settings.preview}`);
@@ -5172,17 +5190,16 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
                 if (compactMultiRowPreview) {
                     return appendCompactPreview(folderTrId, ctid, autostart, previewEntry, $sourceRow);
                 }
-                const $previewItem = $(`tr[class~="folder-id-${folderTrId}"] div.folder-storage > tr > td.ct-name > span.outer > span.hand:last`)
+                const $previewItem = $sourceRow.find('td.ct-name > span.outer > span.hand').last()
                     .clone()
                     .addClass(`${autostart ? 'autostart' : ''}`)
                     .attr('data-fv-container-id', String(ctid || '').trim())
                     .attr('data-fv-container-name', String(previewEntry?.name || '').trim());
-                $(`tr[class~="folder-id-${folderTrId}"] div.folder-preview`).append($previewItem);
+                if (!$previewItem.length) return appendCompactPreview(folderTrId, ctid, autostart, previewEntry, $sourceRow);
+                $createdFolderPreview.append($previewItem);
                 if(folder.settings.context === 2 || folder.settings.context === 0) {
-                    let tmpId = $(`tr[class~="folder-id-${folderTrId}"] div.folder-preview > span.hand:last`);
-                    tmpId.attr("id", "folder-preview-" + ctid);
-                    tmpId.removeAttr("onclick");
-                    if(folder.settings.context === 2) { return tmpId; }
+                    $previewItem.attr('id', 'folder-preview-' + ctid).removeAttr('onclick');
+                    if (folder.settings.context === 2) return $previewItem;
                 }
             }; break;
         case 3:
@@ -5199,16 +5216,17 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
                 if (compactMultiRowPreview) {
                     return appendCompactPreview(folderTrId, ctid, autostart, previewEntry, $sourceRow);
                 }
-                let lstSpan = $(`tr[class~="folder-id-${folderTrId}"] div.folder-preview > span.outer:last`);
-                if(!lstSpan[0] || lstSpan.children().length >= 2) {
-                    $(`tr[class~="folder-id-${folderTrId}"] div.folder-preview`).append($('<span class="outer"></span>'));
-                    lstSpan = $(`tr[class~="folder-id-${folderTrId}"] div.folder-preview > span.outer:last`);
+                const $name = $sourceRow.find('td.ct-name > span.outer > span.inner > span.appname').last();
+                if (!$name.length) return appendCompactPreview(folderTrId, ctid, autostart, previewEntry, $sourceRow);
+                let lstSpan = $createdFolderPreview.children('span.outer').last();
+                if (!lstSpan.length || lstSpan.children().length >= 2 || lstSpan.hasClass('fv-docker-preview-card')) {
+                    lstSpan = $('<span class="outer"></span>').appendTo($createdFolderPreview);
                 }
                 lstSpan.append($('<span class="inner"></span>'));
                 const $previewItem = lstSpan.children('span.inner:last')
                     .attr('data-fv-container-id', String(ctid || '').trim())
                     .attr('data-fv-container-name', String(previewEntry?.name || '').trim());
-                $previewItem.append($(`tr[class~="folder-id-${folderTrId}"] div.folder-storage > tr > td.ct-name > span.outer > span.inner > span.appname:last`).clone().addClass(`${autostart ? 'autostart' : ''}`));
+                $previewItem.append($name.clone().toggleClass('autostart', autostart));
                 if(folder.settings.context === 2 || folder.settings.context === 0) {
                     let tmpId = $(`tr[class~="folder-id-${folderTrId}"] div.folder-preview span.inner:last > span.appname > a.exec`);
                     tmpId.attr("id", "folder-preview-" + ctid);
@@ -5224,6 +5242,116 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
             break;
     }
 
+    const buildMemberPreview = (entry, $containerTR, bindAdvancedPreviewContext) => {
+        const tooltip_trigger_element = getDockerPreviewActionsApi().runDockerPreviewRenderer({
+            previewMode: folder.settings.preview,
+            render: () => addPreview(id, entry.id, entry.autostart, entry, $containerTR),
+            appendModelPreview: () => appendCompactPreview(id, entry.id, entry.autostart, entry, $containerTR, { preferNativeDefaultContext: false })
+        });
+        bindAdvancedPreviewContext($(tooltip_trigger_element));
+        const $previewElementTarget = $createdFolderPreview.children('span').last();
+        let $targetForAppend; // Used for WebUI, Console, Logs icons
+        const previewMode = Number(folder?.settings?.preview || 0);
+        const previewStateMeta = getPreviewContainerStatusMeta(entry);
+        const previewStatusTitle = escapeHtml($.i18n(previewStateMeta.key));
+        const previewStatusMode = normalizePreviewStatusMode(folder.settings.preview_status);
+
+        if (!compactMultiRowPreview && previewStatusMode !== 'none' && (previewMode === 3 || previewMode === 4) && $previewElementTarget.length) {
+            const $previewAppName = $previewElementTarget.find('span.appname > a.exec').first();
+            if ($previewAppName.length) {
+                $previewAppName.addClass('fv-preview-status-name').addClass(previewStateMeta.className);
+                if (!$previewAppName.children('.fv-preview-status-inline').length) {
+                    $previewAppName.prepend(
+                        $(`<span class="fv-preview-status-inline ${previewStateMeta.className}" title="${previewStatusTitle}" aria-hidden="true"><i class="fa ${previewStateMeta.icon}"></i></span>`)
+                    );
+                }
+            }
+        }
+        if (!compactMultiRowPreview && previewMode === 2 && $previewElementTarget.length) {
+            const $existingIconStatus = $previewElementTarget.children('.fv-preview-icon-status');
+            if (previewStatusMode === 'symbol' && !$previewElementTarget.children('.fv-preview-icon-status').length) {
+                $previewElementTarget.append(
+                    $(`<span class="fv-preview-status-compact fv-preview-icon-status ${previewStateMeta.className}" title="${previewStatusTitle}" aria-hidden="true"><i class="fa ${previewStateMeta.icon}"></i><span class="state"> ${previewStatusTitle}</span></span>`)
+                );
+            } else if (previewStatusMode !== 'symbol' && $existingIconStatus.length) {
+                $existingIconStatus.remove();
+            }
+            if (previewStatusMode === 'grayscale' && entry.state !== true) {
+                const $img = $previewElementTarget.children('img.img').first();
+                if ($img.length) {
+                    $img.css('filter', 'grayscale(100%)');
+                }
+            }
+        }
+
+        if (folder.settings.preview_grayscale || (previewStatusMode === 'grayscale' && entry.state !== true)) {
+            const $imgToGrayscale = $previewElementTarget.find('img.img');
+            if ($imgToGrayscale.length) {
+                $imgToGrayscale.css('filter', 'grayscale(100%)');
+            }
+        }
+
+        if (folder.settings.preview_update && entry.update) {
+            let $appNameSpan = $previewElementTarget.children('span.inner').children('span.appname');
+            if (!$appNameSpan.length) {
+                $appNameSpan = $previewElementTarget.children('span.appname');
+            }
+            if ($appNameSpan.length) {
+                $appNameSpan.addClass('orange-text fv-preview-update-ready');
+                $appNameSpan.children('a.exec').addClass('orange-text fv-preview-update-ready');
+            }
+        }
+
+        // Determine the element to append WebUI/Console/Logs icons to
+        $targetForAppend = compactMultiRowPreview
+            ? $previewElementTarget.find('.fv-preview-actions-compact').first()
+            : $previewElementTarget.children('span.inner').last();
+        if (!$targetForAppend.length) {
+            $targetForAppend = $previewElementTarget;
+        }
+
+        const previewWebuiUrl = getSafeWebuiUrl(entry.webui);
+        if ($targetForAppend.length) {
+            appendDockerPreviewActionButtons(
+                $targetForAppend,
+                folder.settings,
+                entry.name,
+                entry.shell,
+                previewWebuiUrl,
+                {
+                    webuiCapability: entry?.webuiCapability,
+                    webuiHydrating: entry?.webuiHydrating === true
+                }
+            );
+        }
+    };
+    const wrapPreview = () => {
+        $createdFolderPreview.find('span.inner > span.appname').css('width', folder.settings.preview_text_width || '');
+        $createdFolderPreview.children('span').wrap('<div class="folder-preview-wrapper"></div>');
+    };
+    const deferredMembers = [];
+    const previewQueued = lazyPreviewActive && Number(folder.settings.preview) > 0
+        && dockerDeferredPreviewController.defer(previewElement, {
+            interactionTarget: $createdFolderRow.get(0),
+            placeholder: `${combinedContainers.length} members · preview deferred`,
+            build: () => {
+                // A hierarchy move shallow-copies the folder but keeps its claimed member map.
+                const current = globalFolders[id];
+                if (dockerRuntimePageDisposed || current?.containers !== folder.containers || !previewElement.isConnected) return;
+                try {
+                    const latest = getFolderRuntimeContainers(current);
+                    for (const { name, $row, bind } of deferredMembers) {
+                        if (latest[name]) buildMemberPreview(latest[name], $row, bind);
+                    }
+                    wrapPreview();
+                    syncDockerLeafFolderPreviewActions(id, current, latest);
+                } catch (_error) {
+                    // A delayed preview must never roll back an already committed native row.
+                    $createdFolderPreview.empty();
+                    appendDockerRequestBundleTrace('deferred-preview-failed', { previewMode: Number(folder.settings.preview) });
+                }
+            }
+        });
     let newFolder = {};
     if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] createFolder (id: ${id}): Initialized newFolder for processed containers.`);
 
@@ -5239,7 +5367,8 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
 
     if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] createFolder (id: ${id}): Starting loop to process ${combinedContainers.length} combinedContainers.`);
     const hiddenPreviewSet = new Set(Array.isArray(folder?.hiddenPreviewMembers) ? folder.hiddenPreviewMembers : []);
-    const mayHidePreview = hiddenPreviewSet.size ? window.FolderViewPlusFoundationModules.runtimeMemberModel.buildManualMatcher('docker', containersInfo) : null;
+    const mayHidePreview = hiddenPreviewSet.size ? precomputed?.hiddenMemberMatcher
+        || window.FolderViewPlusFoundationModules.runtimeMemberModel.buildManualMatcher('docker', containersInfo) : null;
     for (const container_name_in_folder of combinedContainers) {
 
         const ct = containersInfo[container_name_in_folder];
@@ -5325,16 +5454,7 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
 
 
             if (!(hiddenPreviewSet.has(container_name_in_folder) && mayHidePreview?.(folder, container_name_in_folder))) {
-            const tooltip_trigger_element = getDockerPreviewActionsApi().runDockerPreviewRenderer({
-                previewMode: folder.settings.preview,
-                render: () => addPreview(id, ct.shortId, !(ct.info.State.Autostart === false), newFolder[container_name_in_folder], $containerTR),
-                appendModelPreview: () => appendCompactPreview(id, ct.shortId, !(ct.info.State.Autostart === false), newFolder[container_name_in_folder], $containerTR, { preferNativeDefaultContext: false })
-            });
-            if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] createFolder (id: ${id}), container ${ct.shortId}: Called addPreview. Returned tooltip_trigger_element:`, tooltip_trigger_element ? tooltip_trigger_element[0] : 'null/undefined');
-        
-            $(`tr[class~="folder-id-${id}"] div.folder-preview span.inner > span.appname`).css("width", folder.settings.preview_text_width || '');
-            if (FOLDER_VIEW_DEBUG_MODE && folder.settings.preview_text_width) console.log(`[FV3_DEBUG] createFolder (id: ${id}): Set preview text width to ${folder.settings.preview_text_width}.`);
-
+            // Parent previews need this binding even when the child is still offscreen.
             const bindAdvancedPreviewContext = ($contextTrigger, context = {}) => {
                 const contextFolder = context.folder && typeof context.folder === 'object' ? context.folder : folder;
                 const contextFolderId = String(context.folderId || id).trim() || id;
@@ -5661,93 +5781,8 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
                 String(container_name_in_folder || '').trim(),
                 bindAdvancedPreviewContext
             );
-            bindAdvancedPreviewContext($(tooltip_trigger_element));
-
-            const elementForPreviewOpts = $(`tr[class~="folder-id-${id}"] div.folder-preview > span:last`); // Re-check if this is always correct
-            if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] createFolder (id: ${id}), container ${container_name_in_folder}: Preview element for options:`, elementForPreviewOpts[0]);
-            if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] createFolder (id: ${id}), container ${container_name_in_folder}: Applying preview options based on folder.settings:`, JSON.parse(JSON.stringify(folder.settings)));
-         
-            const $previewElementTarget = $(`tr[class~="folder-id-${id}"] div.folder-preview > span:last`); // Or elementForPreviewOpts if you prefer
-            let $targetForAppend; // Used for WebUI, Console, Logs icons
-            const previewMode = Number(folder?.settings?.preview || 0);
-            const previewStateMeta = getPreviewContainerStatusMeta(newFolder[container_name_in_folder]);
-            const previewStatusTitle = escapeHtml($.i18n(previewStateMeta.key));
-            const previewStatusMode = normalizePreviewStatusMode(folder.settings.preview_status);
-
-            if (!compactMultiRowPreview && previewStatusMode !== 'none' && (previewMode === 3 || previewMode === 4) && $previewElementTarget.length) {
-                const $previewAppName = $previewElementTarget.find('span.appname > a.exec').first();
-                if ($previewAppName.length) {
-                    $previewAppName.addClass('fv-preview-status-name').addClass(previewStateMeta.className);
-                    if (!$previewAppName.children('.fv-preview-status-inline').length) {
-                        $previewAppName.prepend(
-                            $(`<span class="fv-preview-status-inline ${previewStateMeta.className}" title="${previewStatusTitle}" aria-hidden="true"><i class="fa ${previewStateMeta.icon}"></i></span>`)
-                        );
-                    }
-                }
-            }
-            if (!compactMultiRowPreview && previewMode === 2 && $previewElementTarget.length) {
-                const $existingIconStatus = $previewElementTarget.children('.fv-preview-icon-status');
-                if (previewStatusMode === 'symbol' && !$previewElementTarget.children('.fv-preview-icon-status').length) {
-                    $previewElementTarget.append(
-                        $(`<span class="fv-preview-status-compact fv-preview-icon-status ${previewStateMeta.className}" title="${previewStatusTitle}" aria-hidden="true"><i class="fa ${previewStateMeta.icon}"></i><span class="state"> ${previewStatusTitle}</span></span>`)
-                    );
-                } else if (previewStatusMode !== 'symbol' && $existingIconStatus.length) {
-                    $existingIconStatus.remove();
-                }
-                if (previewStatusMode === 'grayscale' && newFolder[container_name_in_folder].state !== true) {
-                    const $img = $previewElementTarget.children('img.img').first();
-                    if ($img.length) {
-                        $img.css('filter', 'grayscale(100%)');
-                    }
-                }
-            }
-
-            if (folder.settings.preview_grayscale || (previewStatusMode === 'grayscale' && newFolder[container_name_in_folder].state !== true)) {
-                const $imgToGrayscale = $previewElementTarget.find('img.img');
-                if ($imgToGrayscale.length) {
-                    $imgToGrayscale.css('filter', 'grayscale(100%)');
-                    if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] createFolder (id: ${id}), container ${container_name_in_folder}: Applied grayscale to preview image.`);
-                } else {
-                    if (FOLDER_VIEW_DEBUG_MODE) console.warn(`[FV3_DEBUG] createFolder (id: ${id}), container ${container_name_in_folder}: Grayscale: Could not find image in preview element.`);
-                }
-            }
-
-            if (folder.settings.preview_update && ct.info.State.Updated === false && ct.info.State.manager === "dockerman") {
-                let $appNameSpan = $previewElementTarget.children('span.inner').children('span.appname');
-                if (!$appNameSpan.length) {
-                    $appNameSpan = $previewElementTarget.children('span.appname');
-                }
-                if ($appNameSpan.length) {
-                    $appNameSpan.addClass('orange-text fv-preview-update-ready');
-                    $appNameSpan.children('a.exec').addClass('orange-text fv-preview-update-ready');
-                    if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] createFolder (id: ${id}), container ${container_name_in_folder}: Applied orange-text for update status to preview appname.`);
-                } else {
-                     if (FOLDER_VIEW_DEBUG_MODE) console.warn(`[FV3_DEBUG] createFolder (id: ${id}), container ${container_name_in_folder}: Update style: Could not find appname span in preview element.`);
-                }
-            }
-
-            // Determine the element to append WebUI/Console/Logs icons to
-            $targetForAppend = compactMultiRowPreview
-                ? $previewElementTarget.find('.fv-preview-actions-compact').first()
-                : $previewElementTarget.children('span.inner').last();
-            if (!$targetForAppend.length) {
-                $targetForAppend = $previewElementTarget;
-            }
-
-            const previewWebuiUrl = getSafeWebuiUrl(newFolder[container_name_in_folder]?.webui || ct.info.State.WebUi || ct.info.State.TSWebUi || '');
-            if ($targetForAppend.length) {
-                appendDockerPreviewActionButtons(
-                    $targetForAppend,
-                    folder.settings,
-                    ct.info.Name,
-                    ct.info.Shell,
-                    previewWebuiUrl,
-                    {
-                        webuiCapability: newFolder[container_name_in_folder]?.webuiCapability,
-                        webuiHydrating: newFolder[container_name_in_folder]?.webuiHydrating === true
-                    }
-                );
-            }
+            if (previewQueued) deferredMembers.push({ name: container_name_in_folder, $row: $containerTR, bind: bindAdvancedPreviewContext });
+            else buildMemberPreview(newFolder[container_name_in_folder], $containerTR, bindAdvancedPreviewContext);
             }
 
             upToDate = upToDate && !newFolder[container_name_in_folder].update;
@@ -5802,22 +5837,13 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
         folderobserver.observe(e, folderobserverConfig);
     });
     if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] createFolder (id: ${id}): Attached folderobserver to .folder-storage load icons.`);
-    $(`tr[class~="folder-id-${id}"] div.folder-preview > span`).wrap('<div class="folder-preview-wrapper"></div>');
-    if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] createFolder (id: ${id}): Wrapped preview spans with .folder-preview-wrapper.`);
-    applyFolderPreviewLayout($(`tr[class~="folder-id-${id}"] div.folder-preview`), folder.settings);
-    layoutFolderPreviewRows($(`tr[class~="folder-id-${id}"] div.folder-preview`), folder.settings);
-    getDockerPreviewActionsApi().auditDockerPreviewContextBridges($(`tr[class~="folder-id-${id}"] div.folder-preview`), folder.settings);
-    if (lazyPreviewActive) {
-        const previewElement = $(`tr[class~="folder-id-${id}"] div.folder-preview`).get(0);
-        const rowElement = $(`tr[class~="folder-id-${id}"]`).get(0);
-        dockerDeferredPreviewController.defer(previewElement, {
-            interactionTarget: rowElement,
-            placeholder: `${combinedContainers.length} members · preview deferred`,
-            onHydrated: () => {
-                layoutFolderPreviewRows($(previewElement), folder.settings);
-                getDockerPreviewActionsApi().auditDockerPreviewContextBridges($(previewElement), folder.settings);
-            }
-        });
+    if (!previewQueued) {
+        wrapPreview();
+        applyFolderPreviewLayout($createdFolderPreview, folder.settings);
+        refreshDockerPreviewLayout($createdFolderPreview, folder.settings);
+        getDockerPreviewActionsApi().auditDockerPreviewContextBridges($createdFolderPreview, folder.settings);
+    } else if (!deferredMembers.length) {
+        dockerDeferredPreviewController.cancel(previewElement);
     }
     if (FOLDER_VIEW_DEBUG_MODE && folder.settings.preview_vertical_bars) console.log(`[FV3_DEBUG] createFolder (id: ${id}): Added preview_vertical_bars.`);
     if(folder.settings.update_column) {
@@ -7548,7 +7574,7 @@ const applyRuntimePrefs = (prefs) => {
     if (!dockerRuntimePrivacyPersistPromise && dockerRuntimePrivacyPendingEnabled === null) {
         dockerRuntimePrivacyPersistedPrefs = normalized;
     }
-    if (normalized.lazyPreviewEnabled !== true) {
+    if (normalized.lazyPreviewEnabled !== true && dockerRuntimePerformanceProfile?.deferredPreviews !== true) {
         dockerDeferredPreviewController.flush();
     }
     if (document.body && typeof document.body.setAttribute === 'function') {

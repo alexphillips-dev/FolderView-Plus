@@ -1325,12 +1325,13 @@
                 $preview.empty();
                 return;
             }
-            const actionTargets = collectDockerPreviewActionTargets($preview, settings);
-            const identityIndex = grouping?.buildIdentityIndex(runtimeContainers || {});
             const changedSet = changedNames instanceof Set
                 ? changedNames
                 : (Array.isArray(changedNames) ? new Set(changedNames) : null);
             if (syncMembers) syncDockerFolderMemberRows(id, runtimeContainers, changedSet);
+            if (deps.deferredPreviewController?.isPending?.($preview.get(0))) return;
+            const actionTargets = collectDockerPreviewActionTargets($preview, settings);
+            const identityIndex = grouping?.buildIdentityIndex(runtimeContainers || {});
             actionTargets.forEach(($target) => {
                 if (!$target || !$target.length) return;
                 const $owner = $target.closest('[data-fv-container-name], [data-fv-container-id]');

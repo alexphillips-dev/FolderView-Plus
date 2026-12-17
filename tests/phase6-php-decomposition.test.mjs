@@ -81,6 +81,7 @@ test('decomposition preserves every historical public PHP function name', () => 
         for (const name of ['folderSettingsTransferSchema', 'folderSettingsTransferCategory', 'normalizeFolderSettingsTransferCategories',
             'mergeFolderSettingsTransfer', 'applySelectiveFolderSettings']) additions.add(name);
         additions.add('fvplusTransactionCaptureFile');
+        additions.add('readOrderedFolderConfigUnlocked');
         for (const name of ['folderNormalizationCollectionLimit', 'folderNormalizationKeyLimit',
             'fvplusFolderView3AssertMap', 'fvplusFolderView3AssertText', 'fvplusFolderView3AssertNames', 'fvplusFolderView3AssertNested',
             'fvplusFolderView3AssertFolder', 'fvplusFolderView3ValidateBundle', 'fvplusFolderView3AssertUniqueJsonKeys',

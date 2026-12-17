@@ -522,13 +522,13 @@
         };
 
         const renderNestedAggregatePreview = (id, folder, runtimeContainers, options = {}) => {
-            if (!jq) {
-                return;
-            }
+            if (!jq) return;
             const $preview = jq(`tr[class~="folder-id-${id}"] div.folder-preview`);
             if (!$preview.length) {
                 return;
             }
+            // Parent aggregates replace direct previews, including after a hierarchy move.
+            deps.deferredPreviewController?.cancel?.($preview.get(0));
             const previewMode = Number(folder?.settings?.preview || 0);
             if (previewMode <= 0) {
                 $preview.empty();
@@ -670,15 +670,16 @@
             }
             const folders = getGlobalFolders();
             const reconcilingMove = Array.isArray(expandedIds);
+            const previousParents = new Set(); // Menu reordering may already have replaced the hierarchy.
             if (reconcilingMove) Object.keys(folders).forEach(id => forceCollapseFolderRow(id, true));
             setDockerFolderHierarchy(buildFolderHierarchy(folders));
             const hierarchy = getDockerFolderHierarchy();
             const allIds = hierarchy?.ids || [];
             const parentById = hierarchy?.parentById || {};
-
             for (const id of allIds) {
                 const parentId = parentById[id] || '';
                 const $row = jq(`tr[class~="folder-id-${id}"]`);
+                if (reconcilingMove && $row.hasClass('fv-folder-has-children')) previousParents.add(id);
                 $row.attr('data-folder-parent', parentId);
                 $row.toggleClass('fv-folder-is-child', !!parentId);
                 $row.toggleClass('fv-folder-has-children', folderHasChildren(id));
@@ -697,9 +698,8 @@
             for (const id of allIds) {
                 if (!folderHasChildren(id)) {
                     if (folders[id]) {
-                        const wasParent = !!folders[id].runtimeContainers;
                         delete folders[id].runtimeContainers;
-                        if (reconcilingMove && wasParent) {
+                        if (previousParents.has(id)) {
                             const direct = buildRuntimeContainerMapForFolder(id, false);
                             updateFolderRowStatusFromContainers(id, folders[id], direct);
                             renderNestedAggregatePreview(id, folders[id], direct);

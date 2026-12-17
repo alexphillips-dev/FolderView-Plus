@@ -33,6 +33,23 @@ function fixture(display = '', deps = {}) {
     return { api, table };
 }
 
+test('command view counts repeated unsaved entries when inserting slots and preserves native folder-prefixed names', async () => {
+    const folders = { native: {}, a: {}, b: {}, c: {} };
+    const saved = ['folder-b', 'folder-a', 'folder-native', 'folder-c', 'folder-missing'];
+    const inventory = { 'folder-native': {}, new: {} };
+    const host = ['new', 'new', 'folder-a', 'new', 'folder-native'];
+    for (const [order, expected] of [[host, ['a', 'b', 'c', 'native']], [[], ['b', 'a', 'c', 'native']]]) {
+        const { api } = fixture('', {
+            resolveRequestBundle: () => ({ render: [folders, saved, inventory, {}] }),
+            readDockerHostOrderFromDom: () => order
+        });
+        const result = await api.mount();
+        assert.equal(result.ok, true, result.error?.message);
+        assert.deepEqual([...result.snapshot.orderedFolderIds], expected);
+        api.unmount();
+    }
+});
+
 test('command view enriches only matching identities and keeps accepted inventory on missing detail', async () => {
     const info = runtime.createApi({ window: {}, utils });
     const id = 'a'.repeat(64);

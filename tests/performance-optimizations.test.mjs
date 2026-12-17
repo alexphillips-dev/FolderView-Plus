@@ -180,7 +180,7 @@ test('runtime refresh uses API-first reads and lightweight PHP fallback snapshot
     assert.match(dockerJs, /runtimeSnapshotApi\.buildUrl\('docker', 'config'/);
     assert.match(dockerJs, /const refreshDockerRuntimeStateFromPhp = async \(options = \{\}\) =>/);
     assert.match(dockerJs, /buildDockerRuntimeInfoUrl\('state'/);
-    assert.match(vmJs, /getJson\('\/plugins\/folderview\.plus\/server\/read_info\.php',[\s\S]*data: \{ type: 'vm', mode: 'state' \}/);
+    assert.match(vmJs, /getJson\('\/plugins\/folderview\.plus\/server\/read_info\.php',[\s\S]*data: \{ type: 'vm', mode: 'state', nocache: 1 \}/);
     assert.match(dashboardJs, /getJson\('\/plugins\/folderview\.plus\/server\/read_info\.php',[\s\S]*data: \{ type: resolvedType, mode: 'state' \}/);
     assert.match(dockerJs, /const buildDockerRuntimeInfoUrl = \(mode = 'full', cacheBust = Date\.now\(\), options = \{\}\) =>/);
     assert.match(dockerJs, /const liveUpdateQuery = mode === 'state' && options\?\.liveUpdateStatus === true/);
@@ -367,7 +367,8 @@ test('docker and vm render paths support precomputed membership caches', () => {
     assert.match(dockerJs, /buildDockerFolderMatchCache/);
     assert.match(dockerJs, /matchCacheEntry = null/);
     assert.match(vmJs, /buildVmFolderMatchCache/);
-    assert.match(vmJs, /matchCacheEntry = null/);
+    assert.equal(vmJs.match(/createFolder\([^;]*?folderMatchCache\[id\] \|\| null/g)?.length, 2);
+    assert.match(vmJs, /const precomputed = matchCacheEntry && typeof matchCacheEntry === 'object' \? matchCacheEntry : null/);
 });
 
 test('third-party icon endpoint caches folder and icon scans', () => {
@@ -566,14 +567,14 @@ test('settings health treats lightweight docker state strings as runtime states'
 });
 
 test('settings table filter and preference changes use queued table rendering', () => {
-    assert.match(settingsJs, /const scheduleTableRender = \(type,\s*\{ immediate = false \} = \{\}\) => \{/);
-    assert.match(settingsJs, /window\.requestAnimationFrame\(\(\) => \{\s*pendingTableRenderFrameByType\[resolvedType\] = null;\s*renderTable\(resolvedType\);/);
+    assert.match(settingsJs, /const scheduleTableRender = \(type,\s*\{ immediate = false, filterOnly = false \} = \{\}\) => \{/);
+    assert.match(settingsJs, /window\.requestAnimationFrame\(\(\) => \{\s*pendingTableRenderFrameByType\[resolvedType\] = null;\s*if \(pendingTableFilters\.delete\(resolvedType\) && renderFilteredTable\(resolvedType\)\) return;\s*renderTable\(resolvedType\);/);
     assert.match(settingsJs, /const renderTable = \(type\) => \{\s*const resolvedType = normalizeSettingsTableRenderType\(type\);[\s\S]*window\.cancelAnimationFrame\(pendingTableRenderFrameByType\[resolvedType\]\);/);
-    assert.match(settingsJs, /const setQuickFolderFilter = \(type = 'docker', mode = 'all'\) => \{[\s\S]*scheduleTableRender\(resolvedType\);[\s\S]*?\n\};/);
-    assert.match(settingsJs, /const setFilterQuery = \(section, type, value\) => \{[\s\S]*if \(section === 'folders'\) \{\s*scheduleTableRender\(type\);/);
-    assert.match(settingsJs, /const toggleDockerUpdatesFilter = \(hasUpdatesInRow = false\) => \{[\s\S]*scheduleTableRender\('docker'\);[\s\S]*scheduleTableRender\('docker'\);/);
-    assert.match(settingsJs, /const toggleHealthSeverityFilter = \(type = 'docker', severity = 'all'\) => \{[\s\S]*scheduleTableRender\(resolvedType\);/);
-    assert.match(settingsJs, /const toggleStatusFilter = \(type = 'docker', statusKey = 'all'\) => \{[\s\S]*scheduleTableRender\(resolvedType\);/);
+    assert.match(settingsJs, /const setQuickFolderFilter = \(type = 'docker', mode = 'all'\) => \{[\s\S]*scheduleTableRender\(resolvedType, \{ filterOnly: true \}\);[\s\S]*?\n\};/);
+    assert.match(settingsJs, /const setFilterQuery = \(section, type, value\) => \{[\s\S]*if \(section === 'folders'\) \{\s*scheduleTableRender\(type, \{ filterOnly: true \}\);/);
+    assert.match(settingsJs, /const toggleDockerUpdatesFilter = \(hasUpdatesInRow = false\) => \{[\s\S]*scheduleTableRender\('docker', \{ filterOnly: true \}\);[\s\S]*scheduleTableRender\('docker', \{ filterOnly: true \}\);/);
+    assert.match(settingsJs, /const toggleHealthSeverityFilter = \(type = 'docker', severity = 'all'\) => \{[\s\S]*scheduleTableRender\(resolvedType, \{ filterOnly: true \}\);/);
+    assert.match(settingsJs, /const toggleStatusFilter = \(type = 'docker', statusKey = 'all'\) => \{[\s\S]*scheduleTableRender\(resolvedType, \{ filterOnly: true \}\);/);
     assert.match(settingsJs, /const changeVisibilityPref = async \(type, key, value\) => \{[\s\S]*renderVisibilityControls\(resolvedType\);\s*scheduleTableRender\(resolvedType\);/);
     assert.match(settingsJs, /const changeStatusPref = async \(type, key, value\) => \{[\s\S]*renderStatusControls\(resolvedType\);\s*scheduleTableRender\(resolvedType\);/);
     assert.match(settingsJs, /const changeHealthPref = async \(type, key, value\) => \{[\s\S]*renderHealthControls\(resolvedType\);\s*scheduleTableRender\(resolvedType\);/);

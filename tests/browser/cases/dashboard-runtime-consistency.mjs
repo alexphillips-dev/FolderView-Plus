@@ -25,13 +25,12 @@ const livePrefs = { runtimePrefsSchema: 10, liveRefreshEnabled: true, liveRefres
 const installRuntimeResponses = async (page, runtimeForType) => {
     const payload = type => ({ ok: true, kind: 'runtime_snapshot', schemaVersion: 1, type,
         snapshotToken: 'b'.repeat(64), revisions: { folder: 1, prefs: 1 } });
-    await page.route(url => routeRuntime(url, 'check'), route => {
-        const type = new URL(route.request().url()).searchParams.get('type');
-        return route.fulfill({ json: { ...payload(type), notModified: false } });
-    });
-    await page.route(url => routeRuntime(url, 'state'), route => {
-        const type = new URL(route.request().url()).searchParams.get('type');
-        return route.fulfill({ json: { ...payload(type), runtime: runtimeForType[type] } });
+    await page.route(url => routeRuntime(url, 'check') || routeRuntime(url, 'state'), route => {
+        const query = new URL(route.request().url()).searchParams;
+        const type = query.get('type');
+        const include = query.get('mode') === 'state' || query.get('includeState') === '1';
+        return route.fulfill({ json: { ...payload(type), notModified: false, mode: include ? 'state' : 'check',
+            payloadIncluded: include, runtimeIncluded: include, runtime: include ? runtimeForType[type] : undefined } });
     });
 };
 
@@ -58,12 +57,13 @@ export const registerDashboardRuntimeConsistencyCases = ({ test, baseUrl }) => {
         settle(fixture, 1, initial);
         await ready(fixture);
 
-        const response = page.waitForResponse(result => routeRuntime(new URL(result.url()), 'state', 'docker'));
+        const response = page.waitForResponse(result => routeRuntime(new URL(result.url()), 'check', 'docker'));
         await page.clock.fastForward(11000);
         await response;
         await page.waitForFunction(() => document.querySelector('[data-fv-runtime-name="fixture-docker"]')?.dataset.fvRuntimeState === 'stopped');
         assert.equal(requests[0].searchParams.get('since'), 'a'.repeat(64));
-        assert.equal(requests.length, 2);
+        assert.equal(requests[0].searchParams.get('includeState'), '1');
+        assert.equal(requests.length, 1);
     });
 
     test('Dashboard Started only follows native Unassigned state changes for Docker and VMs', async ({ page }) => {

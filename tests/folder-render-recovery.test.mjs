@@ -39,8 +39,8 @@ for (const [file, type, suffix, index] of [
         const broken = folders.broken;
         const context = {
             folders, foldersDone: {}, order: ['folder-broken', 'folder-healthy'], folderRegex: /^folder-/, isDashboardFolderToken, dockerFolderGroupingModule,
-            captureDebug: false,
-            containersInfo: {}, vmInfo: {}, newOnes: [], folderMatchCache: {}, folderDepthById: {},
+            captureDebug: false, renderMatch: () => null,
+            containersInfo: {}, vmInfo: {}, newOnes: [], folderMatchCache: {}, folderDepthById: {}, vmRenderIndex: {},
             dockerChildrenByParent: {}, vmChildrenByParent: {}, dockerFullMatchCache: {}, dockerMatchCache: {},
             vmFullMatchCache: {}, vmMatchCache: {}, createdRootIds: [], createdRootVmIds: [],
             dockerFolderRenderRecovery: controller, vmFolderRenderRecovery: controller,

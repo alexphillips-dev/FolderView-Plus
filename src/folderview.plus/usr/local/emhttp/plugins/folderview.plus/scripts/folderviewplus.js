@@ -341,7 +341,7 @@ checkSettingsDependency(
 checkSettingsDependency(
     'folderviewplus.settings-table.js',
     !settingsTableModule || ![
-        'normalizeSettingsTableColumnWidthPreset', 'normalizeSettingsTablePreset', 'buildPresetColumnVisibilityForType',
+        'normalizeSettingsTableColumnWidthPreset', 'normalizeSettingsTablePreset', 'buildPresetColumnVisibilityForType', 'reconcileFolderRows',
         'buildDefaultColumnWidthsForType', 'normalizeColumnVisibilityForType', 'normalizeSingleColumnWidth', 'buildEffectiveSettingsTableWidths'
     ].every((name) => typeof settingsTableModule[name] === 'function') || ![
         'TABLE_COLUMN_SELECTOR_MAP', 'SETTINGS_TABLE_WIDTH_PRESET_VALUES',
@@ -2967,7 +2967,7 @@ const setQuickFolderFilter = (type = 'docker', mode = 'all') => {
     quickFolderFilterByType[resolvedType] = current === normalizedMode ? 'all' : normalizedMode;
     persistTableUiState();
     renderQuickFolderFilters(resolvedType);
-    scheduleTableRender(resolvedType);
+    scheduleTableRender(resolvedType, { filterOnly: true });
 };
 
 const getStatusFilterLabel = (mode) => {
@@ -3631,12 +3631,16 @@ const evaluateVmResourceBadge = (...args) => getSettingsHealthApi().evaluateVmRe
 const hasInvalidFolderRegex = (...args) => getSettingsHealthApi().hasInvalidFolderRegex(...args);
 const buildTypeHealthMetrics = (...args) => getSettingsHealthApi().buildTypeHealthMetrics(...args);
 
-const getEffectiveMemberSnapshot = (type, folders, displayFolderIds = []) => {
+const getSettingsMembership = (type, folders, displayFolderIds = []) => {
     const info = infoByType[type] || {};
     const names = Object.keys(info);
     const rules = prefsByType[type]?.autoRules || [];
+    return utils.buildMembershipSnapshot({ type, folders: folders || {}, names, infoByName: info, rules, displayFolderIds });
+};
+
+const getEffectiveMemberSnapshot = (type, folders, displayFolderIds = []) => {
+    const membership = getSettingsMembership(type, folders, displayFolderIds);
     const snapshot = {};
-    const membership = utils.buildMembershipSnapshot({ type, folders: folders || {}, names, infoByName: info, rules, displayFolderIds });
     for (const [folderId, folder] of Object.entries(folders || {})) {
         snapshot[String(folderId)] = utils.getEffectiveFolderMembers({ type, folderId, folder, folders, snapshot: membership });
     }
@@ -3935,7 +3939,7 @@ const setFilterQuery = (section, type, value) => {
     filtersByType[type][section] = normalizedFilter(value);
     persistTableUiState();
     if (section === 'folders') {
-        scheduleTableRender(type);
+        scheduleTableRender(type, { filterOnly: true });
         return;
     }
     if (section === 'rules') {
@@ -4018,13 +4022,13 @@ const toggleDockerUpdatesFilter = (hasUpdatesInRow = false) => {
     if (dockerUpdatesOnlyFilter) {
         dockerUpdatesOnlyFilter = false;
         persistTableUiState();
-        scheduleTableRender('docker');
+        scheduleTableRender('docker', { filterOnly: true });
         return;
     }
     if (hasUpdatesInRow) {
         dockerUpdatesOnlyFilter = true;
         persistTableUiState();
-        scheduleTableRender('docker');
+        scheduleTableRender('docker', { filterOnly: true });
         return;
     }
     swal({
@@ -4040,7 +4044,7 @@ const toggleHealthSeverityFilter = (type = 'docker', severity = 'all') => {
     const current = normalizeHealthSeverityFilterMode(healthSeverityFilterByType[resolvedType]);
     healthSeverityFilterByType[resolvedType] = current === target ? 'all' : target;
     persistTableUiState();
-    scheduleTableRender(resolvedType);
+    scheduleTableRender(resolvedType, { filterOnly: true });
 };
 
 const toggleStatusFilter = (type = 'docker', statusKey = 'all') => {
@@ -4049,7 +4053,7 @@ const toggleStatusFilter = (type = 'docker', statusKey = 'all') => {
     const current = normalizeStatusFilterMode(statusFilterByType[resolvedType]);
     statusFilterByType[resolvedType] = current === target ? 'all' : target;
     persistTableUiState();
-    scheduleTableRender(resolvedType);
+    scheduleTableRender(resolvedType, { filterOnly: true });
 };
 
 const clearFolderTableFilters = (type = 'docker') => {
@@ -4066,7 +4070,7 @@ const clearFolderTableFilters = (type = 'docker') => {
     }
     persistTableUiState();
     renderQuickFolderFilters(resolvedType);
-    scheduleTableRender(resolvedType);
+    scheduleTableRender(resolvedType, { filterOnly: true });
 };
 
 const recordFatalBannerRequestResult = (method, url, source, outcome, error = null) => {
@@ -5353,21 +5357,22 @@ const applyTreeMoveRedo = async (type) => {
     }
 };
 
-const scheduleTableRender = (type, { immediate = false } = {}) => {
+const folderTableViews = new Map();
+const pendingTableFilters = new Set();
+
+const scheduleTableRender = (type, { immediate = false, filterOnly = false } = {}) => {
     const resolvedType = normalizeManagedType(type);
     if (immediate) {
-        if (pendingTableRenderFrameByType[resolvedType] !== null) {
-            window.cancelAnimationFrame(pendingTableRenderFrameByType[resolvedType]);
-            pendingTableRenderFrameByType[resolvedType] = null;
-        }
         renderTable(resolvedType);
         return;
     }
-    if (pendingTableRenderFrameByType[resolvedType] !== null) {
-        return;
-    }
+    // A full update always wins, regardless of the order of requests.
+    if (!filterOnly) pendingTableFilters.delete(resolvedType);
+    if (pendingTableRenderFrameByType[resolvedType] !== null) return;
+    if (filterOnly) pendingTableFilters.add(resolvedType);
     pendingTableRenderFrameByType[resolvedType] = window.requestAnimationFrame(() => {
         pendingTableRenderFrameByType[resolvedType] = null;
+        if (pendingTableFilters.delete(resolvedType) && renderFilteredTable(resolvedType)) return;
         renderTable(resolvedType);
     });
 };
@@ -5413,7 +5418,7 @@ const resolveFolderStatusWarnThresholdForId = ({
     fallbackThreshold
 }) => {
     const resolvedType = normalizeManagedType(type);
-    const folderMap = utils.normalizeFolderMap(folders || getFolderMap(resolvedType));
+    const folderMap = hierarchyMeta && folders ? folders : utils.normalizeFolderMap(folders || getFolderMap(resolvedType));
     const sourceId = String(folderId || '').trim();
     if (!sourceId || !Object.prototype.hasOwnProperty.call(folderMap, sourceId)) {
         return { value: Math.min(100, Math.max(0, Math.round(Number(fallbackThreshold) || 60))), source: 'global' };
@@ -5621,13 +5626,15 @@ const resolveBasicFolderDropPlacement = (row, clientY) => {
     return fraction < 0.3 ? 'before' : (fraction > 0.7 ? 'after' : 'inside');
 };
 
-const bindBasicFolderDragHandles = (type) => {
+const bindBasicFolderDragHandles = (type, addedRows = null) => {
     const resolvedType = normalizeManagedType(type);
     const tbody = document.querySelector(`tbody#${tableIdByType[resolvedType]}`);
     if (!tbody) {
         return;
     }
-    tbody.querySelectorAll('.folder-drag-handle').forEach((handle) => {
+    const handles = addedRows ? addedRows.flatMap(row => Array.from(row.querySelectorAll('.folder-drag-handle')))
+        : tbody.querySelectorAll('.folder-drag-handle');
+    handles.forEach((handle) => {
         handle.addEventListener('dragstart', (event) => {
             const row = handle.closest('tr[data-folder-id]');
             const folderId = String(handle.getAttribute('data-fv-drag-id') || row?.getAttribute('data-folder-id') || '').trim();
@@ -5658,7 +5665,7 @@ const bindBasicFolderDragHandles = (type) => {
         });
         handle.addEventListener('dragend', clearBasicFolderDragState);
     });
-    tbody.querySelectorAll('tr[data-folder-id]').forEach((row) => {
+    (addedRows || tbody.querySelectorAll('tr[data-folder-id]')).forEach((row) => {
         row.addEventListener('dragover', (event) => {
             if (!basicFolderDragState || basicFolderDragState.type !== resolvedType) {
                 return;
@@ -5760,7 +5767,7 @@ const buildNameCellMetricsHtml = (type, memberCount, subfolderCount, membersTitl
     return `<span class="name-cell-metrics"><span class="name-cell-members-meta is-member-count" title="${escapeHtml(membersTitle)}">${memberIcon}<span>${escapeHtml(memberLabel)}</span></span>${subfolderHtml}</span>`;
 };
 
-const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = false, healthMetrics = null, statusContext = null) => {
+const buildRowsHtml = (type, folders, statusContext) => {
     if (isSettingsConfigurationUnavailable(type)) return '';
     const isDockerType = type === 'docker';
     const runtimeState = ['ready', 'unavailable'].includes(String(statusContext?.runtimeState || ''))
@@ -5769,9 +5776,8 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
     const runtimeReady = runtimeState === 'ready';
     const TABLE_COLUMN_COUNT = SETTINGS_TABLE_COLUMN_COUNT;
     const folderCount = Object.keys(folders || {}).length;
-    const dockerHealthPrefs = isDockerType ? normalizeHealthPrefs('docker') : null;
-    const statusPrefs = normalizeStatusPrefs(type);
-    const rows = [];
+    const { rowData, hideEmptyFolders, previousRows } = statusContext;
+    const { rows, statusPrefs } = statusContext;
     const visibleFolderIds = [];
     const filter = normalizedFilter(filtersByType[type]?.folders);
     const healthSeverityFilterMode = normalizeHealthSeverityFilterMode(healthSeverityFilterByType[type]);
@@ -5790,16 +5796,12 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
     const treeErrors = folderTreeMoveErrorsByType[type] && typeof folderTreeMoveErrorsByType[type] === 'object'
         ? folderTreeMoveErrorsByType[type]
         : {};
-    const pathLabelById = {};
-    Object.keys(folders || {}).forEach((id) => {
-        pathLabelById[id] = buildFolderPathLabel(type, id, folders, hierarchyMeta);
-    });
+    const chipFilters = [statusFilterMode, healthSeverityFilterMode, dockerUpdatesOnlyFilter].join(':');
+    const unchangedChips = statusContext.chipFilters === chipFilters;
+    statusContext.chipFilters = chipFilters;
     const filterVisibleIds = new Set();
     if (filter) {
-        Object.keys(folders || {}).forEach((id) => {
-            const nameText = String(folders[id]?.name || '');
-            const pathLabel = String(pathLabelById[id] || nameText || id);
-            const haystack = `${String(id)} ${nameText} ${pathLabel}`.toLowerCase();
+        rowData.forEach(({ haystack }, id) => {
             if (!haystack.includes(filter)) {
                 return;
             }
@@ -5819,8 +5821,8 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
     const activeCollapsedParents = filter ? new Set() : collapsedParents;
     for (const id of hierarchyMeta.orderedIds || Object.keys(folders)) {
         const folder = folders[id];
-        const nameText = String(folder.name || '');
-        const pathLabel = String(pathLabelById[id] || nameText || id);
+        const data = rowData.get(id);
+        const { pathLabel, members, countsByState, namesByState, dockerUpdateNames, folderRules } = data;
         if (filter && !filterVisibleIds.has(id)) {
             renderedDiagnostics.hiddenSearch += 1;
             continue;
@@ -5829,54 +5831,18 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
             renderedDiagnostics.hiddenCollapsed += 1;
             continue;
         }
-        const members = Array.isArray(memberSnapshot[id]?.members) ? memberSnapshot[id].members : [];
         const directMemberCount = members.length;
-        const descendantIds = Array.isArray(hierarchyMeta?.descendantsById?.[id]) ? hierarchyMeta.descendantsById[id] : [];
-        const totalMembersSet = new Set(members);
-        for (const descendantId of descendantIds) {
-            const descendantMembers = Array.isArray(memberSnapshot[descendantId]?.members)
-                ? memberSnapshot[descendantId].members
-                : [];
-            for (const member of descendantMembers) {
-                totalMembersSet.add(String(member || ''));
+        if (data.totalMemberCount === undefined) {
+            const totalMembersSet = new Set(members);
+            for (const descendantId of hierarchyMeta.descendantsById?.[id] || []) {
+                for (const member of rowData.get(descendantId)?.members || []) totalMembersSet.add(String(member || ''));
             }
+            data.totalMemberCount = totalMembersSet.size;
         }
-        const totalMemberCount = totalMembersSet.size;
+        const { totalMemberCount, pinned } = data;
         if (hideEmptyFolders && totalMemberCount === 0) {
             renderedDiagnostics.hiddenEmpty += 1;
             continue;
-        }
-        const pinned = isFolderPinned(type, id);
-        const pinTitle = pinned ? 'Unpin folder' : 'Pin folder to top';
-        const infoByName = infoByType[type] || {};
-        const countsByState = { started: 0, paused: 0, stopped: 0 };
-        const namesByState = { started: [], paused: [], stopped: [] };
-        for (const member of members) {
-            const runtimeState = getItemRuntimeStateKind(type, infoByName[member] || {});
-            if (runtimeState === 'started') {
-                countsByState.started += 1;
-                namesByState.started.push(String(member));
-            } else if (runtimeState === 'paused') {
-                countsByState.paused += 1;
-                namesByState.paused.push(String(member));
-            } else if (runtimeState === 'stopped') {
-                countsByState.stopped += 1;
-                namesByState.stopped.push(String(member));
-            }
-        }
-        const folderRules = (prefsByType[type]?.autoRules || []).filter((rule) => String(rule?.folderId || '') === String(id));
-        const activeRuleCount = folderRules.reduce((count, rule) => (rule?.enabled === false ? count : count + 1), 0);
-        const ruleText = folderRules.length === 0 ? '0' : (activeRuleCount === folderRules.length ? String(folderRules.length) : `${activeRuleCount}/${folderRules.length}`);
-        const ruleTitle = folderRules.length === 0
-            ? 'No rules for this folder'
-            : `${activeRuleCount} active of ${folderRules.length} total rules`;
-        let dockerUpdateNames = [];
-        if (isDockerType) {
-            for (const member of members) {
-                if (isDockerUpdateAvailable(infoByName[member] || {})) {
-                    dockerUpdateNames.push(String(member));
-                }
-            }
         }
         if (runtimeReady && !folderMatchesQuickFilter({
             type,
@@ -5893,8 +5859,38 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
         const folderNameRaw = String(folder.name || id);
         const safeNameText = escapeHtml(folderNameRaw);
         const safeNameDisplayHtml = filter ? highlightSearchText(folderNameRaw, filter) : safeNameText;
-        const safeIcon = escapeHtml(resolveInheritedFolderIcon(type, id, folders, hierarchyMeta));
         const folderDepth = Math.max(0, Math.min(6, Number(hierarchyMeta?.depthById?.[id] || 0)));
+        const showBreadcrumb = folderDepth > 0 || Boolean(filter);
+        const breadcrumbTitle = `Path: ${pathLabel}`;
+        const breadcrumbHtml = showBreadcrumb
+            ? `<span class="name-cell-breadcrumb" data-fvplus-user-content title="${escapeHtml(breadcrumbTitle)}">${highlightSearchText(pathLabel, filter)}</span>`
+            : '';
+        if (runtimeReady && !folderMatchesStatusFilter(statusFilterMode, countsByState, members.length)) {
+            renderedDiagnostics.hiddenStatus += 1;
+            continue;
+        }
+        const healthStatus = data.dockerHealth;
+        if (runtimeReady && isDockerType) {
+            if (dockerUpdatesOnlyFilter && !dockerUpdateNames.length) {
+                renderedDiagnostics.hiddenUpdates += 1;
+                continue;
+            }
+            if (healthSeverityFilterMode !== 'all' && healthStatus.filterSeverity !== healthSeverityFilterMode) {
+                renderedDiagnostics.hiddenHealth += 1;
+                continue;
+            }
+        }
+        renderedDiagnostics.displayedFolders += 1;
+        visibleFolderIds.push(id);
+        if (hideEmptyFolders && directMemberCount === 0 && totalMemberCount > 0) renderedDiagnostics.parentsKeptByDescendants += 1;
+        const retained = previousRows?.get(id);
+        const row = { name: safeNameDisplayHtml, breadcrumb: breadcrumbHtml, chips: {}, html: '' };
+        rows.set(id, row);
+        if (retained && unchangedChips) {
+            row.chips = retained.chips;
+            continue;
+        }
+        const safeIcon = escapeHtml(resolveInheritedFolderIcon(type, id, folders, hierarchyMeta));
         const childFolderIds = Array.isArray(hierarchyMeta?.childrenById?.[id]) ? hierarchyMeta.childrenById[id] : [];
         const hasChildren = childFolderIds.length > 0;
         const isCollapsed = hasChildren && collapsedParents.has(id);
@@ -5917,16 +5913,7 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
         const nestedMetaHtml = folderDepth > 0
             ? `<span class="name-cell-nested-meta" title="${escapeHtml(nestedMetaTitleRaw)}">${NAME_CELL_TREE_ICONS.nested}<span>${escapeHtml(nestedMetaTextRaw)}</span></span>`
             : '';
-        const showBreadcrumb = folderDepth > 0 || Boolean(filter);
-        const breadcrumbTitle = `Path: ${pathLabel}`;
-        const breadcrumbHtml = showBreadcrumb
-            ? `<span class="name-cell-breadcrumb" data-fvplus-user-content title="${escapeHtml(breadcrumbTitle)}">${highlightSearchText(pathLabel, filter)}</span>`
-            : '';
         const nameCellClass = folderDepth > 0 ? 'name-cell-content is-nested' : 'name-cell-content is-root';
-        if (runtimeReady && !folderMatchesStatusFilter(statusFilterMode, countsByState, members.length)) {
-            renderedDiagnostics.hiddenStatus += 1;
-            continue;
-        }
         const statusWarnThresholdInfo = resolveFolderStatusWarnThresholdForId({
             type,
             folderId: id,
@@ -5984,6 +5971,7 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
             statusThresholdLabel,
             statusChipHint
         ].filter(Boolean).join('\n');
+        if (runtimeReady) row.chips['.status-chip'] = { active: statusChipFilterActive, title: statusChipTitle };
         const runtimePendingText = runtimeState === 'unavailable' ? 'Runtime unavailable' : 'Loading runtime…';
         const runtimePendingIcon = runtimeState === 'unavailable' ? 'fa-exclamation-circle' : 'fa-circle-o-notch fa-spin';
         const statusSummaryChipHtml = runtimeReady
@@ -6068,10 +6056,6 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
         } else if (isDockerType) {
             const updateNames = dockerUpdateNames;
             const updateCount = updateNames.length;
-            if (dockerUpdatesOnlyFilter && updateCount === 0) {
-                renderedDiagnostics.hiddenUpdates += 1;
-                continue;
-            }
             let updateClass = 'is-ok';
             let updateIcon = 'fa-check-circle';
             if (updateCount > 0 && updateCount <= 9) {
@@ -6086,22 +6070,13 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
             const updateTitle = updateNames.length
                 ? (dockerUpdatesOnlyFilter ? surfaceT('common.repair.updates-show-all', 'Containers with updates: $1. Click to show all folders.', updatePreview + updateExtra) : surfaceT('common.repair.updates-show-matching', 'Containers with updates: $1. Click to show folders with updates only.', updatePreview + updateExtra))
                 : `${members.length > 0 ? 'No updates in this folder' : 'Folder has no members'}\nClick to ${dockerUpdatesOnlyFilter ? 'show all folders' : 'show folders with updates only'}`;
-            const healthStatus = evaluateDockerFolderHealth(
-                folder,
-                members.length,
-                countsByState,
-                updateCount,
-                dockerHealthPrefs.warnStoppedPercent
-            );
-            if (healthSeverityFilterMode !== 'all' && healthStatus.filterSeverity !== healthSeverityFilterMode) {
-                renderedDiagnostics.hiddenHealth += 1;
-                continue;
-            }
             const healthFilterActive = healthSeverityFilterMode === healthStatus.filterSeverity;
             const healthToggleHint = healthFilterActive
                 ? 'Click to show all folders.'
                 : `Click to show ${healthStatus.text} folders only.`;
             const healthTitle = [...healthStatus.details, healthToggleHint].join('\n');
+            row.chips['.health-chip'] = { active: healthFilterActive, title: healthTitle };
+            if (updateCount) row.chips['.updates-chip'] = { active: dockerUpdatesOnlyFilter, title: updateTitle };
             const updateButtonHtml = updateCount > 0
                 ? `<button type="button" class="folder-metric-chip updates-chip ${updateClass} ${dockerUpdatesOnlyFilter ? 'is-filter-active' : ''}" title="${escapeHtml(updateTitle)}" aria-label="${escapeHtml(updateTitle)}" data-fv-onclick="toggleDockerUpdatesFilter(true)"><i class="fa ${updateIcon}" aria-hidden="true"></i></button>`
                 : '';
@@ -6109,7 +6084,8 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
                 + `<td class="updates-cell signals-cell"><span class="signals-cell-content">${updateButtonHtml}<button type="button" class="health-breakdown-btn" title="Open health details" aria-label="Open health details for ${safeNameText}" data-fv-onclick="showFolderHealthBreakdown('${type}','${escapeHtml(id)}')"><i class="fa fa-heartbeat" aria-hidden="true"></i></button><button type="button" class="folder-metric-chip health-chip ${healthStatus.className} ${healthFilterActive ? 'is-filter-active' : ''}" title="${escapeHtml(healthTitle)}" aria-label="${escapeHtml(healthTitle)}" data-fv-onclick="toggleHealthSeverityFilter('${type}','${escapeHtml(healthStatus.filterSeverity)}')"><span>${escapeHtml(healthStatus.text)}</span></button></span></td>`
                 + '<td class="health-cell fv-col-hidden"></td>';
         } else {
-            const vmResources = collectVmFolderResources(members, infoByName);
+            if (retained) continue;
+            const vmResources = collectVmFolderResources(members, statusContext.info || {});
             const membersCount = vmResources.membersCount;
             const autostartCount = vmResources.autostartCount;
             const autostartMembers = vmResources.autostartMembers;
@@ -6165,6 +6141,13 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
                 + `<td class="autostart-cell"><span class="folder-metric-chip autostart-chip ${autostartClass}" title="${escapeHtml(autostartTitle)}"><i class="fa ${autostartIcon}" aria-hidden="true"></i><span>${escapeHtml(autostartText)}</span></span></td>`
                 + `<td class="resources-cell"><span class="vm-resource-stack" title="${escapeHtml(resourcesTitle)}"><span class="folder-metric-chip vm-resource-chip is-cpu ${escapeHtml(String(cpuChip.className || 'is-empty'))}" title="${escapeHtml(String(cpuChip.title || ''))}"><i class="fa fa-microchip" aria-hidden="true"></i><span class="vm-resource-value">${escapeHtml(String(cpuChip.text || '0 vCPU'))}</span></span><span class="folder-metric-chip vm-resource-chip is-ram ${escapeHtml(String(memoryChip.className || 'is-empty'))}" title="${escapeHtml(String(memoryChip.title || ''))}"><i class="fa fa-hdd-o" aria-hidden="true"></i><span class="vm-resource-value">${escapeHtml(String(memoryChip.text || '0 GB RAM'))}</span></span><span class="folder-metric-chip vm-resource-chip is-storage ${escapeHtml(String(storageChip.className || 'is-empty'))}" title="${escapeHtml(String(storageChip.title || ''))}"><i class="fa fa-database" aria-hidden="true"></i><span class="vm-resource-value">${escapeHtml(String(storageChip.text || '0 B Storage'))}</span></span></span></td>`;
         }
+        if (retained) continue;
+        const pinTitle = pinned ? 'Unpin folder' : 'Pin folder to top';
+        const activeRuleCount = folderRules.reduce((count, rule) => (rule?.enabled === false ? count : count + 1), 0);
+        const ruleText = folderRules.length === 0 ? '0' : (activeRuleCount === folderRules.length ? String(folderRules.length) : `${activeRuleCount}/${folderRules.length}`);
+        const ruleTitle = folderRules.length === 0
+            ? 'No rules for this folder'
+            : `${activeRuleCount} active of ${folderRules.length} total rules`;
         const treeErrorText = String(treeErrors[id] || '').trim();
         const membersTitle = totalMemberCount > directMemberCount
             ? `${directMemberCount} direct members | ${totalMemberCount} including nested folders`
@@ -6176,12 +6159,8 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
         const compactMobileLayout = shouldUseCompactMobileLayout();
         const mobileTreeReorderMode = compactMobileLayout && mobileTreeReorderModeByType[type] === true;
         const hideOrderControls = compactMobileLayout && !mobileTreeReorderMode;
-        const siblingIds = Object.keys(folders || {}).filter((candidateId) => (
-            String(hierarchyMeta?.parentById?.[candidateId] || '').trim() === parentFolderId
-        ));
-        const siblingIndex = siblingIds.indexOf(id);
-        const canMoveUp = siblingIndex > 0;
-        const canMoveDown = siblingIndex >= 0 && siblingIndex < siblingIds.length - 1;
+        const canMoveUp = data.siblingIndex > 0;
+        const canMoveDown = data.siblingIndex < data.siblings.length - 1;
         const mobileMoveStepHtml = mobileTreeReorderMode
             ? (''
                 + `<button type="button" class="folder-tree-action fv-mobile-reorder-step" title="Move up within this level" aria-label="Move ${safeNameText} up within this level" data-fv-onclick="moveFolderRow('${type}','${escapeHtml(id)}',-1)" ${canMoveUp ? '' : 'disabled'}><i class="fa fa-arrow-up" aria-hidden="true"></i></button>`
@@ -6193,6 +6172,7 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
         const moveToRootButtonHtml = (!hideOrderControls && folderDepth > 0)
             ? `<button type="button" class="folder-tree-action" title="Move to root" aria-label="Move ${safeNameText} to root" data-fv-onclick="moveFolderToRootQuick('${type}','${escapeHtml(id)}')">${NAME_CELL_TREE_ICONS.root}</button>`
             : '';
+        const descendantIds = hierarchyMeta.descendantsById?.[id] || [];
         const treeMoveAvailable = (folderCount - (descendantIds.length + 1)) > 0;
         const treeMoveTitle = treeMoveAvailable
             ? `Tree move ${folderNameRaw} (before/inside/after)`
@@ -6213,10 +6193,7 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
                 + `</span>`
                 + (treeErrorText ? `<span class="row-order-error">${escapeHtml(treeErrorText)}</span>` : '')
                 + `</div>`);
-        renderedDiagnostics.displayedFolders += 1;
-        visibleFolderIds.push(id);
-        if (hideEmptyFolders && directMemberCount === 0 && totalMemberCount > 0) renderedDiagnostics.parentsKeptByDescendants += 1;
-        rows.push(
+        row.html = (
             `<tr class="${folderDepth > 0 ? 'is-nested-row' : 'is-root-row'}" data-folder-depth="${folderDepth}" data-folder-parent="${escapeHtml(parentFolderId)}" data-folder-id="${escapeHtml(id)}" tabindex="0" data-fv-onkeydown="handleFolderRowKeydown('${type}','${escapeHtml(id)}',event)">`
             + `<td class="order-cell">${orderCellHtml}</td>`
             + `<td class="name-cell" title="${escapeHtml(id)}"><span class="${nameCellClass} fv-folder-depth-${folderDepth}">${treeToggleHtml}<img src="${safeIcon}" alt="" class="img" data-fv-onerror="this.src='/plugins/dynamix.docker.manager/images/question.png';"><span class="name-cell-text-wrap"><span class="name-cell-text" data-fvplus-user-content>${safeNameDisplayHtml}</span>${breadcrumbHtml}${membersMetaHtml}${nestedMetaHtml}</span></span></td>`
@@ -6231,7 +6208,7 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
         );
     }
     window.FolderViewPlusUiStateDiagnostics?.record('settings', type, renderedDiagnostics);
-    if (rows.length === 0) {
+    if (rows.size === 0) {
         const suffixes = [];
         if (isDockerType && dockerUpdatesOnlyFilter) {
             suffixes.push('updates only');
@@ -6273,7 +6250,17 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
         return `<tr><td colspan="${TABLE_COLUMN_COUNT}" class="folder-empty-cell">No folders match current filters${filterSuffix}. ${clearButton}</td></tr>`;
     }
     const treeGuides = buildNameCellTreeGuides(visibleFolderIds, hierarchyMeta);
-    return rows.map((row, index) => row.replace(/(<td class="name-cell"[^>]*>)/, `$1${treeGuides[index]}`)).join('');
+    let html = '';
+    visibleFolderIds.forEach((id, index) => {
+        const row = rows.get(id);
+        row.guides = treeGuides[index];
+        if (row.html) row.html = row.html.replace(/(<td class="name-cell"[^>]*>)/, `$1${row.guides}`);
+        if (!previousRows) {
+            html += row.html;
+            row.html = '';
+        }
+    });
+    return html;
 };
 
 const currentOrderedIdsFromTable = (type) => {
@@ -6627,7 +6614,10 @@ const renderBackupScheduleControls = (type) => {
 
 const renderFilterInputs = (type) => {
     const filterState = filtersByType[type] || {};
-    $(`#${type}-folder-filter`).val(filterState.folders || '');
+    const search = document.getElementById(`${type}-folder-filter`);
+    if (search && (document.activeElement !== search || normalizedFilter(search.value) !== filterState.folders)) {
+        search.value = filterState.folders || '';
+    }
     $(`#${type}-rules-filter`).val(filterState.rules || '');
     $(`#${type}-backups-filter`).val(filterState.backups || '');
     $(`#${type}-templates-filter`).val(filterState.templates || '');
@@ -8045,6 +8035,57 @@ const syncSettingsConfigurationAvailability = (type) => {
     }
 };
 
+const prepareSettingsFolderRows = (type, { folders, rowData, hierarchyMeta }) => {
+    const siblings = new Map();
+    const pinned = new Set(prefsByType[type]?.pinnedFolderIds || []);
+    for (const id of hierarchyMeta.orderedIds) {
+        const data = rowData.get(id);
+        const parent = String(hierarchyMeta.parentById?.[id] || '').trim();
+        if (!siblings.has(parent)) siblings.set(parent, []);
+        data.siblings = siblings.get(parent);
+        data.siblingIndex = data.siblings.push(id) - 1;
+        data.folderRules = [];
+        data.pinned = pinned.has(id);
+        const name = String(folders[id]?.name || '');
+        data.pathLabel = String(buildFolderPathLabel(type, id, folders, hierarchyMeta) || name || id);
+        data.haystack = `${id} ${name} ${data.pathLabel}`.toLowerCase();
+    }
+    for (const rule of prefsByType[type]?.autoRules || []) {
+        rowData.get(String(rule?.folderId || ''))?.folderRules.push(rule);
+    }
+};
+
+const renderFilteredTable = (type) => {
+    const view = folderTableViews.get(type);
+    const tbody = document.querySelector(`tbody#${tableIdByType[type]}`);
+    // A view lasts only until its input snapshots, layout or table change.
+    if (!view || !tbody || isSettingsConfigurationUnavailable(type)
+        || view.source !== typeFolders(type) || view.orderPrefs !== getSettingsFolderOrderPrefs(type)
+        || view.info !== infoByType[type] || view.runtimeState !== runtimeHydrationStateByType[type]
+        || view.compact !== shouldUseCompactMobileLayout() || view.collapsedParents !== collapsedTreeParentsByType[type]) return false;
+    const existing = tbody.querySelectorAll('tr[data-folder-id]');
+    let index = 0;
+    if (existing.length !== view.rows.size) return false;
+    for (const id of view.rows.keys()) {
+        if (existing[index++].getAttribute('data-folder-id') !== id) return false;
+    }
+    const next = { ...view, previousRows: view.rows, rows: new Map() };
+    const emptyHtml = buildRowsHtml(type, view.folders, next);
+    const focused = document.activeElement;
+    const hadFocus = tbody.contains(focused);
+    const added = settingsTableModule.reconcileFolderRows(tbody, view.rows, next.rows, emptyHtml);
+    view.rows = next.rows;
+    view.chipFilters = next.chipFilters;
+    if (added.length) {
+        bindBasicFolderDragHandles(type, added);
+        applyColumnVisibility(type);
+        applyColumnWidths(type);
+    }
+    if (hadFocus && !focused.isConnected) document.getElementById(`${type}-folder-filter`)?.focus({ preventScroll: true });
+    window.FolderViewPlusUiStateDiagnostics?.recordSettingsSurface(type);
+    return true;
+};
+
 const renderTable = (type) => {
     const resolvedType = normalizeSettingsTableRenderType(type);
     if (pendingTableRenderFrameByType[resolvedType] !== null) {
@@ -8052,19 +8093,23 @@ const renderTable = (type) => {
         pendingTableRenderFrameByType[resolvedType] = null;
     }
     type = resolvedType;
+    pendingTableFilters.delete(type);
+    folderTableViews.delete(type);
     const ordered = getFolderMap(type);
     const orderPrefs = getSettingsFolderOrderPrefs(type);
     const hierarchyMeta = buildFolderHierarchyMeta(ordered, utils.orderFolderIdsByPrefs(ordered, orderPrefs));
     const collapsedParents = syncCollapsedTreeParentsForType(type, ordered, hierarchyMeta);
-    const memberSnapshot = getEffectiveMemberSnapshot(type, ordered, hierarchyMeta.orderedIds);
+    const membership = getSettingsMembership(type, ordered, hierarchyMeta.orderedIds);
+    const memberSnapshot = membership.byFolder;
     const previousStatusSnapshot = statusSnapshotByType[type] && typeof statusSnapshotByType[type] === 'object'
         ? statusSnapshotByType[type]
         : {};
-    const nextStatusSnapshot = buildStatusSnapshot(type, ordered, memberSnapshot, infoByType[type] || {});
+    const rowData = new Map();
+    const nextStatusSnapshot = buildStatusSnapshot(type, ordered, memberSnapshot, infoByType[type] || {}, rowData);
     const runtimeState = runtimeHydrationStateByType[type] || 'pending';
     const runtimeReady = runtimeState === 'ready';
     const healthMetrics = runtimeReady
-        ? buildTypeHealthMetrics(type, ordered, memberSnapshot, prefsByType[type])
+        ? buildTypeHealthMetrics(type, ordered, memberSnapshot, prefsByType[type], rowData, membership)
         : null;
     const basicSummaryHost = document.getElementById(`${type}-basic-summary`);
     if (runtimeReady) {
@@ -8083,13 +8128,14 @@ const renderTable = (type) => {
     const sortMode = orderPrefs.sortMode || 'created';
     $(`#${type}-sort-mode`).val(sortMode);
     const tbodyId = tableIdByType[type];
-    $(`tbody#${tbodyId}`).html(buildRowsHtml(type, ordered, memberSnapshot, hideEmptyFolders, healthMetrics, {
-        previous: previousStatusSnapshot,
-        current: nextStatusSnapshot,
-        runtimeState,
-        hierarchyMeta,
-        collapsedParents
-    }));
+    const view = {
+        source: typeFolders(type), orderPrefs, info: infoByType[type], folders: ordered, rowData,
+        hideEmptyFolders, previous: previousStatusSnapshot, runtimeState, hierarchyMeta, collapsedParents,
+        compact: shouldUseCompactMobileLayout(), statusPrefs: normalizeStatusPrefs(type), rows: new Map()
+    };
+    prepareSettingsFolderRows(type, view);
+    $(`tbody#${tbodyId}`).html(buildRowsHtml(type, ordered, view));
+    if (!isSettingsConfigurationUnavailable(type)) folderTableViews.set(type, view);
     statusSnapshotByType[type] = nextStatusSnapshot;
     syncSettingsConfigurationAvailability(type);
     bindRowTouchQuickActions(type);

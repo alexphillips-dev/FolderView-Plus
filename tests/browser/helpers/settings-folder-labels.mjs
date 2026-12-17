@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { checkSettingsFilterRendering } from './settings-filter-rendering.mjs';
 import { createHideEmptySettingsHost, waitForSettingsRuntimeHydration } from './settings-hide-empty-host.mjs';
 
 export const checkSettingsFolderLabels = async (page) => {
@@ -22,13 +23,6 @@ export const checkSettingsFolderLabels = async (page) => {
         });
         assert.equal(await page.locator('#fixture-localized-media').textContent(), 'Medien');
         assert.equal(await parentName.textContent(), 'Media');
-        for (const query of ['&', '& Photos']) {
-            await page.evaluate(value => setFilterQuery('folders', 'docker', value), query);
-            const hit = child.locator('.name-cell-text mark');
-            await hit.and(page.getByText(query, { exact: true })).waitFor();
-            assert.equal(await hit.textContent(), query);
-            assert.equal(await child.locator('.name-cell-text').textContent(), 'Media & Photos');
-            assert.equal(await child.locator('.name-cell-breadcrumb mark').textContent(), query);
-        }
+        await checkSettingsFilterRendering(page, parentName, child);
     } finally { await host.close(); }
 };

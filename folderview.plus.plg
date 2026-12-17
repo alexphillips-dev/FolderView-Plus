@@ -6,9 +6,9 @@
 <!ENTITY launch "Settings/FolderViewPlus">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/main/folderview.plus.plg">
-<!ENTITY version "2026.12.15.02">
-<!ENTITY md5 "42905b719ef6c338000fafb260059f40">
-<!ENTITY sha256 "7c90b646b64bc3e2d67c009bd571b6d5cc6420dc8eef90b37a2756a074efe7a6">
+<!ENTITY version "2026.12.17.06">
+<!ENTITY md5 "b5175b756de3094af4457abacac19f1a">
+<!ENTITY sha256 "cdcbead6235e80fe161961029541caf49520eb12ae81ff80eba9e6be690a5232">
 <!ENTITY iconPackVersion "1.0.0">
 <!ENTITY iconPackMd5 "a149c36b41339949bb5c1eecad550704">
 <!ENTITY iconPackSha256 "992f6c3544a8a3c1db80b861472fdd8b3d499f20f81796ed71405a10beb750bd">
@@ -17,6 +17,23 @@
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="folder-icon.png" support="https://forums.unraid.net/topic/197631-plugin-folderview-plus/" min="7.0.0">
     <CHANGES>
+
+###2026.12.17.06
+- Fix: Keep VM folder names, previews and Autostart switches steady when every VM is in a collapsed folder, including after resizing the page or changing themes.
+- Fix: Cloned VM folders keep their assignments. Expanding a branch shows current VM state, and Dashboard finds running members in collapsed subfolders. VM and Dashboard counts agree for paused guests.
+- Fix: Moving a Docker folder preserves expanded rows, child order and the position of standalone containers. Updating a parent leaves its child folders’ update controls available.
+- Fix: Command View keeps the Docker inventory visible when optional details are unavailable. Privacy mode masks names in Docker start-order previews and warnings.
+- Improvement: Setup Assistant shows which members will move, leaves uncertain matches in place and keeps the reviewed selection on retry. Setup Undo restores Docker start order and wait times unless those files have changed since setup.
+- Reliability: Review the selected Recovery checkpoint, folder counts, preferences and templates before restoring. If the restore succeeds but the page fails to refresh, reload Settings without repeating the restore.
+- Reliability: Folder and backup deletion stop if the reviewed data changes. Applying a template requires a selected target, confirms its name and saves a backup with the edit.
+- Fix: A failed Settings save keeps unrelated pending changes. Conflicting edits to pins and import presets are detected, and disabling environment defaults preserves manual choices.
+- Fix: Imports preserve long legacy member names and distinguish slashes in folder names from nested paths. Automatic rules keep hidden preview selections. The editor rejects more than 200 custom actions without silently dropping entries.
+- Improvement: Searching and filtering in Settings preserves keyboard focus. Setup Assistant, Bulk Assignment and FolderView3 migration load on demand, and you can retry a failed download without reloading Settings.
+- Performance: Large Docker and VM previews wait until you approach or interact with the folder. Multi-row previews adapt to width changes and use current status. VM and Dashboard refreshes reuse updated data, and Dashboard requests CPU details only for advanced Docker previews.
+- Diagnostics: Health checks distinguish missing inventory and incomplete checks from healthy results. Download retry details remain available when browser storage is blocked.
+- Reliability: Installation and removal check for concurrent configuration saves. Update checks validate version numbers, and release checks compare the complete package with its source.
+
+
 
 ###2026.12.15.02
 - Fix: Open Unraid’s container editor by clicking an editable name or pressing Enter in a one-row Advanced Docker parent folder preview. Use the container icon to open the Advanced popup.

@@ -941,7 +941,7 @@
         };
 
         bindButton('#fvRestoreSavedValues', 'resetUnsavedChanges', '.folder-btn-reset');
-        bindButton('#fvApplyPluginDefaults', 'applyEditorPluginDefaults');
+        // The hydrated editor owns the defaults confirmation and the mutation.
         bindButton('#fvSuggestDefaults', 'suggestDefaultsFromMembers');
     };
 

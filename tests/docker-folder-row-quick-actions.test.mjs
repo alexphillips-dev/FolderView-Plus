@@ -142,8 +142,8 @@ test('docker folder menu can move folders within the current level', () => {
     assert.match(dockerScript, /const persistDockerFolderManualOrder = async \(nextOrder\) =>/);
     assert.match(dockerScript, /const normalizeDockerManualFolderOrder = \(nextOrder,\s*folders = globalFolders,\s*prefs = folderTypePrefs\) =>/);
     assert.match(dockerScript, /const applyDockerFolderMenuOrderToDom = \(orderedIds\) =>/);
-    assert.match(dockerScript, /const \$folderRows = \$\('#docker_list > tr\.folder'\);/);
-    assert.match(dockerScript, /fragment\.appendChild\(row\);/);
+    assert.match(dockerScript, /const previousOrder = \$\('#docker_list > tr\.folder, #docker_view > tr\.folder'\)\.get\(\)\.map\(readFolderIdFromRow\);/);
+    assert.match(dockerScript, /tbody\.append\(\.\.\.nextRows\);/);
     assert.match(dockerScript, /\$dockerList\.sortable\('refresh'\);/);
     assert.match(dockerScript, /const normalizedOrder = normalizeDockerManualFolderOrder\(nextOrder\);[\s\S]*manualOrder:\s*normalizedOrder/);
     assert.match(dockerScript, /const moveDockerFolderFromMenu = async \(folderId,\s*direction\) =>/);
@@ -298,7 +298,7 @@ test('docker hydration refresh updates collapsed folder update columns from runt
     assert.match(dockerRuntimeHierarchyScript, /const renderFolderUpdateColumn = \(id,\s*\$updateColumn,\s*managerTypes,\s*upToDate,\s*managed,\s*needsRebuild = false\) => \{[\s\S]*state\.showAdvanced \? ' fv-advanced-visible' : ''/);
     assert.match(dockerScript, /const renderDockerFolder = \(folder,\s*id,\s*positionInMainOrder,\s*liveOrderArray,\s*containersInfo,\s*foldersDone,\s*matchCacheEntry = null,\s*depthLevel = 0\) => \{[\s\S]*renderFolderUpdateColumn\(id,\s*\$\(`tr\[class~="folder-id-\$\{id\}"\] > td\.updatecolumn`\),\s*managerTypes,\s*upToDate,\s*managed,\s*needsRebuild\);/);
     assert.match(dockerScript, /const updateFolderRowStatusFromContainers = \(id,\s*folder,\s*runtimeContainers\) => \{[\s\S]*hierarchyApi\.updateFolderRowStatusFromContainers\(id,\s*folder,\s*runtimeContainers\);/);
-    assert.match(dockerRuntimeHierarchyScript, /const updateFolderRowStatusFromContainers = \(id,\s*folder,\s*runtimeContainers\) => \{[\s\S]*const \$updateColumn = \$folderRow\.find\('td\.updatecolumn'\);/);
+    assert.match(dockerRuntimeHierarchyScript, /const updateFolderRowStatusFromContainers = \(id,\s*folder,\s*runtimeContainers\) => \{[\s\S]*const \$updateColumn = \$folderRow\.children\('td\.updatecolumn'\);/);
     assert.match(dockerRuntimeHierarchyScript, /const updateFolderRowStatusFromContainers = \(id,\s*folder,\s*runtimeContainers\) => \{[\s\S]*if \(\$updateColumn\.length && folder\?\.settings\?\.update_column !== true\) \{/);
     assert.match(dockerRuntimeHierarchyScript, /const updateFolderRowStatusFromContainers = \(id,\s*folder,\s*runtimeContainers\) => \{[\s\S]*renderFolderUpdateColumn\(id,\s*\$updateColumn,\s*managerTypes,\s*upToDate,\s*managed,\s*needsRebuild\);/);
 });

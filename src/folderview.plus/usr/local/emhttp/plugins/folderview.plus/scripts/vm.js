@@ -2345,44 +2345,37 @@ const summarizeVmFolderActionCounts = (containersMap) => {
     return summary;
 };
 
-const expandVmFolderBranch = (id) => {
+const setVmFolderBranchExpanded = (id, expanded) => {
     const branchIds = [String(id || '').trim(), ...getFolderDescendants(id)];
+    if (!expanded) branchIds.reverse();
     for (const folderId of branchIds) {
-        if (!folderId || !globalFolders[folderId]) {
-            continue;
-        }
-        if (globalFolders[folderId]?.status?.expanded !== true) {
-            dropDownButton(folderId, false);
-        }
+        const folder = globalFolders[folderId];
+        if (!folder?.status) continue;
+        // A remembered expansion can be deferred while the parent is collapsed.
+        const control = $(`[class~="dropDown-${folderId}"]`);
+        if (control.length && (control.attr('active') === 'true') !== expanded) dropDownButton(folderId, false);
+        folder.status.expanded = expanded;
     }
     persistVmExpandedStateFromGlobal();
 };
 
-const collapseVmFolderBranch = (id) => {
-    const branchIds = [String(id || '').trim(), ...getFolderDescendants(id)].reverse();
-    for (const folderId of branchIds) {
-        if (!folderId || !globalFolders[folderId]) {
-            continue;
-        }
-        if (globalFolders[folderId]?.status?.expanded === true) {
-            dropDownButton(folderId, false);
-        }
+const readVmFolderDefinitions = () => pluginRequestClient.getJson('/plugins/folderview.plus/server/read.php?type=vm&includeMetadata=1', { cache: false });
+const rmFolder = async (id) => {
+    if (vmRuntimePageDisposed || !ensureVmFolderUnlocked(id, 'Delete folder')) return;
+    const rendered = globalFolders[id];
+    const context = { get userVisible() { return !vmRuntimePageDisposed; }, userMessage: translateVmText('common.repair.delete-failed-8727e2', 'Delete failed') };
+    const review = await runVmGuardedAction('review-delete-folder', async () =>
+        utils.buildFolderDeletionReview(await readVmFolderDefinitions(), id, rendered), context);
+    if (vmRuntimePageDisposed || !review.ok || !review.value || !ensureVmFolderUnlocked(id, 'Delete folder')) return;
+    const { name, expectedRevision, directChildCount, descendantCount } = review.value;
+    const impact = [`${escapeHtml($.i18n('remove-folder'))}: ${escapeHtml(name)}`];
+    if (directChildCount) {
+        impact.push(escapeHtml(translateVmText('common.repair.direct-child-folders-1-total-nested-folders-in-this-branch-2-c4f8b2',
+            'Direct child folders: $1. Total nested folders in this branch: $2.', directChildCount, descendantCount)));
     }
-    persistVmExpandedStateFromGlobal();
-};
-
-/**
- * Removie the folder
- * @param {string} id the id of the folder
- */
-const rmFolder = (id) => {
-    if (!ensureVmFolderUnlocked(id, 'Delete folder')) {
-        return;
-    }
-    // Ask for a confirmation
     swal({
         title: $.i18n('are-you-sure'),
-        text: `${escapeHtml($.i18n('remove-folder'))}: ${escapeHtml(globalFolders[id].name)}`,
+        text: impact.join('<br>'),
         type: 'warning',
         html: true,
         showCancelButton: true,
@@ -2391,11 +2384,19 @@ const rmFolder = (id) => {
         showLoaderOnConfirm: true
     },
     async (c) => {
-        if (!c) { setTimeout(loadlist); return; }
+        if (vmRuntimePageDisposed) return;
+        if (!c) { setTimeout(() => { if (!vmRuntimePageDisposed) loadlist(); }); return; }
+        if (!ensureVmFolderUnlocked(id, 'Delete folder')) return;
         $('div.spinner.fixed').show('slow');
-        await pluginRequestClient.postJson('/plugins/folderview.plus/server/delete.php', { type: 'vm', id });
-        loadedFolder = false;
-        setTimeout(loadlist, 500)
+        try {
+            const result = await runVmGuardedAction('delete-folder', async () => {
+                const response = await pluginRequestClient.postJson('/plugins/folderview.plus/server/delete.php', { type: 'vm', id, expectedRevision });
+                if (response?.ok !== true) throw new Error(context.userMessage);
+            }, context);
+            if (result.ok && !vmRuntimePageDisposed) queueLoadlistRefresh();
+        } finally {
+            $('div.spinner.fixed').hide('slow');
+        }
     });
 };
 
@@ -2636,27 +2637,20 @@ const folderCustomAction = async (id, action) => {
 
 const cloneVmFolderFromMenu = async (id) => {
     await runVmGuardedAction('clone-folder', async () => {
-        if (!ensureVmFolderUnlocked(id, 'Clone folder')) {
-            return;
-        }
-        const source = globalFolders[id];
-        if (!source || typeof source !== 'object') {
-            return;
+        if (vmRuntimePageDisposed || !ensureVmFolderUnlocked(id, 'Clone folder')) return;
+        const snapshot = await readVmFolderDefinitions();
+        if (vmRuntimePageDisposed || !ensureVmFolderUnlocked(id, 'Clone folder')) return;
+        const source = snapshot?.folders?.[id];
+        if (snapshot?.ok === false || !source?.name || !Array.isArray(source.containers)) {
+            throw new Error('Folder definitions are unavailable.');
         }
         const defaultName = `${String(source?.name || 'Folder').trim() || 'Folder'} (Copy)`;
         const nextName = String(window.prompt(translateVmText("legacy.surface.ed8d02ead698dc52", "Clone folder"), defaultName) || '').trim();
         if (!nextName) {
             return;
         }
-        const clonePayload = {
-            name: nextName,
-            icon: String(source?.icon || ''),
-            parentId: normalizeFolderParentId(source?.parentId || source?.parent_id || ''),
-            settings: JSON.parse(JSON.stringify((source?.settings && typeof source.settings === 'object') ? source.settings : {})),
-            regex: String(source?.regex || ''),
-            containers: readVmFolderContainerNames(source?.containers),
-            actions: Array.isArray(source?.actions) ? JSON.parse(JSON.stringify(source.actions)) : []
-        };
+        const clonePayload = { ...source, name: nextName };
+        for (const key of ['id', 'createdAt', 'updatedAt', 'status', 'runtimeContainers']) delete clonePayload[key];
         $('div.spinner.fixed').show('slow');
         try {
             await pluginRequestClient.postJson('/plugins/folderview.plus/server/create.php', {
@@ -2670,7 +2664,7 @@ const cloneVmFolderFromMenu = async (id) => {
         }
     }, {
         userMessage: 'Failed to clone folder.',
-        userVisible: true
+        get userVisible() { return !vmRuntimePageDisposed; }
     });
 };
 
@@ -3005,7 +2999,7 @@ const addVMFolderContext = (id) => {
                 icon: 'fa-angle-double-down',
                 action: (evt) => {
                     evt.preventDefault();
-                    expandVmFolderBranch(id);
+                    setVmFolderBranchExpanded(id, true);
                 }
             },
             {
@@ -3013,7 +3007,7 @@ const addVMFolderContext = (id) => {
                 icon: 'fa-angle-double-up',
                 action: (evt) => {
                     evt.preventDefault();
-                    collapseVmFolderBranch(id);
+                    setVmFolderBranchExpanded(id, false);
                 }
             }
         ];

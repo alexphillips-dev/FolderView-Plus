@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 
 const repoRoot = path.resolve(process.cwd());
 const settingsScriptPaths = [
@@ -36,6 +37,69 @@ const settingsSectionsScript = fs.readFileSync(
     'utf8'
 );
 const script = settingsScriptPaths.map((scriptPath) => fs.readFileSync(scriptPath, 'utf8')).join('\n');
+
+const settingsFunctions = names => names.map(name => {
+    const source = fs.readFileSync(settingsScriptPaths.at(-1), 'utf8');
+    const start = source.indexOf('const ' + name + ' = ');
+    const end = source.indexOf('\n};', start);
+    assert.ok(start >= 0 && end > start, name);
+    return source.slice(start, end + 3);
+}).join('\n');
+
+test('advanced tab renders settle and concurrent callers share incomplete results', async () => {
+    const code = settingsFunctions(['setAdvancedTab', 'syncSectionJumpOptions', 'refreshSettingsUx',
+        'scheduleActiveAdvancedSecondarySurfaces', 'renderActiveAdvancedSecondarySurfaces',
+        'shouldRefreshSecondaryAdvancedGroup', 'ensureAdvancedDataLoaded', 'getAdvancedModuleLoadEntry', 'isAdvancedModuleStale']);
+    for (const tab of ['operations', 'recovery', 'diagnostics', 'logs']) {
+        const noop = () => {};
+        const frames = [];
+        const section = { key: 'selected', advanced: true, advancedGroup: tab };
+        const state = { loaded: true, lastLoadedAt: Date.now() };
+        let requests = 0;
+        const ctx = {
+            window: { requestAnimationFrame: callback => frames.push(callback) },
+            pendingActiveAdvancedSurfaceFrame: null, ADVANCED_MODULE_KEYS: ['docker_backups'],
+            ADVANCED_MODULE_STALE_MS: 120000, advancedDataLoadState: { modules: { docker_backups: state } },
+            settingsUiState: { advancedTab: tab, mode: 'advanced', initialized: true, sections: [section], activeSectionKey: section.key },
+            $: () => ({ length: 0 }), normalizeAdvancedGroup: value => value, getVisibleSections: () => [section],
+            getRequestedAdvancedModuleKeys: () => ['docker_backups'], readActiveAdvancedSearchQuery: () => '',
+            dockerStartOrderPreviewActivation: { setActive: noop }, refreshBackups: async () => { requests++; return false; }
+        };
+        for (const key of ['hydrateActiveDiagnosticsPreview', 'persistActiveAdvancedSection', 'syncRecoveryWorkspaceUi',
+            'renderTemplateRows', 'renderOperationsWorkspace', 'renderFirstRunQuickPathPanel', 'enforceNoHorizontalOverflow',
+            'buildSettingsSections', 'invalidateSettingsSearchIndex', 'syncCompactMobileLayoutClass', 'refreshMobileTreeReorderModeClasses',
+            'applySettingsSectionVisibility', 'refreshInputInvalidStyles', 'refreshSectionHealthBadges']) ctx[key] = noop;
+        const api = vm.runInNewContext(code + '\n({setAdvancedTab,ensureAdvancedDataLoaded})', ctx);
+        api.setAdvancedTab(tab, false);
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(frames.length, 0);
+        state.loaded = false;
+        const results = await Promise.all([api.ensureAdvancedDataLoaded(), api.ensureAdvancedDataLoaded()]);
+        for (const errors of results) assert.deepEqual([...errors], ['docker_backups returned an incomplete result']);
+        assert.equal(requests, 1);
+        assert.equal(frames.length, 1);
+        frames.shift()();
+        await new Promise(resolve => setImmediate(resolve));
+        assert.deepEqual([requests, frames.length], [1, 0], tab);
+    }
+});
+
+test('a delayed list cannot restore deleted rows or their review hash', async () => {
+    let resolveList;
+    const state = {
+        backupRefreshSequence: { vm: 0 }, backupRefreshRequests: {}, backupsByType: {}, backupSetHashByType: {},
+        normalizeManagedType: value => value, setAdvancedModuleStatus() {}, markAdvancedModuleLoadSuccess() {},
+        renderBackupRows() {}, fetchBackups: () => new Promise(resolve => { resolveList = resolve; })
+    };
+    const api = vm.runInNewContext(settingsFunctions(['acceptBackupDeletion', 'refreshBackups'])
+        + '\n({refreshBackups,acceptBackupDeletion})', state);
+    const pending = api.refreshBackups('vm');
+    api.acceptBackupDeletion('vm', { backups: [], backupSetHash: 'current' });
+    resolveList({ backups: [{ name: 'gone' }], backupSetHash: 'obsolete' });
+    assert.equal(await pending, true);
+    assert.deepEqual(state.backupsByType.vm, []);
+    assert.equal(state.backupSetHashByType.vm, 'current');
+});
 
 test('advanced module loader uses per-module stale state with scoped tab targeting', () => {
     assert.match(script, /const ADVANCED_MODULE_STALE_MS = 1000 \* 60 \* 2;/);

@@ -188,7 +188,8 @@
     { "file": "tests/browser/helpers/docker-folder-grouping.mjs", "limit": 35, "owner": "canonical Docker grouping, standalone bottom placement and native node preservation" },
     { "file": "tests/browser/helpers/docker-page-start-order.mjs", "limit": 60, "owner": "Docker row order and PHP startup plan parity" },
     { "file": "tests/browser/cases/dashboard-tile-loading.mjs", "limit": 167, "owner": "independent Dashboard loading and overlapping host refreshes" },
-    { "file": "tests/browser/cases/dashboard-lifecycle.mjs", "limit": 365, "owner": "fixture Dashboard and VM lifecycle cases" },
+    { "file": "tests/browser/cases/dashboard-lifecycle.mjs", "limit": 365, "owner": "fixture Dashboard and VM lifecycle cases", "requiredImports": ["../helpers/runtime-nested-folders.mjs"] },
+    { "file": "tests/browser/helpers/runtime-nested-folders.mjs", "limit": 60, "owner": "Collapsed Dashboard descendants and VM branch expansion" },
     { "file": "tests/browser/helpers/vm-lifecycle.mjs", "limit": 45, "owner": "fixture VM pause and resume assertions", "requiredImports": ["./vm-lifecycle-dispatch.mjs"] },
     { "file": "tests/browser/helpers/vm-lifecycle-dispatch.mjs", "limit": 45, "owner": "out-of-order VM actions and native AJAX failures" },
     { "file": "tests/browser/cases/status-text-theme.mjs", "limit": 18, "owner": "fixture status text theme and explicit override case" },
@@ -209,7 +210,7 @@
     { "file": "tests/browser/cases/filter-view-settings-fixes.mjs", "limit": 430, "owner": "Settings view persistence, runtime filters and Docker start order recovery", "requiredImports": ["../helpers/filter-view-settings-host.mjs", "./vm-runtime-recovery.mjs", "./startup-durable-replay.mjs"] },
     { "file": "tests/browser/cases/startup-durable-replay.mjs", "limit": 45, "owner": "Startup preference edits survive hard reload and replay", "requiredImports": ["./startup-draft-focus.mjs"] },
     { "file": "tests/browser/cases/startup-draft-focus.mjs", "limit": 60, "owner": "Startup draft focus, delayed preferences and successive spinner edits", "requiredImports": ["../helpers/filter-view-settings-host.mjs"] },
-    { "file": "tests/browser/cases/vm-runtime-remediation.mjs", "limit": 135, "owner": "VM identity, localized names, and native order and status compatibility" },
+    { "file": "tests/browser/cases/vm-runtime-remediation.mjs", "limit": 135, "owner": "VM identity, localized names, and native order and status compatibility", "requiredImports": ["../helpers/runtime-nested-folders.mjs"] },
     { "file": "tests/browser/cases/settings-rules.mjs", "limit": 230, "owner": "production Settings rule saves, matching and responsive workspace", "requiredImports": ["./settings-rule-predicate-validation.mjs", "../helpers/settings-rules-fixture.mjs"] },
     { "file": "tests/browser/cases/settings-rule-predicate-validation.mjs", "limit": 46, "owner": "Authoritative rule validation, transport retry, and cached Settings lifecycle" },
     { "file": "tests/browser/helpers/settings-rules-fixture.mjs", "limit": 76, "owner": "Fixture host and guarded request routes for Rules browser cases" },
@@ -358,6 +359,7 @@
         "tests/browser/cases/engine-runtime-facts.mjs"
       ],
       "supportFiles": [
+        "tests/browser/helpers/runtime-nested-folders.mjs",
         "tests/browser/helpers/settings-folder-labels.mjs",
         "tests/browser/helpers/dashboard-privacy-scope.mjs",
         "tests/browser/helpers/script-preloads.mjs",
@@ -429,10 +431,10 @@
         "tests/browser/helpers/icon-pack-filters.mjs",
         "tests/browser/helpers/host-theme.mjs"
       ],
-      "testCount": 263,
-      "assertionCount": 2813,
-      "pageEvaluateCount": 995,
-      "orderedTitleSha256": "ed7fb35b514bb827e49fb8c2386aa9577a5e41bc830426464cc4cad03efcc7bc"
+      "testCount": 264,
+      "assertionCount": 2824,
+      "pageEvaluateCount": 1002,
+      "orderedTitleSha256": "f03affb06337bc8fa9066e671debb3203aac9c19ea9e4a50e4a8c4eb2a9b80c0"
     }
   }
 }

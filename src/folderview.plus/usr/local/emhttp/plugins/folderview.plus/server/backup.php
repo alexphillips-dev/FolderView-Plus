@@ -161,7 +161,8 @@ fvplus_json_try(function (): array {
             $schedule = null;
         }
         return [
-            'backups' => listBackupSnapshots($type, true),
+            'backups' => listBackupSnapshots($type, true, $backupSetHash),
+            'backupSetHash' => $backupSetHash,
             'schedule' => $schedule
         ];
     }
@@ -173,19 +174,22 @@ fvplus_json_try(function (): array {
         ];
     }
 
-    if ($action === 'delete') {
-        $name = (string)($_POST['name'] ?? '');
-        return [
-            'deleted' => deleteBackupSnapshot($type, $name),
-            'backups' => listBackupSnapshots($type, true)
-        ];
-    }
-
-    if ($action === 'delete_all') {
-        return [
-            'deleted' => deleteAllBackupSnapshots($type),
-            'backups' => listBackupSnapshots($type, true)
-        ];
+    if ($action === 'delete' || $action === 'delete_all') {
+        return withConfigMutationLock(static function () use ($type, $action): array {
+            $expected = $_POST['backupSetHash'] ?? null;
+            $name = (string)($_POST['name'] ?? '');
+            $snapshots = listBackupSnapshots($type, true, $current);
+            if (!is_string($expected) || $current === null || !hash_equals($current, $expected)
+                || ($action === 'delete' && !in_array($name, array_column($snapshots, 'name'), true))) {
+                throw new FVPlusConfigConflictException('The selected backup changed. Refresh and try again.');
+            }
+            $deleted = $action === 'delete' ? deleteBackupSnapshot($type, $name) : deleteAllBackupSnapshots($type, $snapshots);
+            return [
+                'deleted' => $deleted,
+                'backups' => listBackupSnapshots($type, true, $next),
+                'backupSetHash' => $next
+            ];
+        });
     }
 
     throw new RuntimeException('Unsupported action.');

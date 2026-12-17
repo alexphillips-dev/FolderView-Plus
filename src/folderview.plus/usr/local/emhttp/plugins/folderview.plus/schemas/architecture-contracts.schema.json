@@ -406,7 +406,7 @@
   "serverModuleContracts": [
     {"file": "server/lib.theme-workspace-render.php", "owner": "server-managed-theme-css-rendering", "consumers": ["plugin-pages", "server-endpoints"], "stateModel": "request-scoped", "dependsOn": ["server/lib.theme-css.php", "server/lib.theme-profiles.php", "server/lib.transaction-files.php"], "compatibilityGlobals": [], "loadedBy": "server/lib.theme-workspace.php", "functionInventory": {"count": 2, "sha256": "e6d2e0523ec9e93db5d731ed05f6ff60e122815db1bcb45ce3d0ffc6aa18e97c"}},
     {"file": "server/lib.config-read.php", "owner": "server-verified-configuration-reads", "consumers": ["plugin-pages", "server-endpoints"], "stateModel": "request-scoped", "dependsOn": ["server/lib.storage.php", "server/lib.transaction-files.php"], "compatibilityGlobals": [], "loadedBy": "server/lib.php", "functionInventory": {"count": 1, "sha256": "5223f0c03211327b4cb9a114ec0231d506e0d8427ca46796d535378b1fce3415"}},
-    {"file": "server/lib.config-journal.php", "owner": "server-configuration-crash-recovery", "consumers": ["plugin-pages", "server-endpoints"], "stateModel": "request-scoped", "dependsOn": ["server/lib.storage.php", "server/lib.transaction-files.php", "server/lib.environment-transaction.php", "server/lib.docker-autostart-native.php", "server/lib.docker-batch-wait-state.php"], "compatibilityGlobals": ["fvplus_config_journal"], "loadedBy": "server/lib.php", "functionInventory": {"count": 13, "sha256": "681f832a9153b947ba7a58f3da9d57561a3da554a0dbc6a77abebd6364661ca8"}},
+    {"file": "server/lib.config-journal.php", "owner": "server-configuration-crash-recovery", "consumers": ["plugin-pages", "server-endpoints"], "stateModel": "request-scoped", "dependsOn": ["server/lib.storage.php", "server/lib.transaction-files.php", "server/lib.environment-transaction.php", "server/lib.docker-autostart-native.php", "server/lib.docker-batch-wait-state.php", "server/lib.global-rollback.php"], "compatibilityGlobals": ["fvplus_config_journal"], "loadedBy": "server/lib.php", "functionInventory": {"count": 13, "sha256": "681f832a9153b947ba7a58f3da9d57561a3da554a0dbc6a77abebd6364661ca8"}},
     {"file": "server/lib.recovery-checkpoints.php", "owner": "server-recovery-checkpoint-preparation", "consumers": ["server-endpoints"], "stateModel": "request-scoped", "dependsOn": ["server/lib.backup-snapshots.php", "server/lib.recovery-native-transaction.php"], "compatibilityGlobals": [], "loadedBy": "server/lib.environment-transaction.php", "functionInventory": {"count": 2, "sha256": "7989b193d1516991d2212af6818425c9568fad3efad8b36a411fcbc70c9afaa2"}},
     {"file": "server/lib.folder-branch-delete.php", "owner": "server-reviewed-folder-branch-deletion", "consumers": ["server-endpoints"], "stateModel": "request-scoped", "dependsOn": ["server/lib.folder-mutations.php", "server/lib.storage.php"], "compatibilityGlobals": [], "loadedBy": "server/batch.php", "functionInventory": {"count": 1, "sha256": "5e65a3ebb1169a8f6c0cd8954b09c59026ca710d7e1dd82c8b4ecfd8c8b1152f"}},
     {"file": "server/lib.member-identity.php", "owner": "server-member-identity", "consumers": ["server-endpoints"], "stateModel": "request-scoped", "dependsOn": ["server/lib.folder-rules.php"], "compatibilityGlobals": [], "loadedBy": "server/lib.folder-membership.php", "functionInventory": {"count": 6, "sha256": "eaf7d6950ff87d8dc09eacf0f43d370f02401481f1051ec5ad88295f6bb2e719"}},
@@ -937,7 +937,7 @@
       "dependsOn": ["server/lib.storage.php", "server/lib.config-write.php", "server/lib.backup-snapshots.php", "server/lib.environment-transaction.php", "server/lib.docker-order.php", "server/lib.webui-profiles.php", "server/lib.webui-profile-limits.php", "server/lib.folder-batch-order.php", "server/lib.folder-batch-operations.php", "server/lib.folder-settings-transfer.php"],
       "compatibilityGlobals": [],
       "loadedBy": "server/lib.php",
-      "functionInventory": { "count": 7, "sha256": "dcd4d848b031494b2f56e1b4ee0c066cdbf1c15079a9099a9641d34d589f18e1" }
+      "functionInventory": { "count": 8, "sha256": "9e71eaad8e5b2991174348d1c2f755f35aab204ac1e5de6d67bcd41fb90fe821" }
     },
     {
       "file": "server/lib.custom-icon-storage.php",
@@ -1446,7 +1446,7 @@
       "global": "FolderViewPlusFoundationModules",
       "globalMember": "utilityHierarchy",
       "loader": "commonjs",
-      "exports": ["buildFolderHierarchyModel", "buildNestedFolderOrderIdsFromMap"]
+      "exports": ["buildFolderHierarchyModel", "buildNestedFolderOrderIdsFromMap", "buildFolderDeletionReview"]
     },
     {
       "file": "scripts/folderviewplus.folder-groups-model.js",
@@ -1637,6 +1637,7 @@
         "sanitizeImageSrc",
         "normalizeFolderId",
         "normalizeFolderMap",
+        "buildFolderDeletionReview",
         "buildFolderHierarchyModel",
         "normalizeFolderMembers",
         "normalizeAppColumnWidth",

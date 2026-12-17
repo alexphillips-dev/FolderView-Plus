@@ -42,6 +42,25 @@ if (!function_exists('fvplus_validation_assert_list_of_scalarish')) {
         return normalizeEnvironmentSnapshotPayload($payload);
     }
 
+function fvplusDecodeLegacyMemberMaps(array $folder): ?array {
+    // Decode name-keyed maps before generic nested object key limits are applied.
+    foreach (['containers', 'hiddenPreviewMembers', 'hidden_preview', 'member_identities'] as $field) {
+        $map = $folder[$field] ?? null;
+        if (!is_array($map) || array_is_list($map)) continue;
+        if (count($map) > folderNormalizationCollectionLimit($field)) return null;
+        $identity = $field === 'member_identities';
+        $limit = $identity ? folderNormalizationKeyLimit($field) : FVPLUS_MAX_FOLDER_STRING_BYTES;
+        $names = [];
+        foreach ($map as $name => $_) {
+            $name = trim((string)$name);
+            if ($name === '' || strlen($name) > $limit || isset($names[$name])) return null;
+            $names[$name] = $name;
+        }
+        if (!$identity) $folder[$field] = array_values($names);
+    }
+    return $folder;
+}
+
 function fvplusAssertSnapshotFolderMap(array $folders, string $invalidFolder, ?string $invalidMembership = null): void {
     $ids = [];
     foreach ($folders as $id => $folder) {
@@ -50,6 +69,7 @@ function fvplusAssertSnapshotFolderMap(array $folders, string $invalidFolder, ?s
             throw new RuntimeException($invalidFolder);
         }
         $ids[$safeId] = true;
+        if (fvplusDecodeLegacyMemberMaps($folder) === null) throw new RuntimeException($invalidMembership ?? $invalidFolder);
         foreach (['containers', 'hiddenPreviewMembers', 'hidden_preview'] as $key) {
             if (!isset($folder[$key])) continue;
             $members = $folder[$key];
@@ -165,6 +185,10 @@ if (!function_exists('fvplus_assert_folder_settings_payload_shape')) {
 
 if (!function_exists('fvplus_assert_prefs_payload_shape')) {
     function fvplus_assert_prefs_payload_shape(array $payload): void {
+        // Associative JSON decoding represents both {} and [] as an empty PHP array.
+        if ($payload !== [] && array_is_list($payload)) {
+            throw new RuntimeException('Invalid prefs payload: expected JSON object.');
+        }
         $scalarKeys = [
             'sortMode',
             'hideEmptyFolders',
@@ -214,9 +238,10 @@ if (!function_exists('fvplus_assert_prefs_payload_shape')) {
             }
         }
 
-        $objectKeys = ['badges', 'dashboard', 'health', 'status', 'backupSchedule', 'dockerStartOrder', 'importPresets', 'pageTitle'];
+        $objectKeys = ['badges', 'dashboard', 'health', 'status', 'backupSchedule', 'dockerStartOrder', 'importPresets', 'pageTitle', 'settingsTable', 'folderDefaults'];
         foreach ($objectKeys as $key) {
-            if (array_key_exists($key, $payload) && !is_array($payload[$key])) {
+            if (array_key_exists($key, $payload) && (!is_array($payload[$key])
+                || ($payload[$key] !== [] && array_is_list($payload[$key])))) {
                 throw new RuntimeException("Invalid prefs payload: '$key' must be an object.");
             }
         }

@@ -29,7 +29,8 @@
         const openDockerDialog = typeof deps.openDocker === 'function' ? deps.openDocker : (() => {});
         const hideAllTips = typeof deps.hideAllTips === 'function' ? deps.hideAllTips : (() => {});
         const getGlobalFolders = typeof deps.getGlobalFolders === 'function' ? deps.getGlobalFolders : (() => ({}));
-        const getFolderChildren = typeof deps.getFolderChildren === 'function' ? deps.getFolderChildren : (() => []);
+        const utils = deps.utils || win?.FolderViewPlusUtils;
+        const isPageCurrent = deps.isPageCurrent || (() => true);
         const getFolderDescendants = typeof deps.getFolderDescendants === 'function' ? deps.getFolderDescendants : (() => []);
         const isDockerFolderLocked = typeof deps.isDockerFolderLocked === 'function' ? deps.isDockerFolderLocked : (() => false);
         const ensureDockerFolderUnlocked = typeof deps.ensureDockerFolderUnlocked === 'function'
@@ -287,21 +288,21 @@
             };
         };
 
-        const rmFolder = (id) => {
+        const rmFolder = async (id) => {
             debugLog(`[FV3_DEBUG] rmFolder (id: ${id}): Entry.`);
-            if (!ensureDockerFolderUnlocked(id, 'Delete folder')) {
+            if (!isPageCurrent() || !ensureDockerFolderUnlocked(id, 'Delete folder')) {
                 return;
             }
-            const folder = getFolderById(id) || {};
-            const folderName = escapeHtml(String(folder.name || id));
-            const parentId = normalizeFolderParentId(folder.parentId || folder.parent_id || '');
-            const parentFolder = parentId ? getFolderById(parentId) : null;
-            const parentName = parentId && parentFolder
-                ? escapeHtml(String(parentFolder.name || parentId))
-                : 'root';
-            const directChildren = getFolderChildren(id);
-            const directChildCount = directChildren.length;
-            const descendantCount = getFolderDescendants(id).length;
+            const rendered = getFolderById(id);
+            const context = { get userVisible() { return isPageCurrent(); }, userMessage: surfaceT('common.repair.delete-failed-8727e2', 'Delete failed') };
+            const review = await runDockerGuardedAction('review-delete-folder', async () => {
+                const snapshot = await readDockerFolderDefinitions();
+                return utils.buildFolderDeletionReview(snapshot, id, rendered);
+            }, context);
+            if (!isPageCurrent() || !review.ok || !review.value || !ensureDockerFolderUnlocked(id, 'Delete folder')) return;
+            const { expectedRevision, directChildCount, descendantCount } = review.value;
+            const folderName = escapeHtml(review.value.name);
+            const parentName = escapeHtml(review.value.parentName || 'root');
             const impactLines = [`${i18nLabel('remove-folder', 'Remove folder')}: ${folderName}`];
             if (directChildCount > 0) {
                 impactLines.push(
@@ -321,16 +322,19 @@
             },
             async (c) => {
                 debugLog(`[FV3_DEBUG] rmFolder (id: ${id}): Swal callback. Confirmed: ${c}`);
+                if (!isPageCurrent()) return;
                 if (!c) {
-                    defer(refreshDockerList, 0);
+                    defer(() => { if (isPageCurrent()) refreshDockerList(); }, 0);
                     return;
                 }
+                if (!ensureDockerFolderUnlocked(id, 'Delete folder')) return;
                 getSpinner()?.show('slow');
                 try {
                     await runDockerGuardedAction('delete-folder', async () => {
-                        await requestClient.postJson('/plugins/folderview.plus/server/delete.php', { type: 'docker', id });
-                        defer(refreshDockerList, 500);
-                    }, { userVisible: true });
+                        const response = await requestClient.postJson('/plugins/folderview.plus/server/delete.php', { type: 'docker', id, expectedRevision });
+                        if (response?.ok !== true) throw new Error(context.userMessage);
+                        defer(() => { if (isPageCurrent()) refreshDockerList(); }, 500);
+                    }, context);
                 } finally {
                     getSpinner()?.hide('slow');
                 }
@@ -823,18 +827,18 @@
             ? deps.persistDockerFolderClonePayload
             : persistDockerFolderClonePayloadFallback;
 
-        const readDockerCloneDefinitions = async () => {
+        const readDockerFolderDefinitions = async () => {
             const snapshot = await requestClient.getJson('/plugins/folderview.plus/server/read.php?type=docker&includeMetadata=1', { cache: false });
             const folders = snapshot?.folders;
-            if (!folders || typeof folders !== 'object' || Array.isArray(folders) || folders.ok === false) throw new Error('Folder definitions are unavailable.');
-            return { folders, folderRevision: snapshot.metadata?.folderRevision };
+            if (snapshot?.ok === false || !folders || typeof folders !== 'object' || Array.isArray(folders) || folders.ok === false) throw new Error('Folder definitions are unavailable.');
+            return snapshot;
         };
         const cloneDockerFolderFromMenu = async (id, definitions = null) => {
             await runDockerGuardedAction('clone-folder', async () => {
                 if (!ensureDockerFolderUnlocked(id, 'Clone folder')) {
                     return;
                 }
-                const folders = definitions || (await readDockerCloneDefinitions()).folders;
+                const folders = definitions || (await readDockerFolderDefinitions()).folders;
                 const source = folders[id];
                 if (!source || typeof source !== 'object') {
                     return;
@@ -864,7 +868,8 @@
                 if (!ensureDockerFolderUnlocked(id, 'Clone branch')) {
                     return;
                 }
-                const { folders, folderRevision } = await readDockerCloneDefinitions();
+                const { folders, metadata } = await readDockerFolderDefinitions();
+                const folderRevision = metadata?.folderRevision;
                 const source = folders[id];
                 if (!source || typeof source !== 'object') {
                     return;

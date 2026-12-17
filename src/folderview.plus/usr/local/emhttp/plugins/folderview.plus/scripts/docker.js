@@ -949,7 +949,7 @@ const getDockerRuntimeActionsApi = () => {
             },
             hideAllTips,
             getGlobalFolders: () => globalFolders,
-            getFolderChildren: (id) => getFolderChildren(id),
+            isPageCurrent: () => !dockerRuntimePageDisposed,
             getFolderDescendants: (id) => getFolderDescendants(id),
             isDockerFolderLocked: (id) => isDockerFolderLocked(id),
             ensureDockerFolderUnlocked: (id, actionLabel = 'This action') => ensureDockerFolderUnlocked(id, actionLabel),
@@ -986,7 +986,8 @@ const buildDockerIsolatedViewDeps = () => ({
     grouping: dockerFolderGroupingModule,
     escapeHtml: (value) => escapeHtml(value),
     parseJsonPayloadSafe: (payload) => parseJsonPayloadSafe(payload),
-    normalizeDockerRuntimeInfoMap: (source, previousMap = null) => normalizeDockerRuntimeInfoMap(source, previousMap),
+    normalizeDockerRuntimeInfoMap,
+    mergeDockerRuntimeDetailInfoMap: (details, accepted) => getDockerRuntimeInfoApi().mergeDockerRuntimeDetailInfoMap(details, accepted),
     reorderFolderSlotsInBaseOrder: (baseOrder, folders, prefs, containersInfo) => reorderFolderSlotsInBaseOrder(baseOrder, folders, prefs, containersInfo),
     buildFolderDepthById: (folders) => buildFolderDepthById(folders),
     buildFolderHierarchy: (folders) => buildFolderHierarchy(folders),
@@ -2066,13 +2067,6 @@ const buildFolderHierarchy = (folders) => {
         : { ids: [], parentById: {}, childrenById: {} };
 };
 
-const getFolderChildren = (folderId) => {
-    const hierarchyApi = getDockerRuntimeHierarchyApi();
-    return hierarchyApi && typeof hierarchyApi.getFolderChildren === 'function'
-        ? hierarchyApi.getFolderChildren(folderId)
-        : [];
-};
-
 const getFolderDescendants = (folderId) => {
     const hierarchyApi = getDockerRuntimeHierarchyApi();
     return hierarchyApi && typeof hierarchyApi.getFolderDescendants === 'function'
@@ -2711,60 +2705,39 @@ const persistDockerFolderHierarchyMove = async (folderId, parentId, manualOrder)
     return { ok: true, prefs };
 };
 const applyDockerFolderMenuOrderToDom = (orderedIds) => {
-    if (!Array.isArray(orderedIds) || orderedIds.length <= 0) {
-        return false;
-    }
-    const $folderRows = $('#docker_list > tr.folder');
-    if (!$folderRows.length) {
-        return false;
-    }
-    const rowById = new Map();
-    $folderRows.each((_index, row) => {
+    const tbody = document.querySelector('tbody#docker_list') || document.querySelector('tbody#docker_view');
+    if (!tbody || !Array.isArray(orderedIds) || !orderedIds.length) return false;
+    const rows = Array.from(tbody.children), byId = new Map();
+    for (const row of rows) {
         const id = readFolderIdFromRow(row);
-        if (id) {
-            rowById.set(id, row);
-        }
-    });
-    const orderedRows = [];
-    orderedIds.forEach((id) => {
-        const row = rowById.get(String(id || '').trim());
-        if (row) {
-            orderedRows.push(row);
-            rowById.delete(String(id || '').trim());
-        }
-    });
-    rowById.forEach((row) => orderedRows.push(row));
-    if (orderedRows.length <= 1) {
-        return false;
+        if (id && globalFolders[id]) byId.set(id, [row]);
     }
-    const currentRows = $folderRows.get();
-    const changed = orderedRows.some((row, index) => row !== currentRows[index]);
-    if (!changed) {
-        return false;
-    }
-    const $firstFolderRow = $folderRows.first();
-    const $previous = $firstFolderRow.prev();
-    const fragment = document.createDocumentFragment();
-    orderedRows.forEach((row) => {
-        fragment.appendChild(row);
-    });
-    if ($previous.length) {
-        $previous.after(fragment);
-    } else {
-        $('#docker_list').prepend(fragment);
-    }
-    orderedRows.forEach((row) => {
+    if (byId.size < 2) return false;
+    const order = [...new Set([...orderedIds, ...byId.keys()])].filter(id => byId.has(id));
+    const hierarchy = utils.buildFolderHierarchyModel(globalFolders, { orderedIds: order, includeDescendants: false });
+    // Expanded members are siblings. Collapsed members travel inside their existing folder row.
+    const slots = [], blocks = [], pending = hierarchy.rootIds.slice().reverse();
+    for (const row of rows) {
         const id = readFolderIdFromRow(row);
-        if (id) {
-            forceFolderRowVerticalCenter(id);
-        }
-    });
-    const $dockerList = $('#docker_list');
-    if ($dockerList.length && typeof $dockerList.sortable === 'function') {
-        try {
-            $dockerList.sortable('refresh');
-        } catch (_error) {}
+        const owner = byId.has(id) ? null : byId.get(readFolderOwnerFromRow(row));
+        if (owner) owner.push(row);
+        else if (!byId.has(id)) slots.push(row);
+        else if (!hierarchy.parentById[id]) slots.push(null);
     }
+    const { orderChildFolderIds } = window.FolderViewPlusFoundationModules.utilityOrdering;
+    while (pending.length) {
+        const id = pending.pop();
+        if (!hierarchy.parentById[id]) blocks.push([]);
+        blocks.at(-1).push(...byId.get(id));
+        pending.push(...orderChildFolderIds(hierarchy.childrenById[id], globalFolders[id]).slice().reverse());
+    }
+    let index = 0;
+    const nextRows = slots.flatMap(row => row || blocks[index++]);
+    if (nextRows.length !== rows.length || nextRows.every((row, i) => row === rows[i])) return false;
+    if (order.length === Object.keys(globalFolders).length) dockerFolderHierarchy = hierarchy;
+    tbody.append(...nextRows);
+    for (const id of order) forceFolderRowVerticalCenter(id);
+    refreshDockerRuntimeSortableRows();
     return true;
 };
 const buildDockerFolderMoveTargetOptions = (sourceId, state) => {
@@ -2974,7 +2947,7 @@ const moveDockerFolderFromMenu = async (folderId, direction) => {
             return;
         }
         const previousPrefs = utils.normalizePrefs(folderTypePrefs || {});
-        const previousOrder = fullOrder.slice();
+        const previousOrder = $('#docker_list > tr.folder, #docker_view > tr.folder').get().map(readFolderIdFromRow);
         folderTypePrefs = utils.normalizePrefs({
             ...(folderTypePrefs || {}),
             sortMode: 'manual',
@@ -2984,6 +2957,7 @@ const moveDockerFolderFromMenu = async (folderId, direction) => {
         applyDockerFolderMenuOrderToDom(nextOrder);
         try {
             const response = await persistDockerFolderManualOrder(nextOrder);
+            assertDockerPrefsSaveResponse(response);
             folderTypePrefs = utils.normalizePrefs(response?.prefs || folderTypePrefs);
             applyRuntimePrefs(folderTypePrefs);
         } catch (error) {
@@ -3149,7 +3123,7 @@ const renderRuntimeHealthBadge = (folders, prefs) => {
         return;
     }
     const providerHealth = dockerProviderHealthController?.getModel?.({
-        onUpdate: () => renderRuntimeHealthBadge(folders, prefs)
+        onUpdate: () => renderRuntimeHealthBadge(globalFolders, lastAppliedRuntimePrefs || folderTypePrefs)
     }) || null;
 
     const folderMap = folders && typeof folders === 'object' ? folders : {};
@@ -3842,6 +3816,7 @@ if (dockerRuntimeActionBarModule && typeof dockerRuntimeActionBarModule.createAp
         collapseFolderBranch,
         createFolder: () => createFolderBtn(),
         nativeOrder: {
+            maskNames: () => getDockerRuntimePrivacyOptions().maskNames,
             collectCells: () => {
                 const tbody = document.getElementById('docker_list');
                 const rows = tbody && dockerUnassignedGroup?.getUngroupedRows(tbody);

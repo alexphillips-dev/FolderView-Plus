@@ -1077,12 +1077,12 @@
     }
 
     function folderNormalizationCollectionLimit(string $path): int {
-        return preg_match('/^(?:containers|hidden_preview|hiddenPreviewMembers|memberIdentities|containerIds|containerImages)$|^actions\.[0-9]+\.(?:containers|conatiners)$/', $path)
+        return preg_match('/^(?:containers|hidden_preview|hiddenPreviewMembers|memberIdentities|member_identities|containerIds|containerImages)$|^actions\.[0-9]+\.(?:containers|conatiners)$/', $path)
             ? 5000 : ($path === 'actions' ? 200 : FVPLUS_MAX_FOLDER_ARRAY_ITEMS);
     }
 
     function folderNormalizationKeyLimit(string $path): int {
-        return in_array($path, ['memberIdentities', 'containerIds', 'containerImages'], true) ? 255 : 64;
+        return in_array($path, ['memberIdentities', 'member_identities', 'containerIds', 'containerImages'], true) ? 255 : 64;
     }
 
     function normalizeFolderNestedValue($value, int $depth = 0, string $path = '') {
@@ -1121,6 +1121,8 @@
     }
 
     function normalizeFolderContentPayload(array $content): array {
+        $content = fvplusDecodeLegacyMemberMaps($content);
+        if ($content === null) throw new FVPlusConfigUnavailableException('Unable to refresh the current folder configuration.');
         $normalized = normalizeFolderNestedValue($content);
         if (!is_array($normalized)) {
             $normalized = [];
@@ -2297,7 +2299,7 @@
         return $saved;
     }
 
-    function applyFolderTemplateToFolder(string $type, string $templateId, string $folderId): array {
+    function applyFolderTemplateToFolder(string $type, string $templateId, string $folderId, bool $createSafetyBackup = false): array {
         $type = ensureType($type);
         $templateId = trim($templateId);
         $folderId = trim($folderId);
@@ -2316,7 +2318,7 @@
             throw new RuntimeException('Template not found.');
         }
 
-        $folders = readRawFolderMap($type);
+        $folders = readRawFolderMap($type, true);
         if (!array_key_exists($folderId, $folders)) {
             throw new RuntimeException('Target folder not found.');
         }
@@ -2334,7 +2336,9 @@
             $folder['updatedAt'] = gmdate('c');
         }
         $folders[$folderId] = $folder;
+        $backup = $createSafetyBackup ? createBackupSnapshot($type, 'before-template-apply', false) : null;
         writeFolderMapAndManualOrder($type, $folders);
+        if ($backup !== null) $backup['pruned'] = pruneBackupSnapshots($type, getTypeBackupRetention($type), [$backup['name']]);
         $dockerOrderSync = null;
         if ($type === 'docker') {
             try {
@@ -2353,6 +2357,7 @@
             // Non-fatal.
         }
         return [
+            ...($backup === null ? [] : ['backup' => $backup]),
             'folderId' => $folderId,
             'templateId' => $templateId,
             'dockerOrderSync' => $dockerOrderSync

@@ -702,7 +702,8 @@
                         ? requestBundle.fullInfo()
                         : requestBundle.fullInfo;
                     const runtimeFull = parseJsonPayloadSafe(await fullInfoRequest);
-                    runtimeInfoByName = normalizeRuntimeInfoMap(runtimeFull, runtimeInfoByName);
+                    runtimeInfoByName = deps.mergeDockerRuntimeDetailInfoMap?.(runtimeFull, runtimeInfoByName)?.runtimeMap
+                        ?? runtimeInfoByName;
                 } catch (_error) {
                     // The staged full-info hydration is optional for the experimental surface.
                 }

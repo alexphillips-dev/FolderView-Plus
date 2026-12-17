@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import utils from '../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folderviewplus.utils.js';
 import importSelection from '../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folderviewplus.import-selection.js';
+import smartDetect from '../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folderviewplus.wizard-smart-detect.js';
+import wizardReview from '../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folderviewplus.wizard-review.js';
 
 const source = fs.readFileSync('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folderviewplus.wizard.js', 'utf8');
 const setupSupport = fs.readFileSync('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folderviewplus.setup-assistant.js', 'utf8');
@@ -39,11 +41,13 @@ const assignmentFixture = (targetPresent, folderRevision = 8) => {
         window, normalizeManagedType: value => value, fetchFolders: async () => ({ folders, folderRevision }),
         setupAssistantT: (_key, fallback) => fallback,
         resolveSetupAssistantFolderId: () => targetPresent ? 'target' : '',
-        buildSetupAssistantTemplateAssignmentPreview: () => ({ totalItems: 2, matched: 1, unmatched: 1, assignedByTemplate: { Media: ['media-app'] } }),
+        buildSetupAssistantTemplateAssignmentPreview: () => assert.fail('a reviewed plan cannot be rescored'),
         utils: { normalizeFolderMembers: values => [...values] },
         requestFolderBatchMutation: async (_type, payload, options) => calls.push({ payload, options }), refreshType: async () => ({ hasErrors: false })
     });
-    return { calls, folders, run: () => api.applySetupAssistantTemplateAssignmentsForType('docker', { autoAssignEnabled: true, selectedBlueprints: [{ name: 'Media' }] }) };
+    const plan = { enabled: true, autoAssignEnabled: true, selectedBlueprints: [{ name: 'Media' }],
+        assignment: { totalItems: 2, matched: 1, unmatched: 1, assignedByTemplate: { Media: ['media-app'] } } };
+    return { calls, folders, plan, run: () => api.applySetupAssistantTemplateAssignmentsForType('docker', plan) };
 };
 
 test('missing assignment target cannot remove members from their existing folders', async () => {
@@ -69,6 +73,68 @@ test('template assignment never writes without an authoritative folder revision'
     const f = assignmentFixture(true, null);
     await assert.rejects(f.run(), /configuration revision is unavailable/);
     assert.equal(f.calls.length, 0);
+});
+
+test('Smart Setup applies only confirmed high confidence assignments and verifies unique ownership after refresh', async () => {
+    for (const type of ['docker', 'vm']) {
+        const fallback = type === 'docker' ? 'Utilities' : 'Utility VMs';
+        const blueprints = [{ name: 'Custom', detect: ['example'] }, { name: fallback, detect: ['utility'] }];
+        const info = { example: {}, exam: {}, zzzzzz: {} };
+        const state = { mode: 'basic', applySafetyMode: 'fast', behavior: {}, importPlans: {} };
+        const folders = {
+            original: { name: 'Original', containers: ['exam', 'example', 'zzzzzz'] },
+            chosen: { name: 'Custom', containers: [] }, fallback: { name: fallback, containers: [] }
+        };
+        const bootstrap = { enabled: true, selectedTemplateNames: ['Custom'], autoAssignExisting: true, category: 'smart' };
+        const detect = smartDetect.createApi({ getBulkAssignableNames: () => Object.keys(info), getInfoByType: () => info, utils });
+        const api = load(['buildSetupAssistantTemplatePlanForType', 'buildSetupAssistantTemplateReviewLines',
+            'applySetupAssistantTemplatesForType', 'applySetupAssistantTemplateAssignmentsForType', 'requireSetupAssistantFolderRevision',
+            'resolveSetupAssistantFolderId', 'buildSetupAssistantVerificationReport'], {
+            window, setupAssistantState: state, utils, normalizeManagedType: value => value, normalizeSetupAssistantSafetyMode: value => value,
+            setupAssistantT: (_key, fallback) => fallback, prefsByType: {}, getFolderMap: () => folders,
+            getSetupAssistantTemplateBootstrap: requested => requested === type ? bootstrap : { enabled: false, selectedTemplateNames: ['Custom'] },
+            getSetupAssistantTemplateCategoryState: () => ({ blueprints }),
+            serializeSetupAssistantTemplateSelections: value => value,
+            buildSetupAssistantTemplateAssignmentPreview: detect.buildSetupAssistantTemplateAssignmentPreview,
+            createSelectedStarterTemplates: async () => ({ createdNames: [], skipped: 2 }),
+            fetchFolders: async () => ({ folders, folderRevision: 1 }), refreshType: async () => {},
+            requestFolderBatchMutation: async (_type, batch) => {
+                for (const { id, folder } of batch.upserts) folders[id] = folder;
+            }
+        });
+        const withoutFallback = api.buildSetupAssistantTemplatePlanForType(type);
+        assert.equal(withoutFallback.selectedCount, 1);
+        assert.equal(withoutFallback.assignment.unmatched, 1);
+        assert.equal(withoutFallback.assignment.reviewNeededCount, 1);
+        bootstrap.selectedTemplateNames.push(fallback);
+        const impact = wizardReview.createApi({
+            getState: () => state, applyBehaviorToPrefs: prefs => prefs, buildTemplatePlan: api.buildSetupAssistantTemplatePlanForType,
+            previewRuleOutcomes: () => ({ selected: 0, creatable: 0, duplicates: 0, unresolvedFolder: 0, invalidPattern: 0 })
+        }).buildImpactSummary();
+        assert.equal(impact.templates.totals.selected, 2);
+        assert.equal(impact.templates.totals.autoAssignMatched, 1);
+        assert.equal(impact.templates.totals.autoAssignReviewNeeded, 2);
+        assert.equal(impact.templates.totals.autoAssignUnmatched, 0);
+        const lines = api.buildSetupAssistantTemplateReviewLines(impact.templates.byType);
+        assert.match(lines[0], /exam .*Unchanged/);
+        assert.match(lines[1], /zzzzzz .*Unchanged.*fallback/);
+
+        info['example-new'] = {};
+        folders.original.containers.push('example-new');
+        bootstrap.selectedTemplateNames = [];
+        const { plans } = impact.templates;
+        const outcome = await api.applySetupAssistantTemplatesForType(type, plans[type]);
+        assert.deepEqual(Array.from(folders.original.containers), ['exam', 'zzzzzz', 'example-new']);
+        assert.deepEqual(Array.from(folders.chosen.containers), ['example']);
+        assert.deepEqual(Array.from(folders.fallback.containers), []);
+        const check = () => api.buildSetupAssistantVerificationReport({}, {}, { [type]: outcome }, {}, [], plans)
+            .checks.find(row => row.label.includes('smart auto-assign')).ok;
+        assert.equal(check(), true);
+        folders.original.containers.push('example');
+        assert.equal(check(), false);
+        folders.chosen.containers = [];
+        assert.equal(check(), false);
+    }
 });
 
 test('wizard import preflight requires new review if the revision changed', async () => {
@@ -133,27 +199,29 @@ test('wizard import retry sends only confirmed operations for the matching revis
 });
 
 const applyFixture = ({ safetyMode = 'strict', rejectRules = false, rejectImport = false, rejectRefresh = false, rejectFinalSave = false,
-    needsDockerSync = false, undo = false } = {}) => {
+    needsDockerSync = false, undo = false, confirm = async () => true, checkpoint, preflight } = {}) => {
     const operations = { creates: [], deletes: ['original'], upserts: [] };
     const state = { applySafetyMode: safetyMode, mode: 'basic', behavior: {} };
-    const initialFence = 'a'.repeat(64), savedFence = 'b'.repeat(64);
+    const initialFence = 'a'.repeat(64), savedFence = 'b'.repeat(64), syncedFence = 'c'.repeat(64);
+    const plans = { docker: { selectedBlueprints: [] }, vm: { selectedBlueprints: [] } };
     const calls = [], issues = [];
     const noop = () => {};
-    const api = load(['applySetupAssistantPlan', 'buildSetupAssistantVerificationReport'], {
+    const api = load(['applySetupAssistantPlan', 'runSetupAssistantPlan', 'buildSetupAssistantVerificationReport'], {
         window: { FolderViewPlusFoundationModules: { importSelection: {
-            readReviewedSetupImports: async () => ({ docker: { operations, expectedRevision: 1 } })
+            readReviewedSetupImports: preflight ?? (async () => ({ docker: { operations, expectedRevision: 1 } }))
         } } },
         setupAssistantState: state, settingsUiState: {}, prefsByType: { docker: {}, vm: {} }, utils,
         setupAssistantT: (_key, fallback) => fallback, setupAssistantImportReviewChanged: () => new Error('preview changed'),
         getSetupAssistantStepValidation: () => ({ blockers: [], warnings: [] }),
-        confirmSetupAssistantApply: async () => true,
+        confirmSetupAssistantApply: confirm,
         fetchFolders: async () => ({}), summarizeSetupAssistantImportPlan: noop,
-        buildSetupAssistantImpactSummary: () => ({ prefs: { totalChanges: 2 } }),
+        buildSetupAssistantImpactSummary: () => ({ prefs: { totalChanges: 2 }, templates: { plans } }),
         normalizeSetupAssistantSafetyMode: value => value, normalizeSetupAssistantExperienceMode: () => 'basic',
         setSetupAssistantProgress: noop, renderSetupAssistant: noop, clearSetupAssistantProgress: noop, setSettingsMode: noop,
         applySetupAssistantBehaviorToPrefs: prefs => prefs,
         globalRollbackApi: async (action, fields) => {
             calls.push({ action, ...fields });
+            if (action === 'rollback_checkpoint') await checkpoint?.();
             return { name: 'checkpoint', setupFence: initialFence };
         },
         postPrefs: async (_type, prefs, { setupApply }) => {
@@ -170,7 +238,10 @@ const applyFixture = ({ safetyMode = 'strict', rejectRules = false, rejectImport
         },
         refreshType: async () => { if (rejectRefresh) throw new Error('refresh unavailable'); },
         refreshBackups: async () => {}, refreshAll: async () => {}, refreshSettingsUx: noop, captureSettingsBaseline: noop,
-        applySetupAssistantTemplatesForType: async () => ({ assignment: {} }),
+        applySetupAssistantTemplatesForType: async (type, plan) => {
+            assert.equal(plan, plans[type]);
+            return { assignment: {} };
+        },
         refreshSetupAssistantRuleSuggestions: noop,
         applySetupAssistantRulesForType: async () => { if (rejectRules) throw new Error('Rule write rejected'); return { created: 0 }; },
         getSetupAssistantTemplateBootstrap: () => ({}), serializeSetupAssistantTemplateSelections: value => value,
@@ -178,7 +249,7 @@ const applyFixture = ({ safetyMode = 'strict', rejectRules = false, rejectImport
         persistSetupPrefsToServer: async () => { if (rejectFinalSave) throw new Error('Preferences changed'); },
         apiPostJson: async (path, fields) => {
             calls.push({ action: 'native-sync', path, ...fields });
-            return { ok: true, syncOutcome: 'synced' };
+            return { ok: true, syncOutcome: 'synced', setupFence: syncedFence };
         },
         confirmSetupAssistantUndo: async () => undo,
         setTimeout: callback => callback(), closeSetupAssistant: noop, maybeShowUpdateNotesPanel: async () => {},
@@ -187,8 +258,48 @@ const applyFixture = ({ safetyMode = 'strict', rejectRules = false, rejectImport
         toSetupAssistantDisplayText: value => value, markSetupAssistantSwalModal: noop,
         swal: (_options, done) => done?.(false), showError: (_title, error) => issues.push(error.message)
     }, setupSupport);
-    return { state, run: api.applySetupAssistantPlan, calls, issues, initialFence, savedFence };
+    return { state, run: api.applySetupAssistantPlan, calls, issues, initialFence, savedFence, syncedFence };
 };
+
+test('a restored draft stays locked during preflight and checkpoint creation, then unlocks after cancellation or failure', async () => {
+    for (const stage of ['preflight', 'checkpoint', 'cancel', 'failure']) {
+        let discard, resets = 0;
+        const pause = Promise.withResolvers();
+        const started = Promise.withResolvers();
+        const wait = () => { started.resolve(); return pause.promise; };
+        const f = applyFixture({
+            preflight: stage === 'preflight' || stage === 'failure' ? wait : undefined,
+            checkpoint: stage === 'checkpoint' ? wait : undefined,
+            confirm: stage === 'cancel' ? wait : undefined
+        });
+        f.state.draftRestored = true;
+        const $ = selector => ({
+            length: 1, find: $, off() { return this; },
+            on(_event, handler) { if (selector === '#fv-setup-discard-draft') discard = handler; }
+        });
+        load(['bindSetupAssistantEvents'], {
+            $, window: {}, setupAssistantState: f.state,
+            clearSetupAssistantDraft: () => { resets++; }, resetSetupAssistantState: () => { resets++; },
+            summarizeSetupAssistantImportPlan: () => {}, refreshSetupAssistantRuleSuggestions: () => {}, renderSetupAssistant: () => {}
+        }).bindSetupAssistantEvents();
+        const applying = f.run();
+        await started.promise;
+        assert.equal(f.state.busy, true);
+        discard();
+        await f.run();
+        assert.equal(resets, 0);
+        assert.equal(f.state.applying, true);
+        if (stage === 'failure') pause.reject(new Error('preflight unavailable'));
+        else pause.resolve(stage === 'cancel' ? false : {});
+        await applying;
+        assert.equal(f.state.busy, false);
+        assert.equal(f.state.applying, false);
+        assert.equal(f.calls.filter(call => call.action === 'rollback_checkpoint').length, ['cancel', 'failure'].includes(stage) ? 0 : 1);
+        assert.deepEqual(f.issues, stage === 'failure' ? ['preflight unavailable'] : []);
+        discard();
+        assert.equal(resets, 2);
+    }
+});
 
 test('wizard automatic rollback uses the last acknowledged fence', async () => {
     const f = applyFixture({ rejectRules: true });
@@ -209,14 +320,15 @@ test('wizard never marks local completion when the guarded final preference save
     assert.equal(f.calls.some(row => row.action === 'native-sync'), false);
 });
 
-test('successful guarded setup syncs native order once and modal Undo uses the retained fence', async () => {
+test('successful guarded setup syncs native order once and modal Undo uses its new fence', async () => {
     const f = applyFixture({ needsDockerSync: true, undo: true });
     await f.run();
     assert.deepEqual(f.issues, []);
     assert.equal(f.state.localCompletion, true);
     assert.deepEqual(f.calls.map(row => row.action), ['rollback_checkpoint', 'prefs', 'prefs', 'native-sync', 'rollback_restore_setup']);
-    assert.deepEqual(f.calls.at(-2), { action: 'native-sync', path: '/plugins/folderview.plus/server/sync_order.php', type: 'docker' });
-    assert.deepEqual(f.calls.at(-1), { action: 'rollback_restore_setup', name: 'checkpoint', setupFence: f.savedFence });
+    assert.deepEqual(f.calls.at(-2), { action: 'native-sync', path: '/plugins/folderview.plus/server/sync_order.php', type: 'docker',
+        setupCheckpoint: 'checkpoint', setupFence: f.savedFence });
+    assert.deepEqual(f.calls.at(-1), { action: 'rollback_restore_setup', name: 'checkpoint', setupFence: f.syncedFence });
 });
 
 test('wizard verification distinguishes rejected imports from committed imports with refresh failures', async () => {

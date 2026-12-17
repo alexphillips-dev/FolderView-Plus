@@ -13,9 +13,13 @@ function normalizeEnvironmentSnapshotPayload($payload, bool $preserveHierarchy =
         $normalizedTypes = [];
         foreach (FVPLUS_ALLOWED_TYPES as $type) {
             $entry = is_array($typesIncoming[$type] ?? null) ? $typesIncoming[$type] : [];
+            if (array_key_exists('prefs', $entry)) {
+                if (!is_array($entry['prefs'])) throw new RuntimeException('Environment snapshot is missing required type data.');
+                fvplus_assert_prefs_payload_shape($entry['prefs']);
+            }
             $folders = normalizeFolderMapPayload($entry['folders'] ?? [], !$preserveHierarchy);
             $prefs = reconcileManualOrderPrefs(
-                normalizeTypePrefs(is_array($entry['prefs'] ?? null) ? $entry['prefs'] : []),
+                normalizeTypePrefs($entry['prefs'] ?? []),
                 $folders
             );
             $normalizedTypes[$type] = [

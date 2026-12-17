@@ -12190,10 +12190,6 @@
       {
         "file": "scripts/folderviewplus.wizard-smart-detect.js",
         "anchor": "'Utility VMs'"
-      },
-      {
-        "file": "scripts/folderviewplus.wizard.js",
-        "anchor": "'Utility VMs'"
       }
     ]
   },

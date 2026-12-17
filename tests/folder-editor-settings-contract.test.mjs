@@ -44,6 +44,30 @@ const buildFolderPayloadBlock = folderJs.match(/const buildFolderPayloadFromForm
 
 const escapeRegex = (value) => String(value || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+test('the shell and hydrated editor share one defaults click and wait for confirmation', () => {
+    const chrome = fs.readFileSync(path.join(path.dirname(folderJsPath), 'folder.editor.chrome.js'), 'utf8');
+    const shell = chrome.slice(chrome.indexOf('const bindTopButtons ='), chrome.indexOf('const bindSectionControls ='));
+    const runtime = folderJs.slice(folderJs.indexOf("$('#fvApplyPluginDefaults').off"), folderJs.indexOf("$('.fv-section-collapse').off"));
+    const events = [], handlers = [];
+    let approved = false;
+    const button = { addEventListener: (_event, listener) => handlers.push(listener) };
+    const applyEditorPluginDefaults = () => events.push('apply');
+    vm.runInNewContext(shell + '\nbindTopButtons(form);', {
+        root: { applyEditorPluginDefaults },
+        form: { querySelector: selector => selector === '#fvApplyPluginDefaults' ? button : null }
+    });
+    vm.runInNewContext(runtime, {
+        $: () => ({ off: () => ({ on: button.addEventListener }) }),
+        applyEditorPluginDefaults, surfaceT: (_key, text) => text,
+        confirm: () => { events.push('confirm'); return approved; }
+    });
+    handlers.forEach(click => click());
+    assert.deepEqual(events, ['confirm']);
+    approved = true;
+    handlers.forEach(click => click());
+    assert.deepEqual(events, ['confirm', 'confirm', 'apply']);
+});
+
 test('modern folder editor schema fields all exist in the page markup and metadata maps', () => {
     const missingPageFields = schemaFields.filter((fieldName) => !pageFieldNames.has(fieldName));
     assert.deepEqual(missingPageFields, []);

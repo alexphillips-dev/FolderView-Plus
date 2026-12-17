@@ -443,30 +443,28 @@
                 const confidence = getSetupAssistantTemplateConfidence(bestScore);
                 if (bestBlueprint) {
                     const templateName = String(bestBlueprint?.name || '').trim();
-                    if (!assignedByTemplate[templateName]) {
-                        assignedByTemplate[templateName] = [];
-                    }
-                    assignedByTemplate[templateName].push(itemName);
-                    itemDetails.push({
+                    const detail = {
                         itemName,
                         templateName,
                         score: bestScore,
                         confidence,
                         usedFallback,
+                        assigned: Boolean(templateName) && confidence === 'high' && !usedFallback,
                         reason: describeSetupAssistantTemplateMatch(profile, bestBlueprint, resolvedType, {
                             usedFallback,
                             score: bestScore
                         })
-                    });
-                    if (confidence === 'none' || confidence === 'review') {
-                        reviewItems.push(itemName);
-                    } else {
+                    };
+                    itemDetails.push(detail);
+                    if (detail.assigned) {
+                        assignedByTemplate[templateName].push(itemName);
                         matched += 1;
+                    } else {
+                        reviewItems.push(detail);
                     }
                     return;
                 }
                 unmatched += 1;
-                reviewItems.push(itemName);
                 itemDetails.push({
                     itemName,
                     templateName: '',
@@ -481,6 +479,7 @@
                 assignedByTemplate,
                 itemDetails,
                 reviewItems,
+                reviewNeededCount: reviewItems.length,
                 totalItems: itemNames.length,
                 matched,
                 unmatched

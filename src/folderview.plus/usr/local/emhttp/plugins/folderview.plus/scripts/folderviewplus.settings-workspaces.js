@@ -56,6 +56,7 @@
         const setActiveOperationsWorkspaceTypeValue = typeof deps.setActiveOperationsWorkspaceTypeValue === 'function' ? deps.setActiveOperationsWorkspaceTypeValue : (() => {});
         const templatesByType = deps.templatesByType || { docker: [], vm: [] };
         const selectedOperationsTemplateIdByType = deps.selectedOperationsTemplateIdByType || { docker: '', vm: '' };
+        const templateTargetByType = { docker: '', vm: '' };
         const downloadFile = typeof deps.downloadFile === 'function' ? deps.downloadFile : (() => {});
         const toPrettyJson = typeof deps.toPrettyJson === 'function' ? deps.toPrettyJson : ((value) => JSON.stringify(value, null, 2));
         const showError = typeof deps.showError === 'function' ? deps.showError : (() => {});
@@ -911,8 +912,12 @@
                 ? allTemplates.filter((template) => String(template?.name || '').toLocaleLowerCase().includes(query))
                 : allTemplates;
             const folders = getFolderMap(resolvedType);
+            const targetSelectId = `${resolvedType}-operations-template-target-folder`;
+            const previous = String($(`#${targetSelectId}`).val() ?? templateTargetByType[resolvedType]);
+            const target = Object.prototype.hasOwnProperty.call(folders, previous) ? previous : '';
+            templateTargetByType[resolvedType] = allTemplates.length ? target : '';
             const folderOptions = Object.entries(folders).map(([id, folder]) => (
-                `<option value="${escapeHtml(id)}">${escapeHtml(folder.name || id)}</option>`
+                `<option value="${escapeHtml(id)}"${target === id ? ' selected' : ''} data-fvplus-user-content>${escapeHtml(folder.name || id)}</option>`
             )).join('');
 
             if (!allTemplates.length) {
@@ -945,7 +950,6 @@
                 const optionLabel = [templateName, updated].filter(Boolean).join(' - ');
                 return `<option value="${escapeHtml(templateId)}"${selectedAttr}>${escapeHtml(optionLabel)}</option>`;
             }).join('');
-            const targetSelectId = `${resolvedType}-operations-template-target-folder`;
             const templateUpdated = formatTimestamp(selectedTemplate?.updatedAt || selectedTemplate?.createdAt || '');
             const templateName = String(selectedTemplate?.name || resolvedTemplateId);
             const folderCount = Object.keys(folders).length;
@@ -966,7 +970,7 @@
                     </div>
                     <div class="fv-operations-template-target-row">
                         <label for="${escapeHtml(targetSelectId)}">${escapeHtml(translate("legacy.surface.e3248784451162bb", "Apply to folder"))}</label>
-                        <select id="${escapeHtml(targetSelectId)}">${folderOptions}</select>
+                        <select id="${escapeHtml(targetSelectId)}"><option value="">${escapeHtml(translate('legacy.surface.c5d93c31d5193036', 'Select a target folder.'))}</option>${folderOptions}</select>
                     </div>
                     <div class="backup-actions fv-operations-template-actions">
                         <button type="button" data-fv-onclick="applyTemplateToFolder('${resolvedType}','${escapeHtml(resolvedTemplateId)}','${escapeHtml(targetSelectId)}')"><i class="fa fa-clone"></i> ${escapeHtml(translate("legacy.surface.e3248784451162bb", "Apply to folder"))}</button>

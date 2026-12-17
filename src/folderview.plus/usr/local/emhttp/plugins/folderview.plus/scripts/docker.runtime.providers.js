@@ -250,12 +250,8 @@
                         checkedAt: new Date().toISOString(),
                         source: 'legacy',
                         containerCount: containers.length,
-                        updateAvailableCount: 0,
-                        rebuildReadyCount: 0,
-                        orphanedCount: 0,
-                        containerPortConflictCount: 0,
-                        lanPortConflictCount: 0,
-                        affectedContainerCount: 0,
+                        updateAvailableCount: null, rebuildReadyCount: null, orphanedCount: null,
+                        containerPortConflictCount: null, lanPortConflictCount: null, affectedContainerCount: null,
                         detailsAvailable: false
                     });
                 }
@@ -302,15 +298,27 @@
         let containerCache = [];
         let lastHealthSummary = null;
         let healthSummaryPromise = null;
+        const healthFields = ['isUpdateAvailable', 'isRebuildReady', 'isOrphaned'];
+        const healthCapabilities = caps => [caps?.query?.portConflicts, ...healthFields.map(key => caps?.containerFields?.[key])]
+            .map(enabled => enabled === true).join(',');
         const ready = async (options = {}) => {
             if (!transport?.probeCapabilities) {
                 throw unsupportedError('The Unraid GraphQL transport is unavailable.');
             }
-            lastCapabilities = await transport.probeCapabilities({
-                ...options,
-                window: win,
-                unraidVersion: win?.FolderViewPlusFatalRuntimeContext?.unraidVersion || 'unknown'
-            });
+            let next;
+            try {
+                next = await transport.probeCapabilities({
+                    ...options,
+                    window: win,
+                    unraidVersion: win?.FolderViewPlusFatalRuntimeContext?.unraidVersion || 'unknown'
+                });
+            } catch (error) {
+                lastHealthSummary = null;
+                throw error;
+            }
+            if (!next?.endpointAvailable || !(next.query?.containers || next.query?.dockerContainers)
+                || healthCapabilities(next) !== healthCapabilities(lastCapabilities)) lastHealthSummary = null;
+            lastCapabilities = next;
             return clone(lastCapabilities);
         };
         const cacheContainers = (entries) => {
@@ -335,8 +343,7 @@
             }
             return normalized;
         };
-        const listContainers = async (options = {}) => {
-            const capabilities = await ready(options);
+        const queryContainers = async (capabilities, options) => {
             if (!capabilities?.query?.containers && !capabilities?.query?.dockerContainers) {
                 throw unsupportedError(
                     'This Unraid API does not expose a supported Docker container query.',
@@ -356,9 +363,9 @@
                     staleKey: String(options.staleKey || 'docker-provider-containers')
                 }
             );
-            const entries = useCurrentShape ? data?.docker?.containers : data?.dockerContainers;
-            return cacheContainers(entries);
+            return useCurrentShape ? data?.docker?.containers : data?.dockerContainers;
         };
+        const listContainers = async (options = {}) => cacheContainers(await queryContainers(await ready(options), options));
         const resolveIdentity = async (value, options = {}) => {
             let resolved = resolveContainerIdentity(value, containerCache);
             if (!resolved) {
@@ -482,12 +489,18 @@
         };
         const collectHealthSummary = async (options = {}) => {
             const capabilities = await ready(options);
-            const containers = await listContainers({
+            const entries = await queryContainers(capabilities, {
                 ...options,
                 staleKey: String(options.staleKey || 'docker-provider-health-containers')
             });
-            let containerPortConflictCount = 0;
-            let lanPortConflictCount = 0;
+            if (!Array.isArray(entries)) throw unsupportedError('Docker health metadata is unavailable.');
+            const containers = cacheContainers(entries);
+            // Normalization supplies false for missing flags, so check actual query coverage first.
+            const countFlag = key => capabilities.containerFields?.[key] === true
+                && entries.every(entry => typeof entry?.[key] === 'boolean')
+                ? containers.filter(entry => entry[key] === true).length : null;
+            const [updateAvailableCount, rebuildReadyCount, orphanedCount] = healthFields.map(countFlag);
+            let containerPortConflictCount = null, lanPortConflictCount = null;
             const affectedIds = new Set();
             if (capabilities.query?.portConflicts === true) {
                 const data = await transport.query(DOCKER_PORT_CONFLICTS_QUERY, {}, {
@@ -501,8 +514,8 @@
                     ? conflicts.containerPorts
                     : [];
                 const lanConflicts = Array.isArray(conflicts.lanPorts) ? conflicts.lanPorts : [];
-                containerPortConflictCount = containerConflicts.length;
-                lanPortConflictCount = lanConflicts.length;
+                if (Array.isArray(conflicts.containerPorts)) containerPortConflictCount = containerConflicts.length;
+                if (Array.isArray(conflicts.lanPorts)) lanPortConflictCount = lanConflicts.length;
                 [...containerConflicts, ...lanConflicts].forEach((conflict) => {
                     (Array.isArray(conflict?.containers) ? conflict.containers : [])
                         .forEach((entry) => {
@@ -515,13 +528,12 @@
                 checkedAt: new Date().toISOString(),
                 source: 'unraid-graphql',
                 containerCount: containers.length,
-                updateAvailableCount: containers.filter((entry) => entry.isUpdateAvailable === true).length,
-                rebuildReadyCount: containers.filter((entry) => entry.isRebuildReady === true).length,
-                orphanedCount: containers.filter((entry) => entry.isOrphaned === true).length,
+                updateAvailableCount, rebuildReadyCount, orphanedCount,
                 containerPortConflictCount,
                 lanPortConflictCount,
-                affectedContainerCount: affectedIds.size,
-                detailsAvailable: true
+                affectedContainerCount: containerPortConflictCount === null || lanPortConflictCount === null ? null : affectedIds.size,
+                detailsAvailable: [updateAvailableCount, rebuildReadyCount, orphanedCount, containerPortConflictCount, lanPortConflictCount]
+                    .some(Number.isFinite)
             });
             return lastHealthSummary;
         };
@@ -535,7 +547,10 @@
                 return Promise.resolve(lastHealthSummary);
             }
             if (healthSummaryPromise) return healthSummaryPromise;
-            healthSummaryPromise = collectHealthSummary(options).finally(() => {
+            healthSummaryPromise = collectHealthSummary(options).catch(error => {
+                lastHealthSummary = null;
+                throw error;
+            }).finally(() => {
                 healthSummaryPromise = null;
             });
             return healthSummaryPromise;
@@ -703,6 +718,7 @@
                 Array.from(activeSubscriptions).forEach((close) => close());
                 activeSubscriptions.clear();
                 containerCache = [];
+                lastHealthSummary = null;
                 healthSummaryPromise = null;
             }
         });
@@ -848,7 +864,7 @@
             },
             health: {
                 getSummary: getHealthSummary,
-                getLastSummary: graphql.health.getLastSummary
+                getLastSummary: () => graphReady && lastFallback !== 'legacy-health' ? graphql.health.getLastSummary() : null
             },
             mutations: graphql.mutations,
             logs: graphql.logs,
@@ -1041,17 +1057,12 @@
                                 health: {
                                     detailsAvailable: health?.detailsAvailable === true,
                                     containerCount: Math.max(0, Number(health?.containerCount) || 0),
-                                    updateAvailableCount:
-                                        Math.max(0, Number(health?.updateAvailableCount) || 0),
-                                    rebuildReadyCount:
-                                        Math.max(0, Number(health?.rebuildReadyCount) || 0),
-                                    orphanedCount: Math.max(0, Number(health?.orphanedCount) || 0),
-                                    containerPortConflictCount:
-                                        Math.max(0, Number(health?.containerPortConflictCount) || 0),
-                                    lanPortConflictCount:
-                                        Math.max(0, Number(health?.lanPortConflictCount) || 0),
-                                    affectedContainerCount:
-                                        Math.max(0, Number(health?.affectedContainerCount) || 0)
+                                    updateAvailableCount: health?.updateAvailableCount ?? null,
+                                    rebuildReadyCount: health?.rebuildReadyCount ?? null,
+                                    orphanedCount: health?.orphanedCount ?? null,
+                                    containerPortConflictCount: health?.containerPortConflictCount ?? null,
+                                    lanPortConflictCount: health?.lanPortConflictCount ?? null,
+                                    affectedContainerCount: health?.affectedContainerCount ?? null
                                 }
                             }
                         });

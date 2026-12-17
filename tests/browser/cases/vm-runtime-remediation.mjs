@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
+import { checkDeferredVmExpansion } from '../helpers/runtime-nested-folders.mjs';
 import { closeFilterViewHost as closeHost, createFilterViewSettingsHost, mountFilterViewVmHost } from '../helpers/filter-view-settings-host.mjs';
 
 export const registerVmRuntimeRemediationCases = ({ test }) => {
+    test('VM view preferences expand and collapse a branch with a deferred child expansion', checkDeferredVmExpansion, { skipAccessibility: true });
+
     test('VM view preferences preserve native names and reset when writing native sort order with semicolon labels', async ({ page }) => {
         const host = await createFilterViewSettingsHost(page);
         const names = ['folder-native-machine', 'media-folder-backup'];

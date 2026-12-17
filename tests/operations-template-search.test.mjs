@@ -39,6 +39,34 @@ test('template search narrows saved choices and empty call to action targets cre
     assert.match(htmlBySelector.get('#vm-operations-template-library'), /data-fv-operations-create-cta="vm"/);
 });
 
+test('template targets require a choice and survive filtering until the folder disappears', () => {
+    const folders = { first: { name: 'First' }, chosen: { name: 'Second' } };
+    let html, selected, search = '';
+    const api = createApi({
+        $: selector => ({
+            length: 1, val: () => selector.endsWith('search') ? search : selected,
+            html: value => { html = value; }, text: () => {}
+        }),
+        templatesByType: { docker: [{ id: 'one', name: 'One' }] },
+        getFolderMap: () => folders, escapeHtml: String, formatTimestamp: () => ''
+    });
+    api.renderTemplateRows('docker');
+    assert.match(html, /target-folder"><option value="">Select a target folder\./);
+    assert.doesNotMatch(html, /value="first" selected/);
+    selected = 'chosen';
+    api.renderTemplateRows('docker');
+    assert.match(html, /value="chosen" selected/);
+    search = 'missing';
+    api.renderTemplateRows('docker');
+    selected = undefined;
+    search = '';
+    api.renderTemplateRows('docker');
+    assert.match(html, /value="chosen" selected/);
+    delete folders.chosen;
+    api.renderTemplateRows('docker');
+    assert.doesNotMatch(html, /value="chosen"|value="first" selected/);
+});
+
 test('Operations binds search and create shortcuts once across repeated renders', () => {
     const listeners = { search: [], library: [] };
     const search = {

@@ -540,6 +540,7 @@ let runtimeHydrationStateByType = {
     docker: 'pending',
     vm: 'pending'
 };
+const backupSetHashByType = { docker: '', vm: '' };
 let backupsByType = {
     docker: [],
     vm: []
@@ -1752,7 +1753,7 @@ const syncSectionJumpOptions = () => {
         settingsUiState.activeSectionKey = visibleSections[0]?.key || '';
     }
     const activeSection = settingsUiState.sections.find((section) => section.key === settingsUiState.activeSectionKey);
-    if (activeSection?.advanced && !(settingsUiState.query && settingsUiState.searchAllAdvanced)) {
+    if (activeSection?.advanced && activeSection.advancedGroup !== settingsUiState.advancedTab && !(settingsUiState.query && settingsUiState.searchAllAdvanced)) {
         setAdvancedTab(activeSection.advancedGroup);
     }
     persistActiveAdvancedSection(settingsUiState.activeSectionKey);
@@ -2357,7 +2358,7 @@ const refreshSettingsUx = (options = {}) => {
         }
         if (settingsUiState.activeSectionKey) {
             const activeSection = settingsUiState.sections.find((section) => section.key === settingsUiState.activeSectionKey);
-            if (activeSection?.advanced) {
+            if (activeSection?.advanced && activeSection.advancedGroup !== settingsUiState.advancedTab) {
                 setAdvancedTab(activeSection.advancedGroup);
             }
         }
@@ -4695,7 +4696,7 @@ const fetchBackups = async (type) => {
     if (!response.ok) {
         throw new Error(response.error || 'Failed to fetch backups.');
     }
-    return { backups: Array.isArray(response.backups) ? response.backups : [], schedule: response.schedule || {} };
+    return { backups: Array.isArray(response.backups) ? response.backups : [], backupSetHash: response.backupSetHash, schedule: response.schedule || {} };
 };
 
 const fetchBackupSnapshot = async (type, name) => {
@@ -4728,32 +4729,33 @@ const restoreBackupByName = async (type, name, createSafetyBackup, reviewHash) =
     return response.restore;
 };
 
-const deleteBackupByName = async (type, name) => {
+const deleteBackupByName = async (type, name, backupSetHash) => {
     const resolvedType = normalizeManagedType(type);
     assertRuntimeConflictActionAllowed(`Delete ${resolvedType === 'docker' ? 'Docker' : 'VM'} backup`);
     const response = await apiPostJson('/plugins/folderview.plus/server/backup.php', {
         type: resolvedType,
         action: 'delete',
-        name
+        name, backupSetHash
     });
     if (!response.ok) {
         throw new Error(response.error || 'Delete failed.');
     }
-    return Array.isArray(response.backups) ? response.backups : [];
+    return { backups: Array.isArray(response.backups) ? response.backups : [], backupSetHash: response.backupSetHash };
 };
 
-const deleteAllBackupsForType = async (type) => {
+const deleteAllBackupsForType = async (type, backupSetHash) => {
     const resolvedType = normalizeManagedType(type);
     assertRuntimeConflictActionAllowed(`Delete all ${resolvedType === 'docker' ? 'Docker' : 'VM'} backups`);
     const response = await apiPostJson('/plugins/folderview.plus/server/backup.php', {
         type: resolvedType,
-        action: 'delete_all'
+        action: 'delete_all', backupSetHash
     });
     if (!response.ok) {
         throw new Error(response.error || 'Delete all backups failed.');
     }
     return {
         result: response.deleted || {},
+        backupSetHash: response.backupSetHash,
         backups: Array.isArray(response.backups) ? response.backups : []
     };
 };
@@ -4798,13 +4800,13 @@ const deleteTemplate = async (type, templateId) => {
     return Array.isArray(response.templates) ? response.templates : [];
 };
 
-const applyTemplate = async (type, templateId, folderId) => {
+const applyTemplate = async (type, templateId, folderId, expectedRevision) => {
     assertRuntimeConflictActionAllowed(`Apply ${type === 'docker' ? 'Docker' : 'VM'} template`);
     const response = await apiPostJson('/plugins/folderview.plus/server/templates.php', {
         type,
         action: 'apply',
         templateId,
-        folderId
+        folderId, expectedRevision
     });
     if (!response.ok) {
         throw new Error(response.error || 'Template apply failed.');
@@ -8422,6 +8424,15 @@ const isAdvancedModuleStale = (moduleKey, force = false) => {
 
 const backupRefreshSequence = { docker: 0, vm: 0 };
 const backupRefreshRequests = { docker: null, vm: null };
+const acceptBackupDeletion = (type, response) => {
+    // A list requested before the mutation must never resurrect a deleted snapshot.
+    backupRefreshSequence[type]++;
+    backupRefreshRequests[type] = Promise.resolve(true);
+    backupsByType[type] = response.backups;
+    backupSetHashByType[type] = response.backupSetHash;
+    markAdvancedModuleLoadSuccess(`${type}_backups`);
+    renderBackupRows(type);
+};
 const refreshBackups = (type, { quiet = false } = {}) => {
     const resolvedType = normalizeManagedType(type);
     const sequence = ++backupRefreshSequence[resolvedType];
@@ -8433,6 +8444,7 @@ const refreshBackups = (type, { quiet = false } = {}) => {
             const backups = await fetchBackups(resolvedType);
             if (sequence !== backupRefreshSequence[resolvedType]) return backupRefreshRequests[resolvedType];
             backupsByType[resolvedType] = backups.backups;
+            backupSetHashByType[resolvedType] = backups.backupSetHash;
             backupScheduleByType[resolvedType] = backups.schedule;
             markAdvancedModuleLoadSuccess(moduleKey);
         } catch (error) {
@@ -8492,41 +8504,34 @@ const ensureAdvancedDataLoaded = async (options = {}) => {
     }
     const quiet = resolvedOptions.quiet !== false;
 
+    let refreshed = false;
     const runModuleRefresh = async (moduleKey) => {
         const state = getAdvancedModuleLoadEntry(moduleKey);
         if (!state) {
             return;
         }
-        if (!isAdvancedModuleStale(moduleKey, force === true)) {
-            return;
-        }
-        if (state.pending) {
-            await state.pending;
-            return;
-        }
+        if (state.pending) return state.pending;
+        if (!isAdvancedModuleStale(moduleKey, force === true)) return;
+        refreshed = true;
         state.pending = (async () => {
             if (moduleKey === 'docker_backups') {
-                await refreshBackups('docker', { quiet });
-                return;
+                return refreshBackups('docker', { quiet });
             }
             if (moduleKey === 'vm_backups') {
-                await refreshBackups('vm', { quiet });
-                return;
+                return refreshBackups('vm', { quiet });
             }
             if (moduleKey === 'docker_templates') {
-                await refreshTemplates('docker', { quiet });
-                return;
+                return refreshTemplates('docker', { quiet });
             }
             if (moduleKey === 'vm_templates') {
-                await refreshTemplates('vm', { quiet });
-                return;
+                return refreshTemplates('vm', { quiet });
             }
             if (moduleKey === 'change_history') {
-                await refreshChangeHistory({ quiet });
+                return refreshChangeHistory({ quiet });
             }
         })();
         try {
-            await state.pending;
+            return await state.pending;
         } finally {
             state.pending = null;
         }
@@ -8543,7 +8548,7 @@ const ensureAdvancedDataLoaded = async (options = {}) => {
         }
         advancedDataLoadState.loaded = ADVANCED_MODULE_KEYS.every((key) => advancedDataLoadState.modules[key]?.loaded === true);
     }
-    scheduleActiveAdvancedSecondarySurfaces({ immediate: settingsUiState.initialized !== true });
+    if (refreshed) scheduleActiveAdvancedSecondarySurfaces({ immediate: settingsUiState.initialized !== true });
     return results.flatMap((result, index) => {
         const moduleKey = requestedModules[index];
         if (result.status === 'rejected') {
@@ -10191,6 +10196,7 @@ const deleteBackupEntry = (type, name) => {
     if (!ensureRuntimeConflictActionAllowed(`Delete ${resolvedType === 'docker' ? 'Docker' : 'VM'} backup`)) {
         return;
     }
+    const backupSetHash = backupSetHashByType[resolvedType];
     swal({
         title: 'Delete backup?',
         text: `Delete ${name}? This cannot be undone.`,
@@ -10205,8 +10211,8 @@ const deleteBackupEntry = (type, name) => {
         }
         await withAdvancedOperationLock(resolvedType, 'backups', `${resolvedType.toUpperCase()} backup delete`, async () => {
             try {
-                backupsByType[resolvedType] = await deleteBackupByName(resolvedType, name);
-                renderBackupRows(resolvedType);
+                const response = await deleteBackupByName(resolvedType, name, backupSetHash);
+                acceptBackupDeletion(resolvedType, response);
                 addActivityEntry(surfaceT('diagnostics.history.backup-deleted', 'Backup deleted'), 'success');
             } catch (error) {
                 showError('Delete failed', error);
@@ -10224,6 +10230,7 @@ const deleteAllBackupEntries = (type) => {
         return;
     }
     const label = resolvedType === 'docker' ? 'Docker' : 'VM';
+    const backupSetHash = backupSetHashByType[resolvedType];
     const count = Array.isArray(backupsByType[resolvedType]) ? backupsByType[resolvedType].length : 0;
     if (count < 1) {
         showError(surfaceT("common.repair.delete-all-backups-failed-0c0f29", "Delete all backups failed"), new Error(surfaceT("common.server.no-backups", "No backups available.")));
@@ -10257,12 +10264,11 @@ const deleteAllBackupEntries = (type) => {
             }
             await withAdvancedOperationLock(resolvedType, 'backups', `${resolvedType.toUpperCase()} backup delete all`, async () => {
                 try {
-                    const response = await deleteAllBackupsForType(resolvedType);
-                    backupsByType[resolvedType] = response.backups;
+                    const response = await deleteAllBackupsForType(resolvedType, backupSetHash);
+                    acceptBackupDeletion(resolvedType, response);
                     const deletedCount = Number(response.result?.deletedCount || 0);
                     const failedCount = Number(response.result?.failedCount || 0);
                     addActivityEntry(surfaceT("common.counts.backups-deleted", "Backup deletion ($1): deleted $2; failed $3.", label, deletedCount, failedCount), failedCount > 0 ? 'warning' : 'success');
-                    renderBackupRows(resolvedType);
                 } catch (error) {
                     showError(surfaceT("common.repair.delete-all-backups-failed-0c0f29", "Delete all backups failed"), error);
                 }
@@ -10331,13 +10337,20 @@ const applyTemplateToFolder = (type, templateId, selectId) => {
         return;
     }
     const folderId = String($(`#${selectId}`).val() || '');
-    if (!folderId) {
-        swal({ title: 'Error', text: 'Select a target folder.', type: 'error' });
+    if (!folderId || !Object.prototype.hasOwnProperty.call(getFolderMap(type), folderId)) {
+        swal({ title: 'Error', text: surfaceT('legacy.surface.c5d93c31d5193036', 'Select a target folder.'), type: 'error' });
         return;
     }
+    const expectedRevision = readFolderConfigurationRevision(type);
+    if (!expectedRevision) {
+        swal({ title: 'Error', text: surfaceT('legacy.surface.332e7fb224979d90', 'The current folder configuration revision is unavailable.'), type: 'error' });
+        return;
+    }
+    const targetFolderName = folderNameForId(type, folderId);
     swal({
-        title: 'Apply template?',
-        text: 'This overwrites icon/settings/actions/regex on the target folder.',
+        title: surfaceT('legacy.surface.4c184cff075e9309', 'Apply template?'),
+        text: surfaceT('legacy.surface.471ab6fa269f5fa9', 'This overwrites icon/settings/actions/regex on the target folder.') + '\n' + targetFolderName,
+        html: false,
         type: 'warning',
         showCancelButton: true,
         confirmButtonText: surfaceT("common.actions.apply", "Apply"),
@@ -10349,10 +10362,8 @@ const applyTemplateToFolder = (type, templateId, selectId) => {
         }
         await withAdvancedOperationLock(type, 'templates', `${type.toUpperCase()} template apply`, async () => {
             try {
-                const backup = await createBackup(type, 'before-template-apply');
-                const result = await applyTemplate(type, templateId, folderId);
+                const result = await applyTemplate(type, templateId, folderId, expectedRevision);
                 await Promise.all([refreshType(type), refreshBackups(type)]);
-                const targetFolderName = folderNameForId(type, folderId);
                 showActionSummaryToast({
                     title: 'Template applied',
                     message: `Updated ${targetFolderName} from saved template.`,
@@ -10361,7 +10372,7 @@ const applyTemplateToFolder = (type, templateId, selectId) => {
                     focusFolderId: folderId
                 });
                 await offerRecoveryDockerOrderRetry(result.dockerOrderSync, { title: 'Template applied' });
-                await offerUndoAction(type, backup, 'Template apply');
+                await offerUndoAction(type, result.backup, 'Template apply');
             } catch (error) {
                 showError(surfaceT("common.repair.template-apply-failed-e0f788", "Template apply failed"), error);
             }

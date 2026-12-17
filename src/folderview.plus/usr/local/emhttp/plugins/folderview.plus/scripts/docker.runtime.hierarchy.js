@@ -396,9 +396,9 @@
             applyFolderStatusColorOverrides($folderRow, folder.settings);
             applyFolderAccentStyle($folderRow, folder.settings);
             applyFolderDropdownStyle($folderRow, folder.settings);
-            const $updateColumn = $folderRow.find('td.updatecolumn');
+            const $updateColumn = $folderRow.children('td.updatecolumn');
             const $folderIcon = $folderRow.find(`i[id="load-folder-${id}"]`);
-            const $folderState = $folderRow.find('span.folder-state');
+            const $folderState = $folderRow.children('td.folder-name').find('span.folder-state');
             $folderState.removeClass('fv-folder-state-started fv-folder-state-paused fv-folder-state-stopped');
             if (started > 0) {
                 $folderIcon.attr('class', 'fa fa-play started folder-load-status');

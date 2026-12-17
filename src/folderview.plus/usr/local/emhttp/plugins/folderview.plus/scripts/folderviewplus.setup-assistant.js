@@ -243,8 +243,7 @@ const createSetupAssistantApplySession = async (globalRollbackApi, conflictError
     };
     if (!name) throw conflictError();
     let fence = requireFence(checkpoint?.setupFence);
-    let changed = false;
-    let needsDockerSync = false;
+    let changed = false, needsDockerSync = false;
     return {
         name,
         fields: () => ({ setupCheckpoint: name, setupFence: fence }),
@@ -260,14 +259,15 @@ const createSetupAssistantApplySession = async (globalRollbackApi, conflictError
     };
 };
 
-const syncSetupAssistantDockerOrder = async (apiPostJson) => {
-    const result = await apiPostJson('/plugins/folderview.plus/server/sync_order.php', { type: 'docker' });
+const syncSetupAssistantDockerOrder = async (apiPostJson, setupApply) => {
+    const result = await apiPostJson('/plugins/folderview.plus/server/sync_order.php', { type: 'docker', ...setupApply?.fields() });
     if (result?.syncOutcome === 'queued') {
         throw new Error(setupAssistantT('common.server.folderview-plus-configuration-is-busy-please-retry-the-action-260891', 'FolderView Plus configuration is busy. Please retry the action.'));
     }
     if (!result?.ok || !['synced', 'unmanaged'].includes(result.syncOutcome)) {
         throw new Error(result?.error || setupAssistantT('common.repair.docker-start-order-sync-failed-5c0ab5', 'Docker start order sync failed'));
     }
+    setupApply?.acknowledge(result);
     return result.syncOutcome;
 };
 

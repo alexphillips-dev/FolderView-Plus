@@ -209,16 +209,19 @@ function readJsonObjectFile(string $path): ?array {
             @flock($handle, LOCK_UN);
             @fclose($handle);
             $handle = null;
-
             fvplusStorageThrowInjectedFailure('rename', $path);
+            if (isset($options['beforeRename'])) {
+                @chmod($tmpPath, $mode);
+                clearstatcache(true, $tmpPath);
+                $options['beforeRename']((@fileperms($tmpPath) ?: throw new FVPlusStorageException('Request failed.')) & 0777);
+            }
             if (!@rename($tmpPath, $path)) {
                 throw new FVPlusStorageException("Failed to atomically replace durable payload for '$path'.");
             }
             $tmpPath = '';
-            @chmod($path, $mode);
-            if (!fvplusStorageFailureInjected('directory-flush')) {
-                $directoryFlushed = fvplusFlushDirectoryBestEffort($parent);
-            }
+            if (!isset($options['beforeRename'])) @chmod($path, $mode);
+            $directoryFlushed = !fvplusStorageFailureInjected('directory-flush')
+                && fvplusFlushDirectoryBestEffort($parent);
 
             $result = [
                 'ok' => true,

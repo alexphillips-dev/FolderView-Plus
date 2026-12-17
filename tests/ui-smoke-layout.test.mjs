@@ -833,7 +833,8 @@ test('folder editor page ships the redesign bootstrap and chrome anchors', () =>
     assert.match(folderChromeJs, /form\.classList\.remove\('fv-modern-editor-booting'\);/);
     assert.match(folderChromeJs, /form\.classList\.add\('fv-modern-editor-ready'\);/);
     assert.match(folderChromeJs, /bindButton\('#fvRestoreSavedValues', 'resetUnsavedChanges', '\.folder-btn-reset'\);/);
-    assert.match(folderChromeJs, /bindButton\('#fvApplyPluginDefaults', 'applyEditorPluginDefaults'\);/);
+    assert.doesNotMatch(folderChromeJs, /bindButton\('#fvApplyPluginDefaults'/);
+    assert.match(folderJs, /'#fvApplyPluginDefaults'\)\.off\('click'\)\.on\('click', [\s\S]*?confirm\([\s\S]*?if \(!confirmed\) \{\s*return;\s*\}\s*applyEditorPluginDefaults\(\);/);
     assert.match(folderChromeJs, /bindButton\('#fvSuggestDefaults', 'suggestDefaultsFromMembers'\);/);
     assert.match(folderChromeJs, /data-target="\$\{key\}"/);
     assert.doesNotMatch(folderChromeJs, /data-mode="advanced"/);

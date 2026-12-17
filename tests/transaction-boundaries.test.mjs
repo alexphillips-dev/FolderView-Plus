@@ -20,6 +20,82 @@ const setup = () => {
         cleanup: () => { assert.equal(path.dirname(fs.realpathSync(root)), base); fs.rmSync(root, { recursive: true, force: true }); } };
 };
 
+for (const type of ['docker', 'vm']) {
+    test(type + ' template apply and single delete use the reviewed tree and the exact pre-apply backup', () => {
+        const harness = setup();
+        const call = (file, fields, method = 'POST', status = 200) => {
+            const [actual, body] = harness.run('recovery-request', JSON.stringify([file + '.php', method, { type, ...fields }]));
+            assert.equal(actual, status, JSON.stringify(body));
+            return body;
+        };
+        const read = () => call('read', { includeMetadata: '1' }, 'GET');
+        const backups = () => call('backup', { action: 'list' }, 'GET').backups;
+        try {
+            harness.run('seed-export');
+            const original = read().metadata.folderRevision;
+            const template = call('templates', { action: 'create', folderId: 'initial', name: 'Saved' }).template;
+            const apply = { action: 'apply', templateId: template.id, folderId: 'initial' };
+            call('batch', { expectedRevision: original, operations: JSON.stringify({ upserts: [
+                { id: 'initial', folder: { name: 'Renamed', regex: 'peer' } },
+                { id: 'child', folder: { name: 'Child', parentId: 'initial' } }
+            ] }) });
+            const changed = read();
+            const before = backups();
+            call('templates', { ...apply, expectedRevision: original }, 'POST', 409);
+            call('delete', { id: 'initial', expectedRevision: original }, 'POST', 409);
+            call('delete', { id: 'initial' }, 'POST', 400);
+            assert.deepEqual(read().folders, changed.folders);
+            assert.deepEqual(backups(), before);
+            const result = call('templates', { ...apply, expectedRevision: changed.metadata.folderRevision }).apply;
+            const saved = call('backup', { action: 'read', name: result.backup.name }, 'GET').snapshot;
+            assert.equal(saved.reason, 'before-template-apply');
+            assert.equal(saved.folders.initial.regex, 'peer');
+            assert.equal(saved.folders.child.parentId, 'initial');
+            const after = read();
+            assert.equal(after.folders.initial.regex, '');
+            assert.equal(after.folders.initial.name, 'Renamed');
+            call('delete', { id: 'initial', expectedRevision: after.metadata.folderRevision });
+            const final = read().folders;
+            assert.equal(final.initial, undefined);
+            assert.equal(final.child.parentId || '', '');
+        } finally { harness.cleanup(); }
+    });
+}
+
+test('backup deletion rejects replacements and additional snapshots, including malformed entries', () => {
+    const harness = setup();
+    const call = (action, fields = {}, status = 200) => {
+        const request = ['backup.php', action === 'list' ? 'GET' : 'POST', { type: 'vm', action, ...fields }];
+        const [actual, body] = harness.run('recovery-request', JSON.stringify(request));
+        assert.equal(actual, status, JSON.stringify(body));
+        return body;
+    };
+    try {
+        harness.run('seed-export');
+        const name = call('create').backup.name;
+        const { backupSetHash } = call('list');
+        const file = path.join(harness.root, 'config/backups', name);
+        fs.writeFileSync(file, '{');
+        call('delete', { name, backupSetHash }, 409);
+        call('delete_all', { backupSetHash }, 409);
+        const malformed = call('list');
+        assert.equal(malformed.backups[0].count, null);
+        fs.writeFileSync(file, '[');
+        call('delete', { name, backupSetHash: malformed.backupSetHash }, 409);
+        const single = call('list');
+        call('create');
+        call('delete_all', { backupSetHash: single.backupSetHash }, 409);
+        const both = call('list');
+        assert.equal(both.backups.length, 2);
+        const remaining = call('delete', { name, backupSetHash: both.backupSetHash });
+        assert.equal(remaining.backups.length, 1);
+        assert.equal(remaining.backupSetHash, call('list').backupSetHash);
+        const empty = call('delete_all', { backupSetHash: remaining.backupSetHash });
+        assert.equal(empty.deleted.deletedCount, 1);
+        assert.deepEqual(call('list').backups, []);
+    } finally { harness.cleanup(); }
+});
+
 test('automatic Setup Assistant rollback validates confirmed writes and protects all peer configuration', () => {
     const harness = setup();
     try {
@@ -30,6 +106,54 @@ test('automatic Setup Assistant rollback validates confirmed writes and protects
         for (const [peer, outcome] of Object.entries(result.rejections)) {
             assert.deepEqual(outcome, [409, 409, true, 200, true], peer);
         }
+    } finally { harness.cleanup(); }
+});
+
+for (const scenario of ['success', 'missing', 'peer', 'peer-waits', 'failed', 'interrupted']) {
+    test('Setup final sync and guarded native Undo handle ' + scenario, () => {
+        const harness = setup();
+        try {
+            const result = harness.run('setup-native-undo', scenario);
+            const failed = scenario === 'failed' || scenario === 'interrupted';
+            const conflict = scenario.startsWith('peer');
+            assert.equal(result.stale, 409);
+            assert.equal(result.untouched, true);
+            assert.equal(result.status, failed ? 409 : 200, JSON.stringify(result));
+            assert.equal(result.postSync, failed ? 'peer-during-restore 15\r\n' : 'peer-during-restore 52\n');
+            assert.equal(result.rotated, !failed);
+            assert.equal(result.restoreStatus, conflict ? 409 : 200);
+            assert.equal(result.verified, !conflict);
+            assert.equal(result.mode, conflict ? 'custom-batches' : 'unmanaged');
+            if (conflict) assert.equal(result.unchanged, true);
+            else {
+                assert.equal(result.native, 'peer-during-restore 15\r\n');
+                assert.equal(result.waitsRestored, true);
+            }
+        } finally { harness.cleanup(); }
+    });
+}
+
+test('wait-state journal and Undo preserve absence on a fixed-mode volume and respect mode-only peer edits', () => {
+    const harness = setup();
+    try {
+        const recordedMode = process.platform === 'win32' ? 0o666 : 0o640;
+        assert.deepEqual(harness.run('wait-state-volume', 'normal'), {
+            originalMissing: true, recordedMode, restored: '', exists: false
+        });
+        if (process.platform !== 'win32') {
+            assert.deepEqual(harness.run('wait-state-volume', 'peer-mode'), {
+                originalMissing: true, recordedMode, restored: 'active', exists: true
+            });
+        }
+    } finally { harness.cleanup(); }
+});
+
+test('legacy name-keyed membership remains exact in live data, primary storage and last-good copies', () => {
+    const harness = setup();
+    try {
+        const names = ['1', '2'].map(n => 'a'.repeat(64) + n);
+        const result = harness.run('legacy-member-keys');
+        for (const type of ['docker', 'vm']) assert.deepEqual(result[type], [names, names, names, true, true, true]);
     } finally { harness.cleanup(); }
 });
 

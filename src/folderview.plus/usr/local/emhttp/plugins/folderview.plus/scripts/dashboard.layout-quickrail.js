@@ -198,13 +198,12 @@
                     return;
                 }
                 const $folderSurface = $card.children(meta.outerSelector).first();
-                const $storageMembers = $folderSurface.children('.folder-storage').children(memberSelector);
-                const $showcase = $card.children('.folder-showcase').first();
-                const $showcaseMembers = $showcase.children(memberSelector);
-                const hasVisibleMember = $storageMembers.add($showcaseMembers).toArray().some((member) => (
+                // Collapse moves the entire showcase, including nested cards, into storage.
+                const $contents = $folderSurface.children('.folder-storage').add($card.children('.folder-showcase'));
+                const hasVisibleMember = $contents.children(memberSelector).toArray().some((member) => (
                     !jq(member).hasClass('fv-dashboard-started-only-hidden')
                 ));
-                const hasVisibleChildFolder = $showcase.children('.folder-showcase-outer').toArray().some((child) => (
+                const hasVisibleChildFolder = $contents.children('.folder-showcase-outer').toArray().some((child) => (
                     !jq(child).hasClass('fv-dashboard-started-only-hidden')
                 ));
                 const hidden = !hasVisibleMember && !hasVisibleChildFolder;

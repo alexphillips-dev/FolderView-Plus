@@ -6,9 +6,9 @@
 <!ENTITY launch "Settings/FolderViewPlus">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/dev/folderview.plus.plg">
-<!ENTITY version "2026.12.15.01">
-<!ENTITY md5 "cd6346549e833204701fa1eaf363a978">
-<!ENTITY sha256 "f75b57708b5b0971cf611135b3874d379fe73174048a941e6c0e291cfb51028c">
+<!ENTITY version "2026.12.17.01">
+<!ENTITY md5 "d53172a869be24fbf01329a26b573991">
+<!ENTITY sha256 "83eb3965a3912459ad7b457822146d1fe7a8f62c43505ac57bf5eefffb851aa3">
 <!ENTITY iconPackVersion "1.0.0">
 <!ENTITY iconPackMd5 "a149c36b41339949bb5c1eecad550704">
 <!ENTITY iconPackSha256 "992f6c3544a8a3c1db80b861472fdd8b3d499f20f81796ed71405a10beb750bd">
@@ -17,6 +17,18 @@
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="folder-icon.png" support="https://forums.unraid.net/topic/197631-plugin-folderview-plus/" min="7.0.0">
     <CHANGES>
+
+###2026.12.17.01
+- Fix: Setup Assistant shows which containers and VMs it will move. Uncertain matches stay in place, retries use the reviewed selection, and Start Fresh stays disabled during Apply.
+- Reliability: Setup Undo restores the Docker startup order and waits changed by Setup and stops if another edit has changed those files. Duplicate autostart entries keep their own wait values.
+- Fix: Preserve long legacy member names and distinguish folders with slashes in their names from nested paths during import. Recovery skips snapshots with malformed preferences.
+- Fix: Template application requires an explicit target, keeps it selected through redraws, and names it before confirmation. A backup is saved with the edit. Cancelling the editor defaults prompt leaves the form unchanged.
+- Reliability: Folder and backup deletion now stop if the reviewed data changes before confirmation. Advanced Settings stops repeating completed refreshes and reports incomplete loads.
+- Fix: Docker folder moves keep expanded rows, child order and standalone containers together in their intended positions. Updating a parent leaves child update controls intact.
+- Fix: Docker Command View keeps the current inventory when optional details are unavailable. Health shows missing counts as unknown, and privacy mode masks names in the native order preview and warnings.
+- Fix: Cloned VM folders keep their saved assignments. Expanding a VM branch reconciles deferred child state, failed deletions clear the spinner, and Dashboard Started Only finds running members in collapsed subfolders.
+
+
 
 ###2026.12.15.01
 - Fix: Open the container editor from a container name in a one-row parent Docker folder preview with Advanced context. The container icon opens the Advanced popup.

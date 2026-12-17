@@ -206,18 +206,19 @@ test('out-of-order backup loads cannot replace a newer result and failures prese
     const backups = { docker: [{ name: 'initial' }], vm: [] };
     const schedules = { docker: {}, vm: {} };
     const context = vm.createContext({ normalizeManagedType: value => value, backupsByType: backups, backupScheduleByType: schedules,
+        backupSetHashByType: {},
         fetchBackups: () => new Promise((resolve, reject) => pending.push({ resolve, reject })),
         setAdvancedModuleStatus: noop, markAdvancedModuleLoadSuccess: noop, markAdvancedModuleLoadError: noop,
         renderBackupRows: noop, renderBackupScheduleControls: noop, refreshSettingsUx: noop });
     const block = source.slice(source.indexOf('const backupRefreshSequence ='), source.indexOf('const refreshTemplates ='));
     const refresh = vm.runInContext(`${block}\nrefreshBackups;`, context);
     const old = refresh('docker', { quiet: true }), current = refresh('docker', { quiet: true });
-    pending[0].resolve({ backups: [{ name: 'obsolete' }], schedule: { lastRunAt: 'obsolete' } });
+    pending[0].resolve({ backups: [{ name: 'obsolete' }], backupSetHash: 'obsolete', schedule: { lastRunAt: 'obsolete' } });
     let oldResolved = false;
     void old.then(() => { oldResolved = true; });
     await new Promise(setImmediate);
     assert.equal(oldResolved, false, 'a superseded refresh must wait for the current result');
-    pending[1].resolve({ backups: [{ name: 'newest' }], schedule: { lastRunAt: 'newest' } });
+    pending[1].resolve({ backups: [{ name: 'newest' }], backupSetHash: 'newest', schedule: { lastRunAt: 'newest' } });
     assert.equal(await current, true);
     assert.equal(await old, true);
     assert.equal(backups.docker[0].name, 'newest');
@@ -226,6 +227,7 @@ test('out-of-order backup loads cannot replace a newer result and failures prese
     pending[2].reject(new Error('offline'));
     assert.equal(await failed, false);
     assert.equal(backups.docker[0].name, 'newest');
+    assert.equal(context.backupSetHashByType.docker, 'newest');
 });
 
 test('history formats persisted ISO timestamps without replacing them with the current time', () => {

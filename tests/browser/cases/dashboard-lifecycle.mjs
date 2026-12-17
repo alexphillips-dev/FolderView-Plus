@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { checkVmPauseResume } from '../helpers/vm-lifecycle.mjs';
-
+import { checkCollapsedDockerParent, checkCollapsedVmParent } from '../helpers/runtime-nested-folders.mjs';
 export const registerDashboardLifecycleFixtureCases = ({ test, baseUrl }) => {
 test('Compact Matrix responds to the Dashboard widget width without clipping long names', async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 900 });
@@ -189,15 +189,14 @@ test('Dashboard Started only filters expanded and collapsed members and reconcil
     assert.equal(await page.locator('#fixture-stopped-folder.fv-dashboard-started-only-hidden').count(), 1);
     assert.equal(await page.locator('#fixture-nested-running-folder.fv-dashboard-started-only-hidden').count(), 0);
     assert.equal(await page.locator('#fixture-nested-parent.fv-dashboard-started-only-hidden').count(), 0, 'a running descendant keeps its parent folder visible');
+    await checkCollapsedDockerParent(page);
     assert.equal(await page.locator('#fixture-running-member').isVisible(), true);
     assert.equal(await page.locator('#fixture-stopped-member').isVisible(), false);
-
     const reconciliation = await page.evaluate(() => window.fixtureDashboardLayout.setRuntimeState('#fixture-running-member', 'stopped'));
     assert.equal(reconciliation.enabled, true);
     assert.equal(await page.locator('[data-fv-folder-id="system"].fv-dashboard-started-only-hidden').count(), 0, 'paused members keep a mixed folder visible');
     await page.evaluate(() => window.fixtureDashboardLayout.setRuntimeState('#fixture-paused-member', 'stopped'));
     assert.equal(await page.locator('[data-fv-folder-id="system"].fv-dashboard-started-only-hidden').count(), 1);
-
     await page.evaluate(() => {
         const toggle = document.querySelector('#apps');
         toggle.checked = false;
@@ -222,6 +221,7 @@ test('Dashboard Started only applies the same runtime-state policy to VM folders
     assert.equal(await page.locator('#fixture-vm-paused.fv-dashboard-started-only-hidden').count(), 0);
     assert.equal(await page.locator('#fixture-vm-stopped.fv-dashboard-started-only-hidden').count(), 1);
     assert.equal(await page.locator('#fixture-vm-folder.fv-dashboard-started-only-hidden').count(), 0);
+    await checkCollapsedVmParent(page);
 });
 
 test('Dashboard lifecycle keeps native cards, folder totals, icons, and context actions synchronized', async ({ page }) => {

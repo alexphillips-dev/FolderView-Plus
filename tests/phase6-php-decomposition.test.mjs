@@ -35,6 +35,10 @@ test('Phase 6 preserves the complete public endpoint manifest', () => {
     const { endpoints } = JSON.parse(manifestSource);
     assert.deepEqual(Object.keys(endpoints).sort(), expectedEndpoints);
     assert.deepEqual(endpoints['bulk_folder_action.php'].requiredParameters, ['type', 'folderId']);
+    assert.deepEqual(endpoints['delete.php'].requiredParameters, ['type', 'id', 'expectedRevision']);
+    assert.deepEqual(endpoints['templates.php'].actions.apply.requiredParameters, ['type', 'templateId', 'folderId', 'expectedRevision']);
+    assert.deepEqual(endpoints['backup.php'].actions.delete.requiredParameters, ['type', 'name', 'backupSetHash']);
+    assert.deepEqual(endpoints['backup.php'].actions.delete_all.requiredParameters, ['type', 'backupSetHash']);
     assert.deepEqual(endpoints['reorder.php'].requiredParameters, ['type', 'order', 'expectedRevision', 'expectedPrefsRevision']);
     assert.deepEqual(endpoints['rule_preview.php'].actions.validate_predicate.methods, ['POST']);
     assert.equal(endpoints['rule_preview.php'].actions.validate_predicate.access, 'read-only');
@@ -42,7 +46,7 @@ test('Phase 6 preserves the complete public endpoint manifest', () => {
     assert.equal(endpoints['rule_preview.php'].methodContracts.GET.defaultAction, 'preview');
     assert.equal(
         crypto.createHash('sha256').update(manifestSource).digest('hex'),
-        '96d47eaf6dd2533b6c6cafe61e7064a7df45144d1329adc66fdd3e0dbe8015e8'
+        '6de24b9ee4cb84aaea955a522143db6a53d6a23a95e475c5a951b6b21a986d34'
     );
 });
 
@@ -96,6 +100,8 @@ test('decomposition preserves every historical public PHP function name', () => 
         additions.add('preserveUnchangedFolderParentLinks');
         additions.add('normalizeBatchFolderOperations');
         additions.add('createFolderBatchSafetyBackup');
+        additions.add('assertReviewedFolderRevision');
+        additions.add('fvplusDecodeLegacyMemberMaps');
         for (const name of ['fvplusRulePatternIsPortable', 'serverRuleRegex', 'fvplusCompileRuleSet', 'fvplusEvaluateRules', 'fvplusBuildMembershipSnapshot', 'fvplusRuleFacts', 'fvplusRulesInputDigest']) additions.add(name);
         for (const name of ['fvplusRuleUsesLegacyRegex', 'fvplusTranslateRuleBackreferences', 'fvplusRegexBackreferencesArePortable']) additions.add(name);
         for (const name of ['fvplusLegacyRegexCaptureInfo', 'fvplusTranslateLegacyClassRanges', 'fvplusTranslateLegacyDecimalEscape']) additions.add(name);

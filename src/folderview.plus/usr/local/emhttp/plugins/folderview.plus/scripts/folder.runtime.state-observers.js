@@ -359,7 +359,60 @@
         });
     };
 
+    // Batch width changes for the affected previews. Height changes caused by
+    // wrapping must not schedule another layout pass.
+    const createPreviewLayoutObserver = (win = fallbackWindow) => {
+        if (typeof win?.ResizeObserver !== 'function' || !win.requestAnimationFrame) return null;
+        const layouts = new Map();
+        const changed = new Set();
+        let frame = null;
+        const reflow = () => {
+            frame = null;
+            const targets = [...changed];
+            changed.clear();
+            for (const target of targets) {
+                const layout = layouts.get(target);
+                if (!target.isConnected) remove(target);
+                else if (layout?.width > 0 && !target.classList.contains('fv-preview-deferred')) layout.callback(target);
+            }
+        };
+        const observer = new win.ResizeObserver(entries => {
+            for (const { target, contentRect } of entries) {
+                const layout = layouts.get(target);
+                if (!layout) continue;
+                const width = Math.floor(contentRect.width);
+                if (layout.width !== null && layout.width !== width && width > 0) changed.add(target);
+                layout.width = width;
+            }
+            if (changed.size && frame === null) frame = win.requestAnimationFrame(reflow);
+        });
+        const observe = (target, callback) => {
+            const layout = layouts.get(target);
+            if (layout) layout.callback = callback;
+            else {
+                layouts.set(target, { width: null, callback });
+                observer.observe(target);
+            }
+        };
+        const remove = target => {
+            if (layouts.delete(target)) observer.unobserve(target);
+            changed.delete(target);
+        };
+        const clear = () => {
+            observer.disconnect();
+            layouts.clear();
+            changed.clear();
+            if (frame !== null) win.cancelAnimationFrame(frame);
+            frame = null;
+        };
+        const discardDisconnected = () => {
+            for (const target of layouts.keys()) if (!target.isConnected) remove(target);
+        };
+        return { observe, remove, clear, discardDisconnected };
+    };
+
     return Object.freeze({
+        createPreviewLayoutObserver,
         createExpandedStateController,
         createThemeReflowController
     });

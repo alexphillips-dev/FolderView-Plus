@@ -13,7 +13,7 @@
     const trimText = (value) => String(value || '').trim();
     const asArray = (value) => Array.isArray(value) ? value : [];
     const textList = (value) => asArray(value).map(trimText).filter(Boolean);
-    const normalizeStatus = (value, fallback = 'healthy') => {
+    const normalizeStatus = (value, fallback = 'info') => {
         const normalized = trimText(value).toLowerCase();
         return VALID_STATUSES.has(normalized) ? normalized : fallback;
     };
@@ -267,12 +267,12 @@
         const staleAfterMs = Number.isFinite(Number(input.staleAfterMs))
             ? Math.max(0, Number(input.staleAfterMs))
             : DEFAULT_STALE_AFTER_MS;
-        const hasResults = input.hasResults === true;
         const isRunning = input.running === true;
         const checkedAtLabel = trimText(input.checkedAtLabel);
         const normalizeCards = (cards) => Object.freeze(asArray(cards)
             .map((card) => normalizeCard(card, checkedAtLabel, translate)).filter(Boolean));
         const coreCards = normalizeCards(input.coreCards);
+        const hasResults = input.hasResults === true && coreCards.length > 0;
         const advisoryCards = normalizeCards(input.advisoryCards);
         const additionalCards = normalizeCards(input.additionalCards);
         const errorMessage = trimText(input.errorMessage);
@@ -283,7 +283,10 @@
 
         const unknown = () => translate('diagnostics.value.unknown', 'Unknown');
         const notChecked = () => translate('diagnostics.state.not-checked', 'Not checked');
-        const overall = hasResults ? deriveOverall(coreCards, advisoryCards, translate) : buildOverallStatus(
+        const overall = isRunning ? buildOverallStatus('info', notChecked(),
+            translate('diagnostics.state.running-title', 'Health check in progress'),
+            translate('diagnostics.state.running-detail', 'The latest complete results will remain visible while checks refresh.'))
+            : hasResults && !errorMessage ? deriveOverall(coreCards, advisoryCards, translate) : buildOverallStatus(
             errorMessage ? 'error' : 'unchecked',
             errorMessage ? translate('diagnostics.status.failed', 'Check failed') : notChecked(),
             errorMessage ? translate('diagnostics.overall.failed', 'Health check could not finish.')

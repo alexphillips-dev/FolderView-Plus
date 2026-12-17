@@ -71,13 +71,15 @@ test('deletion confirmations escape persisted folder markup and cancellation per
         const sandbox = { escapeHtml: utils.escapeHtml, swal: (options, callback) => { dialog = options; confirm = callback; },
             normalizeManagedType: type => type, ensureRuntimeConflictActionAllowed: () => true, getFolderMap: () => ({ fixture: { name } }),
             readFolderConfigurationRevision: () => 7, requestFolderBatchMutation: async () => { mutations++; },
-            ensureVmFolderUnlocked: () => true, globalFolders: { fixture: { name } },
+            ensureVmFolderUnlocked: () => true, globalFolders: { fixture: { name } }, vmRuntimePageDisposed: false,
+            utils, translateVmText: t, runVmGuardedAction: async (_key, action) => ({ ok: true, value: await action() }),
+            readVmFolderDefinitions: async () => ({ folders: { fixture: { name } }, metadata: { folderRevision: 7 } }),
             $: Object.assign(() => ({ show: () => {} }), { i18n: key => key }),
             pluginRequestClient: { postJson: async () => { mutations++; } }, setTimeout: () => { refreshes++; }, loadlist: () => {} };
         const run = entrypoint === 'settings'
             ? loadFunction('folderviewplus.js', 'clearType', 'updatePrefsPartial', sandbox)
             : loadFunction('vm.js', 'rmFolder', 'EDITOR_PREFILL_STORAGE_KEY', sandbox);
-        if (entrypoint === 'settings') run('docker', 'fixture'); else run('fixture');
+        if (entrypoint === 'settings') run('docker', 'fixture'); else await run('fixture');
         assert.equal(dialog.html, true);
         assert.doesNotMatch(dialog.text, /<img|<script/i);
         assert.ok(dialog.text.includes('&lt;img'));

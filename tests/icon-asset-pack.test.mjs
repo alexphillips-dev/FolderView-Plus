@@ -20,6 +20,7 @@ const diagnosticsPath = path.join(repoRoot, 'src/folderview.plus/usr/local/emhtt
 
 const plg = fs.readFileSync(plgPath, 'utf8');
 const pkgBuild = fs.readFileSync(pkgBuildPath, 'utf8');
+const packageLib = fs.readFileSync(path.join(repoRoot, 'scripts/lib.sh'), 'utf8');
 const buildScript = fs.readFileSync(buildScriptPath, 'utf8');
 const guardScript = fs.readFileSync(guardScriptPath, 'utf8');
 const releaseGuard = fs.readFileSync(releaseGuardPath, 'utf8');
@@ -153,6 +154,9 @@ test('manifest pins a content-addressed versioned icon asset pack', () => {
 });
 
 test('icon content hashing is deterministic across Linux and Windows Git Bash', () => {
+    for (const script of [buildScript, guardScript]) {
+        assert.ok(script.indexOf('export LC_ALL=C') > 0 && script.indexOf('export LC_ALL=C') < script.indexOf('sort -z'));
+    }
     assert.match(buildScript, /sha256sum --text "\$\{icon_file\}"/);
     assert.match(guardScript, /sha256sum --text "\$\{icon_file\}"/);
 });
@@ -188,9 +192,10 @@ test('asset pack contains only its manifest and supported runtime icons', () => 
 });
 
 test('core packaging excludes icon files and carries asset identity metadata', () => {
-    assert.match(pkgBuild, /images\/third-party-icons\/\*\)\s*return 1/);
-    assert.match(pkgBuild, /"iconAssetPackVersion": "\$\{build_icon_pack_version\}"/);
-    assert.match(pkgBuild, /"iconAssetPackSha256": "\$\{build_icon_pack_sha256\}"/);
+    assert.match(pkgBuild, /fvplus::prepare_package_tree/);
+    assert.match(packageLib, /images\/third-party-icons\/\*\)\s*return 1/);
+    assert.match(packageLib, /"iconAssetPackVersion": "\$\{build_icon_pack_version\}"/);
+    assert.match(packageLib, /"iconAssetPackSha256": "\$\{build_icon_pack_sha256\}"/);
     assert.match(pkgBuild, /rewrite_manifest_branch_metadata[\s\S]*iconPackURL/);
     assert.match(buildScript, /--sort=name/);
     assert.match(buildScript, /--mtime='UTC 1970-01-01'/);

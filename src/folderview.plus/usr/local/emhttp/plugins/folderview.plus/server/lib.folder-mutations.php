@@ -305,9 +305,20 @@ function updateFolder(string $type, string $content, string $id = '', $expectedR
         return applySelectiveFolderSettings($type, $targetIds, $settingsPayload, $options);
     }
 
+    function assertReviewedFolderRevision(string $type, $expectedRevision): void {
+        if ((!is_int($expectedRevision) && !is_string($expectedRevision))
+            || !ctype_digit((string)$expectedRevision) || (int)$expectedRevision < 1) {
+            throw new RuntimeException('Invalid expected configuration revision.');
+        }
+        assertExpectedConfigRevision($type, 'folder', $expectedRevision);
+    }
+
     function deleteFolder(string $type, string $id) : void {
         $type = ensureType($type);
-        $fileData = readRawFolderMap($type);
+        $fileData = readRawFolderMap($type, true);
+        if (!array_key_exists($id, $fileData)) {
+            throw new FVPlusConfigConflictException('Target folder not found.');
+        }
         $deletedParentId = normalizeFolderParentIdValue($fileData[$id]['parentId'] ?? '');
         unset($fileData[$id]);
         foreach ($fileData as $folderId => &$folder) {

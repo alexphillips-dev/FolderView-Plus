@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ru",
         "namespace": "settings",
-        "content-revision": "2532cddce6ffc6ca167d55484d3d77a44be7daabcab0257803efe5a73846713f"
+        "content-revision": "352eeb5d2287fbd39bb6d9d65bd09588e116bba0972f511d97dd72515d3290ce"
     },
     "settings.visibility.group-unassigned-items": "Группировать неназначенные элементы",
     "settings.visibility.group-unassigned-items-help": "Применяется и к соответствующей плитке панели управления.",
@@ -292,5 +292,6 @@
     "settings.operations.item-unavailable": "Элемент отсутствует в текущем списке объектов.",
     "settings.configuration.unavailable": "Сохраненная конфигурация недоступна. Откройте Recovery, чтобы просмотреть резервные копии или диагностику для получения подробной информации.",
     "settings.order.saved-sync-queued": "Порядок папок сохранен. Синхронизация порядка запуска Docker поставлена ​​в очередь.",
-    "settings.order.saved-sync-failed": "Порядок папок сохранен. Не удалось синхронизировать порядок запуска Docker."
+    "settings.order.saved-sync-failed": "Порядок папок сохранен. Не удалось синхронизировать порядок запуска Docker.",
+    "settings.groups.name-length": "В кодировке UTF-8 имена групп могут занимать до $1 байт, а имена папок — до $2."
 }

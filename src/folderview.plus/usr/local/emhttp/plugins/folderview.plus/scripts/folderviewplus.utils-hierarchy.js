@@ -35,9 +35,7 @@
             }
         }
         for (const id of ids) {
-            if (parentById[id]) {
-                childrenById[parentById[id]].push(id);
-            }
+            if (parentById[id]) childrenById[parentById[id]].push(id);
         }
         const rootIds = ids.filter((id) => !parentById[id]);
         const orderedIds = [];
@@ -46,9 +44,7 @@
             const stack = [[rootId, 0]];
             while (stack.length > 0) {
                 const [id, depth] = stack.pop();
-                if (visited.has(id)) {
-                    continue;
-                }
+                if (visited.has(id)) continue;
                 visited.add(id);
                 orderedIds.push(id);
                 depthById[id] = depth;
@@ -58,12 +54,8 @@
                 }
             }
         };
-        for (const id of rootIds) {
-            visit(id);
-        }
-        for (const id of ids) {
-            visit(id);
-        }
+        for (const id of rootIds) visit(id);
+        for (const id of ids) visit(id);
         if (options.includeDescendants !== false) {
             for (const id of ids) {
                 const descendants = [];
@@ -71,9 +63,7 @@
                 const seen = new Set([id]);
                 while (stack.length > 0) {
                     const childId = stack.pop();
-                    if (seen.has(childId)) {
-                        continue;
-                    }
+                    if (seen.has(childId)) continue;
                     seen.add(childId);
                     descendants.push(childId);
                     const children = childrenById[childId] || [];
@@ -87,8 +77,18 @@
         return { ids, idSet, parentById, childrenById, rootIds, orderedIds, depthById, descendantsById };
     };
 
-    const buildNestedFolderOrderIdsFromMap = (folderMap, orderedIds) =>
-        buildFolderHierarchyModel(folderMap, { orderedIds, includeDescendants: false, breakCycles: false }).orderedIds;
+    const buildNestedFolderOrderIdsFromMap = (folderMap, orderedIds) => buildFolderHierarchyModel(folderMap, { orderedIds, includeDescendants: false, breakCycles: false }).orderedIds;
 
-    return Object.freeze({ buildFolderHierarchyModel, buildNestedFolderOrderIdsFromMap });
+    const buildFolderDeletionReview = (snapshot, id, rendered) => {
+        const folders = snapshot?.folders, expectedRevision = snapshot?.metadata?.folderRevision;
+        const folder = folders && !Array.isArray(folders) && Object.hasOwn(folders, id) && folders[id];
+        const parentId = value => String(value?.parentId || value?.parent_id || '').trim();
+        if (snapshot?.ok === false || !Number.isSafeInteger(expectedRevision) || expectedRevision < 1
+            || !folder?.name || folder.name !== rendered?.name || parentId(folder) !== parentId(rendered)
+            || (rendered.createdAt && folder.createdAt !== rendered.createdAt)) throw new Error('Invalid folder deletion review.');
+        const tree = buildFolderHierarchyModel(folders);
+        return { expectedRevision, name: folder.name, parentName: folders[tree.parentById[id]]?.name || '',
+            directChildCount: tree.childrenById[id].length, descendantCount: tree.descendantsById[id].length };
+    };
+    return Object.freeze({ buildFolderHierarchyModel, buildNestedFolderOrderIdsFromMap, buildFolderDeletionReview });
 }));

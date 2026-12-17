@@ -35,6 +35,10 @@ test('Phase 6 preserves the complete public endpoint manifest', () => {
     const { endpoints } = JSON.parse(manifestSource);
     assert.deepEqual(Object.keys(endpoints).sort(), expectedEndpoints);
     assert.deepEqual(endpoints['bulk_folder_action.php'].requiredParameters, ['type', 'folderId']);
+    assert.deepEqual(endpoints['delete.php'].requiredParameters, ['type', 'id', 'expectedRevision']);
+    assert.deepEqual(endpoints['templates.php'].actions.apply.requiredParameters, ['type', 'templateId', 'folderId', 'expectedRevision']);
+    assert.deepEqual(endpoints['backup.php'].actions.delete.requiredParameters, ['type', 'name', 'backupSetHash']);
+    assert.deepEqual(endpoints['backup.php'].actions.delete_all.requiredParameters, ['type', 'backupSetHash']);
     assert.deepEqual(endpoints['reorder.php'].requiredParameters, ['type', 'order', 'expectedRevision', 'expectedPrefsRevision']);
     assert.deepEqual(endpoints['rule_preview.php'].actions.validate_predicate.methods, ['POST']);
     assert.equal(endpoints['rule_preview.php'].actions.validate_predicate.access, 'read-only');
@@ -42,7 +46,7 @@ test('Phase 6 preserves the complete public endpoint manifest', () => {
     assert.equal(endpoints['rule_preview.php'].methodContracts.GET.defaultAction, 'preview');
     assert.equal(
         crypto.createHash('sha256').update(manifestSource).digest('hex'),
-        '96d47eaf6dd2533b6c6cafe61e7064a7df45144d1329adc66fdd3e0dbe8015e8'
+        'ba205c9b5aa23b39439913097a72d4bf792c7a07badb5187443d39b43d6e6fcb'
     );
 });
 
@@ -77,6 +81,7 @@ test('decomposition preserves every historical public PHP function name', () => 
         for (const name of ['folderSettingsTransferSchema', 'folderSettingsTransferCategory', 'normalizeFolderSettingsTransferCategories',
             'mergeFolderSettingsTransfer', 'applySelectiveFolderSettings']) additions.add(name);
         additions.add('fvplusTransactionCaptureFile');
+        additions.add('readOrderedFolderConfigUnlocked');
         for (const name of ['folderNormalizationCollectionLimit', 'folderNormalizationKeyLimit',
             'fvplusFolderView3AssertMap', 'fvplusFolderView3AssertText', 'fvplusFolderView3AssertNames', 'fvplusFolderView3AssertNested',
             'fvplusFolderView3AssertFolder', 'fvplusFolderView3ValidateBundle', 'fvplusFolderView3AssertUniqueJsonKeys',
@@ -96,6 +101,8 @@ test('decomposition preserves every historical public PHP function name', () => 
         additions.add('preserveUnchangedFolderParentLinks');
         additions.add('normalizeBatchFolderOperations');
         additions.add('createFolderBatchSafetyBackup');
+        additions.add('assertReviewedFolderRevision');
+        additions.add('fvplusDecodeLegacyMemberMaps');
         for (const name of ['fvplusRulePatternIsPortable', 'serverRuleRegex', 'fvplusCompileRuleSet', 'fvplusEvaluateRules', 'fvplusBuildMembershipSnapshot', 'fvplusRuleFacts', 'fvplusRulesInputDigest']) additions.add(name);
         for (const name of ['fvplusRuleUsesLegacyRegex', 'fvplusTranslateRuleBackreferences', 'fvplusRegexBackreferencesArePortable']) additions.add(name);
         for (const name of ['fvplusLegacyRegexCaptureInfo', 'fvplusTranslateLegacyClassRanges', 'fvplusTranslateLegacyDecimalEscape']) additions.add(name);
@@ -121,6 +128,8 @@ test('decomposition preserves every historical public PHP function name', () => 
         additions.add('writeFolderMapAndManualOrder');
         additions.add('fvplusRestoreSelectedGlobalRollbackSnapshot');
         additions.add('fvplusValidateGlobalRollbackPayload');
+        additions.add('normalizeFolderTemplateRows');
+        additions.add('fvplus_assert_folder_actions');
         additions.add('fvplusVerifyNativeAutostartTarget');
         for (const name of ['diagnosticsProjectBackupRecord', 'diagnosticsProjectHistoryEvents', 'diagnosticsProjectTimeline',
             'diagnosticsRedactIntegrityIdentifiers', 'diagnosticsRedactReportFolderReferences', 'diagnosticsSanitizeReport']) additions.add(name);

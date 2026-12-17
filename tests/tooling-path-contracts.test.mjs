@@ -16,6 +16,23 @@ const bash = (dir, args, env = {}) => execFileSync('bash', args, {
     cwd: dir, encoding: 'utf8', env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe']
 });
 
+test('branch protection prepares both request files on a fresh checkout without a tmp directory', t => {
+    const dir = fixture(t);
+    for (const file of ['scripts/lib.sh', 'scripts/apply_branch_protection.sh']) {
+        write(path.join(dir, file), fs.readFileSync(path.join(root, file), 'utf8'));
+    }
+    const output = bash(dir, ['-c', `
+        gh() {
+            [[ "$1" == api && "$3" == PUT && "$7" == --input && -s "$8" ]] || return 1
+            basename "$8" >> requests
+        }
+        source scripts/apply_branch_protection.sh
+    `], { FVPLUS_GITHUB_REPO: 'fixture/only' });
+    assert.match(output, /fixture\/only/);
+    assert.equal(fs.readFileSync(path.join(dir, 'requests'), 'utf8'), 'main.json\ndev.json\n');
+    assert.deepEqual(fs.readdirSync(path.join(dir, 'tmp')), []);
+});
+
 for (const outputDirectory of ['archive', 'custom-output']) {
     test(`whole synthetic package validates staged files before publishing to ${outputDirectory}`, (t) => {
         const dir = fixture(t);

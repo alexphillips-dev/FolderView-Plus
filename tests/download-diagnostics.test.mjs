@@ -163,6 +163,35 @@ test('missing-download reports and retries produce explicit diagnostic verdicts'
     assert.equal(record.attempts[1].verdict.status, 'indeterminate');
 });
 
+for (const blocked of ['unavailable', 'quota', 'changes']) {
+    test(`missing export remains reportable and retryable with storage ${blocked}`, () => {
+        const { root, clicks } = createDownloadRoot();
+        const fail = () => { throw new Error('Storage unavailable'); };
+        if (blocked === 'unavailable') Object.defineProperty(root, 'localStorage', { get: fail });
+        if (blocked === 'quota') root.localStorage.setItem = fail;
+        const module = loadModule(downloadModuleSource, downloadModulePath, root);
+        const api = module.createDownloadDiagnostics({ maxAttempts: 2 });
+        const first = api.dispatch({ name: 'private-name.json', content: '{"private-content":true}',
+            context: { type: 'docker', schemaVersion: 3 } });
+        assert.equal(first.storagePersisted, blocked === 'changes');
+        if (blocked === 'changes') root.localStorage.setItem = fail;
+        const reported = api.reportMissing(first.attemptId);
+        assert.equal(reported.lifecycle, 'user-reported-missing');
+        assert.equal(reported.storagePersisted, false);
+        const retry = api.retry(first.attemptId);
+        assert.ok(retry.ok);
+        assert.equal(retry.attempt.exportSchemaVersion, '3');
+        assert.equal(retry.attempt.fallback.retryOf, first.attemptId);
+        assert.deepEqual(clicks, ['private-name.json', 'private-name.json']);
+        const telemetry = module.createCollectors({ readClientDiagnosticsStorageRecord: fail }).collectDownloadAttempts();
+        assert.equal(telemetry.probableRestrictionCount, 1);
+        assert.equal(telemetry.count, 2);
+        assert.doesNotMatch(JSON.stringify([telemetry, api.readRecord()]), /private-name|private-content/);
+        api.retry(first.attemptId);
+        assert.equal(api.readRecord().attempts.length, 2);
+    });
+}
+
 test('synchronous download failures are captured and attached to the thrown error', () => {
     const { root } = createDownloadRoot();
     root.URL = {};

@@ -66,6 +66,16 @@ export const registerSettingsFolderGroupCases = ({ test, baseUrl }) => {
     test('Basic group errors preserve drafts and busy saves prevent duplicate requests or premature dismissal', async ({ page }) => {
         await setup(page, baseUrl); await action(page, 'mode-custom').click(); await action(page, 'save').click();
         assert.equal(await page.locator('.fv-group-feedback.is-error').isVisible(), true);
+        const prefix = '界'.repeat(53);
+        await page.locator('[data-fv-group-title]').fill('📁'.repeat(17));
+        await page.locator('[data-fv-group-name]').fill('Unique');
+        await action(page, 'save').click();
+        assert.match(await page.locator('.fv-group-feedback').textContent(), /UTF-8 bytes/);
+        await page.locator('[data-fv-group-title]').fill('My group');
+        await page.locator('[data-fv-group-name]').fill(prefix + '📁');
+        await action(page, 'create').click();
+        assert.match(await page.locator('.fv-group-feedback').textContent(), /UTF-8 bytes/);
+        assert.deepEqual(await page.evaluate(() => [window.fixtureGroups.store.docker, window.fixtureGroups.created]), [[], []]);
         await page.locator('[data-fv-group-title]').fill('My group'); await page.locator('[data-fv-group-name]').fill('Unique');
         await action(page, 'add-row').click(); await page.locator('[data-fv-group-name="1"]').fill('UNIQUE'); await action(page, 'save').click();
         assert.match(await page.locator('.fv-group-feedback').textContent(), /different name/);

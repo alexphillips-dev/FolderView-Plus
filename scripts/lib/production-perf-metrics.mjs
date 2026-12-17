@@ -23,6 +23,7 @@ export const checkDockerMembership = (rows, folders, names) => {
 };
 // Runs before any host or plugin scripts. Navigation timing includes asset startup.
 export function observeProductionStartup({ folderCount } = {}) {
+    performance.setResourceTimingBufferSize?.(2048);
     const state = { longTasks: [], frameGaps: [], mutationCallbacks: 0, mutationRecords: 0, stopped: false };
     // Timestamp the actual readiness transition, before deferred hydration can
     // block Playwright's later polling callback. Functional readiness is still
@@ -86,6 +87,7 @@ export function observeProductionStartup({ folderCount } = {}) {
             mutationRecords: state.mutationRecords, domNodes: document.querySelectorAll('*').length,
             requests: resources.length, scriptRequests: scripts.length,
             transferBytes: resources.reduce((sum,e)=>sum+e.transferSize,0),
+            responseBytes: resources.reduce((sum,e)=>sum+e.encodedBodySize,0),
             cachedScriptRequests: scripts.filter(e=>e.transferSize===0 && e.decodedBodySize>0).length,
             scripts: scripts.map(e=>new URL(e.name).pathname) };
     } };

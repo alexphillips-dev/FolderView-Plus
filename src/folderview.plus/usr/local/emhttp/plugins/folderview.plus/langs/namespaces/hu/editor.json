@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "hu",
         "namespace": "editor",
-        "content-revision": "9449acbe1ba2264eace3747ad0da28e93644900c10025ff1c9ac8d9630582ff7"
+        "content-revision": "dcbbfba30030ac79e189c99ee5ff22fe7b7fb37b1d2cbc36c03391d2a6e5638a"
     },
     "editor.settings.information-about": "Információ a következőről: $1",
     "editor.actions.add-custom": "Egyéni művelet hozzáadása",
@@ -63,5 +63,6 @@
     "editor.members.assignment-match": "Megfelel $1 · $2",
     "editor.members.assignment-preview": "Előnézet · $1",
     "editor.members.assignment-none": "Nincs mappa hozzárendelés",
-    "editor.members.assignment-loading": "Feladat betöltése…"
+    "editor.members.assignment-loading": "Feladat betöltése…",
+    "editor.actions.limit": "Egy mappához legfeljebb $1 egyéni művelet tartozhat."
 }

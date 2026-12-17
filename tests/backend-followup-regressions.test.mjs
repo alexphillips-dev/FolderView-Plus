@@ -78,6 +78,8 @@ test('theme bootstrap contains a blocked cleanup and repairs only changed assets
 
 test('template mutations preserve dates on reads and report native sync outcomes after folder save', () => {
     const result = run('templates');
+    assert.equal(result.stable, true);
+    assert.equal(result.persisted, true);
     assert.deepEqual(result.outcomes, ['failed', 'queued', 'synced', 'unmanaged', 'failed']);
     assert.equal(result.created, '2022-01-01T00:00:00+00:00');
     assert.equal(result.templateUpdated, '2023-01-01T00:00:00+00:00');
@@ -109,15 +111,26 @@ test('Settings sends a committed template result to the Startup retry handler an
     const start = settings.indexOf('const applyTemplateToFolder = ');
     const end = settings.indexOf('const deleteTemplateEntry = ', start);
     let action;
+    let revision = 3;
     const calls = [];
     const apply = vm.runInNewContext(settings.slice(start, end) + 'applyTemplateToFolder', {
         $: () => ({ val: () => 'destination' }),
         ensureRuntimeConflictActionAllowed: () => true,
-        swal: (_options, confirm) => { action = confirm(true); },
+        getFolderMap: () => ({ destination: { name: 'Folder' } }),
+        readFolderConfigurationRevision: () => revision,
+        swal: (options, confirm) => {
+            assert.match(options.text, /\nFolder$/);
+            assert.equal(options.html, false);
+            revision++;
+            action = confirm(true);
+        },
         surfaceT: (_key, fallback) => fallback,
         withAdvancedOperationLock: async (_type, _section, _label, callback) => callback(),
-        createBackup: async () => 'snapshot',
-        applyTemplate: async () => { calls.push('apply'); return { dockerOrderSync: 'failed' }; },
+        applyTemplate: async (...args) => {
+            assert.deepEqual(args, ['docker', 'template', 'destination', 3]);
+            calls.push('apply');
+            return { dockerOrderSync: 'failed', backup: 'snapshot' };
+        },
         refreshType: async () => {},
         refreshBackups: async () => {},
         folderNameForId: () => 'Folder',

@@ -1014,7 +1014,7 @@
                 const label = win?.FolderViewPlusI18n?.t?.("docker.update.rebuild-ready", "Rebuild ready") || 'Rebuild ready';
                 return `<span class="orange-text folder-update-text"><i class="fa fa-recycle fa-fw"></i> ${escapeHtml(label)}</span>`;
             }
-            const memberUpdateData = `data-fvplus-update-member="${escapeHtml(String(entry?.name || '').trim())}"`;
+            const memberUpdateData = `data-fv-update-token="${state.actionToken}" data-fvplus-update-member="${escapeHtml(String(entry?.name || '').trim())}"`;
             const safeContainerName = escapeInlineJsSingleQuotedValue(String(entry?.name || '').trim());
             if (state.statusToken === 'updateReady') {
                 return `<span class="orange-text folder-update-text" data-fvplus-style="fv-u-6oi7h7"><i class="fa fa-flash fa-fw"></i>${escapeHtml(i18nLabel('update-ready', 'update-ready'))}</span><br><a class="exec" ${memberUpdateData} data-fv-onclick="hideAllTips(); updateContainer('${safeContainerName}');"><span data-fvplus-style="fv-u-6oi7h7"><i class="fa fa-cloud-download fa-fw"></i>${escapeHtml(i18nLabel('apply-update', 'apply-update'))}</span></a>`;
@@ -1026,7 +1026,7 @@
                 const label = win?.FolderViewPlusI18n?.t?.("docker.update.status-unavailable", "Update status unavailable") || 'Update status unavailable';
                 return `<span class="folder-update-text"><i class="fa fa-unlink fa-fw"></i> ${escapeHtml(label)}</span>${forceUpdateHtml}`;
             }
-            return `<span class="green-text folder-update-text"><i class="fa fa-check fa-fw"></i>${escapeHtml(i18nLabel('up-to-date', 'up-to-date'))}</span>${forceUpdateHtml}`;
+            return `<span class="green-text folder-update-text" data-fv-update-token="upToDate"><i class="fa fa-check fa-fw"></i>${escapeHtml(i18nLabel('up-to-date', 'up-to-date'))}</span>${forceUpdateHtml}`;
         };
 
         const getDockerPreviewStatusMeta = (entry = {}) => {
@@ -1143,26 +1143,27 @@
             }
         };
 
-        const findDockerFolderMemberRow = (id, containerName) => {
+        const createDockerFolderMemberLookup = (id) => {
             const folderId = String(id || '').trim();
-            const safeContainerName = String(containerName || '').trim();
-            if (!folderId || !safeContainerName) {
-                return jq();
-            }
-            const matchRows = ($rows) => $rows.filter((_, row) => {
+            if (!folderId) return () => jq();
+            // Preserve the first match in DOM order, including expanded rows. Rebuild on each sync.
+            const byName = new Map();
+            const indexRows = ($rows) => $rows.each((_, row) => {
                 const rowId = String(row?.id || '').trim();
-                if (rowId === `ct-${safeContainerName}`) {
-                    return true;
+                const name = String(row.querySelector('td.ct-name .appname')?.textContent || '').trim();
+                for (const key of [rowId.startsWith('ct-') ? rowId.slice(3) : '', name]) {
+                    if (key && !byName.has(key)) byName.set(key, row);
                 }
-                const $row = jq(row);
-                return String($row.find('td.ct-name .appname').first().text() || '').trim() === safeContainerName;
-            }).first();
-            const $rows = jq(`tr[class~="folder-id-${folderId}"] div.folder-storage > tr, tr[class~="folder-${folderId}-element"]`);
-            const $matchedRow = matchRows($rows);
-            if ($matchedRow.length) {
-                return $matchedRow;
-            }
-            return matchRows(getDirectMemberRowsForFolder(folderId));
+            });
+            indexRows(jq(`tr[class~="folder-id-${folderId}"] div.folder-storage > tr, tr[class~="folder-${folderId}-element"]`));
+            let recovered = false;
+            return name => {
+                if (!byName.has(name) && !recovered) {
+                    recovered = true;
+                    indexRows(getDirectMemberRowsForFolder(folderId));
+                }
+                return jq(byName.get(name));
+            };
         };
 
         const syncDockerStorageRowStatus = ($row, entry = {}) => {
@@ -1180,8 +1181,9 @@
             const $appName = $inner.children('span.appname').first();
             const $stateLabel = $inner.children('span.state').first();
             const $icon = $inner.children('i[id^="load-"]').first();
-            clearDockerRuntimeStateClasses($outer.add($hand).add($inner).add($appName).add($stateLabel));
-            $outer.add($hand).add($inner).add($appName).add($stateLabel).addClass(statusMeta.legacyStateClass);
+            const $targets = $outer.add($hand).add($inner).add($appName).add($stateLabel);
+            clearDockerRuntimeStateClasses($targets);
+            $targets.addClass(statusMeta.legacyStateClass);
             $row.attr('data-fv-runtime-state', statusMeta.key);
             if ($icon.length) {
                 $icon
@@ -1213,12 +1215,14 @@
             const entries = Object.values(runtimeContainers || {}).filter((entry) => (
                 !changedSet || changedSet.has(String(entry?.name || '').trim())
             ));
+            if (!entries.length) return;
+            const findRow = createDockerFolderMemberLookup(id);
             entries.forEach((entry) => {
                 const containerName = String(entry?.name || '').trim();
                 if (!containerName) {
                     return;
                 }
-                const $row = findDockerFolderMemberRow(id, containerName);
+                const $row = findRow(containerName);
                 syncDockerStorageRowStatus($row, entry);
                 syncDockerStorageRowUpdateColumn($row, entry);
             });
@@ -1325,12 +1329,13 @@
                 $preview.empty();
                 return;
             }
-            const actionTargets = collectDockerPreviewActionTargets($preview, settings);
-            const identityIndex = grouping?.buildIdentityIndex(runtimeContainers || {});
             const changedSet = changedNames instanceof Set
                 ? changedNames
                 : (Array.isArray(changedNames) ? new Set(changedNames) : null);
             if (syncMembers) syncDockerFolderMemberRows(id, runtimeContainers, changedSet);
+            if (deps.deferredPreviewController?.isPending?.($preview.get(0))) return;
+            const actionTargets = collectDockerPreviewActionTargets($preview, settings);
+            const identityIndex = grouping?.buildIdentityIndex(runtimeContainers || {});
             actionTargets.forEach(($target) => {
                 if (!$target || !$target.length) return;
                 const $owner = $target.closest('[data-fv-container-name], [data-fv-container-id]');

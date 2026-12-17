@@ -1130,7 +1130,7 @@
     "phrase": "$1 returned an incomplete result",
     "locations": [
       {
-        "file": "scripts/folderviewplus.js",
+        "file": "scripts/folderviewplus.settings-sections.js",
         "anchor": "returned an incomplete result"
       }
     ]
@@ -3080,15 +3080,6 @@
       {
         "file": "scripts/vm.js",
         "anchor": "'Copied folder settings'"
-      }
-    ]
-  },
-  {
-    "phrase": "Copied to clipboard.",
-    "locations": [
-      {
-        "file": "scripts/folderviewplus.updates.js",
-        "anchor": "'Copied to clipboard.'"
       }
     ]
   },
@@ -6280,15 +6271,6 @@
     ]
   },
   {
-    "phrase": "Installed version: $1",
-    "locations": [
-      {
-        "file": "scripts/folderviewplus.updates.js",
-        "anchor": "Installed version:"
-      }
-    ]
-  },
-  {
     "phrase": "Integrity details: orphanedMembers=$1, assignmentConflicts=$2, invalidRules=$3, pathIssues=$4",
     "locations": [
       {
@@ -9304,15 +9286,6 @@
     ]
   },
   {
-    "phrase": "Run on Unraid CLI:",
-    "locations": [
-      {
-        "file": "scripts/folderviewplus.updates.js",
-        "anchor": "'Run on Unraid CLI:'"
-      }
-    ]
-  },
-  {
     "phrase": "Run recommended repair",
     "locations": [
       {
@@ -11131,15 +11104,6 @@
     ]
   },
   {
-    "phrase": "This restores Docker + VM folders and settings from the previous rollback snapshot.",
-    "locations": [
-      {
-        "file": "scripts/folderviewplus.actions-support.js",
-        "anchor": "This restores Docker + VM folders and settings from the previous rollback snapshot."
-      }
-    ]
-  },
-  {
     "phrase": "This Unraid API does not expose a supported Docker container query.",
     "locations": [
       {
@@ -11693,7 +11657,7 @@
         "anchor": "'Unknown error'"
       },
       {
-        "file": "scripts/folderviewplus.js",
+        "file": "scripts/folderviewplus.settings-sections.js",
         "anchor": "'Unknown error'"
       },
       {
@@ -12190,10 +12154,6 @@
       {
         "file": "scripts/folderviewplus.wizard-smart-detect.js",
         "anchor": "'Utility VMs'"
-      },
-      {
-        "file": "scripts/folderviewplus.wizard.js",
-        "anchor": "'Utility VMs'"
       }
     ]
   },
@@ -12201,7 +12161,7 @@
     "phrase": "Validated schema",
     "locations": [
       {
-        "file": "scripts/folderviewplus.wizard.js",
+        "file": "scripts/folderviewplus.setup-assistant.js",
         "anchor": "'Validated schema'"
       }
     ]

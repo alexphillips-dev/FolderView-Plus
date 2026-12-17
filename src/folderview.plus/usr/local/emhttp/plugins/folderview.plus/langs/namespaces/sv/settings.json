@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "sv",
         "namespace": "settings",
-        "content-revision": "0ce43d60a4b26b2c7324838f52259ece587b5a2a1115568c63fcd7fc65a12991"
+        "content-revision": "de18500b7761ec04d8f3bd7d40aaa83de16110a8bf7336c59f60dfd6fcbf3fab"
     },
     "settings.visibility.group-unassigned-items": "Gruppera otilldelade objekt",
     "settings.visibility.group-unassigned-items-help": "Gäller även motsvarande ruta på instrumentpanelen.",
@@ -292,5 +292,6 @@
     "settings.operations.item-unavailable": "Objektet saknas i den aktuella körningslistan.",
     "settings.configuration.unavailable": "Sparad konfiguration är inte tillgänglig. Öppna Återställning för att granska säkerhetskopior eller diagnostik för mer information.",
     "settings.order.saved-sync-queued": "Mappordning sparad. Docker startordersynkronisering är i kö.",
-    "settings.order.saved-sync-failed": "Mappordning sparad. Docker startordersynkronisering misslyckades."
+    "settings.order.saved-sync-failed": "Mappordning sparad. Docker startordersynkronisering misslyckades.",
+    "settings.groups.name-length": "Gruppnamn får ta upp till $1 byte i UTF-8 och mappnamn upp till $2."
 }

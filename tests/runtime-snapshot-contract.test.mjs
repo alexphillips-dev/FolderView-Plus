@@ -196,7 +196,7 @@ test('runtime snapshot endpoint exposes a versioned, no-cache GET contract', () 
     assert.match(runtimeSnapshotEndpoint, /require_once\('\/usr\/local\/emhttp\/plugins\/folderview\.plus\/server\/lib\.runtime-snapshot\.php'\)/);
     assert.match(runtimeSnapshotEndpoint, /emitNoCachePageHeaders\(\)/);
     assert.match(runtimeSnapshotEndpoint, /REQUEST_METHOD[\s\S]*GET/);
-    assert.match(runtimeSnapshotEndpoint, /buildRuntimeSnapshot\(\$type, \$mode, \$since, \$preferLiveUpdateStatus, \$ttl, \$forceRefresh\)/);
+    assert.match(runtimeSnapshotEndpoint, /buildRuntimeSnapshot\(\$type, \$mode, \$since, \$preferLiveUpdateStatus, \$ttl, \$forceRefresh, \$includeState\)/);
     assert.match(runtimeSnapshotEndpoint, /X-FV-Runtime-Snapshot-Schema/);
     assert.match(runtimeSnapshotEndpoint, /X-FV-Runtime-Snapshot-Token/);
 });
@@ -204,7 +204,8 @@ test('runtime snapshot endpoint exposes a versioned, no-cache GET contract', () 
 test('snapshot assembly keeps configuration reads under one mutation boundary', () => {
     assert.match(runtimeSnapshotLib, /const FVPLUS_RUNTIME_SNAPSHOT_SCHEMA_VERSION = 1/);
     const configReader = runtimeSnapshotLib.match(/^function readRuntimeSnapshotConfigUnlocked\([\s\S]*?^\}/m)?.[0] || '';
-    assert.match(configReader, /readFolder\(\$safeType\)[\s\S]*readTypePrefs\(\$safeType\)[\s\S]*readConfigMetadata\(\$safeType, true\)/);
+    assert.match(configReader, /readOrderedFolderConfigUnlocked\(\$safeType\)[\s\S]*readConfigMetadata\(\$safeType, true\)/);
+    assert.doesNotMatch(configReader, /readFolder\(|readTypePrefs\(/);
     assert.match(configReader, /\$nativeSavedOrder = \$safeType === 'docker' \? readDockerNativePageOrder\(\) : json_decode\(readUserPrefs\(\$safeType\), true\)/);
     assert.match(configReader, /composeDockerSavedOrder\(\$nativeSavedOrder, \$folders, \$prefs, \$dockerLiveNames \?\? \[\]\)/);
     assert.match(runtimeSnapshotLib, /function readRuntimeSnapshotConfig\(string \$type, \?array \$dockerLiveNames = null\): array \{\s*\$safeType = ensureType\(\$type\);\s*return withConfigMutationLock\(static function \(\) use \(\$safeType, \$dockerLiveNames\): array \{\s*return readRuntimeSnapshotConfigUnlocked\(\$safeType, \$dockerLiveNames\);/);
@@ -212,6 +213,62 @@ test('snapshot assembly keeps configuration reads under one mutation boundary', 
     assert.match(runtimeSnapshotLib, /function runtimeSnapshotToken\([\s\S]*folderRevision[\s\S]*prefsRevision[\s\S]*runtimeSignature/);
     assert.match(runtimeSnapshotLib, /\$notModified = \$safeMode === 'check'[\s\S]*hash_equals\(\$snapshotToken, \$safeSinceToken\)/);
     assert.match(runtimeSnapshotLib, /if \(\$safeMode === 'check'\) \{\s*return \$response;\s*\}/);
+});
+
+test('the check endpoint reuses one fresh state and the reconciled preference write under lock', () => {
+    const core = read(path.join(path.dirname(runtimeSnapshotLibPath), 'lib.php'));
+    const helpers = ['reconcileManualOrderPrefs', 'syncManualOrderWithFolders', 'readOrderedFolderConfigUnlocked', 'readFolder'].map(name => {
+        const body = core.match(new RegExp('^    function ' + name + '\\([\\s\\S]*?^    \\}', 'm'))?.[0];
+        assert.ok(body, name);
+        return body;
+    });
+    const php = [
+        requireRuntimeSnapshotLibPhp, ...helpers,
+        "function ensureType($type) { return $type; }",
+        "function normalizeBool($value, $fallback) { return $value === '1'; }",
+        "function normalizeStringIdList($ids) { return $ids; }",
+        "function withConfigMutationLock($callback) { $GLOBALS['locked'] = true; try { return $callback(); } finally { $GLOBALS['locked'] = false; } }",
+        "function readRawFolderMap($type) { return ['0' => ['name' => 'Zero'], '1' => ['name' => 'One']]; }",
+        "function readTypePrefs($type) { if (!$GLOBALS['locked'] || ++$GLOBALS['reads'] > 1) throw new Exception('Invalid preference read'); return $GLOBALS['prefs']; }",
+        "function writeTypePrefs($type, $prefs) { ++$GLOBALS['revision']; return $GLOBALS['prefs'] = $prefs; }",
+        "function reorderFolderMapByPrefs($type, $folders, $prefs) { return array_replace(array_fill_keys($prefs['manualOrder'], null), $folders); }",
+        "function readUserPrefs($type) { return '[]'; }",
+        "function readConfigMetadata($type, $reconcile) { if (!$GLOBALS['locked'] || !$reconcile) throw new Exception('Missing snapshot boundary'); return ['prefsRevision' => $GLOBALS['revision']]; }",
+        "function readInfoCached($type, $mode, $ttl, $force) { if (!$force || $mode !== 'state' || ++$GLOBALS['discoveries'] > 1) throw new Exception('Invalid runtime read'); return ['0' => ['name' => '0', 'state' => $GLOBALS['state']]]; }",
+        "function emitNoCachePageHeaders() {}",
+        "function fvplus_json_try($callback) { $GLOBALS['result'] = $callback(); }",
+        "$revision = 1; $state = 'running'; $prefs = ['sortMode' => 'manual', 'manualOrder' => ['1', 'obsolete'], 'hiddenFolderIds' => ['0', 'obsolete']];",
+        "function check($since, $includeState = null) {",
+        "$GLOBALS['reads'] = $GLOBALS['discoveries'] = 0;",
+        "$_GET = $_REQUEST = ['mode' => 'check', 'type' => 'vm', 'since' => $since, 'includeState' => $includeState];",
+        runtimeSnapshotEndpoint.slice(runtimeSnapshotEndpoint.indexOf('emitNoCachePageHeaders();')),
+        "return $GLOBALS['result']; }",
+        "$first = check('', '1'); $same = check($first['snapshotToken'], '1'); $state = 'paused';",
+        "$legacy = check($first['snapshotToken']); $changed = check($first['snapshotToken'], '1');",
+        "$reads = 0; $direct = json_decode(readFolder('vm'));",
+        "echo json_encode(compact('first', 'same', 'legacy', 'changed', 'direct', 'prefs', 'revision'));"
+    ].join('\n');
+    const result = JSON.parse(execFileSync('php', ['-r', php], { encoding: 'utf8', env: runtimeSnapshotPhpEnv }));
+    const { first, same, legacy, changed, direct, prefs, revision } = result;
+    assert.deepEqual(prefs.manualOrder, ['1', '0']);
+    assert.deepEqual(prefs.hiddenFolderIds, ['0']);
+    assert.deepEqual(first.prefs, prefs);
+    assert.deepEqual(first.folders, direct);
+    assert.equal(first.revisions.prefs, 2);
+    assert.equal(revision, 2);
+    for (const compact of [same, legacy]) {
+        assert.equal(compact.mode, 'check');
+        assert.equal(compact.payloadIncluded, false);
+        assert.equal(Object.hasOwn(compact, 'runtime'), false);
+    }
+    assert.equal(same.notModified, true);
+    assert.equal(legacy.notModified, false);
+    assert.equal(changed.snapshotToken, legacy.snapshotToken);
+    assert.equal(changed.mode, 'state');
+    assert.equal(changed.notModified, false);
+    assert.equal(changed.payloadIncluded, true);
+    assert.equal(changed.runtimeIncluded, true);
+    assert.deepEqual(changed.runtime, { 0: { name: '0', state: 'paused' } });
 });
 
 test('state and full runtime shapes produce the same conditional signature', () => {
@@ -248,8 +305,7 @@ test('live snapshot tokens agree across state, full and check while config-only 
     const php = [
         "function ensureType(string $type): string { return $type === 'vm' ? 'vm' : 'docker'; }",
         "function withConfigMutationLock(callable $callback) { return $callback(); }",
-        "function readFolder(string $type): string { return json_encode(['folder-a' => ['name' => 'Media']]); }",
-        "function readTypePrefs(string $type): array { return ['sortMode' => 'manual']; }",
+        "function readOrderedFolderConfigUnlocked(string $type): array { return ['folders' => ['folder-a' => ['name' => 'Media']], 'prefs' => ['sortMode' => 'manual']]; }",
         "function readDockerNativePageOrder(): array { return $GLOBALS['savedNativeOrder'] ?? ['app']; }",
         dockerOrderPhp,
         "function readUserPrefs(string $type): string { return '[]'; }",
@@ -310,8 +366,7 @@ test('numeric VM names stay keyed in snapshots and remain strings in native orde
     const php = [
         "function ensureType(string $type): string { return $type; }",
         "function withConfigMutationLock(callable $callback) { return $callback(); }",
-        "function readFolder(string $type): string { return '{}'; }",
-        "function readTypePrefs(string $type): array { return []; }",
+        "function readOrderedFolderConfigUnlocked(string $type): array { return ['folders' => [], 'prefs' => []]; }",
         "function readUserPrefs(string $type): string { return '[]'; }",
         "function readConfigMetadata(string $type, bool $reconcile = true): array { return []; }",
         "function readInfoCached(string $type, string $mode = 'full', ?int $ttl = null, bool $force = false): array { return $GLOBALS['fixtureVmInventory']; }",
@@ -377,8 +432,7 @@ test('config snapshots return saved layout without touching host runtime discove
     const php = [
         "function ensureType(string $type): string { return $type === 'vm' ? 'vm' : 'docker'; }",
         "function withConfigMutationLock(callable $callback) { return $callback(); }",
-        "function readFolder(string $type): string { return json_encode(['folder-a' => ['name' => 'Media', 'containers' => ['app']]]); }",
-        "function readTypePrefs(string $type): array { return ['sortMode' => 'manual']; }",
+        "function readOrderedFolderConfigUnlocked(string $type): array { return ['folders' => ['folder-a' => ['name' => 'Media', 'containers' => ['app']]], 'prefs' => ['sortMode' => 'manual']]; }",
         "function readDockerNativePageOrder(): array { return ['app']; }",
         "function composeDockerSavedOrder(array $order, array $folders, array $prefs, array $names): array { return ['folder-folder-a', ...$order]; }",
         "function readUserPrefs(string $type): string { return '[]'; }",
@@ -434,6 +488,9 @@ test('client projects one snapshot into legacy renderer inputs and falls back pe
     );
     assert.deepEqual(JSON.parse(await fallback[0]), { legacy: true });
     assert.match(api.buildUrl('docker', 'check', { since: 'a'.repeat(64) }), /runtime_snapshot\.php\?type=docker&mode=check&since=/);
+    assert.doesNotMatch(api.buildUrl('vm', 'check'), /includeState=/);
+    assert.match(api.buildUrl('vm', 'check', { includeState: true }), /includeState=1/);
+    assert.doesNotMatch(api.buildUrl('docker', 'state', { includeState: true }), /includeState=/);
     assert.match(api.buildUrl('vm', 'config', { liveUpdateStatus: true }), /runtime_snapshot\.php\?type=vm&mode=config/);
     assert.doesNotMatch(api.buildUrl('docker', 'config', { liveUpdateStatus: true }), /liveupdate=/);
     assert.match(api.buildConfigBootstrapUrl(), /runtime_snapshot\.php\?type=all&mode=config/);
@@ -447,6 +504,39 @@ test('runtime order keys preserve sequence and distinguish an omitted order from
     assert.notEqual(api.buildRuntimeOrderKey(base), api.buildRuntimeOrderKey({ ...base, unraidOrder: base.unraidOrder.toReversed() }));
     assert.notEqual(api.buildRuntimeOrderKey({ order: [], unraidOrder: [] }), null);
     assert.equal(api.buildRuntimeOrderKey({ order: base.order }), null);
+});
+
+test('VM refresh consumes fresh legacy or conditional state once and refetches on a legacy check or type mismatch', async () => {
+    const extract = (name) => {
+        const start = vmJs.indexOf('const ' + name + ' = ');
+        assert.ok(start >= 0);
+        return vmJs.slice(start, vmJs.indexOf('\n};', start) + 3);
+    };
+    const reads = [];
+    const runtime = { lab: { state: 'running', uuid: 'uuid-1' } };
+    const state = { type: 'vm', mode: 'state', runtimeIncluded: true, runtime };
+    const context = {
+        runtimeSnapshotApi: null, vmRuntimePageDisposed: false, vmFullRenderPending: false, vmRuntimeRequestGeneration: 0,
+        vmRuntimePerformanceTelemetry: null, vmRuntimeInfoByName: runtime, vmQuickFinderApi: null,
+        lastLiveRefreshStateSignature: '', lastVmRuntimeSnapshotToken: '', buildVmStateSignature: () => 'new',
+        pluginRequestClient: { getJson: async (url, options) => { reads.push([url, options]); return url === 'state' ? state : runtime; } },
+        vmRuntimeSnapshotConfigMatches: () => true, normalizeVmRuntimeInfoMap: value => value, parseJsonPayloadSafe: value => value,
+        rememberVmRuntimeSnapshot() {}, queueLoadlistRefresh() { assert.fail('unexpected native fallback'); }
+    };
+    const api = vm.runInNewContext(extract('fetchVmRuntimeSnapshotCheck') + '\n' + extract('refreshVmRuntimeStateInPlace') +
+        '\n({ check: fetchVmRuntimeSnapshotCheck, refresh: refreshVmRuntimeStateInPlace })', context);
+    const diff = () => ({ changed: [], structuralChanged: false, hasChanges: false });
+    context.runtimeSnapshotApi = { diffRuntimeRows: diff };
+    const legacy = await api.check();
+    assert.equal(reads[0][1].data.nocache, 1);
+    assert.equal(legacy.legacyRuntime, runtime);
+    assert.equal(await api.refresh({ check: legacy }), true);
+    context.runtimeSnapshotApi = { buildUrl: (_type, mode) => mode, parsePayload: payload => payload, diffRuntimeRows: diff };
+    assert.equal(await api.refresh({ check: state }), true);
+    assert.equal(reads.length, 1);
+    assert.equal(await api.refresh({ check: { mode: 'check' } }), true);
+    assert.equal(await api.refresh({ check: { ...state, type: 'docker' } }), true);
+    assert.deepEqual(reads.map(([url]) => url).slice(1), ['state', 'state']);
 });
 
 test('combined configuration bootstrap validates both per-type snapshots', () => {
@@ -507,6 +597,82 @@ test('runtime row diff isolates state changes and distinguishes structural chang
     assert.equal(structuralDiff.structuralChanged, true);
 });
 
+test('Dashboard folder slots retain offsets, numeric names and real items that resemble folders', () => {
+    const require = createRequire(import.meta.url);
+    const { isDashboardFolderToken } = require('../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/dashboard.folder-match-cache.js').createApi();
+    const insert = vm.runInNewContext(dashboardJs.slice(dashboardJs.indexOf('const insertDashboardFolderSlots ='),
+        dashboardJs.indexOf('const renderDashboardDockerFolders =')) + '\ninsertDashboardFolderSlots;', { isDashboardFolderToken });
+    const order = ['new', '0', 'folder-real', '1'];
+    const fresh = insert(order, ['0', 'folder-a', 'folder-real', 'folder-b', '1'], { a: {}, b: {}, real: {} }, { 'folder-real': {} });
+    assert.deepEqual([...fresh], ['new']);
+    assert.deepEqual(order, ['new', '0', 'folder-a', 'folder-real', 'folder-b', '1']);
+});
+
+test('Dashboard applies conditional state, supports compact replies and drops superseded checks', async () => {
+    const modes = [], pending = [], updates = [];
+    let missingDetails = false, reloads = 0;
+    const kind = 'runtime_snapshot', type = 'docker';
+    const row = state => ({ app: { state, info: { State: { WebUi: '' } } } });
+    const reply = (state, token = 'b') => ({ type, kind, schemaVersion: 1, mode: 'state', notModified: false,
+        snapshotToken: token.repeat(64), revisions: { folder: 1, prefs: 1 }, runtimeIncluded: true, runtime: row(state) });
+    const compact = notModified => ({ type, kind, schemaVersion: 1, mode: 'check', notModified, snapshotToken: 'b'.repeat(64) });
+    const scope = {
+        window: {}, document: {}, folderReq: { docker: [] }, folderTypePrefs: { docker: {} },
+        dashboardHostAdapter: {}, dashboardPendingFullRenders: new WeakMap(), dashboardLayoutTransitionInFlightByType: {},
+        dashboardFolderRenderCompleteByType: { docker: true }, dashboardRuntimeReadsByType: { docker: { requested: 0, applied: 0 } },
+        lastDashboardSnapshotTokens: { docker: 'a'.repeat(64) }, lastDashboardSnapshotRevisions: { docker: { folder: 1, prefs: 1 } },
+        lastDashboardRenderedOrderKeys: { docker: null }, lastDashboardStateSignatures: {},
+        runtimeLiveRefreshModule: { createController: options => options }, runtimeSnapshotApi: loadClientApi(),
+        dashboardRuntimeInfoByType: { docker: row('running') },
+        dashboardRuntimeSurfaceModule: { hydrateDockerWebUi: () => {}, needsDockerWebUiDetails: () => missingDetails },
+        utils: { getMembershipSignature: () => '' }, normalizeDashboardRuntimeInfoMap: (_type, data) => data,
+        buildDockerStateSignature: () => '', queueLoadlistRefresh: () => { ++reloads; },
+        syncDashboardRuntimeRows: (_type, _names, next) => updates.push(next.app.state),
+        requestClient: { getJson: url => {
+            const query = new URL(url, 'http://fixture.invalid').searchParams;
+            modes.push(query.get('mode'));
+            if (query.get('mode') === 'check') assert.equal(query.get('includeState'), '1');
+            return pending.shift();
+        } }
+    };
+    const section = (start, end) => dashboardJs.slice(dashboardJs.indexOf('const ' + start + ' ='), dashboardJs.indexOf('const ' + end + ' ='));
+    const { tick, refresh } = vm.runInNewContext([
+        section('fetchDashboardTypeSnapshotCheck', 'normalizeDashboardRuntimeInfoMap'),
+        section('refreshDashboardTypeRuntimeStateInPlace', 'resolveDashboardDockerLifecycleEntry'),
+        section('dashboardLiveRefreshController', 'scheduleDashboardTypeLiveRefresh'),
+        '({ tick: dashboardLiveRefreshController.tick, refresh: refreshDashboardTypeRuntimeStateInPlace })'
+    ].join('\n'), scope);
+
+    pending.push(reply('stopped'));
+    assert.equal(await tick(type), true);
+    assert.deepEqual(modes.splice(0), ['check']);
+    assert.deepEqual(updates, ['stopped']);
+    pending.push(compact(true));
+    await tick(type);
+    assert.deepEqual(modes.splice(0), ['check']);
+    pending.push(compact(false), reply('paused'));
+    await tick(type);
+    assert.deepEqual(modes.splice(0), ['check', 'state']);
+    assert.deepEqual(updates, ['stopped', 'paused']);
+    missingDetails = true;
+    pending.push(compact(true), reply('paused'));
+    await tick(type);
+    assert.deepEqual(modes.splice(0), ['check', 'state']);
+    missingDetails = false;
+    const delayed = Promise.withResolvers();
+    pending.push(delayed.promise, reply('running', 'c'));
+    const earlier = tick(type);
+    assert.equal(await refresh(type), true);
+    delayed.resolve(reply('stopped'));
+    assert.equal(await earlier, false);
+    assert.deepEqual(updates, ['stopped', 'paused', 'running']);
+    assert.equal(reloads, 0);
+    pending.push({ ...reply('stopped', 'd'), revisions: { folder: 2, prefs: 1 } });
+    await tick(type);
+    assert.equal(reloads, 1);
+    assert.equal(scope.lastDashboardSnapshotTokens.docker, 'c'.repeat(64));
+});
+
 test('runtime pages patch state changes incrementally and retain structural fallbacks', () => {
     assert.match(dockerJs, /runtimeSnapshotApi\.diffRuntimeRows\('docker',\s*previousRuntimeInfo,\s*nextRuntimeInfo\)/);
     assert.match(dockerJs, /syncDockerVisibleFoldersFromRuntimeCache\(rowDiff\.changed\)/);
@@ -515,7 +681,7 @@ test('runtime pages patch state changes incrementally and retain structural fall
     assert.match(vmJs, /const refreshVmRuntimeStateInPlace = async \(options = \{\}\) =>/);
     assert.match(vmJs, /runtimeSnapshotApi\.diffRuntimeRows\('vm',\s*vmRuntimeInfoByName,\s*nextRuntimeInfo\)/);
     assert.match(vmJs, /syncVmRuntimeRows\(rowDiff\.changed\)/);
-    assert.match(dashboardJs, /const refreshDashboardTypeRuntimeStateInPlace = async \(type, \{ isCurrent = \(\) => true \} = \{\}\) =>/);
+    assert.match(dashboardJs, /const refreshDashboardTypeRuntimeStateInPlace = async \(type, \{ isCurrent = \(\) => true, check = null \} = \{\}\) =>/);
     assert.match(dashboardJs, /runtimeSnapshotApi\.diffRuntimeRows\(resolvedType,\s*dashboardRuntimeInfoByType\[resolvedType\],\s*nextRuntimeInfo\)/);
     assert.match(dashboardJs, /const changedNames = new Set\(rowDiff\.changed\)/);
     assert.match(dashboardJs, /syncDashboardRuntimeRows\(resolvedType,\s*\[\.\.\.changedNames\],\s*nextRuntimeInfo\)/);
@@ -561,7 +727,7 @@ test('all runtime pages load the snapshot client before their main runtime', () 
     assertOrder(vmPage, '/plugins/folderview.plus/scripts/vm.js');
     assertOrder(dashboardPage, '/plugins/folderview.plus/scripts/dashboard.js');
     assertOrder(settingsPage, '/plugins/folderview.plus/scripts/folderviewplus.js');
-    assert.match(installSmoke, /server\/runtime_snapshot\.php/);
-    assert.match(installSmoke, /scripts\/folderviewplus\.runtime-snapshot\.js/);
-    assert.match(releaseGuard, /server\/runtime_snapshot\.php/);
+    assert.match(installSmoke, /fvplus::verify_package_tree/);
+    assert.match(releaseGuard, /fvplus::verify_package_tree/);
+    assert.ok(runtimeSnapshotEndpoint.length && runtimeSnapshotClient.length);
 });

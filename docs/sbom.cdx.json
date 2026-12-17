@@ -1796,7 +1796,7 @@
     {
       "type": "library",
       "name": "semver",
-      "version": "7.8.5",
+      "version": "7.8.6",
       "scope": "optional",
       "licenses": [
         {
@@ -1805,7 +1805,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/semver@7.8.5"
+      "purl": "pkg:npm/semver@7.8.6"
     },
     {
       "type": "library",

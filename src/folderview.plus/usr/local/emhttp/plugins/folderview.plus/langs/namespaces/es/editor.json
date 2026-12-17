@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "es",
         "namespace": "editor",
-        "content-revision": "1e39a9b59da449a1f07dee010ed4ff61c008e700abd586e2b88635b140b0866c"
+        "content-revision": "e381d06b6c28f5cec99a75e1b400ca6aafb655c5ff6ad2c197e6394d483e2d50"
     },
     "editor.settings.information-about": "Información sobre $1",
     "editor.actions.add-custom": "Agregar una acción personalizada",
@@ -63,5 +63,6 @@
     "editor.members.assignment-match": "Coincidencias $1 · $2",
     "editor.members.assignment-preview": "Vista previa · $1",
     "editor.members.assignment-none": "Sin asignación de carpeta",
-    "editor.members.assignment-loading": "Cargando tarea…"
+    "editor.members.assignment-loading": "Cargando tarea…",
+    "editor.actions.limit": "Una carpeta puede tener hasta $1 acciones personalizadas."
 }

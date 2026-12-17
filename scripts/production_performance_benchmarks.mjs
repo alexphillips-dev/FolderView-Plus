@@ -4,6 +4,9 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { performanceScenarios } from './lib/performance-scenarios.mjs';
 import { createProductionPerfFixture } from './lib/production-perf-fixture.mjs';
+import { runtimeFixtureReady, readRuntimeFixture, exerciseRuntimeFixture } from './lib/production-perf-runtime.mjs';
+import { profileViewports, observePageLifetime, attachProfiler, exerciseFolderPage,
+    profileMetrics, profileTable, validateProfile } from './lib/production-perf-profile.mjs';
 import { median, checkMetric, observeProductionStartup, dockerStartupMetrics, checkDockerMembership } from './lib/production-perf-metrics.mjs';
 
 export const readProductionBaseline = baselinePath => {
@@ -20,12 +23,18 @@ export const selectProductionPerfSurfaces = (scenario, skipDocker = false, reque
     return (scenario.surfaces || ['settings', 'docker']).filter(surface => selected.includes(surface) && (!skipDocker || surface !== 'docker'));
 };
 
-export const runProductionPerformance = async ({ updateBaseline = false, scenarioName = '' } = {}) => {
+export const runProductionPerformance = async ({ updateBaseline = false, scenarioName = '', profile = '', collect = false } = {}) => {
+    if (profile && (!Object.hasOwn(profileViewports, profile) || updateBaseline || (scenarioName && scenarioName !== 'normal'))) {
+        throw new Error('Use --profile=desktop or --profile=phone with the normal inventory and no baseline update');
+    }
+    if (collect && !profile) throw new Error('--collect requires a profile');
+    if (profile) scenarioName = 'normal';
     const skipDocker = process.env.FVPLUS_SKIP_DOCKER_BENCHMARK === '1';
     const requestedSurfaces = process.env.FVPLUS_PRODUCTION_PERF_SURFACES || '';
-    const selectedSurfaces = selectProductionPerfSurfaces({}, skipDocker, requestedSurfaces);
+    const selectedSurfaces = profile ? ['settings', 'docker', 'vm', 'dashboard'] : selectProductionPerfSurfaces({}, skipDocker, requestedSurfaces);
     const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
     const config = JSON.parse(fs.readFileSync(path.join(root, 'scripts/production_perf_budgets.json')));
+    const limits = profile && !collect ? JSON.parse(fs.readFileSync(path.join(root, 'scripts/production_perf_profile_budgets.json')))[profile] : null;
     if (scenarioName && !config.scenarios[scenarioName]) throw new Error(`Unknown scenario: ${scenarioName}`);
     const selection = performanceScenarios(config.scenarios);
     if (scenarioName && !selection.selected.some(([name]) => name === scenarioName)) throw new Error('The requested scenario exceeds FVPLUS_PERF_MAX_RESOURCES.');
@@ -35,9 +44,10 @@ export const runProductionPerformance = async ({ updateBaseline = false, scenari
     if (!baseline && !updateBaseline) throw new Error('Production startup baseline is missing');
     const report = { version: 1, generatedAt: new Date().toISOString(), measuredRuns: config.measuredRuns,
         limitations: 'Synthetic Unraid host and APIs; shipped plugin JavaScript, CSS, markup and locale catalogs. Host widget stubs do not model Unraid server execution time.',
-        resourceLimit: selection.limit, skippedScenarios: selection.skipped,
+        resourceLimit: selection.limit, skippedScenarios: selection.skipped, profile, collect,
         cases: {}, failures: [], skippedSurfaces: ['settings', 'docker'].filter(surface => !selectedSurfaces.includes(surface)) };
     console.log(`[production-perf] Selected startup surfaces: ${selectedSurfaces.join(', ') || 'none; component benchmarks remain required'}`);
+    if (skipDocker && profile) throw new Error('A complete profile requires Docker startup');
     if (skipDocker) console.log('[production-perf] Docker startup benchmarks skipped: explicit FVPLUS_SKIP_DOCKER_BENCHMARK=1 override.');
     if (!selectedSurfaces.length) {
         if (updateBaseline) throw new Error('Cannot update a baseline without startup samples');
@@ -55,13 +65,18 @@ export const runProductionPerformance = async ({ updateBaseline = false, scenari
             await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
             const origin = `http://127.0.0.1:${fixture.server.address().port}`;
             try {
-                for (const surface of selectProductionPerfSurfaces(scenario, skipDocker, requestedSurfaces)) {
+                for (const surface of profile ? selectedSurfaces : selectProductionPerfSurfaces(scenario, skipDocker, requestedSurfaces)) {
+                    const extra = surface === 'vm' || surface === 'dashboard';
+                    const expected = extra ? fixture.expected[surface] : null;
                     const samples = { cold: [], warm: [] };
                     for (let run = 0; run < config.measuredRuns; run++) {
-                        const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
+                        const context = await browser.newContext({ viewport: profileViewports[profile || 'desktop'],
+                            hasTouch: profile === 'phone', serviceWorkers: 'block' });
                         try {
+                            if (profile) await context.addInitScript(observePageLifetime);
                             await context.addInitScript(observeProductionStartup, { folderCount: scenario.folders });
                             const page = await context.newPage();
+                            const readProfile = profile ? await attachProfiler(page) : null;
                             page.setDefaultNavigationTimeout(60000);
                             for (const temperature of ['cold', 'warm']) {
                                 console.log(`[production-perf] measuring ${name}/${surface}/${temperature} ${run + 1}/${config.measuredRuns}`);
@@ -74,7 +89,10 @@ export const runProductionPerformance = async ({ updateBaseline = false, scenari
                                 page.on('pageerror', onError); page.on('response', onResponse); page.on('request', onRequest); page.on('console', onConsole);
                                 try {
                                     await page.goto(`${origin}/${surface}`, { waitUntil: 'load' });
-                                    await page.waitForFunction(({ surface, count }) => {
+                                    if (extra) {
+                                        await page.waitForFunction(runtimeFixtureReady, expected, { timeout: 60000 });
+                                        await page.evaluate(() => { window.productionPerf.state.readyMs = performance.now(); });
+                                    } else await page.waitForFunction(({ surface, count }) => {
                                         const state = window.FolderViewPlusSettingsBootstrapState;
                                         const ready = surface === 'settings' ? state?.ready === true && state.failed !== true && state.degraded !== true
                                             && document.querySelectorAll('#docker_folders tr[data-folder-id], #docker-folders tr[data-folder-id], tr[data-folder-id]').length === count
@@ -114,13 +132,30 @@ export const runProductionPerformance = async ({ updateBaseline = false, scenari
                                             if (!interaction) errors.push('Folder centering or expand/collapse changed');
                                         }
                                     }
+                                    if (profile) {
+                                        if (extra && !(await page.evaluate(readRuntimeFixture, expected)).valid) errors.push('Incorrect runtime membership');
+                                        Object.assign(result, await readProfile());
+                                        if (extra) {
+                                            const start = await page.evaluate(() => performance.now());
+                                            if (!await page.evaluate(exerciseRuntimeFixture, expected)) errors.push('Folder expansion failed');
+                                            result.interactionMs = await page.evaluate(() => performance.now()) - start;
+                                            if (!(await page.evaluate(readRuntimeFixture, expected)).valid) errors.push('Member ownership changed after interaction');
+                                        } else result.interactionMs = await page.evaluate(exerciseFolderPage, surface);
+                                    }
                                     const knownErrors = consoleErrors.filter(message => config.knownConsoleErrors.some(known => message.includes(known)));
                                     errors.push(...consoleErrors.filter(message => !config.knownConsoleErrors.some(known => message.includes(known))));
                                     if (knownErrors.length > (surface === 'settings' ? config.maxKnownConsoleErrors : 0)) errors.push('Known console error count increased');
                                     if (result.localeErrors.length || result.missingKeys.some(key => surface !== 'settings' || !config.knownMissingKeys.includes(key))) errors.push(`Localization failed: ${JSON.stringify({ loads: result.localeErrors, missing: result.missingKeys })}`);
                                     if (surface === 'docker' && (result.nativeRowIds.length !== scenario.members || new Set(result.nativeRowIds).size !== scenario.members)) errors.push('Native member rows were lost or duplicated');
-                                    if (!result.scripts.some(file => file.endsWith(surface === 'settings' ? '/folderviewplus.js' : '/docker.js'))) errors.push('Production entry point was not loaded');
-                                    if (surface === 'settings' && !fixture.manifest.workspace.every(url => result.scripts.includes(url.split('?')[0]))) errors.push('Settings workspace modules were skipped');
+                                    if (!result.scripts.some(file => file.endsWith(surface === 'settings' ? '/folderviewplus.js' : '/' + surface + '.js'))) errors.push('Production entry point was not loaded');
+                                    if (surface === 'settings') {
+                                        const manifest = await page.evaluate(() => window.FolderViewPlusSettingsLoaderManifest);
+                                        const optional = Object.values(manifest.features || {}).flat();
+                                        const declared = [...manifest.workspace, ...optional].sort();
+                                        if (JSON.stringify(declared) !== JSON.stringify([...fixture.manifest.workspace].sort())
+                                            || !manifest.workspace.every(url => result.scripts.includes(url.split('?')[0]))) errors.push('Settings workspace modules were skipped');
+                                        if (optional.some(url => result.scripts.includes(url.split('?')[0]))) errors.push('Unused Settings features loaded during startup');
+                                    }
                                     if (temperature === 'warm' && result.cachedScriptRequests < result.scriptRequests / 2) errors.push('Warm navigation did not reuse the browser script cache');
                                     if (errors.length) { report.failedSample = { key: `${name}/${surface}/${temperature}`, result, errors }; throw new Error(`${name}/${surface}/${temperature}: ${errors.join('\n')}`); }
                                     result.knownConsoleErrors = knownErrors.map(message => message.split('\n')[0]);
@@ -140,9 +175,13 @@ export const runProductionPerformance = async ({ updateBaseline = false, scenari
                             const policy = metric.endsWith('Ms') ? config.timingPolicy : config.countPolicy;
                             medians[metric] = Math.round(value*100)/100;
                             const previous = baseline?.cases?.[key]?.medians?.[metric];
-                            if (!updateBaseline && !Number.isFinite(previous)) throw new Error(`Baseline is missing ${key}.${metric}`);
-                            checks[metric] = checkMetric(value, budget, updateBaseline ? undefined : previous, policy);
+                            if (!profile && !updateBaseline && !Number.isFinite(previous)) throw new Error(`Baseline is missing ${key}.${metric}`);
+                            checks[metric] = checkMetric(value, budget, updateBaseline || profile ? undefined : previous, policy);
                             if (!checks[metric].passed) report.failures.push(`${key}.${metric}: ${value} > ${checks[metric].limit}`);
+                        }
+                        if (profile) {
+                            for (const metric of profileMetrics) medians[metric] = +median(samples[temperature].map(sample => sample[metric])).toFixed(2);
+                            if (!collect) for (const failure of validateProfile(medians, limits?.[surface])) report.failures.push(key + '.' + failure);
                         }
                         report.cases[key] = { scenario, medians, checks, samples: samples[temperature] };
                         console.log(`[production-perf] ${key}: ready=${medians.readyMs}ms, longestTask=${medians.longestTaskMs}ms, scripts=${medians.scriptRequests}`);
@@ -152,7 +191,7 @@ export const runProductionPerformance = async ({ updateBaseline = false, scenari
         }
     } catch (error) { report.failures.push(error.stack || String(error)); }
     finally { await browser.close(); }
-    const artifactDir = path.join(root, 'tmp/fixture-browser-artifacts/production-performance');
+    const artifactDir = path.join(root, 'tmp/fixture-browser-artifacts/production-performance', profile);
     fs.mkdirSync(artifactDir, { recursive: true });
     fs.writeFileSync(path.join(artifactDir, 'report.json'), JSON.stringify(report, null, 2)+'\n');
     const stageRows = Object.entries(report.cases).filter(([key]) => key.startsWith('representative/'))
@@ -162,10 +201,15 @@ export const runProductionPerformance = async ({ updateBaseline = false, scenari
         ...sample.knownConsoleErrors, ...sample.missingKeys.map(key => `Missing translation: ${key}`)
     ])))];
     fs.writeFileSync(path.join(artifactDir, 'report.md'), '# Production startup benchmark\n\n'+report.limitations+'\n\n| Case | Ready ms | Longest task ms | Requests |\n|---|---:|---:|---:|\n'+Object.entries(report.cases).map(([key,c])=>`| ${key} | ${c.medians.readyMs} | ${c.medians.longestTaskMs} | ${c.medians.requests} |`).join('\n')+'\n\n## Existing issues recorded\n\n'+knownIssues.map(issue=>`- ${issue}`).join('\n')+'\n\n## Budget failures\n\n'+(report.failures.join('\n') || 'None')+'\n');
+    if (profile) fs.appendFileSync(path.join(artifactDir, 'report.md'), '\n' + profileTable(report.cases));
     if (report.failures.length) throw new Error(report.failures.join('\n'));
     if (updateBaseline) fs.writeFileSync(baselinePath, JSON.stringify({ version: 1, browser: report.browser,
         generatedAt: report.generatedAt, cases: { ...baseline?.cases, ...Object.fromEntries(Object.entries(report.cases).map(([key,value])=>[key,{ scenario: value.scenario, medians: value.medians }])) } }, null, 2)+'\n');
-    console.log('Production startup performance budgets passed.');
+    console.log(collect ? 'Profile measurements recorded. Comparison limits not applied.' : 'Production startup performance budgets passed.');
     return report;
 };
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await runProductionPerformance({ updateBaseline: process.argv.includes('--update-baseline'), scenarioName: process.argv.find(arg => arg.startsWith('--scenario='))?.slice(11) || '' });
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await runProductionPerformance({
+    updateBaseline: process.argv.includes('--update-baseline'), collect: process.argv.includes('--collect'),
+    profile: process.argv.find(arg => arg.startsWith('--profile='))?.slice(10) || '',
+    scenarioName: process.argv.find(arg => arg.startsWith('--scenario='))?.slice(11) || ''
+});

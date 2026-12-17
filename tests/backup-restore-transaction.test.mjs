@@ -46,6 +46,8 @@ $savedFolders = normalizeFolderMapPayload([
 $savedPrefs = normalizeTypePrefs([
     'sortMode' => 'manual', 'manualOrder' => ['beta', 'alpha'], 'pinnedFolderIds' => ['alpha'],
     'hiddenFolderIds' => ['beta'], 'hideEmptyFolders' => true,
+    'settingsTable' => ['nameWidth' => 'wide', 'columns' => ['members' => false]],
+    'folderDefaults' => ['sourceId' => 'alpha', 'profile' => ['settings' => ['preview' => 2]]],
     'autoRules' => [['id' => 'rule-fixture', 'folderId' => 'alpha', 'kind' => 'name_regex', 'pattern' => '^fixture', 'enabled' => true]],
     'dashboard' => ['layout' => 'compactmatrix'], 'backupSchedule' => ['retention' => 1]
 ]);
@@ -95,6 +97,12 @@ $legacy = $type . '-legacy.json';
 writeJsonObjectAtomic(getBackupSnapshotPath($type, $legacy), $savedFolders);
 restoreBackupSnapshot($type, $legacy);
 $result['legacy'] = readRawFolderMap($type) === $savedFolders && readTypePrefs($type) === $currentPrefs;
+$emptySections = $type . '-empty-sections.json';
+writeJsonObjectAtomic(getBackupSnapshotPath($type, $emptySections), [
+    'folders' => $savedFolders, 'prefs' => ['settingsTable' => (object)[], 'folderDefaults' => []]
+]);
+restoreBackupSnapshot($type, $emptySections);
+$result['emptySections'] = readTypePrefs($type) === normalizeTypePrefs([]);
 $indexedLegacy = $type . '-indexed.json';
 writeJsonObjectAtomic(getBackupSnapshotPath($type, $indexedLegacy), [
     ['name' => 'Indexed', 'containers' => ['fixture-member' => ['metadata' => 'historical']]]
@@ -267,13 +275,20 @@ foreach (['folders', 'prefs', 'docker-order'] as $stage) {
     $result['failures'][$stage] = ['error' => $error, 'unchanged' => $before === $after,
         'targetRetained' => is_file(getBackupSnapshotPath($type, $target['name']))];
 }
-foreach (['invalid-json', 'missing-folders', 'invalid-prefs', 'wrong-type', 'wrong-schema',
+foreach (['invalid-json', 'missing-folders', 'invalid-prefs', 'wrapped-prefs', 'invalid-rules', 'wrong-type', 'wrong-schema',
+    'invalid-settings-table', 'wrapped-settings-table', 'invalid-folder-defaults', 'wrapped-folder-defaults',
     'invalid-folders', 'mixed-folders', 'invalid-membership'] as $kind) {
     seedFixture($type, $currentFolders, $currentPrefs);
     $name = $type . '-invalid.json';
     $payload = ['schemaVersion' => 1, 'type' => $type, 'folders' => $savedFolders, 'prefs' => $savedPrefs, 'reason' => 'before-import'];
     if ($kind === 'missing-folders') unset($payload['folders']);
     if ($kind === 'invalid-prefs') $payload['prefs'] = 'invalid';
+    if ($kind === 'wrapped-prefs') $payload['prefs'] = [$savedPrefs];
+    if ($kind === 'invalid-settings-table') $payload['prefs']['settingsTable'] = 'invalid';
+    if ($kind === 'wrapped-settings-table') $payload['prefs']['settingsTable'] = [$savedPrefs['settingsTable']];
+    if ($kind === 'invalid-folder-defaults') $payload['prefs']['folderDefaults'] = 'invalid';
+    if ($kind === 'wrapped-folder-defaults') $payload['prefs']['folderDefaults'] = [$savedPrefs['folderDefaults']];
+    if ($kind === 'invalid-rules') $payload['prefs'] = ['autoRules' => ['invalid']];
     if ($kind === 'wrong-type') $payload['type'] = $other;
     if ($kind === 'wrong-schema') $payload['schemaVersion'] = 999;
     if ($kind === 'invalid-folders') $payload['folders'] = ['corrupt'];
@@ -283,7 +298,8 @@ foreach (['invalid-json', 'missing-folders', 'invalid-prefs', 'wrong-type', 'wro
     $before = captureFixture($type); $rejected = false;
     try { restoreBackupSnapshot($type, $name, ['createSafetyBackup' => true]); }
     catch (Throwable $failure) { $rejected = true; }
-    $result['invalid'][$kind] = $rejected && $before === captureFixture($type) && count(listBackupSnapshots($type)) === 1;
+    $rows = listBackupSnapshots($type);
+    $result['invalid'][$kind] = $rejected && $before === captureFixture($type) && count($rows) === 1 && $rows[0]['count'] === null;
 }
 $before = captureFixture($type);
 $onlyInvalid = getBackupSnapshotPath($type, $name);
@@ -355,6 +371,7 @@ for (const type of ['docker', 'vm']) {
             }
         }
         assert.equal(result.legacy, true, 'folder-only legacy backup changed preferences');
+        assert.equal(result.emptySections, true, 'historical empty object sections must still restore defaults');
         assert.equal(result.indexedLegacy, true, 'legacy numeric IDs or associative membership were rejected');
         assert.equal(result.emptyUndo, true, 'explicit empty snapshot did not restore empty state');
         assert.equal(result.emptySafety, true, 'empty current state was not protected');

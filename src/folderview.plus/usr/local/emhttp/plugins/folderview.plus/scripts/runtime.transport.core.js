@@ -115,11 +115,10 @@
             const operation = String(options.operation || 'graphql').trim() || 'graphql';
             const endpoint = String(options.endpoint || GRAPHQL_ENDPOINT);
             const staleKey = String(options.staleKey || '').trim();
-            const generation = staleKey
-                ? (staleGenerations.get(staleKey) || 0) + 1
-                : 0;
-            if (staleKey) staleGenerations.set(staleKey, generation);
             const abortBoundary = createAbortBoundary(options, win);
+            // A key can be reused while an older response is still decoding.
+            const generation = staleKey ? Symbol() : null;
+            if (staleKey) staleGenerations.set(staleKey, generation);
             const startedAt = Date.now();
             try {
                 const response = await win.fetch(endpoint, {
@@ -217,6 +216,7 @@
                     { category, retryable: category === 'timeout' || category === 'offline' }
                 );
             } finally {
+                if (staleKey && staleGenerations.get(staleKey) === generation) staleGenerations.delete(staleKey);
                 abortBoundary.cleanup();
             }
         };

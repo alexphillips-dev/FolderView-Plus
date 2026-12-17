@@ -58,10 +58,18 @@
             autoAssignExisting: bootstrap?.autoAssignExisting === true
         });
 
-        const serializeBehavior = (state) => ({
-            docker: normalizeBehavior('docker', state.behavior?.docker || {}),
-            vm: normalizeBehavior('vm', state.behavior?.vm || {})
+        const serializeBehavior = (behavior) => ({
+            docker: normalizeBehavior('docker', behavior?.docker || {}),
+            vm: normalizeBehavior('vm', behavior?.vm || {})
         });
+        const restoreBehavior = (state, payload) => {
+            const previous = payload.behaviorBeforeEnvironment || state.behaviorBeforeEnvironment || state.behavior;
+            state.behaviorBeforeEnvironment = state.applyEnvironmentDefaults ? serializeBehavior(previous) : null;
+            for (const type of ['docker', 'vm']) {
+                const incoming = payload.behavior?.[type];
+                if (incoming && typeof incoming === 'object') state.behavior[type] = normalizeBehavior(type, incoming);
+            }
+        };
 
         const serializeDraft = () => {
             const state = getState();
@@ -103,7 +111,8 @@
                         suggestions: normalizeRuleSuggestions(state.ruleBootstrap?.vm?.suggestions || [])
                     }
                 },
-                behavior: serializeBehavior(state)
+                behavior: serializeBehavior(state.behavior),
+                behaviorBeforeEnvironment: state.behaviorBeforeEnvironment && serializeBehavior(state.behaviorBeforeEnvironment)
             };
         };
 
@@ -188,7 +197,7 @@
                     docker: { enabled: state.ruleBootstrap?.docker?.enabled === true },
                     vm: { enabled: state.ruleBootstrap?.vm?.enabled === true }
                 },
-                behavior: serializeBehavior(state)
+                behavior: serializeBehavior(state.behavior)
             };
         };
 
@@ -210,6 +219,7 @@
             state.applyProfileDefaults = payload.applyProfileDefaults === true;
             state.environmentPreset = normalizeEnvironmentPreset(payload.environmentPreset);
             state.applyEnvironmentDefaults = payload.applyEnvironmentDefaults !== false;
+            restoreBehavior(state, payload);
             state.dryRunOnly = payload.dryRunOnly === true;
             state.focusModeEnabled = payload.focusModeEnabled !== false;
             state.collapsedChipRows = {};
@@ -230,10 +240,6 @@
                 const incomingRules = payload.ruleBootstrap?.[type];
                 if (incomingRules && typeof incomingRules === 'object') {
                     state.ruleBootstrap[type].enabled = incomingRules.enabled === true;
-                }
-                const incomingBehavior = payload.behavior?.[type];
-                if (incomingBehavior && typeof incomingBehavior === 'object') {
-                    state.behavior[type] = normalizeBehavior(type, incomingBehavior);
                 }
             }
             refreshTemplateSelections();
@@ -318,6 +324,7 @@
             state.applyProfileDefaults = parsed.applyProfileDefaults === true;
             state.environmentPreset = normalizeEnvironmentPreset(parsed.environmentPreset);
             state.applyEnvironmentDefaults = parsed.applyEnvironmentDefaults !== false;
+            restoreBehavior(state, parsed);
             state.dryRunOnly = parsed.dryRunOnly === true;
             state.focusModeEnabled = parsed.focusModeEnabled !== false;
             state.collapsedChipRows = parsed.collapsedChipRows && typeof parsed.collapsedChipRows === 'object'
@@ -359,10 +366,6 @@
                         note: `Matches names starting with "${String(row.pattern || '').replace(/^\^/, '')}".`
                     }));
                 }
-                const incomingBehavior = parsed.behavior?.[type];
-                if (incomingBehavior && typeof incomingBehavior === 'object') {
-                    state.behavior[type] = normalizeBehavior(type, incomingBehavior);
-                }
             }
             refreshTemplateSelections();
             state.draftRestored = true;
@@ -392,16 +395,12 @@
         };
 
         return Object.freeze({
-            serializeDraft,
-            persistDraft,
-            clearDraft,
+            serializeDraft, persistDraft, clearDraft,
             readPresetStore,
             writePresetStore,
             buildPresetPayload,
             applyPresetPayload,
-            savePreset,
-            loadPreset,
-            deletePreset,
+            savePreset, loadPreset, deletePreset,
             restoreDraft,
             isCompleted,
             markCompleted

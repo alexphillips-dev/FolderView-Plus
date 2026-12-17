@@ -101,7 +101,7 @@ test('docker preview renderer respects preview border toggle', () => {
     assert.match(sharedRuntimeJs, /case 'filled':/);
     assert.match(dockerJs, /const applyPreviewBorderStyle = typeof dockerRuntimeShared\.applyPreviewBorderStyle === 'function'/);
     assert.match(dockerJs, /const applyFolderDropdownStyle = typeof dockerRuntimeShared\.applyFolderDropdownStyle === 'function'/);
-    assert.match(dockerJs, /applyPreviewBorderStyle\(previewNode,\s*folder\.settings\)/);
+    assert.match(dockerJs, /applyPreviewBorderStyle\(previewElement,\s*folder\.settings\)/);
     assert.match(dockerJs, /applyFolderDropdownStyle\(\$folderRow,\s*folder\.settings\)/);
 });
 
@@ -166,7 +166,7 @@ test('vm preview renderer honors explicit preview border OFF values', () => {
     assert.match(vmJs, /const finalizePreviewRows = typeof runtimeShared\.finalizePreviewRows === 'function'/);
     assert.match(vmJs, /\$preview\.children\(\)\.detach\(\);/);
     assert.doesNotMatch(vmJs, /\$preview\.empty\(\);/);
-    assert.match(vmJs, /applyPreviewBorderStyle\(previewNode,\s*folder\.settings\);/);
+    assert.match(vmJs, /applyPreviewBorderStyle\(previewElement,\s*folder\.settings\);/);
     assert.match(vmJs, /applyFolderPreviewLayout\(\$preview,\s*folder\.settings\);/);
     assert.match(vmJs, /layoutFolderPreviewRows\(\$preview,\s*folder\.settings\);/);
     assert.match(vmJs, /applyFolderDropdownStyle\(\$folderRow,\s*folder\.settings\);/);

@@ -76,10 +76,9 @@
             const prefByType = {};
             let totalPrefChanges = 0;
             const templateByType = {};
+            const templatePlans = {};
             const templateTotals = {
-                selected: 0,
-                creatable: 0,
-                skippedExisting: 0,
+                selected: 0, creatable: 0, skippedExisting: 0,
                 autoAssignMatched: 0,
                 autoAssignUnmatched: 0,
                 autoAssignReviewNeeded: 0
@@ -104,6 +103,7 @@
                 totalPrefChanges += diff.count;
 
                 const templatePlan = buildTemplatePlan(type);
+                templatePlans[type] = templatePlan;
                 templateByType[type] = {
                     enabled: templatePlan.enabled,
                     selected: templatePlan.selectedCount,
@@ -114,7 +114,7 @@
                     autoAssignUnmatched: templatePlan.assignment?.unmatched || 0,
                     autoAssignReviewNeeded: templatePlan.assignment?.reviewNeededCount || 0,
                     autoAssignReviewItems: Array.isArray(templatePlan.assignment?.reviewItems) ? templatePlan.assignment.reviewItems.slice(0, 8) : [],
-                    autoAssignItemDetails: Array.isArray(templatePlan.assignment?.itemDetails) ? templatePlan.assignment.itemDetails.slice(0, 12) : []
+                    autoAssignItemDetails: templatePlan.assignment?.itemDetails || []
                 };
                 templateTotals.selected += templateByType[type].selected;
                 templateTotals.creatable += templateByType[type].creatable;
@@ -137,7 +137,7 @@
             };
             return {
                 imports: { byType: importByType, totals: importTotals },
-                templates: { byType: templateByType, totals: templateTotals },
+                templates: { byType: templateByType, totals: templateTotals, plans: templatePlans },
                 prefs: { byType: prefByType, totalChanges: totalPrefChanges },
                 rules,
                 totalPlannedChanges: importTotals.totalOps + totalPrefChanges + rules.creatable + templateTotals.creatable + templateTotals.autoAssignMatched

@@ -23,15 +23,16 @@
         "create": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": ["type"], "auditCategory": "backup.create"},
         "restore": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": ["type", "name"], "auditCategory": "backup.restore", "rateLimit": {"windowSeconds": 60, "maxRequests": 6}},
         "restore_latest": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": ["type"], "auditCategory": "backup.restore", "rateLimit": {"windowSeconds": 60, "maxRequests": 6}},
-        "restore_latest_undo": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": ["type"], "auditCategory": "backup.restore", "rateLimit": {"windowSeconds": 60, "maxRequests": 6}},
-        "delete": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": ["type", "name"], "auditCategory": "backup.delete"},
-        "delete_all": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": ["type"], "auditCategory": "backup.delete", "rateLimit": {"windowSeconds": 60, "maxRequests": 6}},
+        "preview_undo": {"methods": ["GET"], "access": "read-only", "requestToken": "none", "requiredParameters": ["type"], "auditCategory": "backup.read"},
+        "restore_latest_undo": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": ["type", "expectedName", "reviewHash"], "auditCategory": "backup.restore", "rateLimit": {"windowSeconds": 60, "maxRequests": 6}},
+        "delete": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": ["type", "name", "backupSetHash"], "auditCategory": "backup.delete"},
+        "delete_all": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": ["type", "backupSetHash"], "auditCategory": "backup.delete", "rateLimit": {"windowSeconds": 60, "maxRequests": 6}},
         "run_schedule": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": [], "auditCategory": "backup.schedule"},
         "rollback_list": {"methods": ["GET"], "access": "read-only", "requestToken": "none", "requiredParameters": [], "auditCategory": "recovery.list"},
         "rollback_checkpoint": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": [], "auditCategory": "recovery.checkpoint"},
         "rollback_restore_latest": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": [], "auditCategory": "recovery.restore", "rateLimit": {"windowSeconds": 60, "maxRequests": 6}},
         "rollback_restore_previous": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": [], "auditCategory": "recovery.restore", "rateLimit": {"windowSeconds": 60, "maxRequests": 6}},
-        "rollback_restore_named": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": ["name"], "auditCategory": "recovery.restore", "rateLimit": {"windowSeconds": 60, "maxRequests": 6}},
+        "rollback_restore_named": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": ["name", "reviewHash"], "auditCategory": "recovery.restore", "rateLimit": {"windowSeconds": 60, "maxRequests": 6}},
         "rollback_restore_setup": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": ["name", "setupFence"], "auditCategory": "recovery.restore", "rateLimit": {"windowSeconds": 60, "maxRequests": 6}}
       }
     },
@@ -57,7 +58,7 @@
     },
     "delete.php": {
       "methods": ["POST"], "access": "mutation", "requestToken": "mutation",
-      "requiredParameters": ["type", "id"], "responseType": "json", "auditCategory": "folder.delete"
+      "requiredParameters": ["type", "id", "expectedRevision"], "responseType": "json", "auditCategory": "folder.delete"
     },
     "diagnostics.php": {
       "methods": ["GET", "POST"], "access": "mixed", "requestToken": "none", "responseType": "json", "auditCategory": "diagnostics.read",
@@ -178,7 +179,7 @@
         "list": {"methods": ["GET"], "access": "read-only", "requestToken": "none", "requiredParameters": ["type"], "auditCategory": "template.list"},
         "create": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": ["type", "folderId"], "auditCategory": "template.create"},
         "delete": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": ["type", "templateId"], "auditCategory": "template.delete"},
-        "apply": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": ["type", "templateId", "folderId"], "auditCategory": "template.apply"}
+        "apply": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": ["type", "templateId", "folderId", "expectedRevision"], "auditCategory": "template.apply"}
       }
     },
     "theme_workspace.php": {

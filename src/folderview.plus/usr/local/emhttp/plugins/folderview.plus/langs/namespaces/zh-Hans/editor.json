@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "zh-Hans",
         "namespace": "editor",
-        "content-revision": "3ba685847dd91c330a106c1836f331e58c7b03bbe8c06ad4772021a45cfd8e3f"
+        "content-revision": "c0ed5544ca60110924684444f91dc3ebfe41f23b9d7820fa1e1a3205ead106e3"
     },
     "editor.settings.information-about": "有关 $1 的信息",
     "editor.actions.add-custom": "添加自定义操作",
@@ -63,5 +63,6 @@
     "editor.members.assignment-match": "匹配 $1 · $2",
     "editor.members.assignment-preview": "预览 · $1",
     "editor.members.assignment-none": "没有文件夹分配",
-    "editor.members.assignment-loading": "正在加载作业..."
+    "editor.members.assignment-loading": "正在加载作业...",
+    "editor.actions.limit": "每个文件夹最多可设置 $1 个自定义操作。"
 }

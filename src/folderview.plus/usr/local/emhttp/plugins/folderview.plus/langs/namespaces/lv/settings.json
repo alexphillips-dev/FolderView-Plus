@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "lv",
         "namespace": "settings",
-        "content-revision": "24eeb0e53ed401dd987a9de860b7332594a4fa692781559f010ad30e91f807ca"
+        "content-revision": "e1a190f00a40dcf773d915862b2c804eedced084de55f1ca20a4901039044f62"
     },
     "settings.visibility.group-unassigned-items": "Grupēt nepiešķirtos vienumus",
     "settings.visibility.group-unassigned-items-help": "Attiecas arī uz atbilstošo informācijas paneļa elementu.",
@@ -292,5 +292,6 @@
     "settings.operations.item-unavailable": "Vienums nav atrodams pašreizējā izpildes sarakstā.",
     "settings.configuration.unavailable": "Saglabātā konfigurācija nav pieejama. Atveriet atkopšanu, lai skatītu dublējumkopijas vai diagnostiku, lai iegūtu sīkāku informāciju.",
     "settings.order.saved-sync-queued": "Mapju secība saglabāta. Docker sākuma pasūtījuma sinhronizācija ir ievietota rindā.",
-    "settings.order.saved-sync-failed": "Mapju secība saglabāta. Docker sākuma pasūtījuma sinhronizācija neizdevās."
+    "settings.order.saved-sync-failed": "Mapju secība saglabāta. Docker sākuma pasūtījuma sinhronizācija neizdevās.",
+    "settings.groups.name-length": "UTF-8 kodējumā grupu nosaukumi var aizņemt līdz $1 baitiem un mapju nosaukumi līdz $2 baitiem."
 }

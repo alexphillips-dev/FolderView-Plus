@@ -81,6 +81,11 @@ if ($scenario === 'seed') {
         'afterStage' => static function (string $current) use ($stage): void {
             if ($current === 'external' && $stage === 'external-private-mode') {
                 if (!chmod(fvplusEnvironmentDockerAutostartPath(), 0600)) throw new RuntimeException('Fixture chmod failed.');
+                // Older builds recorded a second, pre-chmod stamp when moving the private staging file.
+                $legacy = $GLOBALS['fvplus_config_journal'];
+                $legacy['native-autostart']['written'][] = fvplusConfigJournalFileStamp(
+                    fvplusTransactionCaptureFile(fvplusEnvironmentDockerAutostartPath()));
+                fvplusPersistConfigJournal($legacy);
                 exit(75);
             }
             if ($current === $stage) exit(75);

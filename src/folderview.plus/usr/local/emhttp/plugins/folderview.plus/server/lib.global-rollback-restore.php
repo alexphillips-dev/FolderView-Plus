@@ -17,6 +17,7 @@ function restoreGlobalRollbackSnapshot(string $name, array $options = []): array
         }
         if ($bytes === false) throw new RuntimeException('Rollback snapshot file not found.');
         $decoded = fvplusValidateGlobalRollbackPayload(json_decode($bytes, true));
+        if ($guardedSetup && isset($decoded['setupNativeUndo'])) $options['setupNativeUndo'] = $decoded['setupNativeUndo'];
         $types = $decoded['types'];
         foreach (FVPLUS_ALLOWED_TYPES as $type) $types[$type]['prefs'] ??= readTypePrefs($type);
         // Older checkpoints can omit Theme Workspace; retain its current state in that adapter.

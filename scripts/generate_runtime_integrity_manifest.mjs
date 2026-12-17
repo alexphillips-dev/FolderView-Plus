@@ -59,7 +59,7 @@ const walk = (directory) => {
 const files = walk(root)
     .map((absolute) => ({ absolute, relative: normalize(absolute) }))
     .filter(({ relative }) => shouldTrack(relative))
-    .sort((left, right) => left.relative.localeCompare(right.relative))
+    .sort((left, right) => left.relative.localeCompare(right.relative, 'en'))
     .map(({ absolute, relative }) => {
         const contents = fs.readFileSync(absolute);
         return {

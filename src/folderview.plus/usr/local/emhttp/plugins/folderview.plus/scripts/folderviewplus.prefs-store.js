@@ -576,10 +576,7 @@
                     if ((recoveredConflict || recoveryConflict) && fetchPrefs) {
                         try { await hydrateFromServer(state.type, { restoreOutbox: false, replay: false }); } catch (_error) {}
                     }
-                    const keptSuccessor = recoveryConflict
-                        ? outbox.keepPostRecoveryEdit(restored, state)
-                        : !isConflict && outbox.keepPendingStartupEdit(restored, readRevision(state.confirmedPrefs), expectedRevision);
-                    if (!keptSuccessor) outbox.finish(state, restored);
+                    if (!outbox.keepPendingEdit(restored, state, recoveryConflict)) outbox.finish(state, restored);
                 } else if (!restored) {
                     if (isConflict) outbox.requeue(state, batch);
                     else state.retryBatch = batch;

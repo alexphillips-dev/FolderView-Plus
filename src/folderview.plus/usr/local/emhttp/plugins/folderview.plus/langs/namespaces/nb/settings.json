@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "nb",
         "namespace": "settings",
-        "content-revision": "ba9f5996f64dc5cd8e416c81e6e3b1c7b84ed0e089875d3f48dcd7d9976c04a1"
+        "content-revision": "da9145a50c788e0753ae5a8bd3efb833f2998ad05c3535e1168444a96756fa0c"
     },
     "settings.visibility.group-unassigned-items": "Grupper ikke-tilordnede elementer",
     "settings.visibility.group-unassigned-items-help": "Gjelder også den tilsvarende flisen på dashbordet.",
@@ -292,5 +292,6 @@
     "settings.operations.item-unavailable": "Elementet mangler i den gjeldende kjøretidslisten.",
     "settings.configuration.unavailable": "Lagret konfigurasjon er utilgjengelig. Åpne Gjenoppretting for å se sikkerhetskopier eller diagnostikk for detaljer.",
     "settings.order.saved-sync-queued": "Mappebestilling lagret. Docker startordresynkronisering er i kø.",
-    "settings.order.saved-sync-failed": "Mappebestilling lagret. Synkronisering av Docker-startordre mislyktes."
+    "settings.order.saved-sync-failed": "Mappebestilling lagret. Synkronisering av Docker-startordre mislyktes.",
+    "settings.groups.name-length": "Gruppenavn kan bruke opptil $1 byte i UTF-8 og mappenavn opptil $2."
 }

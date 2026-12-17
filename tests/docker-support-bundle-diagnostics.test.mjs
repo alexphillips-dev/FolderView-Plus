@@ -33,11 +33,15 @@ const createJQuery = (rows) => {
         is(selector) {
             return selector === ':visible' ? items[0]?.visible !== false : false;
         },
-        find(selector) {
+        children(selector) {
             const row = items[0] || {};
             if (selector === 'td.updatecolumn') {
                 return wrap(row.updateCell ? [row.updateCell] : []);
             }
+            return wrap([]);
+        },
+        find(selector) {
+            const row = items[0] || {};
             if (selector === 'td.ct-name .appname') {
                 return wrap([textElement(row.appName)]);
             }

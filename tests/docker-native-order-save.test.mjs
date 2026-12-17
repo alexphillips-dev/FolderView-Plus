@@ -46,7 +46,7 @@ const byName = ['example-nginx', 'example-plex', 'example-qbit', 'example-sonarr
 const storedBefore = orderState({ order: byName, entries: byName });
 const storedSaved = orderState({ entries: sentNames });
 
-const createHarness = ({ rows = nestedRows(), reads = [], save = async () => {}, decision = 'confirm', prefs = {}, translate } = {}) => {
+const createHarness = ({ rows = nestedRows(), reads = [], save = async () => {}, decision = 'confirm', prefs = {}, translate, maskNames = false } = {}) => {
     const state = { rows, saves: [], alerts: [], modals: [], readCount: 0, errors: [] };
     const document = {
         addEventListener() {},
@@ -80,6 +80,7 @@ const createHarness = ({ rows = nestedRows(), reads = [], save = async () => {},
         showError: (message) => state.errors.push(message),
         ...(translate ? { translate } : {}),
         nativeOrder: {
+            maskNames: () => maskNames,
             read: async () => {
                 const next = reads[Math.min(state.readCount, reads.length - 1)];
                 state.readCount += 1;
@@ -121,6 +122,37 @@ test('an expanded nested folder yields the same flat order as a collapsed one', 
         createHarness({ rows: expanded }).api.collectNativeOrder().map((entry) => entry.name),
         createHarness().api.collectNativeOrder().map((entry) => entry.name)
     );
+});
+
+test('masked native order uses aliases for review and retains the original names only for saving', async () => {
+    assert.match(dockerJs, /maskNames: \(\) => getDockerRuntimePrivacyOptions\(\)\.maskNames/);
+    for (const decision of ['cancel', 'confirm']) {
+        const { api, state } = createHarness({ reads: [storedBefore, storedBefore, storedSaved], maskNames: true, decision });
+        assert.equal(await api.saveNativeOrder(), decision === 'confirm');
+        const preview = state.modals[0].content;
+        assert.doesNotMatch(preview, /example-|Media|Downloads|folder-media|folder-downloads/);
+        assert.deepEqual(preview.match(/Container #\d/g), ['Container #1', 'Container #2', 'Container #3', 'Container #4']);
+        assert.deepEqual(preview.match(/Folder: #\d/g), ['Folder: #1', 'Folder: #1', 'Folder: #2']);
+        assert.deepEqual(state.saves.map(data => data.names), decision === 'confirm' ? [sentNames.join(';') + ';'] : []);
+    }
+});
+
+test('masked native order hides names missing from the currently displayed inventory', async () => {
+    const missing = orderState({ order: [...nestedContainers, 'example-missing'] });
+    const { api, state } = createHarness({ reads: [missing], maskNames: true });
+    assert.equal(await api.saveNativeOrder(), false);
+    assert.match(state.alerts[0].message, /incomplete or out of date/);
+    assert.doesNotMatch(JSON.stringify(state.alerts), /example-/);
+    assert.deepEqual(state.saves, []);
+    assert.deepEqual(state.modals, []);
+});
+
+test('masked native order excludes free-form request errors from failure notices', async () => {
+    const { api, state } = createHarness({ reads: [new Error('example-plex is unavailable')], maskNames: true });
+    assert.equal(await api.saveNativeOrder(), false);
+    assert.match(state.alerts[0].message, /Unknown/);
+    assert.doesNotMatch(JSON.stringify(state.alerts), /example-/);
+    assert.deepEqual(state.saves, []);
 });
 
 test('a confirmed save sends the request a drag sends and reports saved only after the read-back matches', async () => {

@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "hr",
         "namespace": "settings",
-        "content-revision": "c6bf60f6abf599fd35900ad1c810327b47b700ce6815efba13e904e6e4d13cbe"
+        "content-revision": "06f08114b818ac55295137366a89a461f7759343ddb84c28de61f87a1bf42569"
     },
     "settings.visibility.group-unassigned-items": "Grupiraj nedodijeljene stavke",
     "settings.visibility.group-unassigned-items-help": "Primjenjuje se i na odgovarajući panel na nadzornoj ploči.",
@@ -292,5 +292,6 @@
     "settings.operations.item-unavailable": "Stavka nedostaje na trenutačnom popisu.",
     "settings.configuration.unavailable": "Spremljena konfiguracija nije dostupna. Otvorite Oporavak za pregled sigurnosnih kopija ili Dijagnostiku za detalje.",
     "settings.order.saved-sync-queued": "Redoslijed mapa spremljen. Sinkronizacija redoslijeda pokretanja Dockera je na čekanju.",
-    "settings.order.saved-sync-failed": "Redoslijed mapa spremljen. Sinkronizacija redoslijeda pokretanja Dockera nije uspjela."
+    "settings.order.saved-sync-failed": "Redoslijed mapa spremljen. Sinkronizacija redoslijeda pokretanja Dockera nije uspjela.",
+    "settings.groups.name-length": "Nazivi grupa mogu zauzimati do $1 bajta u kodiranju UTF-8, a nazivi mapa do $2."
 }

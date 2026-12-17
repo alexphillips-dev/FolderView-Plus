@@ -17,6 +17,16 @@ export const registerDockerHierarchyMoveCases = ({ test }) => {
         try {
             await page.goto(host.url, { waitUntil: 'load' });
             await settle();
+            const isolatedUpdate = await page.evaluate(() => {
+                const row = document.querySelector('tr.folder-id-direct');
+                const native = row.querySelector('.folder-storage tr[id^="ct-"] td.updatecolumn'), original = native.innerHTML;
+                const hierarchy = window.FolderViewPlusDockerRuntimeHierarchy.createApi({ window, $: window.jQuery });
+                return [true, false].map(update => {
+                    hierarchy.updateFolderRowStatusFromContainers('direct', {}, { fixture: { managed: true, manager: 'dockerman', state: true, update } });
+                    return [native.innerHTML === original, !!row.querySelector(':scope > td.updatecolumn a.exec')];
+                });
+            });
+            assert.deepEqual(isolatedUpdate, [[true, true], [true, false]], 'folder updates preserve native member cells');
             await expand('parent');
             await row('branch').waitFor({ state: 'visible' });
             await expand('branch');

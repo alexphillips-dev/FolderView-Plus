@@ -9,7 +9,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "en",
         "namespace": "settings",
-        "content-revision": "a21a9c5dc646ccd840d2b14ad3eb6c61d04502eae6b1c03cafb8e18ac40b7d16"
+        "content-revision": "31c602a6d78e35d09bb7641600858725b87165c2bc20cceeca26cf12bd93a174"
     },
     "settings.rules.save-changes": "Save changes",
     "settings.rules.regex-placeholder": "Regex pattern (e.g. ^media-)",
@@ -292,5 +292,6 @@
     "settings.operations.item-unavailable": "Item is missing from the runtime inventory.",
     "settings.configuration.unavailable": "Saved configuration is unavailable. Open Recovery to review backups or Diagnostics for details.",
     "settings.order.saved-sync-queued": "Folder order saved. Docker start order sync is queued.",
-    "settings.order.saved-sync-failed": "Folder order saved. Docker start order sync failed."
+    "settings.order.saved-sync-failed": "Folder order saved. Docker start order sync failed.",
+    "settings.groups.name-length": "Group names can use up to $1 UTF-8 bytes and folder names up to $2."
 }

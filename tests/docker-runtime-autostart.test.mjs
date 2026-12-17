@@ -68,6 +68,22 @@ test('a managed batch transfers only its own wait across folders when its enable
     assert.deepEqual(enabled.batchWaitState.active, { 'member-b': { applied: 'member-b 30', original: 'member-b' } });
 });
 
+test('a managed wait handoff leaves duplicate records and mixed line endings intact', () => {
+    const plan = { mode: 'custom-batches', batches: [{
+        id: 'batch', delay: 30, items: ['outside', 'member-b'].map(name => ({ type: 'container', name }))
+    }] };
+    const disabled = run({ plan, scope: 'container', targets: [target('member-b')],
+        nativeAutostart: 'outside 19\r\nmember-b 30\noutside 7\n' });
+    assert.equal(disabled.responseStatus, 200);
+    assert.equal(disabled.native, 'outside 30\r\noutside 7\n');
+    assert.deepEqual(disabled.batchWaitState.active, { outside: { applied: 'outside 30', original: 'outside 19' } });
+    const enabled = run({ plan, scope: 'container', enabled: '1', targets: [target('member-b', false)],
+        nativeAutostart: disabled.native, batchWaitState: disabled.batchWaitState });
+    assert.equal(enabled.responseStatus, 200);
+    assert.equal(enabled.native, 'outside 19\r\noutside 7\nmember-b 30\n');
+    assert.deepEqual(enabled.batchWaitState.active, { 'member-b': { applied: 'member-b 30', original: 'member-b' } });
+});
+
 test('folder and preview autostart reject changed identities, scope or reviewed state without a native write', () => {
     for (const overrides of [
         { targets: [target('member-a'), { ...target('member-b'), id: 'f'.repeat(64) }] },

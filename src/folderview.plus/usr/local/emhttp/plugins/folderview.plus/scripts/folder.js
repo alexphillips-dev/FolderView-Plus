@@ -317,6 +317,7 @@ const FOLDER_HEALTH_ALL_STOPPED_MODE_VALUES = folderEditorSchema?.FOLDER_HEALTH_
 const INVALID_FOLDER_NAME_CHAR_REGEX = folderEditorSchema?.INVALID_FOLDER_NAME_CHAR_REGEX || /[\u0000-\u001f\u007f]/;
 const modernEditorSchema = typeof folderEditorSchema?.createModernSchema === 'function'
     ? folderEditorSchema.createModernSchema({
+        type,
         defaultBorderColor: DEFAULT_BORDER_COLOR,
         defaultPreviewBorderWidth: DEFAULT_PREVIEW_BORDER_WIDTH,
         defaultPreviewVerticalBarsWidth: DEFAULT_PREVIEW_VERTICAL_BARS_WIDTH,
@@ -1716,6 +1717,7 @@ const registerFolderEditorModuleTeardown = () => {
     window.addEventListener('pagehide', function disposeEditorModules(event) {
         if (event.persisted) return;
         window.removeEventListener('pagehide', disposeEditorModules);
+        editorStartup.abort();
         folderThemeSurfaceBinding?.disconnect();
         folderEditorRegexSelectionApi?.dispose();
         folderEditorMemberListApi?.dispose();
@@ -1723,6 +1725,7 @@ const registerFolderEditorModuleTeardown = () => {
         folderWebuiProfilesApi?.dispose();
     });
 };
+const editorStartup = new AbortController();
 
 const resetStatusColorDefaults = () => {
     const form = $('div.canvas > form')[0];
@@ -1841,9 +1844,9 @@ const validateNameField = () => {
     }
 
     const parentId = normalizeParentFolderId(form.parent_folder_id?.value || '');
-    const collision = getSiblingNameCollision(value, parentId, folderId || '');
+    const collision = getSiblingNameCollision(value, parentId, activeFolderEditorFolderId);
     if (collision) {
-        const suggestion = suggestSiblingName(value, parentId, folderId || '');
+        const suggestion = suggestSiblingName(value, parentId, activeFolderEditorFolderId);
         const parentLabel = parentId ? 'this parent folder' : 'top level';
         setFieldError('name', `A sibling with this name already exists under ${parentLabel}. Try "${suggestion}".`);
         return false;
@@ -2176,7 +2179,7 @@ const validateParentFolderSelection = () => {
         setFieldError('parent_folder_id', '');
         return true;
     }
-    if (folderId && parentId === folderId) {
+    if (parentId === activeFolderEditorFolderId) {
         setFieldError('parent_folder_id', 'A folder cannot be its own parent.');
         return false;
     }
@@ -2248,7 +2251,12 @@ const validateForm = () => {
         $('.folder-btn-submit, .folder-btn-apply-settings, .folder-btn-copy').prop('disabled', true);
         return false;
     }
+    const actionCount = $('input[name*="custom_action"]').length;
+    const actionLimit = window.FolderViewPlusFoundationModules.utilityNormalization.MAX_FOLDER_ACTIONS;
+    const actionLimitMessage = surfaceT('editor.actions.limit', 'A folder can have up to $1 custom actions.', actionLimit);
+    $('button.custom-action').prop('disabled', actionCount >= actionLimit).attr('title', actionCount >= actionLimit ? actionLimitMessage : null);
     const checks = [
+        actionCount <= actionLimit,
         editingFolderDefaults || validateNameField(),
         validateParentFolderSelection(),
         validateRegexField(),
@@ -2285,7 +2293,7 @@ const validateForm = () => {
             details
                 .removeClass('warning info ready')
                 .addClass('invalid')
-                .text(surfaceT("legacy.surface.6737eda0fa90b3e7", "Resolve highlighted field errors, then try saving again."));
+                .text(actionCount > actionLimit ? actionLimitMessage : surfaceT("legacy.surface.6737eda0fa90b3e7", "Resolve highlighted field errors, then try saving again."));
         } else if (advisoryWarnings.length > 0) {
             const rendered = advisoryWarnings.slice(0, 3).map((line) => `- ${line}`).join('\n');
             details
@@ -3049,13 +3057,8 @@ const initEditorChrome = () => {
     }
 
     if (typeof window.FolderViewPlusRefreshModernEditorChromeLayout === 'function') {
-        window.FolderViewPlusRefreshModernEditorChromeLayout();
+        window.FolderViewPlusRefreshModernEditorChromeLayout({ section: activeEditorSection, onSectionChange: setActiveEditorSection });
     }
-    $('.fv-section-nav button')
-        .off('click.fvEditorSectionSync')
-        .on('click.fvEditorSectionSync', function onModernSectionClick() {
-            setActiveEditorSection($(this).data('target'));
-        });
 
     $('#fvMemberSearch').off('input').on('input', applyMemberFilters);
     $('#fvMemberFilter').off('change').on('change', applyMemberFilters);
@@ -3311,11 +3314,16 @@ const startFolderEditorRuntime = async () => {
         hydrateCurrentEditFolder(bootstrapFolderRecord, bootstrapFolderId, {}, { clearPrefill: false });
     }
     const cacheBust = Date.now();
-    // get folders
-    const foldersResponse = await requestClient.getJson('/plugins/folderview.plus/server/read.php', {
-        data: { type, includeMetadata: 1, nocache: 1, _: cacheBust },
-        cache: false
+    const { signal } = editorStartup;
+    const foldersRequest = requestClient.getJson('/plugins/folderview.plus/server/read.php', {
+        data: { type, includeMetadata: 1, nocache: 1, _: cacheBust }, cache: false, signal
     });
+    // Observe early inventory failures while the authoritative folder snapshot hydrates.
+    const inventoryRequest = requestClient.getJson('/plugins/folderview.plus/server/read_info.php', {
+        data: { type, mode: 'state', _: cacheBust }, cache: false, signal
+    }).then(inventory => ({ inventory }), error => ({ error }));
+    const foldersResponse = await foldersRequest;
+    if (signal.aborted) return;
     const folderRevision = foldersResponse?.metadata?.folderRevision;
     if (!Number.isSafeInteger(folderRevision) || folderRevision < 0 || !foldersResponse.folders) {
         throw new Error('Folder configuration snapshot is invalid.');
@@ -3438,6 +3446,7 @@ const startFolderEditorRuntime = async () => {
             window.FolderViewPlusFoundationModules.folderDefaults.configure({ $, document, form: getForm(), setValidationBannerState, translate: folderEditorT });
         }
         const appliedRequestedParent = await applyRequestedCreateParentToNewFolder(folders);
+        if (signal.aborted) return;
         if (!appliedRequestedParent && !appliedSavedDefaults) {
             refreshParentFolderChooser(folders, '', new Set());
             setParentDefaultsNote(surfaceT("common.runtime.select-a-parent-to-inherit-preview-icon-defaults-automatically", "Select a parent to inherit preview/icon defaults automatically."), 'info');
@@ -3449,10 +3458,10 @@ const startFolderEditorRuntime = async () => {
     const typeMemberMapper = typeof getFolderEditorTypeApi()?.mapRuntimeMember === 'function'
         ? getFolderEditorTypeApi().mapRuntimeMember
         : ((entry) => entry);
-    const memberInventory = await requestClient.getJson('/plugins/folderview.plus/server/read_info.php', {
-        data: { type, mode: 'state', _: cacheBust },
-        cache: false
-    });
+    const result = await inventoryRequest;
+    if (signal.aborted) return;
+    if ('error' in result) throw result.error;
+    const memberInventory = result.inventory;
     choose = Object.values(memberInventory)
         .map((entry) => typeMemberMapper(entry))
         .filter((entry) => entry && String(entry.Name || '').trim() !== '');
@@ -3479,19 +3488,16 @@ const startFolderEditorRuntime = async () => {
     });
     window.FolderViewPlusFolderEditorRuntimeBootStage = 'runtime-ready';
 
-    // if editing a folder and not creating one
     if (currentEditFolder && currentEditFolderId) {
         const form = getForm();
         selected.push(...memberIdentityModule.selectEditorMembers(type, currentEditFolder, choose, ICON_FALLBACK_PATH));
-
-        // make the ui respond to the previus changes
         updateForm();
         await updateRegex(getFormField(form, 'regex'), { immediate: true });
+        if (signal.aborted) return;
         updateIcon(getFormField(form, 'icon'));
         setParentDefaultsNote('');
     }
 
-    // create the *cool* unraid button for the autostart
     $('input.basic-switch').switchButton({ labels_placement: 'right', off_label: $.i18n('off'), on_label: $.i18n('on')});
     if (typeof window.FolderViewPlusEnsureAccentControlPlacement === 'function') {
         window.FolderViewPlusEnsureAccentControlPlacement(getForm());
@@ -3501,7 +3507,6 @@ const startFolderEditorRuntime = async () => {
     for (const [id, value] of Object.entries(folders)) {
         if (id === currentEditFolderId) continue;
         const occupied = new Set(value.containers);
-        // match the element to the regex
         if (value.regex) {
             let regex = null;
             try {
@@ -3518,7 +3523,6 @@ const startFolderEditorRuntime = async () => {
             }
         }
 
-        // remove the containers from the order
         for (const container of occupied) {
             const index = choose.findIndex((e) => e.Name === container);
             if (index > -1) {
@@ -3529,9 +3533,9 @@ const startFolderEditorRuntime = async () => {
 
     choose.sort((a, b) => compareFolderEditorText(a.Name, b.Name));
     await bindIconPickerEvents();
-
+    if (signal.aborted) return;
     updateList();
-    if (!await getFolderEditorMemberListApi().waitForRender()) return;
+    if (!await getFolderEditorMemberListApi().waitForRender() || signal.aborted) return;
     getFolderWebuiProfilesApi()?.refreshMembers();
     applySectionTags();
     initEditorChrome();
@@ -4748,11 +4752,12 @@ window.applyFolderSettingsToFolders = applyFolderSettingsToFolders;
 window.cancelBtn = cancelBtn;
 window.resetUnsavedChanges = resetUnsavedChanges;
 window.applyEditorPluginDefaults = applyEditorPluginDefaults;
-window.suggestDefaultsFromMembers = suggestDefaultsFromMembers;
 window.setIconAsContainer = setIconAsContainer;
 window.customAction = customAction;
 window.rCcustomAction = rCcustomAction;
 void startFolderEditorRuntime().catch((error) => {
+    if (editorStartup.signal.aborted) return;
+    editorStartup.abort();
     const safeError = error instanceof Error ? error : new Error(String(error || 'Unknown folder editor bootstrap failure.'));
     setValidationBannerState(
         'Folder editor failed to finish loading.',

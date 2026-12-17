@@ -76,6 +76,10 @@
                 'traceId' => $traceId,
                 'transactionId' => $transactionId,
                 'restorable' => $restorable,
+                'dockerPrefs' => isset($decoded['types']['docker']['prefs']),
+                'vmPrefs' => isset($decoded['types']['vm']['prefs']),
+                'themeWorkspace' => isset($decoded['themeWorkspace']),
+                'nativeDockerAutostart' => isset($decoded['nativeDockerAutostart']),
                 ...($includeReviewHash && $restorable ? ['reviewHash' => hash('sha256', $bytes)] : []),
                 'dockerCount' => $dockerCount,
                 'vmCount' => $vmCount
@@ -204,9 +208,17 @@
                 throw new RuntimeException('Rollback snapshot is missing required type data.');
             }
             fvplusAssertSnapshotFolderMap($entry['folders'], 'Rollback snapshot is missing required type data.');
+            if (isset($entry['prefs'])) fvplus_assert_prefs_payload_shape($entry['prefs']);
         }
         if (isset($decoded['themeWorkspace']) && !is_array($decoded['themeWorkspace'])) {
             throw new RuntimeException('Rollback snapshot contains invalid Theme Workspace data.');
+        }
+        if (array_key_exists('setupNativeUndo', $decoded)) {
+            $undo = $decoded['setupNativeUndo'];
+            if (!is_array($undo) || !is_array($undo['expected'] ?? null)) {
+                throw new RuntimeException('Rollback snapshot format or schema version is unsupported.');
+            }
+            $decoded['setupNativeUndo'] = fvplusDecodeGlobalRollbackNativeFiles($undo, true);
         }
         return fvplusDecodeGlobalRollbackNativeFiles($decoded);
     }

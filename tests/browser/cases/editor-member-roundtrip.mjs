@@ -25,12 +25,16 @@ export const registerEditorMemberRoundtripCases = ({ test }) => {
             return ['docker', 'vm'].map(type => {
                 const identity = type === 'vm' ? { kind: 'vm', uuid: 'fixture-uuid' } : { kind: 'docker', containerId: 'a'.repeat(64), image: 'fixture-image' };
                 const replacement = type === 'vm' ? { kind: 'vm', uuid: 'replacement-uuid' } : { kind: 'docker', containerId: 'b'.repeat(64), image: 'fixture-image' };
-                const saved = { containers: ['present', 'unavailable'], memberIdentities: { unavailable: identity } };
+                const editor = FolderViewPlusFolderEditorShared.createApi({ asArray: value => Array.isArray(value) ? value : [] });
+                const saved = editor.normalizeFolderRecordForEditor({
+                    containers: ['present', 'unavailable'], memberIdentities: { unavailable: identity },
+                    hiddenPreviewMembers: ['automatic', 'unavailable', 'temporarily-missing']
+                });
                 const choose = [{ Name: 'present' }, { Name: 'automatic', Identity: identity }, { Name: 'unavailable', Identity: replacement }];
                 if (type === 'docker') choose.push({ Name: 'label-only', Label: 'Renamed' });
                 const selected = FolderViewPlusMemberIdentity.selectEditorMembers(type, saved, choose, '/fixture-icon.png');
                 const collections = { selected, choose, selectedRegex: [],
-                    hiddenPreviewMembers: new Set(['automatic', 'unavailable', 'temporarily-missing']) };
+                    hiddenPreviewMembers: new Set(saved.hiddenPreviewMembers) };
                 const list = FolderViewPlusFoundationModules.folderEditorMemberList.createApi({ window, $, getMemberCollections: () => collections });
                 const regex = FolderViewPlusFoundationModules.folderEditorRegexSelection.createApi({
                     window, getFolderName: () => 'Renamed', getMemberCollections: () => collections,
@@ -52,11 +56,13 @@ export const registerEditorMemberRoundtripCases = ({ test }) => {
                 const locked = $('input.container-switch:checked:disabled').map((_, input) => input.value).get();
                 $('tr[data-name="unavailable"] input.container-switch').prop('checked', false).trigger('change');
                 const removed = serialize(form);
+                $('tr[data-name="automatic"] input.member-preview-switch').prop('checked', true).trigger('change');
+                const revealed = serialize(form).hiddenPreviewMembers;
                 list.dispose();
-                return { type, before, removed, identity, locked, unavailable };
+                return { type, before, removed, identity, locked, unavailable, revealed };
             });
         }, { serializer, explicitMemberNamesSource });
-        for (const { type, before, removed, identity, locked, unavailable } of results) {
+        for (const { type, before, removed, identity, locked, unavailable, revealed } of results) {
             assert.equal(unavailable, true, type);
             assert.deepEqual(locked, type === 'docker' ? ['label-only', 'automatic'] : ['automatic'], type);
             assert.deepEqual(before.containers, ['present', 'unavailable'], type);
@@ -65,6 +71,7 @@ export const registerEditorMemberRoundtripCases = ({ test }) => {
             assert.deepEqual(removed.containers, ['present'], type);
             assert.equal(removed.memberIdentities.unavailable, undefined, type);
             assert.deepEqual(removed.hiddenPreviewMembers, ['automatic', 'temporarily-missing'], type);
+            assert.deepEqual(revealed, ['temporarily-missing'], type);
         }
     });
 

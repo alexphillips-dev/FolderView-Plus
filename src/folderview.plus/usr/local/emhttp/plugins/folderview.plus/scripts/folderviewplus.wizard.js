@@ -226,22 +226,6 @@ const getSetupAssistantStepSequence = (routeOverride = null) => {
     return SETUP_ASSISTANT_STEPS;
 };
 
-const formatBytesShort = (bytes) => {
-    const value = Number(bytes);
-    if (!Number.isFinite(value) || value <= 0) {
-        return '';
-    }
-    const units = ['B', 'KB', 'MB', 'GB'];
-    let size = value;
-    let index = 0;
-    while (size >= 1024 && index < units.length - 1) {
-        size /= 1024;
-        index += 1;
-    }
-    const rounded = size >= 100 || index === 0 ? Math.round(size) : Number(size.toFixed(1));
-    return `${globalThis.FolderViewPlusI18n?.formatNumber?.(rounded, { maximumFractionDigits: 1 }) || rounded} ${units[index]}`;
-};
-
 const getSetupAssistantImportFormatLabel = (parsed) => {
     if (!parsed || typeof parsed !== 'object') {
         return 'No import selected';
@@ -253,32 +237,6 @@ const getSetupAssistantImportFormatLabel = (parsed) => {
         return `Schema v${Number(parsed.schemaVersion)} (FolderView Plus)`;
     }
     return 'Custom/unknown format';
-};
-
-const resolveImportTrustInfo = (parsed) => {
-    const trustValue = parsed && typeof parsed === 'object' && parsed.trust && typeof parsed.trust === 'object'
-        ? parsed.trust
-        : {};
-    const rawLevel = String(trustValue.level || '').trim().toLowerCase();
-    let level = 'trusted';
-    if (rawLevel === 'legacy' || rawLevel === 'untrusted') {
-        level = rawLevel;
-    } else if (parsed?.legacy === true) {
-        level = 'legacy';
-    }
-
-    const defaultLabels = {
-        trusted: 'Validated schema',
-        legacy: 'Legacy compatibility',
-        untrusted: 'Validation warning'
-    };
-    const label = String(trustValue.label || '').trim() || defaultLabels[level];
-    const reason = String(trustValue.reason || '').trim();
-    return {
-        level,
-        label,
-        reason
-    };
 };
 
 const createSetupAssistantBehavior = (type) => {
@@ -324,8 +282,13 @@ const normalizeSetupAssistantBehaviorFromValue = (type, value = null) => {
 
 const applySetupAssistantEnvironmentPresetToState = () => {
     if (setupAssistantState.applyEnvironmentDefaults !== true) {
+        setupAssistantState.behavior = setupAssistantState.behaviorBeforeEnvironment || {
+            docker: createSetupAssistantBehavior('docker'), vm: createSetupAssistantBehavior('vm')
+        };
+        setupAssistantState.behaviorBeforeEnvironment = null;
         return;
     }
+    setupAssistantState.behaviorBeforeEnvironment ??= setupAssistantState.behavior;
     const presetKey = normalizeSetupAssistantEnvironmentPreset(setupAssistantState.environmentPreset);
     setupAssistantState.environmentPreset = presetKey;
     const preset = SETUP_ASSISTANT_ENV_PRESETS[presetKey] || SETUP_ASSISTANT_ENV_PRESETS.home_lab;
@@ -352,7 +315,6 @@ const applySetupAssistantQuickPresetToState = (presetId) => {
     const envKey = Object.prototype.hasOwnProperty.call(SETUP_ASSISTANT_ENV_PRESETS, preset.environment)
         ? preset.environment
         : 'home_lab';
-    const envBehavior = SETUP_ASSISTANT_ENV_PRESETS[envKey]?.behavior || {};
 
     setupAssistantState.quickPreset = key;
     setupAssistantState.presetDraftName = `${key}-profile`;
@@ -360,10 +322,7 @@ const applySetupAssistantQuickPresetToState = (presetId) => {
     setupAssistantState.environmentPreset = envKey;
     setupAssistantState.applyProfileDefaults = true;
     setupAssistantState.applyEnvironmentDefaults = true;
-    setupAssistantState.behavior = {
-        docker: normalizeSetupAssistantBehaviorFromValue('docker', envBehavior.docker || {}),
-        vm: normalizeSetupAssistantBehaviorFromValue('vm', envBehavior.vm || {})
-    };
+    applySetupAssistantEnvironmentPresetToState();
 
     for (const type of ['docker', 'vm']) {
         const overrides = preset?.overridesByType?.[type] || null;
@@ -566,28 +525,14 @@ const resolveSetupAssistantTemplateBestMatch = (...args) => getWizardSmartDetect
 const resolveSetupAssistantSmartBlueprintIndexes = (...args) => getWizardSmartDetectApi().resolveSetupAssistantSmartBlueprintIndexes(...args);
 const buildSetupAssistantTemplateAssignmentPreview = (...args) => getWizardSmartDetectApi().buildSetupAssistantTemplateAssignmentPreview(...args);
 
-const SETUP_ASSISTANT_TEMPLATE_FALLBACK_BY_TYPE = Object.freeze({
-    docker: String((window.FolderViewPlusSmartDetectConfig || {}).fallbackByType?.docker || 'Utilities'),
-    vm: String((window.FolderViewPlusSmartDetectConfig || {}).fallbackByType?.vm || 'Utility VMs')
-});
-
 const buildSetupAssistantTemplatePlanForType = (type) => {
     const resolvedType = normalizeManagedType(type);
     const bootstrap = getSetupAssistantTemplateBootstrap(resolvedType);
     const categoryState = getSetupAssistantTemplateCategoryState(resolvedType);
     const selectedNames = new Set(serializeSetupAssistantTemplateSelections(bootstrap.selectedTemplateNames));
-    let selectedBlueprints = categoryState.blueprints.filter((entry) => selectedNames.has(String(entry?.name || '').trim()));
-    if (bootstrap.enabled === true && bootstrap.autoAssignExisting === true && bootstrap.category === 'smart' && selectedBlueprints.length > 0) {
-        const fallbackName = String(SETUP_ASSISTANT_TEMPLATE_FALLBACK_BY_TYPE[resolvedType] || '').trim();
-        const fallbackBlueprint = categoryState.blueprints.find((entry) => String(entry?.name || '').trim() === fallbackName) || null;
-        const hasFallbackSelected = fallbackBlueprint && selectedBlueprints.some((entry) => String(entry?.name || '').trim() === fallbackName);
-        if (fallbackBlueprint && !hasFallbackSelected) {
-            const previewWithoutFallback = buildSetupAssistantTemplateAssignmentPreview(resolvedType, selectedBlueprints);
-            if ((previewWithoutFallback.unmatched || 0) > 0) {
-                selectedBlueprints = [...selectedBlueprints, fallbackBlueprint];
-            }
-        }
-    }
+    const selectedBlueprints = bootstrap.enabled === true
+        ? categoryState.blueprints.filter((entry) => selectedNames.has(String(entry?.name || '').trim()))
+        : [];
     const existingFolders = getFolderMap(resolvedType);
     const existingNameSet = new Set(
         Object.values(existingFolders || {})
@@ -685,8 +630,6 @@ const saveCurrentSetupAssistantPreset = (name) => getWizardPersistenceApi().save
 const loadSetupAssistantPresetById = (presetId) => getWizardPersistenceApi().loadPreset(presetId);
 const deleteSetupAssistantPresetById = (presetId) => getWizardPersistenceApi().deletePreset(presetId);
 const restoreSetupAssistantDraftFromStorage = () => getWizardPersistenceApi().restoreDraft();
-const isSetupAssistantCompletedLocal = () => getWizardPersistenceApi().isCompleted();
-const markSetupAssistantCompletedLocal = () => getWizardPersistenceApi().markCompleted();
 
 const applyDetectedSetupAssistantDefaults = () => {
     setupAssistantState.route = ['new', 'migrate', 'advanced'].includes(setupAssistantState.suggestedRoute)
@@ -709,9 +652,7 @@ const applyDetectedSetupAssistantDefaults = () => {
             refreshSetupAssistantTemplateSelection(type, { resetSelection: true, forceAllSelected: true });
         }
     }
-    if (setupAssistantState.applyEnvironmentDefaults) {
-        applySetupAssistantEnvironmentPresetToState();
-    }
+    applySetupAssistantEnvironmentPresetToState();
     summarizeSetupAssistantImportPlan('docker');
     summarizeSetupAssistantImportPlan('vm');
     refreshSetupAssistantRuleSuggestions();
@@ -805,6 +746,7 @@ const resetSetupAssistantState = (force = false) => {
             suggestions: []
         }
     };
+    setupAssistantState.behaviorBeforeEnvironment = null;
     setupAssistantState.behavior = {
         docker: createSetupAssistantBehavior('docker'),
         vm: createSetupAssistantBehavior('vm')
@@ -814,15 +756,7 @@ const resetSetupAssistantState = (force = false) => {
         setupAssistantState.applyProfileDefaults = route !== 'migrate';
         setupAssistantState.applyEnvironmentDefaults = route !== 'migrate';
     }
-    if (setupAssistantState.applyEnvironmentDefaults === true || route === 'new') {
-        applySetupAssistantEnvironmentPresetToState();
-    }
-    if (setupAssistantState.applyEnvironmentDefaults !== true && route !== 'new') {
-        setupAssistantState.behavior = {
-            docker: createSetupAssistantBehavior('docker'),
-            vm: createSetupAssistantBehavior('vm')
-        };
-    }
+    applySetupAssistantEnvironmentPresetToState();
     setupAssistantState.reviewNotes = [];
     setupAssistantState.impactBaseline = buildSetupAssistantImpactSummary();
     setupAssistantState.lastApplyReport = null;
@@ -1102,7 +1036,7 @@ const previewSetupAssistantRuleOutcomesForType = (type) => {
             resolvedType,
             suggestion.folderName,
             suggestion.folderIdHint || '',
-            { allowPlanned: false }
+            { allowPlanned: true }
         );
         if (!folderId) {
             unresolvedFolder += 1;
@@ -1165,7 +1099,7 @@ const getWizardReviewApi = (() => {
         return cachedApi;
     };
 })();
-const buildSetupAssistantImpactSummary = () => getWizardReviewApi().buildImpactSummary();
+const buildSetupAssistantImpactSummary = () => setupAssistantState.reviewedImpact || getWizardReviewApi().buildImpactSummary();
 const getSetupAssistantImpactDelta = (...args) => getWizardReviewApi().getImpactDelta(...args);
 const getSetupAssistantStepDeltaSummary = (...args) => getWizardReviewApi().getStepDeltaSummary(...args);
 const buildSetupAssistantStepStatusMap = () => getWizardReviewApi().buildStepStatusMap();
@@ -1254,46 +1188,12 @@ const resolveSetupAssistantFolderId = (type, folderName, folderIdHint = '', opti
 
 const applySetupAssistantTemplateAssignmentsForType = async (type, plan, setupApply) => {
     const resolvedType = normalizeManagedType(type);
-    const safePlan = plan && typeof plan === 'object' ? plan : buildSetupAssistantTemplatePlanForType(resolvedType);
-    if (safePlan.autoAssignEnabled !== true) {
-        return {
-            enabled: false,
-            totalItems: 0,
-            matched: 0,
-            unmatched: 0,
-            reviewNeededCount: 0,
-            reviewItems: [],
-            itemDetails: [],
-            updatedFolders: 0
-        };
-    }
-    const selectedBlueprints = Array.isArray(safePlan.selectedBlueprints) ? safePlan.selectedBlueprints : [];
-    if (!selectedBlueprints.length) {
-        return {
-            enabled: true,
-            totalItems: 0,
-            matched: 0,
-            unmatched: 0,
-            reviewNeededCount: 0,
-            reviewItems: [],
-            itemDetails: [],
-            updatedFolders: 0
-        };
-    }
-    const preview = buildSetupAssistantTemplateAssignmentPreview(resolvedType, selectedBlueprints);
-    const assignedByTemplate = preview.assignedByTemplate || {};
-    if (!preview.totalItems || !preview.matched) {
-        return {
-            enabled: true,
-            totalItems: preview.totalItems || 0,
-            matched: 0,
-            unmatched: preview.unmatched || 0,
-            reviewNeededCount: preview.reviewNeededCount || 0,
-            reviewItems: Array.isArray(preview.reviewItems) ? preview.reviewItems : [],
-            itemDetails: Array.isArray(preview.itemDetails) ? preview.itemDetails : [],
-            updatedFolders: 0
-        };
-    }
+    if (!plan?.autoAssignEnabled) return emptySetupAssistantTemplateOutcome().assignment;
+    // Only the reviewed inventory may be assigned, including during retries.
+    const { assignment: preview, selectedBlueprints } = plan;
+    const outcome = { ...preview, enabled: true, updatedFolders: 0 };
+    if (!preview.matched) return outcome;
+    const assignedByTemplate = preview.assignedByTemplate;
 
     const { folders, folderRevision } = await fetchFolders(resolvedType);
     requireSetupAssistantFolderRevision(folderRevision);
@@ -1310,66 +1210,25 @@ const applySetupAssistantTemplateAssignmentsForType = async (type, plan, setupAp
         targetFolderIdsByName[templateName] = targetFolderId;
     });
 
-    const assignedAll = new Set();
-    Object.values(assignedByTemplate).forEach((rows) => {
-        (Array.isArray(rows) ? rows : []).forEach((name) => {
-            const safeName = String(name || '').trim();
-            if (safeName) {
-                assignedAll.add(safeName);
-            }
-        });
-    });
-    if (!assignedAll.size) {
-        return {
-            enabled: true,
-            totalItems: preview.totalItems || 0,
-            matched: 0,
-            unmatched: preview.unmatched || 0,
-            reviewNeededCount: preview.reviewNeededCount || 0,
-            reviewItems: Array.isArray(preview.reviewItems) ? preview.reviewItems : [],
-            itemDetails: Array.isArray(preview.itemDetails) ? preview.itemDetails : [],
-            updatedFolders: 0
-        };
+    const destinationByName = new Map();
+    for (const [templateName, members] of Object.entries(assignedByTemplate)) {
+        const targetId = targetFolderIdsByName[templateName];
+        if (!targetId) throw setupAssistantImportReviewChanged();
+        for (const name of members) destinationByName.set(name, targetId);
     }
+    if (destinationByName.size !== preview.matched) throw setupAssistantImportReviewChanged();
 
     const nextFolders = {};
-    Object.entries(folders).forEach(([folderId, folder]) => {
-        nextFolders[folderId] = {
-            ...folder,
-            containers: utils.normalizeFolderMembers(folder?.containers || [])
-        };
-    });
-
-    Object.entries(nextFolders).forEach(([folderId, folder]) => {
-        const current = utils.normalizeFolderMembers(folder?.containers || []);
-        const filtered = current.filter((name) => !assignedAll.has(String(name || '').trim()));
-        if (filtered.length !== current.length) {
-            nextFolders[folderId] = {
-                ...folder,
-                containers: filtered
-            };
-        }
-    });
-
-    Object.entries(assignedByTemplate).forEach(([templateName, members]) => {
-        const targetFolderId = String(targetFolderIdsByName[templateName] || '').trim();
-        if (!targetFolderId || !Object.prototype.hasOwnProperty.call(nextFolders, targetFolderId)) {
-            return;
-        }
-        const folder = nextFolders[targetFolderId];
-        const current = utils.normalizeFolderMembers(folder?.containers || []);
-        const nextSet = new Set(current.map((name) => String(name || '').trim()).filter(Boolean));
-        (Array.isArray(members) ? members : []).forEach((name) => {
-            const safeName = String(name || '').trim();
-            if (safeName) {
-                nextSet.add(safeName);
-            }
-        });
-        nextFolders[targetFolderId] = {
-            ...folder,
-            containers: Array.from(nextSet)
-        };
-    });
+    for (const [folderId, folder] of Object.entries(folders)) {
+        const members = utils.normalizeFolderMembers(folder?.containers || []);
+        // Keep already-correct members in their original position.
+        const containers = members.filter(name => !destinationByName.has(name) || destinationByName.get(name) === folderId);
+        nextFolders[folderId] = { ...folder, containers };
+    }
+    for (const [templateName, members] of Object.entries(assignedByTemplate)) {
+        const target = nextFolders[targetFolderIdsByName[templateName]];
+        target.containers = [...new Set([...target.containers, ...members])];
+    }
 
     const changedFolderIds = [];
     Object.entries(nextFolders).forEach(([folderId, nextFolder]) => {
@@ -1381,15 +1240,8 @@ const applySetupAssistantTemplateAssignmentsForType = async (type, plan, setupAp
         }
     });
 
-    if (!changedFolderIds.length) {
-        return {
-            enabled: true,
-            totalItems: preview.totalItems || 0,
-            matched: preview.matched || 0,
-            unmatched: preview.unmatched || 0,
-            updatedFolders: 0
-        };
-    }
+    outcome.destinationByName = destinationByName;
+    if (!changedFolderIds.length) return outcome;
 
     await requestFolderBatchMutation(resolvedType, {
         deletes: [],
@@ -1400,35 +1252,13 @@ const applySetupAssistantTemplateAssignmentsForType = async (type, plan, setupAp
         }))
     }, { expectedRevision: folderRevision, setupApply });
     await refreshType(resolvedType);
-    return {
-        enabled: true,
-        totalItems: preview.totalItems || 0,
-        matched: preview.matched || 0,
-        unmatched: preview.unmatched || 0,
-        reviewNeededCount: preview.reviewNeededCount || 0,
-        reviewItems: Array.isArray(preview.reviewItems) ? preview.reviewItems : [],
-        itemDetails: Array.isArray(preview.itemDetails) ? preview.itemDetails : [],
-        updatedFolders: changedFolderIds.length
-    };
+    outcome.updatedFolders = changedFolderIds.length;
+    return outcome;
 };
 
-const applySetupAssistantTemplatesForType = async (type, setupApply) => {
+const applySetupAssistantTemplatesForType = async (type, plan, setupApply) => {
     const resolvedType = normalizeManagedType(type);
-    const plan = buildSetupAssistantTemplatePlanForType(resolvedType);
-    if (!plan.enabled || !plan.selectedCount) {
-        return {
-            selected: 0,
-            created: 0,
-            skippedExisting: 0,
-            assignment: {
-                enabled: false,
-                totalItems: 0,
-                matched: 0,
-                unmatched: 0,
-                updatedFolders: 0
-            }
-        };
-    }
+    if (!plan.enabled || !plan.selectedCount) return emptySetupAssistantTemplateOutcome();
 
     const { createdNames, skipped } = await createSelectedStarterTemplates(resolvedType, plan.selectedBlueprints, setupApply);
     await refreshType(resolvedType);
@@ -1442,9 +1272,9 @@ const applySetupAssistantTemplatesForType = async (type, setupApply) => {
     };
 };
 
-const applySetupAssistantRulesForType = async (type, setupApply) => {
+const applySetupAssistantRulesForType = async (type, setupApply, rulePlans = setupAssistantState.ruleBootstrap) => {
     const resolvedType = normalizeManagedType(type);
-    const bootstrap = setupAssistantState.ruleBootstrap?.[resolvedType];
+    const bootstrap = rulePlans?.[resolvedType];
     if (!bootstrap || bootstrap.enabled !== true) {
         return { created: 0, skipped: 0 };
     }
@@ -2443,6 +2273,13 @@ const renderSetupAssistantBehaviorStep = () => `
 
 const renderSetupAssistantReviewStep = () => {
     const impact = buildSetupAssistantImpactSummary();
+    const assignmentRows = Object.entries(impact.templates.byType).flatMap(([type, plan]) =>
+        plan.autoAssignItemDetails.map(item => ({
+            label: `${type.toUpperCase()} ${item.itemName}`,
+            value: item.assigned
+                ? item.templateName
+                : setupAssistantT('legacy.surface.88b6f7429ce74e85', 'Unchanged')
+        })));
     const notes = buildSetupAssistantReviewNotes();
     const validation = getSetupAssistantStepValidation('review');
     const safetyMode = normalizeSetupAssistantSafetyMode(setupAssistantState.applySafetyMode);
@@ -2562,6 +2399,12 @@ const renderSetupAssistantReviewStep = () => {
                         { label: 'Skip existing', value: impact.templates.totals.skippedExisting },
                         { label: 'Auto-assign matches', value: impact.templates.totals.autoAssignMatched }
                     ])}
+                    ${assignmentRows.length ? renderDetail(
+                        setupAssistantT('legacy.surface.252e97c31d87c89c', 'Template auto-assign'),
+                        setupAssistantT('legacy.surface.4096708d712111ff', '$1 matched / $2 review needed / $3 unmatched',
+                            impact.templates.totals.autoAssignMatched, impact.templates.totals.autoAssignReviewNeeded, impact.templates.totals.autoAssignUnmatched),
+                        assignmentRows
+                    ) : ''}
                     ${renderDetail('Imports', `${impact.imports.totals.totalOps} operations`, [
                         { label: 'Create', value: impact.imports.totals.creates },
                         { label: 'Update', value: impact.imports.totals.updates },
@@ -2883,12 +2726,12 @@ const buildSetupAssistantTemplateReviewLines = (entries = {}) => {
             : (Array.isArray(entry.autoAssignReviewItems) ? entry.autoAssignReviewItems : []);
         reviewItems.slice(0, 4).forEach((item) => {
             const itemName = String(item?.itemName || '').trim();
-            const templateName = String(item?.templateName || '').trim() || 'Needs review';
+            const unchanged = setupAssistantT('legacy.surface.88b6f7429ce74e85', 'Unchanged');
             const reason = String(item?.reason || '').trim();
             if (!itemName) {
                 return;
             }
-            lines.push(`${type.toUpperCase()} ${itemName} -> ${templateName}${reason ? ` (${reason})` : ''}`);
+            lines.push(`${type.toUpperCase()} ${itemName} — ${unchanged}${reason ? ` (${reason})` : ''}`);
         });
     });
     return lines;
@@ -2902,7 +2745,7 @@ const buildSetupAssistantTemplateDecisionLines = (entries = {}) => {
             ? entry.assignment.itemDetails
             : (Array.isArray(entry.autoAssignItemDetails) ? entry.autoAssignItemDetails : []);
         itemDetails
-            .filter((item) => String(item?.confidence || '') === 'high')
+            .filter((item) => item.assigned)
             .slice(0, 3)
             .forEach((item) => {
                 const itemName = String(item?.itemName || '').trim();
@@ -2917,7 +2760,7 @@ const buildSetupAssistantTemplateDecisionLines = (entries = {}) => {
     return lines;
 };
 
-const buildSetupAssistantVerificationReport = (importOutcomes, importAttempts, templateOutcomes, ruleOutcomes, validationWarnings = []) => {
+const buildSetupAssistantVerificationReport = (importOutcomes, importAttempts, templateOutcomes, ruleOutcomes, validationWarnings, templatePlans) => {
     const checks = [];
     const register = (label, ok, detail = '') => {
         checks.push({
@@ -2934,9 +2777,9 @@ const buildSetupAssistantVerificationReport = (importOutcomes, importAttempts, t
             register(`${type.toUpperCase()} import applied`, importOutcomes[type] === importAttempts[type], `${importOutcomes[type]} operations`);
         }
         const templateOutcome = templateOutcomes?.[type] || {};
-        const templateBootstrap = getSetupAssistantTemplateBootstrap(type);
-        const selectedTemplateNames = serializeSetupAssistantTemplateSelections(templateBootstrap?.selectedTemplateNames || []);
-        if (templateBootstrap?.enabled === true && selectedTemplateNames.length > 0) {
+        const templatePlan = templatePlans[type];
+        const selectedTemplateNames = templatePlan.selectedBlueprints.map(entry => entry.name);
+        if (templatePlan.enabled && selectedTemplateNames.length > 0) {
             const folders = getFolderMap(type);
             const folderNameSet = new Set(
                 Object.values(folders || {})
@@ -2949,11 +2792,28 @@ const buildSetupAssistantVerificationReport = (importOutcomes, importAttempts, t
                 missingNames.length === 0,
                 missingNames.length ? `Missing: ${missingNames.join(', ')}` : `${selectedTemplateNames.length} selected`
             );
-            if (templateOutcome?.assignment?.enabled === true) {
+            if (templatePlan.assignment?.matched > 0) {
+                const destinations = templateOutcome.assignment?.destinationByName;
+                const verified = new Set();
+                const misplaced = new Set();
+                for (const [folderId, folder] of Object.entries(folders)) {
+                    for (const name of utils.normalizeFolderMembers(folder?.containers || [])) {
+                        if (!destinations?.has(name)) continue;
+                        (destinations.get(name) === folderId ? verified : misplaced).add(name);
+                    }
+                }
+                for (const name of misplaced) verified.delete(name);
+                if (verified.size !== templatePlan.assignment.matched && destinations) {
+                    // A successful batch response alone cannot establish persisted membership.
+                    templateOutcome.assignment.matched = verified.size;
+                    templateOutcome.assignment.itemDetails = templateOutcome.assignment.itemDetails
+                        .filter(item => !item.assigned || verified.has(item.itemName));
+                    validationWarnings.push(`${type.toUpperCase()} ${setupAssistantT('legacy.surface.d46cd30d42b6ac6a', 'Bulk assignment failed.')}`);
+                }
                 register(
                     `${type.toUpperCase()} smart auto-assign completed`,
-                    true,
-                    `${Number(templateOutcome.assignment.matched) || 0}/${Number(templateOutcome.assignment.totalItems) || 0} matched`
+                    verified.size === templatePlan.assignment.matched,
+                    `${verified.size}/${templatePlan.assignment.matched} matched`
                 );
             }
         }
@@ -3125,7 +2985,11 @@ const renderSetupAssistant = () => {
     dialog.show().attr('aria-hidden', 'false');
     bindSetupAssistantViewportAccessibilityHandlers();
     decorateSetupAssistantChipRows();
-    bindSetupAssistantEvents();
+    if (canMove) {
+        bindSetupAssistantEvents();
+    } else {
+        content.find('button, input, select, textarea').prop('disabled', true);
+    }
     dialog.off('keydown.fvsetupa11y').on('keydown.fvsetupa11y', handleSetupAssistantDialogKeydown);
     persistSetupAssistantDraft();
     focusSetupAssistantIfNeeded();
@@ -3136,8 +3000,6 @@ const closeSetupAssistant = () => {
         persistSetupAssistantDraft();
     }
     setupAssistantState.open = false;
-    setupAssistantState.busy = false;
-    setupAssistantState.applying = false;
     clearSetupAssistantProgress();
     renderSetupAssistant();
     if (setupAssistantLastFocusedElement && typeof setupAssistantLastFocusedElement.focus === 'function') {
@@ -3146,6 +3008,7 @@ const closeSetupAssistant = () => {
 };
 
 const openSetupAssistant = (force = false) => {
+    if (setupAssistantState.busy || setupAssistantState.applying) return;
     if (!force && (isWizardCompletedServerSide() || isSetupAssistantCompletedLocal())) {
         return;
     }
@@ -3213,7 +3076,7 @@ const confirmSetupAssistantApply = async (impactSummary, reviewValidation) => (
     })
 );
 
-const retrySetupAssistantFailures = async (failures = [], reviewedImports = {}) => {
+const retrySetupAssistantFailures = async (failures = [], reviewedImports = {}, templatePlans = {}, rulePlans = {}) => {
     const queue = Array.isArray(failures) ? failures : [];
     const remaining = [];
     let resolved = 0;
@@ -3260,14 +3123,13 @@ const retrySetupAssistantFailures = async (failures = [], reviewedImports = {}) 
             } else if (phase === 'rules') {
                 setSetupAssistantProgress(`Retrying ${type.toUpperCase()} starter rules...`, progressBase);
                 renderSetupAssistant();
-                await applySetupAssistantRulesForType(type);
+                await applySetupAssistantRulesForType(type, undefined, rulePlans);
                 resolved += 1;
             } else if (phase === 'templates') {
                 setSetupAssistantProgress(`Retrying ${type.toUpperCase()} starter templates...`, progressBase);
                 renderSetupAssistant();
-                await applySetupAssistantTemplatesForType(type);
+                await applySetupAssistantTemplatesForType(type, templatePlans[type]);
                 await refreshType(type);
-                refreshSetupAssistantRuleSuggestions();
                 resolved += 1;
             } else {
                 remaining.push(entry);
@@ -3331,9 +3193,23 @@ const confirmSetupAssistantUndo = async (summaryPayload, canUndo = true) => (
 );
 
 const applySetupAssistantPlan = async () => {
-    if (setupAssistantState.applying) {
-        return;
+    if (setupAssistantState.busy || setupAssistantState.applying) return;
+    setupAssistantState.busy = true;
+    setupAssistantState.applying = true;
+    try {
+        setupAssistantState.reviewedImpact = buildSetupAssistantImpactSummary();
+        renderSetupAssistant();
+        await runSetupAssistantPlan();
+    } finally {
+        setupAssistantState.reviewedImpact = null;
+        setupAssistantState.applying = false;
+        setupAssistantState.busy = false;
+        clearSetupAssistantProgress();
+        renderSetupAssistant();
     }
+};
+
+const runSetupAssistantPlan = async () => {
     const reviewValidation = getSetupAssistantStepValidation('review');
     if (reviewValidation.blockers.length) {
         setupAssistantState.step = getSetupAssistantStepSequence().length - 1;
@@ -3350,7 +3226,7 @@ const applySetupAssistantPlan = async () => {
         showError(setupAssistantT('common.repair.setup-assistant-failed-a4a89a', 'Setup assistant failed'), error);
         return;
     }
-    const impactSummary = buildSetupAssistantImpactSummary();
+    const impactSummary = setupAssistantState.reviewedImpact;
     const safetyMode = normalizeSetupAssistantSafetyMode(setupAssistantState.applySafetyMode);
     if (safetyMode === 'strict' && reviewValidation.warnings.length > 0 && setupAssistantState.dryRunOnly !== true) {
         showError(setupAssistantT("common.repair.strict-mode-blocked-apply-e5bb1f", "Strict mode blocked apply"), new Error(setupAssistantT("common.repair.resolve-all-review-warnings-or-switch-safety-mode-to-auto-fast-7103dd", "Resolve all review warnings or switch safety mode to Auto/Fast.")));
@@ -3363,13 +3239,13 @@ const applySetupAssistantPlan = async () => {
         return;
     }
 
+    const templatePlans = impactSummary.templates.plans;
+    const rulePlans = JSON.parse(JSON.stringify(setupAssistantState.ruleBootstrap || {}));
     const confirmed = await confirmSetupAssistantApply(impactSummary, reviewValidation);
-    if (!confirmed || setupAssistantState.applying) {
+    if (!confirmed) {
         return;
     }
 
-    setupAssistantState.applying = true;
-    setupAssistantState.busy = true;
     const applyStartedAt = Date.now();
     setSetupAssistantProgress(setupAssistantState.dryRunOnly ? setupAssistantT("common.repair.running-dry-run-checks-b7d617", "Running dry run checks...") : setupAssistantT("common.repair.preparing-apply-5504c5", "Preparing apply..."), 5);
     renderSetupAssistant();
@@ -3472,7 +3348,7 @@ const applySetupAssistantPlan = async () => {
                 const startPercent = type === 'docker' ? 74 : 82;
                 setSetupAssistantProgress(`Creating ${type.toUpperCase()} starter folders...`, startPercent);
                 renderSetupAssistant();
-                templateOutcomes[type] = await applySetupAssistantTemplatesForType(type, setupApply);
+                templateOutcomes[type] = await applySetupAssistantTemplatesForType(type, templatePlans[type], setupApply);
             } catch (error) {
                 folderConflict ||= Number(error?.status) === 409;
                 applyFailures.push({
@@ -3482,8 +3358,6 @@ const applySetupAssistantPlan = async () => {
                 });
             }
         }
-        refreshSetupAssistantRuleSuggestions();
-
         setSetupAssistantProgress(setupAssistantT("common.repair.applying-starter-rules-ef0b27", "Applying starter rules..."), 88);
         renderSetupAssistant();
         for (const type of ['docker', 'vm']) {
@@ -3491,7 +3365,7 @@ const applySetupAssistantPlan = async () => {
                 const startPercent = type === 'docker' ? 90 : 93;
                 setSetupAssistantProgress(`Applying ${type.toUpperCase()} starter rules...`, startPercent);
                 renderSetupAssistant();
-                ruleOutcomes[type] = await applySetupAssistantRulesForType(type, setupApply);
+                ruleOutcomes[type] = await applySetupAssistantRulesForType(type, setupApply, rulePlans);
             } catch (error) {
                 applyFailures.push({
                     phase: 'rules',
@@ -3520,7 +3394,7 @@ const applySetupAssistantPlan = async () => {
             }
         }
 
-        const verification = buildSetupAssistantVerificationReport(importOutcomes, importAttempts, templateOutcomes, ruleOutcomes, validationWarnings);
+        const verification = buildSetupAssistantVerificationReport(importOutcomes, importAttempts, templateOutcomes, ruleOutcomes, validationWarnings, templatePlans);
         if (safetyMode === 'strict' && (validationWarnings.length > 0 || applyFailures.length > 0 || verification.passed < verification.total)) {
             if (folderConflict) throw setupAssistantImportReviewChanged();
             throw new Error('Strict safety checks failed after apply. Rolling back to previous checkpoint.');
@@ -3535,7 +3409,7 @@ const applySetupAssistantPlan = async () => {
         let startupOrderNote = '';
         if (setupApply?.needsDockerSync()) {
             try {
-                const outcome = await syncSetupAssistantDockerOrder(apiPostJson);
+                const outcome = await syncSetupAssistantDockerOrder(apiPostJson, setupApply);
                 if (outcome === 'unmanaged') {
                     startupOrderNote = setupAssistantT('settings.start-order.unmanaged-heading', 'Unraid owns the start order.');
                 }
@@ -3615,7 +3489,7 @@ const applySetupAssistantPlan = async () => {
         if (typeof addActivityEntry === 'function') {
             addActivityEntry(
                 `Setup assistant applied: Docker ${Number(templateOutcomes.docker.assignment?.matched) || 0} auto-assigned / ${Number(templateOutcomes.docker.assignment?.reviewNeededCount) || 0} review, VM ${Number(templateOutcomes.vm.assignment?.matched) || 0} auto-assigned / ${Number(templateOutcomes.vm.assignment?.reviewNeededCount) || 0} review.`,
-                applyFailures.length > 0 ? 'warning' : 'success'
+                applyFailures.length > 0 || verification.passed < verification.total ? 'warning' : 'success'
             );
         }
 
@@ -3657,7 +3531,7 @@ const applySetupAssistantPlan = async () => {
 
             if (retryNow) {
                 try {
-                    const retryReport = await retrySetupAssistantFailures(applyFailures, reviewedImports);
+                    const retryReport = await retrySetupAssistantFailures(applyFailures, reviewedImports, templatePlans, rulePlans);
                     const retryLines = [
                         `Retried tasks: ${retryReport.retried}`,
                         `Resolved: ${retryReport.resolved}`,
@@ -3733,11 +3607,6 @@ const applySetupAssistantPlan = async () => {
             }
         }
         showError(setupAssistantT("common.repair.setup-assistant-failed-a4a89a", "Setup assistant failed"), new Error(`${error?.message || error}${rollbackMessage}`));
-    } finally {
-        setupAssistantState.applying = false;
-        setupAssistantState.busy = false;
-        clearSetupAssistantProgress();
-        renderSetupAssistant();
     }
 };
 
@@ -3766,6 +3635,7 @@ const bindSetupAssistantEvents = () => {
         persistSetupAssistantDraft();
     });
     root.find('#fv-setup-discard-draft').off('click.fvsetup').on('click.fvsetup', () => {
+        if (setupAssistantState.busy || setupAssistantState.applying) return;
         clearSetupAssistantDraft();
         resetSetupAssistantState(true);
         summarizeSetupAssistantImportPlan('docker');
@@ -3812,7 +3682,10 @@ const bindSetupAssistantEvents = () => {
         setupAssistantState.route = String($(event.currentTarget).val() || 'new');
         if (setupAssistantState.route === 'new') {
             setupAssistantState.applyProfileDefaults = true;
-            setupAssistantState.applyEnvironmentDefaults = true;
+            if (!setupAssistantState.applyEnvironmentDefaults) {
+                setupAssistantState.applyEnvironmentDefaults = true;
+                applySetupAssistantEnvironmentPresetToState();
+            }
         }
         for (const type of ['docker', 'vm']) {
             const bootstrap = getSetupAssistantTemplateBootstrap(type);
@@ -3873,9 +3746,7 @@ const bindSetupAssistantEvents = () => {
     });
     root.find('#fv-setup-apply-environment').off('change.fvsetup').on('change.fvsetup', (event) => {
         setupAssistantState.applyEnvironmentDefaults = $(event.currentTarget).prop('checked') === true;
-        if (setupAssistantState.applyEnvironmentDefaults) {
-            applySetupAssistantEnvironmentPresetToState();
-        }
+        applySetupAssistantEnvironmentPresetToState();
         setupAssistantState.quickPreset = 'custom';
         rerender();
     });
@@ -4101,45 +3972,29 @@ const bindSetupAssistantEvents = () => {
         }
         rerender();
     });
-    root.find('[data-fv-setup-behavior-sort]').off('change.fvsetup').on('change.fvsetup', (event) => {
-        const type = normalizeManagedType($(event.currentTarget).attr('data-fv-setup-behavior-sort'));
-        setupAssistantState.behavior[type].sortMode = String($(event.currentTarget).val() || 'created');
-        setupAssistantState.quickPreset = 'custom';
-        rerender();
+    const bindBehavior = (key, field, read = input => input.prop('checked') === true) => {
+        const attr = `data-fv-setup-behavior-${key}`;
+        root.find(`[${attr}]`).off('change.fvsetup').on('change.fvsetup', (event) => {
+            const input = $(event.currentTarget);
+            const type = normalizeManagedType(input.attr(attr));
+            const value = read(input);
+            setupAssistantState.behavior[type][field] = value;
+            // Explicit edits survive opting out of the preset that supplied the other fields.
+            const baseline = setupAssistantState.behaviorBeforeEnvironment?.[type];
+            if (baseline) baseline[field] = value;
+            setupAssistantState.quickPreset = 'custom';
+            rerender();
+        });
+    };
+    bindBehavior('sort', 'sortMode', input => String(input.val() || 'created'));
+    bindBehavior('status', 'statusMode', input => normalizeStatusMode(input.val()));
+    bindBehavior('status-warn', 'statusWarnStoppedPercent', input => {
+        const value = Number(input.val());
+        return Number.isFinite(value) ? Math.max(0, Math.min(100, Math.round(value))) : 60;
     });
-    root.find('[data-fv-setup-behavior-status]').off('change.fvsetup').on('change.fvsetup', (event) => {
-        const type = normalizeManagedType($(event.currentTarget).attr('data-fv-setup-behavior-status'));
-        setupAssistantState.behavior[type].statusMode = normalizeStatusMode($(event.currentTarget).val());
-        setupAssistantState.quickPreset = 'custom';
-        rerender();
-    });
-    root.find('[data-fv-setup-behavior-status-warn]').off('change.fvsetup').on('change.fvsetup', (event) => {
-        const type = normalizeManagedType($(event.currentTarget).attr('data-fv-setup-behavior-status-warn'));
-        const value = Number($(event.currentTarget).val());
-        setupAssistantState.behavior[type].statusWarnStoppedPercent = Number.isFinite(value)
-            ? Math.max(0, Math.min(100, Math.round(value)))
-            : 60;
-        setupAssistantState.quickPreset = 'custom';
-        rerender();
-    });
-    root.find('[data-fv-setup-behavior-hide-empty]').off('change.fvsetup').on('change.fvsetup', (event) => {
-        const type = normalizeManagedType($(event.currentTarget).attr('data-fv-setup-behavior-hide-empty'));
-        setupAssistantState.behavior[type].hideEmptyFolders = $(event.currentTarget).prop('checked') === true;
-        setupAssistantState.quickPreset = 'custom';
-        rerender();
-    });
-    root.find('[data-fv-setup-behavior-health-cards]').off('change.fvsetup').on('change.fvsetup', (event) => {
-        const type = normalizeManagedType($(event.currentTarget).attr('data-fv-setup-behavior-health-cards'));
-        setupAssistantState.behavior[type].healthCardsEnabled = $(event.currentTarget).prop('checked') === true;
-        setupAssistantState.quickPreset = 'custom';
-        rerender();
-    });
-    root.find('[data-fv-setup-behavior-runtime-badge]').off('change.fvsetup').on('change.fvsetup', (event) => {
-        const type = normalizeManagedType($(event.currentTarget).attr('data-fv-setup-behavior-runtime-badge'));
-        setupAssistantState.behavior[type].runtimeBadgeEnabled = $(event.currentTarget).prop('checked') === true;
-        setupAssistantState.quickPreset = 'custom';
-        rerender();
-    });
+    bindBehavior('hide-empty', 'hideEmptyFolders');
+    bindBehavior('health-cards', 'healthCardsEnabled');
+    bindBehavior('runtime-badge', 'runtimeBadgeEnabled');
     $('#fv-setup-assistant-overlay').off('click.fvsetup').on('click.fvsetup', () => {
         if (setupAssistantState.busy || setupAssistantState.applying) {
             return;

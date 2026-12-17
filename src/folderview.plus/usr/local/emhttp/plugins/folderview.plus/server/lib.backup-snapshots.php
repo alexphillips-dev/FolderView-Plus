@@ -186,14 +186,12 @@ function getBackupSnapshotPath(string $type, string $name): string {
         ];
     }
 
-    function listBackupSnapshots(string $type, bool $includeReviewHash = false): array {
+    function listBackupSnapshots(string $type, bool $includeReviewHash = false, ?string &$backupSetHash = null): array {
         $type = ensureType($type);
         $backupDir = getBackupsDirPath();
-        if (!is_dir($backupDir)) {
-            return [];
-        }
+        $hashes = [];
         $entries = [];
-        foreach ((array)@scandir($backupDir) as $file) {
+        foreach (is_dir($backupDir) ? (array)@scandir($backupDir) : [] as $file) {
             if (!is_string($file) || $file === '.' || $file === '..') {
                 continue;
             }
@@ -204,7 +202,9 @@ function getBackupSnapshotPath(string $type, string $name): string {
             if (!is_file($path)) {
                 continue;
             }
-            $raw = (string)@file_get_contents($path);
+            $raw = @file_get_contents($path);
+            if ($includeReviewHash) $hashes[$file] = $raw === false ? null : hash('sha256', $raw);
+            $raw = (string)$raw;
             $decoded = @json_decode($raw, true);
             $reason = '';
             $count = null;
@@ -227,11 +227,15 @@ function getBackupSnapshotPath(string $type, string $name): string {
                 'size' => (int)@filesize($path),
                 'reason' => $reason,
                 'count' => $count,
+                'hasPrefs' => isset($decoded['prefs']),
+                ...($count !== null && isset($decoded['templates']) ? ['templateCount' => count($decoded['templates'])] : []),
                 'traceId' => $traceId,
                 'transactionId' => $transactionId,
-                ...($includeReviewHash && $count !== null ? ['reviewHash' => hash('sha256', $raw)] : [])
+                ...($includeReviewHash && $count !== null ? ['reviewHash' => $hashes[$file]] : [])
             ];
         }
+        ksort($hashes, SORT_STRING);
+        $backupSetHash = $includeReviewHash && !in_array(null, $hashes, true) ? hash('sha256', serialize($hashes)) : null;
         usort($entries, function($a, $b) {
             return strcmp($b['_sortCreated'], $a['_sortCreated']) ?: strnatcmp($b['name'], $a['name']);
         });
@@ -305,9 +309,8 @@ function getBackupSnapshotPath(string $type, string $name): string {
         ];
     }
 
-    function deleteAllBackupSnapshots(string $type): array {
+    function deleteAllBackupSnapshots(string $type, array $snapshots): array {
         $type = ensureType($type);
-        $snapshots = listBackupSnapshots($type);
         $deleted = [];
         $failed = [];
         foreach ($snapshots as $snapshot) {
@@ -348,8 +351,9 @@ function getBackupSnapshotPath(string $type, string $name): string {
             || array_key_exists('schemaVersion', $decoded) || array_key_exists('prefs', $decoded)))) {
             throw new RuntimeException('Backup payload is not a JSON object.');
         }
-        if (array_key_exists('prefs', $decoded) && !is_array($decoded['prefs'])) {
-            throw new RuntimeException('Invalid prefs payload: expected JSON object.');
+        if (array_key_exists('prefs', $decoded)) {
+            if (!is_array($decoded['prefs'])) throw new RuntimeException('Invalid prefs payload: expected JSON object.');
+            fvplus_assert_prefs_payload_shape($decoded['prefs']);
         }
         fvplusAssertSnapshotFolderMap($folders, 'Backup contains invalid folder data.', 'Backup contains invalid folder membership data.');
         return $folders;

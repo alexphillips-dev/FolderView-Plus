@@ -30,9 +30,6 @@ function fvplusLegacyFolderRegexIsValid(string $pattern): bool {
         if (isset($item['info']['Config']['Image'])) {
             return (string)$item['info']['Config']['Image'];
         }
-        if (isset($item['Image'])) {
-            return (string)$item['Image'];
-        }
         return '';
     }
 

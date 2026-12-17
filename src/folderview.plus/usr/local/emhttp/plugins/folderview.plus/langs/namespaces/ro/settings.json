@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ro",
         "namespace": "settings",
-        "content-revision": "20d5f2a5c1222e1bb06b22379f7eecba2a51a54e2df2daad677bab9f3d1c6e0b"
+        "content-revision": "75789e597c694a757d28933485e825e2500b19f67974c29643be3c2391d36256"
     },
     "settings.visibility.group-unassigned-items": "Grupează elementele nealocate",
     "settings.visibility.group-unassigned-items-help": "Se aplică și panoului corespunzător din tabloul de bord.",
@@ -292,5 +292,6 @@
     "settings.operations.item-unavailable": "Elementul lipsește din inventarul de execuție.",
     "settings.configuration.unavailable": "Configurația salvată nu este disponibilă. Deschideți Recuperare pentru a examina copiile de rezervă sau Diagnosticarea pentru detalii.",
     "settings.order.saved-sync-queued": "Ordinea folderului a fost salvată. Sincronizarea comenzii de pornire Docker este pusă în coadă.",
-    "settings.order.saved-sync-failed": "Ordinea folderului a fost salvată. Sincronizarea comenzii de pornire Docker a eșuat."
+    "settings.order.saved-sync-failed": "Ordinea folderului a fost salvată. Sincronizarea comenzii de pornire Docker a eșuat.",
+    "settings.groups.name-length": "În UTF-8, numele grupurilor pot ocupa până la $1 octeți, iar cele ale dosarelor până la $2."
 }

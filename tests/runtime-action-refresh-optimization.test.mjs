@@ -264,6 +264,10 @@ test('Docker named actions suppress duplicate clicks, allow independent actions 
         getFolderRuntimeContainers: folder => folder.containers,
         dockerRuntimePageDisposed: false,
         clearDockerUnassignedGroup: () => { groupCleared = true; },
+        dockerRuntimeInfoApi: { dispose: () => { context.infoDisposed = true; } },
+        folderobserver: { disconnect: () => { context.folderDisconnected = true; } },
+        dockerAdvancedPreviewContextBindersByName: new Map([['First', noop]]),
+        dockerFolderGroupingSession: {},
         dockerRuntimeRefreshGeneration: 0,
         dockerBootstrapGeneration: 0,
         dockerSafeUiActionRunner: createActionRunner(window),
@@ -319,8 +323,12 @@ test('Docker named actions suppress duplicate clicks, allow independent actions 
     const lateAction = run('first', 0);
     pagehide(true);
     assert.equal(groupCleared, false);
+    assert.equal(context.dockerAdvancedPreviewContextBindersByName.size, 1);
     pagehide();
     assert.equal(groupCleared, true);
+    assert.equal(context.infoDisposed && context.folderDisconnected, true);
+    assert.equal(context.dockerAdvancedPreviewContextBindersByName.size, 0);
+    assert.equal(context.dockerFolderGroupingSession, null);
     pending[4].resolve({ error: 'Fixture host refusal' });
     assert.equal((await lateAction).ok, true);
     await run('second', 0);
@@ -378,6 +386,7 @@ const createVmActionFixture = () => {
         vmZebraRefreshTimer: null,
         vmFolderRowActionsController: { destroy: noop },
         vmNativeDetailRowObserver: null,
+        vmNativeDetailRowObserverHost: null,
         vmNativeToggleClickHost: null,
         HTMLTableElement: class HTMLTableElement {},
         vmDeferredPreviewController: { destroy: noop },

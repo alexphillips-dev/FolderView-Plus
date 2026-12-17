@@ -10486,8 +10486,18 @@ This dev-channel synchronization packages the cross-browser Diagnostics correcti
             fi
             exec 9>>/run/folderview.plus-install.lock
             if ! flock "${lock_options[@]}" 9; then
-                printf 'Another FolderView Plus installation, removal, or scheduled backup is in progress. Retry after it finishes.\n' >&amp;2
+                printf 'Another FolderView Plus installation, removal, configuration save, or scheduled backup is in progress. Retry after it finishes.\n' >&amp;2
                 exit 1
+            fi
+            # Versions before shared lifecycle locking hold only the configuration lock.
+            config_lock="${config_dir}/.config-mutation.lock"
+            if [ -e "${config_lock}" ] || [ -L "${config_lock}" ]; then
+                [ -f "${config_lock}" ] &amp;&amp; [ ! -L "${config_lock}" ] || exit 1
+                exec 8&lt;"${config_lock}"
+                if ! flock "${lock_options[@]}" 8; then
+                    printf 'FolderView Plus configuration is busy. Please retry the action.\n' >&amp;2
+                    exit 1
+                fi
             fi
             removal_state="/boot/config/plugins/.folderview.plus-removal"
             cron_file="/etc/cron.d/folderview.plus"
@@ -10627,13 +10637,13 @@ FOLDER_VIEW_PLUS_RECOVERY
             recover_native_registration() {
                 local status
                 if [ -d "${registration_dir}" ]; then
-                    /bin/bash "${registration_dir}/recover.sh" recover
+                    /bin/bash "${registration_dir}/recover.sh" recover 8>&amp;-
                     return $?
                 fi
                 # The previous package may ship the older recovery implementation.
                 registration_work="$(mktemp "${install_state}/recover.XXXXXX")" || return 1
                 if extract_registration_helper > "${registration_work}"; then
-                    /bin/bash "${registration_work}" recover
+                    /bin/bash "${registration_work}" recover 8>&amp;-
                     status=$?
                 else
                     status=1
@@ -10740,7 +10750,7 @@ FOLDER_VIEW_PLUS_RECOVERY
                 fi
                 if [ "${durable_rollback}" -eq 1 ]; then
                     if [ "${restored}" -eq 1 ]; then
-                        /bin/bash "${registration_dir}/recover.sh" rollback || restored=0
+                        /bin/bash "${registration_dir}/recover.sh" rollback 8>&amp;- || restored=0
                     fi
                 elif [ "${core_attempted}" -eq 1 ]; then
                     if [ -L "&plugdir;/images/third-party-icons" ]; then
@@ -10748,7 +10758,7 @@ FOLDER_VIEW_PLUS_RECOVERY
                     fi
                     rm -f -- "&plugdir;/icon-asset-pack.json" "&plugdir;/icon-asset-pack.json.tmp" || restored=0
                     if [ -n "${previous_archive}" ]; then
-                        if upgradepkg --install-new --reinstall "${previous_archive}" 9>&amp;-; then
+                        if upgradepkg --install-new --reinstall "${previous_archive}" 9>&amp;- 8>&amp;-; then
                             if [ -n "${previous_icon_pack}" ]; then
                                 /bin/bash "&plugdir;/scripts/install_icon_asset_pack.sh" "${previous_icon_pack}" "${previous_icon_sha}" || restored=0
                             fi
@@ -10757,7 +10767,7 @@ FOLDER_VIEW_PLUS_RECOVERY
                         fi
                     else
                         if [ -f "/var/lib/pkgtools/packages/&name;-&version;" ] || [ -f "/var/log/packages/&name;-&version;" ]; then
-                            removepkg "&name;-&version;" 9>&amp;- || restored=0
+                            removepkg "&name;-&version;" 9>&amp;- 8>&amp;- || restored=0
                         fi
                         if [ "${restored}" -eq 1 ] &amp;&amp; [ "${runtime_was_absent}" -eq 1 ]; then
                             [ ! -L "&plugdir;" ] &amp;&amp; rm -rf -- "&plugdir;" &amp;&amp; \
@@ -10777,7 +10787,7 @@ FOLDER_VIEW_PLUS_RECOVERY
                     else
                         rm -f -- "${cron_file}" || restored=0
                     fi
-                    /etc/rc.d/rc.crond restart 9>&amp;- >/dev/null 2>&amp;1 || restored=0
+                    /etc/rc.d/rc.crond restart 9>&amp;- 8>&amp;- >/dev/null 2>&amp;1 || restored=0
                 fi
                 if [ -d "${registration_work}" ]; then
                     clear_registration_files "${registration_work}" || restored=0
@@ -10894,7 +10904,7 @@ FOLDER_VIEW_PLUS_RECOVERY
             fi
             install_stage="core package installation"
             core_attempted=1
-            upgradepkg --install-new --reinstall "${candidate_archive}" 9>&amp;-
+            upgradepkg --install-new --reinstall "${candidate_archive}" 9>&amp;- 8>&amp;-
             install_stage="configuration"
             mkdir -p "${config_dir}/styles" "${config_dir}/scripts"
             install_stage="obsolete runtime cleanup"
@@ -10908,7 +10918,7 @@ FOLDER_VIEW_PLUS_RECOVERY
             chmod 644 "${cron_stage}"
             mv -fT -- "${cron_stage}" "${cron_file}"
             cron_changed=1
-            if ! /etc/rc.d/rc.crond restart 9>&amp;- >/dev/null 2>&amp;1; then
+            if ! /etc/rc.d/rc.crond restart 9>&amp;- 8>&amp;- >/dev/null 2>&amp;1; then
                 scheduler_status="registered-restart-warning"
             fi
             install_stage="installation report"
@@ -10983,13 +10993,22 @@ FOLDER_VIEW_PLUS_RECOVERY
             fi
             exec 9>>/run/folderview.plus-install.lock || exit 1
             if ! flock -n 9; then
-                printf 'Another FolderView Plus installation, removal, or scheduled backup is in progress. Retry after it finishes.\n' >&amp;2
+                printf 'Another FolderView Plus installation, removal, configuration save, or scheduled backup is in progress. Retry after it finishes.\n' >&amp;2
                 exit 1
             fi
+            config_lock="/boot/config/plugins/&name;/.config-mutation.lock"
+            if [ -e "${config_lock}" ] || [ -L "${config_lock}" ]; then
+                [ -f "${config_lock}" ] &amp;&amp; [ ! -L "${config_lock}" ] || exit 1
+                exec 8&lt;"${config_lock}" || exit 1
+                if ! flock -n 8; then
+                    printf 'FolderView Plus configuration is busy. Please retry the action.\n' >&amp;2
+                    exit 1
+                fi
+            fi
             if [ -d /boot/config/plugins/&name;/.native-registration ]; then
-                /bin/bash /boot/config/plugins/&name;/.native-registration/recover.sh recover remove || exit 1
+                /bin/bash /boot/config/plugins/&name;/.native-registration/recover.sh recover remove 8>&amp;- || exit 1
             elif [ -d /run/folderview.plus-registration ]; then
-                /bin/bash "&plugdir;/scripts/complete_native_registration.sh" recover remove || exit 1
+                /bin/bash "&plugdir;/scripts/complete_native_registration.sh" recover remove 8>&amp;- || exit 1
             fi
             registered_manifest="/boot/config/plugins/&name;.plg"
             removed_dir="/boot/config/plugins-removed"
@@ -11181,7 +11200,7 @@ FOLDER_VIEW_PLUS_REMOVAL_BOOT
             restore_remove_scheduler() {
                 if [ -n "${cron_backup}" ]; then
                     mv -fT -- "${cron_backup}" "${cron_file}" &amp;&amp; \
-                        /etc/rc.d/rc.crond restart 9>&amp;- >/dev/null 2>&amp;1
+                        /etc/rc.d/rc.crond restart 9>&amp;- 8>&amp;- >/dev/null 2>&amp;1
                 fi
             }
             if [ -e "${cron_file}" ] || [ -L "${cron_file}" ]; then
@@ -11192,7 +11211,7 @@ FOLDER_VIEW_PLUS_REMOVAL_BOOT
                     exit 1
                 fi
             fi
-            if ! rm -f -- "${cron_file}" || ! /etc/rc.d/rc.crond restart 9>&amp;- >/dev/null 2>&amp;1; then
+            if ! rm -f -- "${cron_file}" || ! /etc/rc.d/rc.crond restart 9>&amp;- 8>&amp;- >/dev/null 2>&amp;1; then
                 restore_remove_scheduler || printf 'FolderView Plus could not restore its scheduler after a removal error.\n' >&amp;2
                 printf 'FolderView Plus could not disable scheduled backups. Retry removal.\n' >&amp;2
                 exit 1
@@ -11256,7 +11275,7 @@ FOLDER_VIEW_PLUS_REMOVAL_BOOT
             if [ -n "${deployed_version}" ] || [ "${removal_version}" != "&version;" ] ||
                 [ -f "&plugdir;/FolderViewPlus.page" ] ||
                 [ -f "/var/lib/pkgtools/packages/&name;-&version;" ] || [ -f "/var/log/packages/&name;-&version;" ]; then
-                if ! removepkg &name;-&version; 9>&amp;-; then
+                if ! removepkg &name;-&version; 9>&amp;- 8>&amp;-; then
                     if ! restore_remove_scheduler; then
                         printf 'FolderView Plus could not restore its scheduler after a removal error.\n' >&amp;2
                     elif [ -n "${native_package_snapshot}" ] &amp;&amp; current_snapshot="$(snapshot_native_package)" &amp;&amp; \

@@ -81,7 +81,7 @@ test('docker pin quick action updates visible folder order immediately', () => {
     assert.match(dockerScript, /if \(!intent\.isLatest\(\)\) \{\s*return;\s*\}/);
     assert.match(dockerScript, /const confirmedPinned = normalizeDockerPinnedFolderIdList\(response\?\.prefs\?\.pinnedFolderIds \|\| nextPinned\);[\s\S]*applyDockerPinnedFolderIds\(confirmedPinned\);\s*syncDockerPinnedFolderUi\(\);/s);
     assert.doesNotMatch(dockerScript, /applyDockerPinnedFolderIds\(confirmedPinned\);\s*syncDockerPinnedFolderUi\(\);\s*queueLoadlistRefresh\(/s);
-    assert.match(dockerScript, /applyDockerPinnedFolderIds\(previousPinned\);\s*syncDockerPinnedFolderUi\(\);/s);
+    assert.match(dockerScript, /applyDockerPinnedFolderIds\(confirmed\?\.pinnedFolderIds \|\| previousPinned\);\s*syncDockerPinnedFolderUi\(\);/s);
 });
 
 test('docker pin quick action verifies server persistence before keeping optimistic state', () => {
@@ -117,7 +117,7 @@ test('docker page listens for settings pin changes without a full reload', () =>
 });
 
 test('docker pin state resolves from normalized prefs and runtime store', () => {
-    assert.match(dockerScript, /const normalizeDockerPinnedFolderIdList = \(value\) => \{/);
+    assert.match(dockerScript, /const normalizeDockerPinnedFolderIdList = utils\.normalizeStringIdList;/);
     assert.match(dockerScript, /const isDockerFolderPinned = \(folderId\) => \{[\s\S]*const prefsPinned = normalizeDockerPinnedFolderIdList\(folderTypePrefs\?\.pinnedFolderIds\);[\s\S]*const runtimePinned = normalizeDockerPinnedFolderIdList\(dockerRuntimeStateStore\.get\('pinnedFolderIds', \[\]\)\);[\s\S]*return runtimePinned\.includes\(id\);[\s\S]*\};/);
     assert.match(dockerScript, /const normalizedPinnedIds = normalizeDockerPinnedFolderIdList\(nextPinnedIds\);[\s\S]*pinnedFolderIds:\s*normalizedPinnedIds[\s\S]*dockerRuntimeStateStore\.set\(\{\s*pinnedFolderIds:\s*normalizedPinnedIds\s*\}\);/);
 });
@@ -142,8 +142,8 @@ test('docker folder menu can move folders within the current level', () => {
     assert.match(dockerScript, /const persistDockerFolderManualOrder = async \(nextOrder\) =>/);
     assert.match(dockerScript, /const normalizeDockerManualFolderOrder = \(nextOrder,\s*folders = globalFolders,\s*prefs = folderTypePrefs\) =>/);
     assert.match(dockerScript, /const applyDockerFolderMenuOrderToDom = \(orderedIds\) =>/);
-    assert.match(dockerScript, /const \$folderRows = \$\('#docker_list > tr\.folder'\);/);
-    assert.match(dockerScript, /fragment\.appendChild\(row\);/);
+    assert.match(dockerScript, /const previousOrder = \$\('#docker_list > tr\.folder, #docker_view > tr\.folder'\)\.get\(\)\.map\(readFolderIdFromRow\);/);
+    assert.match(dockerScript, /tbody\.append\(\.\.\.nextRows\);/);
     assert.match(dockerScript, /\$dockerList\.sortable\('refresh'\);/);
     assert.match(dockerScript, /const normalizedOrder = normalizeDockerManualFolderOrder\(nextOrder\);[\s\S]*manualOrder:\s*normalizedOrder/);
     assert.match(dockerScript, /const moveDockerFolderFromMenu = async \(folderId,\s*direction\) =>/);
@@ -193,7 +193,7 @@ test('docker hydration refreshes existing preview actions in place instead of re
     assert.match(dockerPreviewActionsScript, /const normalizePreviewStatusMode = \(value\) =>/);
     assert.match(dockerPreviewActionsScript, /\$outer\.attr\('data-fv-runtime-state', statusMeta\.key\);/);
     assert.match(dockerPreviewActionsScript, /\$appLink\.hasClass\('fv-preview-status-name'\)/);
-    assert.match(dockerPreviewActionsScript, /const findDockerFolderMemberRow = \(id,\s*containerName\) =>/);
+    assert.match(dockerPreviewActionsScript, /const createDockerFolderMemberLookup = \(id\) =>/);
     assert.match(dockerPreviewActionsScript, /const syncDockerStorageRowStatus = \(\$row,\s*entry = \{\}\) =>/);
     assert.match(dockerPreviewActionsScript, /\$row\.attr\('data-fv-runtime-state', statusMeta\.key\);/);
     assert.match(dockerPreviewActionsScript, /const resolveDockerPreviewStateTargets = \(\$target\) =>/);
@@ -268,7 +268,7 @@ test('docker lifecycle reconciliation restores expanded preview action icons fro
     assert.match(dockerPreviewActionsScript, /\.attr\('data-fv-container-id', String\(options\.ctid \|\| ''\)\.trim\(\)\)/);
     assert.match(dockerPreviewActionsScript, /\.attr\('data-fv-container-name', String\(options\.containerName \|\| ''\)\.trim\(\)\)/);
     assert.match(dockerScript, /context: folder\.settings\.context, ctid, containerName: previewEntry\?\.name, autostart/);
-    assert.match(dockerScript, /span\.hand:last`\)[\s\S]*?\.attr\('data-fv-container-id', String\(ctid \|\| ''\)\.trim\(\)\)[\s\S]*?\.attr\('data-fv-container-name', String\(previewEntry\?\.name \|\| ''\)\.trim\(\)\)/);
+    assert.match(dockerScript, /\$sourceRow\.find\('td\.ct-name > span\.outer > span\.hand'\)\.last\(\)\s*\.clone\(\)[\s\S]*?\.attr\('data-fv-container-id', String\(ctid \|\| ''\)\.trim\(\)\)[\s\S]*?\.attr\('data-fv-container-name', String\(previewEntry\?\.name \|\| ''\)\.trim\(\)\)/);
     assert.match(dockerScript, /lstSpan\.children\('span\.inner:last'\)[\s\S]*?\.attr\('data-fv-container-id', String\(ctid \|\| ''\)\.trim\(\)\)[\s\S]*?\.attr\('data-fv-container-name', String\(previewEntry\?\.name \|\| ''\)\.trim\(\)\)/);
     assert.match(dockerCss, /\.folder-preview i\.fv-preview-lifecycle-pending\s*\{[^}]*var\(--fvplus-folder-status-started,\s*var\(--fvplus-status-started\)\)/);
     assert.match(dockerCss, /data-fv-lifecycle-action="restart"[^}]*fv-preview-lifecycle-pending[\s\S]*?var\(--fvplus-folder-status-started,\s*var\(--fvplus-status-started\)\)/);
@@ -296,9 +296,9 @@ test('docker hydration refresh updates collapsed folder update columns from runt
     assert.match(dockerRuntimeHierarchyScript, /const renderFolderUpdateColumn = \(id,\s*\$updateColumn,\s*managerTypes,\s*upToDate,\s*managed,\s*needsRebuild = false\) => \{[\s\S]*jq\.i18n\('update-ready'\)/);
     assert.match(dockerRuntimeHierarchyScript, /const renderFolderUpdateColumn = \(id,\s*\$updateColumn,\s*managerTypes,\s*upToDate,\s*managed,\s*needsRebuild = false\) => \{[\s\S]*jq\.i18n\('up-to-date'\)/);
     assert.match(dockerRuntimeHierarchyScript, /const renderFolderUpdateColumn = \(id,\s*\$updateColumn,\s*managerTypes,\s*upToDate,\s*managed,\s*needsRebuild = false\) => \{[\s\S]*state\.showAdvanced \? ' fv-advanced-visible' : ''/);
-    assert.match(dockerScript, /const renderDockerFolder = \(folder,\s*id,\s*positionInMainOrder,\s*liveOrderArray,\s*containersInfo,\s*foldersDone,\s*matchCacheEntry = null,\s*depthLevel = 0\) => \{[\s\S]*renderFolderUpdateColumn\(id,\s*\$\(`tr\[class~="folder-id-\$\{id\}"\] > td\.updatecolumn`\),\s*managerTypes,\s*upToDate,\s*managed,\s*needsRebuild\);/);
+    assert.match(dockerScript, /const renderDockerFolder = \(folder,\s*id,\s*positionInMainOrder,\s*liveOrderArray,\s*containersInfo,\s*foldersDone,\s*matchCacheEntry = null,\s*depthLevel = 0\) => \{[\s\S]*renderFolderUpdateColumn\(id,\s*\$updateColumn,\s*managerTypes,\s*upToDate,\s*managed,\s*needsRebuild\);/);
     assert.match(dockerScript, /const updateFolderRowStatusFromContainers = \(id,\s*folder,\s*runtimeContainers\) => \{[\s\S]*hierarchyApi\.updateFolderRowStatusFromContainers\(id,\s*folder,\s*runtimeContainers\);/);
-    assert.match(dockerRuntimeHierarchyScript, /const updateFolderRowStatusFromContainers = \(id,\s*folder,\s*runtimeContainers\) => \{[\s\S]*const \$updateColumn = \$folderRow\.find\('td\.updatecolumn'\);/);
+    assert.match(dockerRuntimeHierarchyScript, /const updateFolderRowStatusFromContainers = \(id,\s*folder,\s*runtimeContainers\) => \{[\s\S]*const \$updateColumn = \$folderRow\.children\('td\.updatecolumn'\);/);
     assert.match(dockerRuntimeHierarchyScript, /const updateFolderRowStatusFromContainers = \(id,\s*folder,\s*runtimeContainers\) => \{[\s\S]*if \(\$updateColumn\.length && folder\?\.settings\?\.update_column !== true\) \{/);
     assert.match(dockerRuntimeHierarchyScript, /const updateFolderRowStatusFromContainers = \(id,\s*folder,\s*runtimeContainers\) => \{[\s\S]*renderFolderUpdateColumn\(id,\s*\$updateColumn,\s*managerTypes,\s*upToDate,\s*managed,\s*needsRebuild\);/);
 });

@@ -32,12 +32,20 @@ test('every detected legacy UI phrase is represented by one stable generated key
         'The Docker page was not ready to capture.', 'Duplicate cleanup helper', 'Find duplicates',
         'Generate duplicate cleanup commands', 'Review these commands before running:'
     ];
-    const retiredNotices = [...retiredImportNotices, ...retiredCheckpointNotices, ...retiredStartupNotices, ...retiredDiagnosticsAndIconNotices];
+    const retiredRecoveryNotices = [
+        'Copied to clipboard.', 'Force-refresh helper unavailable', 'Force-refresh install helper', 'Installed version: $1',
+        'Reload the page to load helper scripts.', 'Run on Unraid CLI:', 'Restore the latest undo-capable $1 backup snapshot.',
+        'This restores Docker + VM folders and settings from the previous rollback snapshot.'
+    ];
+    const retiredNotices = [...retiredImportNotices, ...retiredCheckpointNotices, ...retiredStartupNotices,
+        ...retiredDiagnosticsAndIconNotices, ...retiredRecoveryNotices];
     assert.ok(surface.byPhrase.size >= 2993 - retiredNotices.length - retiredEditorNotices.length - promotedRuntimeKeys.length - 2,
         'retain the audited surfaces after replacing legacy runtime messages and result badges');
     for (const phrase of retiredNotices) assert.equal(surface.byPhrase.has(phrase), false, phrase);
     for (const key of retiredEditorNotices) assert.equal(english[key], undefined, key);
     const settings = readJson(path.join(namespacesRoot, 'en/settings.json'));
+    assert.ok(settings['settings.groups.name-length']);
+    assert.ok(readJson(path.join(namespacesRoot, 'en/editor.json'))['editor.actions.limit']);
     for (const key of promotedRuntimeKeys) assert.ok(settings[`settings.operations.${key}`], key);
     assert.equal(settings['settings.groups.refresh-needed'], 'The folders were saved. Refresh the page to show the latest configuration.');
     for (const key of ['settings.navigation.themes', 'settings.theme.manager-help', 'settings.theme.host-default', 'settings.theme.managed-layer', 'settings.theme.host-status']) {

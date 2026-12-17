@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ro",
         "namespace": "editor",
-        "content-revision": "7e11b8700d868143f21a54db1721e16ec9e7e51d87f334f6ad1811a89aa5ff3f"
+        "content-revision": "4ec4da4f679c4f2be86a53f8f84bb49f2a109a10aed79a25b9b5629680260249"
     },
     "editor.settings.information-about": "Informații despre $1",
     "editor.actions.add-custom": "Adaugă o acțiune personalizată",
@@ -63,5 +63,6 @@
     "editor.members.assignment-match": "Potriviri $1 · $2",
     "editor.members.assignment-preview": "Previzualizare · $1",
     "editor.members.assignment-none": "Nicio atribuire de foldere",
-    "editor.members.assignment-loading": "Se încarcă tema..."
+    "editor.members.assignment-loading": "Se încarcă tema...",
+    "editor.actions.limit": "Un dosar poate avea până la $1 acțiuni personalizate."
 }

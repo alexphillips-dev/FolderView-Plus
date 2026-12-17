@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "sv",
         "namespace": "editor",
-        "content-revision": "7488188b85b964306d8bce78cc79ad205931248e1f9cf6dab5ca23dc1eb451be"
+        "content-revision": "cf6c8347e9939b5e5859b2f455575ad1b2cf65e8ba1156d258a1e6584612ee88"
     },
     "editor.settings.information-about": "Information om $1",
     "editor.actions.add-custom": "Lägg till en anpassad åtgärd",
@@ -63,5 +63,6 @@
     "editor.members.assignment-match": "Matchar $1 · $2",
     "editor.members.assignment-preview": "Förhandsgranska · $1",
     "editor.members.assignment-none": "Ingen mapptilldelning",
-    "editor.members.assignment-loading": "Läser in uppgift..."
+    "editor.members.assignment-loading": "Läser in uppgift...",
+    "editor.actions.limit": "En mapp kan ha upp till $1 anpassade åtgärder."
 }

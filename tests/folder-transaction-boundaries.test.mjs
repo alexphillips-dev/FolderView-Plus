@@ -43,6 +43,7 @@ for (const type of ['docker', 'vm']) {
     test(`${type} template apply restores folders, order, mirrors and revisions after a preference write failure`, () => {
         const result = run({ type, operation: 'template', stage: 'prefs' });
         assert.match(result.error, /Injected preference write failure/);
+        assert.equal(result.previousRetained, true);
         assert.equal(result.exactRestored, true);
         assert.equal(result.otherUnchanged, true);
         assert.deepEqual(result.prefs.manualOrder, ['parent', 'child', 'target', 'deleted-folder']);
@@ -54,6 +55,8 @@ for (const type of ['docker', 'vm']) {
         assert.equal(result.error, '');
         assert.equal(result.otherUnchanged, true);
         assert.equal(result.folders.target.regex, '^after$');
+        assert.equal(result.previousRetained, false);
+        assert.deepEqual(result.backups, [result.result.backup.name]);
         assert.deepEqual(result.prefs.manualOrder, ['parent', 'child', 'target']);
     });
 }

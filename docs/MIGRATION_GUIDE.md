@@ -149,9 +149,9 @@ Start and stop one test container and one test VM when available. Confirm the fo
 If the migration is wrong:
 
 1. Stop applying new changes.
-2. Open `Advanced -> Recovery`.
-3. Compare the pre-import safety snapshot with the current state.
-4. Use Undo or restore the selected non-empty snapshot.
+2. Open **Advanced → Recovery → Additional tools → Rollback checkpoint**.
+3. For a full FolderView3 migration, select the FolderView3 checkpoint from immediately before migration. Check the timestamp and filename. Choose **Restore** and review both folder counts, saved preferences, Theme Workspace, and any native Docker autostart changes shown before confirming.
+4. For a single folder type, compare its safety backup with the current state and restore the selected snapshot or use **Undo latest change**. A template count means the saved templates for that type will be replaced, including when the count is zero. If Recovery reports a completed restore and a refresh warning, reload Settings before taking further action.
 5. If plugin-local recovery is unavailable, import the external export using the appropriate behavior mode.
 6. Export a sanitized support bundle before further repair if the failure is not understood.
 

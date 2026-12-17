@@ -8,6 +8,7 @@
     const STORAGE_KEY = 'fv.support.bundle.downloadAttempts.v1';
     const ATTEMPT_LIMIT = 12;
     const ATTEMPT_TTL_MS = 24 * 60 * 60 * 1000;
+    let sessionRecord = null;
     const TYPES = ['docker', 'vm', 'plugin'];
     const MODES = ['single', 'full', 'branch', 'rules', 'templates', 'environment', 'support-bundle', 'other'];
     const SURFACES = ['settings', 'docker', 'vm', 'dashboard', 'unknown'];
@@ -43,7 +44,7 @@
         mode: normalizeEnum(context.mode, MODES, 'other'),
         surface: normalizeEnum(context.surface, SURFACES, 'settings'),
         folderCount: Math.max(0, Math.min(100000, Math.floor(Number(context.folderCount) || 0))),
-        exportSchemaVersion: String(context.schemaVersion ?? '').trim().slice(0, 32)
+        exportSchemaVersion: String(context.schemaVersion ?? context.exportSchemaVersion ?? '').trim().slice(0, 32)
     });
     const createFailure = (code, message) => {
         const error = new Error(message);
@@ -57,6 +58,7 @@
         const maxAttempts = Math.max(1, Math.min(50, Number(options.maxAttempts) || ATTEMPT_LIMIT));
         const ttlMs = Math.max(60_000, Number(options.ttlMs) || ATTEMPT_TTL_MS);
         const retryPayloads = new Map();
+        let memoryRecord = null;
 
         const getStorage = () => {
             try {
@@ -65,38 +67,44 @@
                 return null;
             }
         };
+        const retainedAttempts = attempts => {
+            const cutoff = Date.now() - ttlMs;
+            return attempts.filter(entry => Date.parse(entry?.attemptedAt || entry?.updatedAt || '') >= cutoff).slice(-maxAttempts);
+        };
         const readRecord = () => {
+            let stored;
             try {
                 const raw = String(getStorage()?.getItem(storageKey) || '').trim();
-                if (!raw) return { schemaVersion: 1, updatedAt: '', attempts: [] };
-                const parsed = JSON.parse(raw);
-                return {
-                    schemaVersion: 1,
-                    updatedAt: String(parsed?.updatedAt || ''),
-                    attempts: Array.isArray(parsed?.attempts) ? parsed.attempts : []
-                };
+                if (raw) stored = JSON.parse(raw);
             } catch (_error) {
-                return { schemaVersion: 1, updatedAt: '', attempts: [] };
+                // The current page can still report a missing file and retry its in-memory export.
             }
+            const cached = storageKey === STORAGE_KEY ? sessionRecord : memoryRecord;
+            const persisted = Array.isArray(stored?.attempts) ? stored.attempts : [];
+            const entries = new Map(persisted.map(entry => [entry?.attemptId, entry]));
+            for (const entry of cached?.attempts || []) {
+                if (!(entries.get(entry.attemptId)?.updatedAt > entry.updatedAt)) entries.set(entry.attemptId, entry);
+            }
+            const updatedAt = String(stored?.updatedAt || '') > String(cached?.updatedAt || '') ? stored.updatedAt : cached?.updatedAt;
+            const ordered = [...entries.values()].sort((a, b) => Date.parse(a?.attemptedAt) - Date.parse(b?.attemptedAt));
+            return { schemaVersion: 1, updatedAt: updatedAt || '', attempts: JSON.parse(JSON.stringify(retainedAttempts(ordered))) };
         };
-        const writeAttempts = (attempts) => {
-            const cutoff = Date.now() - ttlMs;
-            const retained = (Array.isArray(attempts) ? attempts : [])
-                .filter((entry) => {
-                    const timestamp = Date.parse(String(entry?.attemptedAt || entry?.updatedAt || ''));
-                    return Number.isFinite(timestamp) && timestamp >= cutoff;
-                })
-                .slice(-maxAttempts);
+        const writeAttempts = (attempts, changed) => {
+            const record = { schemaVersion: 1, updatedAt: nowIso(), attempts: retainedAttempts(attempts) };
+            let persisted = false;
             try {
-                getStorage()?.setItem(storageKey, JSON.stringify({
-                    schemaVersion: 1,
-                    updatedAt: nowIso(),
-                    attempts: retained
-                }));
-                return Boolean(getStorage());
+                const storage = getStorage();
+                if (storage) {
+                    storage.setItem(storageKey, JSON.stringify(record));
+                    persisted = true;
+                }
             } catch (_error) {
-                return false;
+                // Quota or storage policy can change after the original dispatch.
             }
+            changed.storagePersisted = persisted;
+            memoryRecord = JSON.parse(JSON.stringify(record));
+            if (storageKey === STORAGE_KEY) sessionRecord = memoryRecord;
+            return persisted;
         };
         const persistAttempt = (attempt) => {
             const record = readRecord();
@@ -104,10 +112,9 @@
             const attempts = record.attempts.filter((entry) => (
                 normalizeAttemptId(entry?.attemptId) !== attemptId
             ));
-            attempts.push({ ...attempt, storagePersisted: true });
-            const persisted = writeAttempts(attempts);
-            attempt.storagePersisted = persisted;
-            return persisted;
+            attempt.storagePersisted = true;
+            attempts.push(attempt);
+            return writeAttempts(attempts, attempt);
         };
         const updateAttempt = (attemptId, updater) => {
             const normalizedId = normalizeAttemptId(attemptId);
@@ -118,7 +125,10 @@
                 updated = updater({ ...entry });
                 return updated;
             });
-            if (updated) writeAttempts(attempts);
+            if (updated) {
+                updated.storagePersisted = true;
+                writeAttempts(attempts, updated);
+            }
             return updated;
         };
         const rememberRetryPayload = (attemptId, payload) => {
@@ -325,7 +335,10 @@
         );
 
         const collectDownloadAttempts = (uiRedactor) => {
-            const record = readRecord(storageKeys.downloadAttempts || STORAGE_KEY);
+            const key = storageKeys.downloadAttempts || STORAGE_KEY;
+            let record;
+            try { record = readRecord(key); } catch (_error) { /* Storage may be unavailable. */ }
+            if (key === STORAGE_KEY && sessionRecord && !(record?.updatedAt > sessionRecord.updatedAt)) record = sessionRecord;
             const cutoff = Date.now() - ATTEMPT_TTL_MS;
             const attempts = (Array.isArray(record?.attempts) ? record.attempts : [])
                 .filter((entry) => {

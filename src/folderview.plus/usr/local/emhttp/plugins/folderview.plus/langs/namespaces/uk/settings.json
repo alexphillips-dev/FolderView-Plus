@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "uk",
         "namespace": "settings",
-        "content-revision": "bb1b609815a3923f31939e854bca21bfadb274cc0976164e53347448b19d5666"
+        "content-revision": "cffc092b8fbb02cefea2e7ecd2a0674f4da0cbac25faa0dc9701f9ba97256eeb"
     },
     "settings.visibility.group-unassigned-items": "Групувати непризначені елементи",
     "settings.visibility.group-unassigned-items-help": "Також застосовується до відповідної плитки на панелі.",
@@ -292,5 +292,6 @@
     "settings.operations.item-unavailable": "Елемента немає в поточному списку об’єктів.",
     "settings.configuration.unavailable": "Збережена конфігурація недоступна. Відкрийте Recovery, щоб переглянути резервні копії або Diagnostics для отримання деталей.",
     "settings.order.saved-sync-queued": "Порядок папок збережено. Синхронізація порядку запуску Docker поставлена ​​в чергу.",
-    "settings.order.saved-sync-failed": "Порядок папок збережено. Помилка синхронізації порядку запуску Docker."
+    "settings.order.saved-sync-failed": "Порядок папок збережено. Помилка синхронізації порядку запуску Docker.",
+    "settings.groups.name-length": "У кодуванні UTF-8 назви груп можуть займати до $1 байтів, а назви папок — до $2."
 }

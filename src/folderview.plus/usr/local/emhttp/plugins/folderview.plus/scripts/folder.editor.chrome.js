@@ -8,9 +8,10 @@
     let editorRuntimePerformanceVisibleRecorded = false;
     editorRuntimePerformanceTelemetry?.begin?.('editorBootstrap');
     root.FolderViewPlusFolderEditorRuntimeBootStage = 'chrome-bootstrap';
+    const pageType = String(root.FolderViewPlusFolderEditorPageType || '').trim().toLowerCase();
     const sharedModernSchemaFactory = root.FolderViewPlusFolderEditorSchema?.createModernSchema;
     const sharedSectionMeta = typeof sharedModernSchemaFactory === 'function'
-        ? sharedModernSchemaFactory().SECTION_META
+        ? sharedModernSchemaFactory({ type: pageType }).SECTION_META
         : null;
     const FALLBACK_SECTION_META = {
         general: { title: 'General', icon: 'fa-folder-open-o', advanced: false, description: 'Name, parent, icon, and folder-level WebUI behavior.' },
@@ -23,6 +24,7 @@
         actions: { title: 'Actions', icon: 'fa-bolt', advanced: true, description: 'Optional custom actions that appear in this folder’s context menu.' },
         advanced: { title: 'Advanced', icon: 'fa-sliders', advanced: true, description: 'Tune Docker / VM / Dashboard specific behavior and other advanced defaults.' }
     };
+    if (pageType === 'vm') delete FALLBACK_SECTION_META.webuiProfiles;
     const SECTION_META = sharedSectionMeta && typeof sharedSectionMeta === 'object'
         ? sharedSectionMeta
         : FALLBACK_SECTION_META;
@@ -69,7 +71,6 @@
         ]
     };
     const DEFAULT_FOLDER_ICON_PATH = '/plugins/folderview.plus/images/folder-icon.png';
-    const pageType = String(root.FolderViewPlusFolderEditorPageType || '').trim().toLowerCase();
     const ADVANCED_MODE = 'advanced';
     const pageReportFolderEditorBootstrap = typeof root.FolderViewPlusReportFolderEditorBootstrap === 'function'
         ? root.FolderViewPlusReportFolderEditorBootstrap.bind(root)
@@ -917,54 +918,33 @@
         });
     };
 
-    const bindTopButtons = (form) => {
-        const runIfAvailable = (fnName, fallbackSelector = '') => {
-            const fn = root[fnName];
-            if (typeof fn === 'function') {
-                fn();
-                return;
-            }
-            const fallback = fallbackSelector ? form.querySelector(fallbackSelector) : null;
-            if (fallback) {
-                fallback.click();
-            }
-        };
-
-        const bindButton = (selector, fnName, fallbackSelector = '') => {
-            const button = form.querySelector(selector);
-            if (!button) {
-                return;
-            }
-            button.addEventListener('click', () => {
-                runIfAvailable(fnName, fallbackSelector);
-            });
-        };
-
-        bindButton('#fvRestoreSavedValues', 'resetUnsavedChanges', '.folder-btn-reset');
-        bindButton('#fvApplyPluginDefaults', 'applyEditorPluginDefaults');
-        bindButton('#fvSuggestDefaults', 'suggestDefaultsFromMembers');
-    };
-
+    // Chrome owns navigation, including buttons replaced during hydration.
+    let onSectionChange = null;
     const bindSectionControls = (form) => {
-        Array.from(form.querySelectorAll('.fv-section-nav > button[data-target]')).forEach((button) => {
-            button.addEventListener('click', () => {
-                const previousSection = currentSection;
-                currentSection = normalizeSectionKey(button.getAttribute('data-target'), currentMode);
-                applySectionVisibility(form);
-                if (previousSection !== currentSection && typeof root.CustomEvent === 'function') {
-                    form.dispatchEvent(new root.CustomEvent('fvplus:editor-section-change', {
-                        bubbles: true,
-                        detail: { previousSection, section: currentSection }
-                    }));
-                }
-            });
+        form.addEventListener('click', (event) => {
+            const button = event.target?.closest?.('.fv-section-nav > button[data-target]');
+            if (!button || !form.contains(button)) return;
+            const previousSection = currentSection;
+            currentSection = normalizeSectionKey(button.getAttribute('data-target'), currentMode);
+            if (onSectionChange) onSectionChange(currentSection);
+            else applySectionVisibility(form);
+            if (previousSection !== currentSection && typeof root.CustomEvent === 'function') {
+                form.dispatchEvent(new root.CustomEvent('fvplus:editor-section-change', {
+                    bubbles: true,
+                    detail: { previousSection, section: currentSection }
+                }));
+            }
         });
     };
 
-    const refreshModernEditorChromeLayout = () => {
+    const refreshModernEditorChromeLayout = (options = {}) => {
         const form = root.document && root.document.querySelector('div.canvas > form.folder-editor-form');
         if (!form) {
             return;
+        }
+        if (typeof options.onSectionChange === 'function') {
+            onSectionChange = options.onSectionChange;
+            currentSection = normalizeSectionKey(options.section);
         }
         ensureTopChrome(form);
         ensureActionBar(form);
@@ -993,7 +973,6 @@
         currentMode = ADVANCED_MODE;
         currentSection = 'general';
         refreshModernEditorChromeLayout();
-        bindTopButtons(form);
         bindSectionControls(form);
     };
 

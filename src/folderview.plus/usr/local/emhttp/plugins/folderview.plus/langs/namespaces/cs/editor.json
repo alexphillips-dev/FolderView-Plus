@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "cs",
         "namespace": "editor",
-        "content-revision": "2990308f2e7ecff4cf7fc0bbaf70c55458e7ab82954f86c1af4007d1eff284cc"
+        "content-revision": "8c153c1c225ad79f2ce3e5f7130287ef95698b381ad7ab05a08911a1b7e86b9e"
     },
     "editor.settings.information-about": "Informace o $1",
     "editor.actions.add-custom": "Přidejte vlastní akci",
@@ -63,5 +63,6 @@
     "editor.members.assignment-match": "Shody $1 · $2",
     "editor.members.assignment-preview": "Náhled · $1",
     "editor.members.assignment-none": "Žádné přiřazení složky",
-    "editor.members.assignment-loading": "Načítání úkolu…"
+    "editor.members.assignment-loading": "Načítání úkolu…",
+    "editor.actions.limit": "Složka může mít až $1 vlastních akcí."
 }

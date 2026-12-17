@@ -9,6 +9,9 @@ fvplus_json_try(function (): array {
         throw new RuntimeException('Missing required parameters.');
     }
 
-    deleteFolder($type, $id);
-    return [];
+    return withConfigMutationLock(static function () use ($type, $id): array {
+        assertReviewedFolderRevision($type, $_POST['expectedRevision'] ?? null);
+        deleteFolder($type, $id);
+        return [];
+    });
 });

@@ -1,15 +1,16 @@
 (function(root, factory) {
-    if (typeof module === 'object' && module.exports) { module.exports = factory(); return; }
+    if (typeof module === 'object' && module.exports) { module.exports = factory(require('./folderviewplus.folder-groups-model.js')); return; }
     const modules = root.FolderViewPlusFoundationModules = root.FolderViewPlusFoundationModules || {};
-    modules.folderGroups = factory();
-}(typeof globalThis !== 'undefined' ? globalThis : this, function() {
+    modules.folderGroups = factory(modules.folderGroupsModel);
+}(typeof globalThis !== 'undefined' ? globalThis : this, function(model) {
     'use strict';
     const planCreates = (folders, existingFolders) => {
-        const names = new Set(Object.values(existingFolders || {}).map(folder => String(folder.name || '').trim().toLowerCase()));
+        const names = Object.values(existingFolders || {}).map(folder => String(folder.name || '').trim());
         const creates = (folders || []).filter(folder => {
-            const name = String(folder.name || '').trim().toLowerCase();
-            if (!name || names.has(name)) return false;
-            names.add(name); return true;
+            const name = String(folder.name || '').trim();
+            const pattern = model.groupNamePattern(name);
+            if (!name || names.some(saved => pattern.test(saved))) return false;
+            names.push(name); return true;
         });
         return { creates, skipped: (folders || []).length - creates.length };
     };
@@ -95,8 +96,13 @@
                 const invalid = [...content.querySelectorAll('input[required]')].find(input => !input.value.trim() || !input.checkValidity());
                 if (invalid) { invalid.focus(); throw new Error(starterTemplateT('settings.groups.required', 'Enter a name for each required field.')); }
                 const folders = editorFolders();
-                const names = folders.map(folder => folder.name.trim().toLowerCase());
-                if (new Set(names).size !== names.length) throw new Error(starterTemplateT('settings.groups.duplicate', 'Use a different name for each folder in the group.'));
+                const encoder = new TextEncoder();
+                if ((state.mode === 'custom' && encoder.encode(state.name.trim()).length > 64)
+                    || folders.some(folder => encoder.encode(folder.name.trim()).length > 160)) {
+                    throw new Error(starterTemplateT('settings.groups.name-length', 'Group names can use up to $1 UTF-8 bytes and folder names up to $2.', 64, 160));
+                }
+                const normalized = utils.normalizeFolderGroups([{ id: 'custom:check', name: 'check', folders }]);
+                if (normalized[0]?.folders.length !== folders.length) throw new Error(starterTemplateT('settings.groups.duplicate', 'Use a different name for each folder in the group.'));
                 return folders.map(folder => ({ name: folder.name.trim(), icon: folder.icon }));
             };
             modal.element.addEventListener('input', event => {
@@ -148,7 +154,8 @@
                     } else {
                         if (!state.id && groups.length >= 30) throw new Error(starterTemplateT('settings.groups.limit', 'You can save up to 30 groups. Edit or delete a saved group first.'));
                         const name = state.name.trim();
-                        if (groups.some(group => group.id !== state.id && group.name.toLowerCase() === name.toLowerCase())) throw new Error(starterTemplateT('settings.groups.name-exists', 'A saved group already has this name. Choose another name.'));
+                        const pattern = model.groupNamePattern(name);
+                        if (groups.some(group => group.id !== state.id && pattern.test(group.name))) throw new Error(starterTemplateT('settings.groups.name-exists', 'A saved group already has this name. Choose another name.'));
                         const id = state.id || `custom:${utils.createSecureRuntimeId('group')}`;
                         const candidate = { id, name, folders };
                         try {

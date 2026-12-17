@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ca",
         "namespace": "editor",
-        "content-revision": "524fadd375eb97b898bc44fcaf83102cfa9f34fc12294381ced2d0513e6b964f"
+        "content-revision": "c773610c1e30652e2d3d12a2eb26e2881e71420679932a74e0ad9cf9395b4325"
     },
     "editor.settings.information-about": "Informació sobre $1",
     "editor.actions.add-custom": "Afegeix una acció personalitzada",
@@ -63,5 +63,6 @@
     "editor.members.assignment-match": "Partits $1 · $2",
     "editor.members.assignment-preview": "Vista prèvia · $1",
     "editor.members.assignment-none": "No hi ha assignació de carpeta",
-    "editor.members.assignment-loading": "S'està carregant la tasca..."
+    "editor.members.assignment-loading": "S'està carregant la tasca...",
+    "editor.actions.limit": "Una carpeta pot tenir fins a $1 accions personalitzades."
 }

@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "nb",
         "namespace": "editor",
-        "content-revision": "c82936717af1d71a6e555f339cd84ad9e1260f83e1821ee31fe0a7a4569f1922"
+        "content-revision": "7610e0794e32eb2218db9cbc7642324f092f53ade973f8f1b854a503dcf2f47c"
     },
     "editor.settings.information-about": "Informasjon om $1",
     "editor.actions.add-custom": "Legg til en egendefinert handling",
@@ -63,5 +63,6 @@
     "editor.members.assignment-match": "Matcher $1 · $2",
     "editor.members.assignment-preview": "Forhåndsvisning · $1",
     "editor.members.assignment-none": "Ingen mappeoppdrag",
-    "editor.members.assignment-loading": "Laster inn oppgaven …"
+    "editor.members.assignment-loading": "Laster inn oppgaven …",
+    "editor.actions.limit": "En mappe kan ha opptil $1 egendefinerte handlinger."
 }

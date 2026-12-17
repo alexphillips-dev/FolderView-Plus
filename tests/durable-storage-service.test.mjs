@@ -331,7 +331,7 @@ test('durable configuration surfaces use the shared storage service', () => {
     ].map((name) => fs.readFileSync(path.join(serverRoot, name), 'utf8')).join('\n');
     const diagnostics = fs.readFileSync(path.join(serverRoot, 'lib.diagnostics.php'), 'utf8');
     const iconUpload = fs.readFileSync(path.join(serverRoot, 'lib.custom-icon-actions.php'), 'utf8');
-    assert.match(lib, /writeDurableFileAtomic\(\$path, \$token, \['mode' => 0600\]\)/);
+    assert.match(lib, /function ensureConfiguredRequestTokenFile[\s\S]*?withConfigMutationLock[\s\S]*?writeDurableFileAtomic\(\$path, bin2hex\(random_bytes\(24\)\), \['mode' => 0600\]\)/);
     assert.match(lib, /writeDurableFileAtomic\(getLegacyMigrationMarkerPath/);
     assert.match(lib, /writeJsonObjectWithLastGood\(getThemeWorkspacePath/);
     assert.match(lib, /writeJsonObjectWithLastGood\(\$filePath, \[\]\)/);

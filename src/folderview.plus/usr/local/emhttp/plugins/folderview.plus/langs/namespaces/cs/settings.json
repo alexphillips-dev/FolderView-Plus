@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "cs",
         "namespace": "settings",
-        "content-revision": "85be2f5858a0be08df35e117f45a4f8d10cebd0b904dc54ba2ed175e3d4094a1"
+        "content-revision": "605b0ab7e524c7a4a931c2bf8a100bf2f7f5265b3d7135161623c2e976ff427b"
     },
     "settings.visibility.group-unassigned-items": "Seskupit nepřiřazené položky",
     "settings.visibility.group-unassigned-items-help": "Platí také pro příslušný panel na řídicím panelu.",
@@ -292,5 +292,6 @@
     "settings.operations.item-unavailable": "Položka chybí v seznamu spuštěného prostředí.",
     "settings.configuration.unavailable": "Uložená konfigurace není k dispozici. Otevřete Obnovení a prohlédněte si zálohy nebo Diagnostiku pro podrobnosti.",
     "settings.order.saved-sync-queued": "Pořadí složek bylo uloženo. Synchronizace pořadí spuštění dockeru je ve frontě.",
-    "settings.order.saved-sync-failed": "Pořadí složek bylo uloženo. Synchronizace objednávky spuštění dockeru se nezdařila."
+    "settings.order.saved-sync-failed": "Pořadí složek bylo uloženo. Synchronizace objednávky spuštění dockeru se nezdařila.",
+    "settings.groups.name-length": "Názvy skupin mohou v UTF-8 zabírat až $1 bajtů a názvy složek až $2."
 }

@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ja",
         "namespace": "editor",
-        "content-revision": "2224f3960d806a75cc0b883a1c2fd40b4794c1cc9a29630050938e9a308a27fe"
+        "content-revision": "af073ee3b2b673c46a30bc6a838cca38d684c3d6b6310bc610ebf171d95d3364"
     },
     "editor.settings.information-about": "$1 に関する情報",
     "editor.actions.add-custom": "カスタムアクションを追加",
@@ -63,5 +63,6 @@
     "editor.members.assignment-match": "$1 · $2 に一致します",
     "editor.members.assignment-preview": "プレビュー · $1",
     "editor.members.assignment-none": "フォルダーの割り当てがありません",
-    "editor.members.assignment-loading": "割り当てを読み込み中…"
+    "editor.members.assignment-loading": "割り当てを読み込み中…",
+    "editor.actions.limit": "フォルダーには最大 $1 件のカスタムアクションを設定できます。"
 }

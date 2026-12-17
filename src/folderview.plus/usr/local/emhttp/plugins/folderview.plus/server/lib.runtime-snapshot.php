@@ -78,11 +78,6 @@ function runtimeSnapshotStateProjection(string $type, array $runtime): array {
     return $projection;
 }
 
-function runtimeSnapshotSignature(string $type, array $runtime): string {
-    $encoded = json_encode(runtimeSnapshotStateProjection($type, $runtime), JSON_UNESCAPED_SLASHES);
-    return hash('sha256', is_string($encoded) ? $encoded : '[]');
-}
-
 function fvplusOrderRuntimeNames(array $names, array $savedOrder): array {
     $rank = [];
     foreach (array_values($savedOrder) as $index => $name) {
@@ -96,19 +91,20 @@ function fvplusOrderRuntimeNames(array $names, array $savedOrder): array {
     return $names;
 }
 
-function runtimeSnapshotOrderFromEntities(string $type, array $runtime, array $savedOrder): array {
-    $safeType = ensureType($type);
-    $names = array_map('strval', array_keys(runtimeSnapshotStateProjection($safeType, $runtime)));
-    return fvplusOrderRuntimeNames($names, $savedOrder);
+function runtimeSnapshotSignature(string $type, array $runtime, ?array $projection = null): string {
+    $projection ??= runtimeSnapshotStateProjection($type, $runtime);
+    $encoded = json_encode($projection, JSON_UNESCAPED_SLASHES);
+    return hash('sha256', is_string($encoded) ? $encoded : '[]');
+}
+
+function runtimeSnapshotOrderFromEntities(string $type, array $runtime, array $savedOrder, ?array $projection = null): array {
+    $projection ??= runtimeSnapshotStateProjection($type, $runtime);
+    return $projection ? fvplusOrderRuntimeNames(array_map('strval', array_keys($projection)), $savedOrder) : [];
 }
 
 function readRuntimeSnapshotConfigUnlocked(string $type, ?array $dockerLiveNames = null): array {
     $safeType = ensureType($type);
-    $folders = json_decode(readFolder($safeType), true);
-    if (!is_array($folders)) {
-        $folders = [];
-    }
-    $prefs = readTypePrefs($safeType);
+    ['folders' => $folders, 'prefs' => $prefs] = readOrderedFolderConfigUnlocked($safeType);
     $nativeSavedOrder = $safeType === 'docker' ? readDockerNativePageOrder() : json_decode(readUserPrefs($safeType), true);
     $nativeSavedOrder = is_array($nativeSavedOrder) ? array_values($nativeSavedOrder) : [];
     $order = $safeType === 'docker'
@@ -215,7 +211,8 @@ function buildRuntimeSnapshot(
     string $sinceToken = '',
     bool $preferLiveUpdateStatus = false,
     ?int $ttlSeconds = null,
-    bool $forceRefresh = false
+    bool $forceRefresh = false,
+    bool $includeState = false
 ): array {
     $startedAt = microtime(true);
     $safeType = ensureType($type);
@@ -236,13 +233,17 @@ function buildRuntimeSnapshot(
 
     $dockerLiveNames = $safeType === 'docker' && $safeMode !== 'config' ? array_map('strval', array_keys($runtime)) : null;
     $config = readRuntimeSnapshotConfig($safeType, $dockerLiveNames);
-    $unraidOrder = $safeMode === 'config' ? [] : runtimeSnapshotOrderFromEntities($safeType, $runtime, $config['nativeSavedOrder']);
-    $runtimeSignature = runtimeSnapshotSignature($safeType, $runtime);
+    $projection = runtimeSnapshotStateProjection($safeType, $runtime);
+    $unraidOrder = runtimeSnapshotOrderFromEntities($safeType, $runtime, $config['nativeSavedOrder'], $projection);
+    $runtimeSignature = runtimeSnapshotSignature($safeType, $runtime, $projection);
+    unset($projection);
     $snapshotToken = runtimeSnapshotToken($safeType, $config, $unraidOrder, $runtimeSignature);
     $metadata = is_array($config['metadata'] ?? null) ? $config['metadata'] : [];
     $notModified = $safeMode === 'check'
         && $safeSinceToken !== ''
         && hash_equals($snapshotToken, $safeSinceToken);
+    // Opt-in callers can reconcile this same read instead of fetching state a second time.
+    if ($safeMode === 'check' && $includeState && !$notModified) $safeMode = 'state';
     $response = [
         'kind' => FVPLUS_RUNTIME_SNAPSHOT_KIND,
         'schemaVersion' => FVPLUS_RUNTIME_SNAPSHOT_SCHEMA_VERSION,

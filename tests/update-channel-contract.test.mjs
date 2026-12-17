@@ -55,6 +55,10 @@ test('installed update checks use the bounded GitHub fetch and reject unsuccessf
             ['ok' => false, 'status' => 'HTTP/1.1 200 OK', 'content' => $newVersion],
             ['ok' => true, 'status' => 'HTTP/1.1 200 OK', 'content' => 'No version entity']
         ];
+        foreach (['2028.02.29', '2026.12.14.100', '2026.02.29', '2027.13.01', '2027.01.00', 'next', '2027.1.01', '2027.01.01.1x', ''] as $version) {
+            $cases[] = ['ok' => true, 'status' => 'HTTP/2 200', 'content' => '<!ENTITY version "' . $version . '">'];
+        }
+        $cases[] = ['ok' => true, 'status' => 'HTTP/2 200', 'content' => $newVersion . $newVersion];
         $results = [];
         foreach ($cases as $response) {
             $result = checkRemotePluginUpdate();
@@ -69,6 +73,16 @@ test('installed update checks use the bounded GitHub fetch and reject unsuccessf
         [true, true, '2026.12.14.02', null],
         [false, false, null, 'Unable to fetch remote plugin manifest.'],
         [false, false, null, 'Unable to fetch remote plugin manifest.'],
-        [false, false, null, 'Remote manifest did not include a version entity.']
+        [false, false, null, 'Remote manifest did not include a version entity.'],
+        [true, true, '2028.02.29', null],
+        [true, true, '2026.12.14.100', null],
+        ...Array(8).fill([false, false, null, 'Invalid remote plugin version.'])
     ]);
+});
+
+test('update surfaces no longer generate or register commands that clear rollback archives', () => {
+    for (const name of ['folderviewplus', 'folderviewplus.actions-support', 'folderviewplus.updates']) {
+        assert.doesNotMatch(fs.readFileSync(path.join(server, '../scripts', name + '.js'), 'utf8'),
+            /showDevForceRefreshHelper|buildForceRefreshInstallScript|rm -f .*\.txz/);
+    }
 });

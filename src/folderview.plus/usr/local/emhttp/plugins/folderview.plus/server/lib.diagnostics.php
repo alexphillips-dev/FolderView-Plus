@@ -137,7 +137,7 @@
             $infoByName = $runtime['detailsByType'][$type];
             $integrityChecks = diagnosticsBuildIntegrityChecks($type, $folders, $prefs, $infoByName,
                 $privacyMode, $runtime['memberNames'][$type] ?? null, $configMetadataIntegrity);
-            $stateSnapshot = diagnosticsBuildStateSnapshot($type, $folders, $prefs, $infoByName, $privacyMode);
+            $stateSnapshot = $runtime['states'][$type] === 'ready' ? diagnosticsBuildStateSnapshot($type, $folders, $prefs, $infoByName, $privacyMode) : ['available' => false, 'folders' => []];
             $typesData[$type] = $base + [
                 'folderCount' => count($folders),
                 'sortMode' => $prefs['sortMode'] ?? 'created',

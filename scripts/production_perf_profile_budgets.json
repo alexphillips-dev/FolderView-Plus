@@ -1,0 +1,14 @@
+{
+  "desktop": {
+    "settings":  { "readyMs": 750,  "interactionMs": 650, "scriptRequests": 102, "requests": 142, "responseBytes": 4350000, "heapBytes": 11000000, "liveObservers": 8,  "listeners": 750, "activeIntervals": 1 },
+    "docker":    { "readyMs": 3100, "interactionMs": 300, "scriptRequests": 110, "requests": 145, "responseBytes": 4150000, "heapBytes": 15000000, "liveObservers": 12, "listeners": 240, "activeIntervals": 1 },
+    "vm":        { "readyMs": 1000, "interactionMs": 150, "scriptRequests": 78,  "requests": 100, "responseBytes": 3000000, "heapBytes": 10000000, "liveObservers": 10, "listeners": 190, "activeIntervals": 1 },
+    "dashboard": { "readyMs": 700,  "interactionMs": 200, "scriptRequests": 85,  "requests": 109, "responseBytes": 3000000, "heapBytes": 9500000,  "liveObservers": 11, "listeners": 65,  "activeIntervals": 1 }
+  },
+  "phone": {
+    "settings":  { "readyMs": 750,  "interactionMs": 300, "scriptRequests": 102, "requests": 142, "responseBytes": 4350000, "heapBytes": 11000000, "liveObservers": 8,  "listeners": 550, "activeIntervals": 1 },
+    "docker":    { "readyMs": 3200, "interactionMs": 300, "scriptRequests": 110, "requests": 145, "responseBytes": 4150000, "heapBytes": 15000000, "liveObservers": 12, "listeners": 240, "activeIntervals": 1 },
+    "vm":        { "readyMs": 1000, "interactionMs": 150, "scriptRequests": 78,  "requests": 100, "responseBytes": 3000000, "heapBytes": 10000000, "liveObservers": 10, "listeners": 190, "activeIntervals": 1 },
+    "dashboard": { "readyMs": 700,  "interactionMs": 200, "scriptRequests": 85,  "requests": 109, "responseBytes": 3000000, "heapBytes": 9500000,  "liveObservers": 11, "listeners": 65,  "activeIntervals": 1 }
+  }
+}

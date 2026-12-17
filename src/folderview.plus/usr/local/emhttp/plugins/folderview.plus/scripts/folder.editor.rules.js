@@ -93,10 +93,7 @@
             kind: ruleRegexKinds[0] || 'name_regex',
             pattern: ''
         };
-        let folderEditorRulesMessage = {
-            tone: 'info',
-            text: ''
-        };
+        let folderEditorRulesMessage = { tone: 'info', text: '' };
         let legacyRegexRepairRevealed = false;
 
         const setFolderEditorRulesMessage = (text = '', tone = 'info') => {
@@ -246,11 +243,17 @@
             getPrefs: () => folderEditorPrefs,
             savePrefs: saveFolderEditorPrefs,
             setMessage: setFolderEditorRulesMessage,
+            clearPreview: () => {
+                const panel = rootDocument.getElementById('fvFolderAutoRulesPanel');
+                panel?.querySelector('.fv-folder-rule-template-preview')?.remove();
+                if (folderEditorRulesMessage.tone !== 'info') return;
+                setFolderEditorRulesMessage();
+                panel?.querySelector('.fv-folder-auto-rules-status')?.remove();
+            },
             render: () => render(),
             isBusy: () => folderEditorRulesBusy,
             setBusy: (busy) => { folderEditorRulesBusy = busy === true; },
-            utils,
-            extractError: extractAjaxErrorMessage
+            utils, extractError: extractAjaxErrorMessage
         }) || null;
 
         const buildFolderAutoRulesPanelStatusHtml = () => {
@@ -749,9 +752,7 @@
             }
         };
 
-        const refresh = async ({
-            forceReload = false
-        } = {}) => {
+        const refresh = async ({ forceReload = false } = {}) => {
             render();
             const activeFolderId = String(getActiveFolderId() || '').trim();
             if (!shouldRender() || !activeFolderId) {

@@ -94,6 +94,7 @@ const runAssignmentHarness = () => {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fvplus-atomic-assign-'));
     const harnessPath = path.join(tempDir, 'assignment.php');
     const documentRoot = path.join(tempDir, 'document-root');
+    fs.mkdirSync(path.join(tempDir, 'config'));
     fs.mkdirSync(documentRoot, { recursive: true });
     fs.writeFileSync(harnessPath, buildAssignmentHarness(), 'utf8');
     try {

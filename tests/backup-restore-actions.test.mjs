@@ -8,6 +8,7 @@ const root = 'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus';
 const settings = fs.readFileSync(`${root}/scripts/folderviewplus.js`, 'utf8');
 const diagnostics = fs.readFileSync(`${root}/scripts/folderviewplus.activity-diagnostics.js`, 'utf8');
 const workspaces = createRequire(import.meta.url)(`../${root}/scripts/folderviewplus.settings-workspaces.js`);
+const actions = createRequire(import.meta.url)(`../${root}/scripts/folderviewplus.actions-support.js`);
 const extract = (source, name, ending = '\n};') => {
     const start = source.indexOf(`const ${name} =`);
     assert.ok(start >= 0, name);
@@ -58,7 +59,8 @@ for (const type of ['docker', 'vm']) {
                     closeImportApplyProgressDialog: () => calls.push('progress-close'),
                     updateImportApplyProgressDialog() {}, setTimeout: handler => handler()
                 });
-                const code = [extract(settings, 'refreshRestoredConfiguration', '\n]);'),
+                const code = [extract(settings, 'describeBackupRestore'), extract(settings, 'refreshRestoredConfiguration'),
+                    extract(settings, 'showCommittedRestoreWarning'),
                     extract(settings, 'restoreBackupByName'), extract(diagnostics, 'restoreLatest'),
                     extract(settings, latest ? 'restoreLatestBackup' : 'restoreBackupEntry')].join('\n');
                 await vm.runInContext(`${code}\n${latest ? 'restoreLatestBackup' : 'restoreBackupEntry'}('${type}', '${type}-selected.json');`, context);
@@ -92,6 +94,98 @@ for (const type of ['docker', 'vm']) {
         }
     }
 }
+
+for (const [handler, server, failure] of [
+    ['restoreBackupEntry', 'restoreBackupByName', 'rejected'],
+    ['restoreLatestBackup', 'restoreLatest', 'degraded'],
+    ['undoLatestChange', 'restoreLatestUndo', 'false']
+]) {
+    test(handler + ' reports committed data even if refresh is ' + failure + ' and discloses replaced templates', async () => {
+        const target = { name: 'fixture', count: 2, templateCount: 0, reviewHash: 'a'.repeat(64) };
+        const warnings = [], errors = [], calls = [];
+        let confirmation, progress = false;
+        const context = vm.createContext({
+            surfaceT: (_key, fallback) => fallback, normalizeManagedType: value => value,
+            formatTimestamp: () => 'reviewed', isSettingsConfigurationUnavailable: () => false,
+            ensureRuntimeConflictActionAllowed: () => true, backupsByType: { vm: [target] },
+            apiGetJson: async () => ({ ok: true, target }), fetchBackups: async () => ({ backups: [target] }),
+            swal: (options, submit) => {
+                assert.match(options.text, /Replace · VM templates · 0/);
+                confirmation = submit;
+            },
+            window: { FolderViewPlusUI: { alert: options => warnings.push(options) } },
+            withAdvancedOperationLock: (_type, _scope, _label, action) => action(),
+            [server]: async (...args) => {
+                calls.push(args);
+                return { name: target.name, templatesRestored: true, backup: { name: 'checkpoint.json' } };
+            },
+            openImportApplyProgressDialog: () => { progress = true; },
+            closeImportApplyProgressDialog: () => { progress = false; },
+            updateImportApplyProgressDialog() {},
+            refreshType: async () => ({ hasErrors: failure === 'degraded' }),
+            refreshBackups: async () => { if (failure === 'rejected') throw new Error('Offline'); },
+            refreshTemplates: async () => failure !== 'false', refreshChangeHistory: async () => true,
+            showError: (...args) => errors.push(args)
+        });
+        const code = ['describeBackupRestore', 'refreshRestoredConfiguration', 'showCommittedRestoreWarning', handler]
+            .map(name => extract(settings, name)).join('\n');
+        await vm.runInContext(code + '\n' + handler + "('vm', 'fixture')", context);
+        await confirmation(true);
+        assert.equal(progress, false);
+        assert.equal(calls.length, 1);
+        assert.deepEqual(errors, []);
+        assert.equal(warnings.length, 1);
+        assert.equal(warnings[0].tone, 'warning');
+        assert.match(warnings[0].message, /saved.*Refresh.*\ncheckpoint.json/);
+    });
+}
+
+test('Recovery checkpoint picker requires explicit selection and reviews the matching native migration scope', async () => {
+    const node = () => ({
+        events: {}, children: [], value: '', addEventListener(name, handler) { this.events[name] = handler; },
+        appendChild(child) { this.children.push(child); }, replaceChildren() { this.children = []; this.value = ''; }
+    });
+    const select = node(), refresh = node(), restore = node(), status = node(), panel = node();
+    panel.querySelector = key => ({ select, '[data-checkpoint-refresh]': refresh,
+        '[data-checkpoint-restore]': restore, '[data-checkpoint-status]': status })[key];
+    const newest = { name: 'fixture-checkpoint.json', reason: 'before-folderview3-migration', reviewHash: 'b'.repeat(64),
+        dockerCount: 0, vmCount: 1, dockerPrefs: true, vmPrefs: false, themeWorkspace: true, nativeDockerAutostart: true };
+    const requests = [], warnings = [];
+    const globalRollbackApi = async (action, fields) => {
+        requests.push([action, fields]);
+        if (action === 'rollback_list') return [newest];
+        return { name: newest.name, undoSnapshot: 'safe-checkpoint' };
+    };
+    const support = actions.createSupportActions({
+        globalRollbackApi,
+        ui: { confirm: options => {
+            assert.match(options.message, /Docker · Folders · 0 · Preferences/);
+            assert.match(options.message, /VM · Folders · 1\n/);
+            assert.match(options.message, /Theme Workspace/);
+            assert.match(options.message, /autostart enablement and waits/);
+            newest.reviewHash = 'c'.repeat(64);
+            return true;
+        }, alert: options => warnings.push(options) },
+        refreshAll: async () => ({ degradedReasons: ['offline'] }),
+        showError: (_title, error) => { throw error; }
+    });
+    const api = workspaces.createApi({ $: () => ({ length: 0 }), globalRollbackApi,
+        rollbackLatestCheckpoint: support.rollbackLatestCheckpoint,
+        document: { getElementById: () => panel, createElement: node, querySelectorAll: () => [] } });
+    api.syncRecoveryWorkspaceUi();
+    assert.equal(requests.length, 0);
+    panel.open = true;
+    await panel.events.toggle();
+    assert.equal(restore.disabled, true);
+    assert.match(select.children[1].textContent, /FolderView3/);
+    select.value = newest.name;
+    select.events.change();
+    assert.equal(restore.disabled, false);
+    await restore.events.click();
+    assert.deepEqual(requests[1], ['rollback_restore_named', { name: newest.name, reviewHash: 'b'.repeat(64) }]);
+    assert.equal(warnings[0].tone, 'warning');
+    assert.match(warnings[0].message, /safe-checkpoint.*\n.*saved.*Refresh/);
+});
 
 test('backup endpoint forwards restore review data and keeps fault hooks server-owned', () => {
     const source = fs.readFileSync(`${root}/server/backup.php`, 'utf8');

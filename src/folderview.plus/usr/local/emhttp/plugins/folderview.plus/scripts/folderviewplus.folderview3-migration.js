@@ -29,7 +29,8 @@
         const escapeHtml = typeof deps.escapeHtml === 'function' ? deps.escapeHtml : ((value) => String(value ?? '')
             .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;'));
         const request = windowRef?.FolderViewPlusRequest;
-        const applyModule = deps.applyModule || windowRef?.FolderViewPlusFoundationModules?.folderView3Apply || defaultApply;
+        let applyModule = deps.applyModule || windowRef?.FolderViewPlusFoundationModules?.folderView3Apply || defaultApply;
+        let migrationModel = model;
         const apiGetJson = typeof deps.apiGetJson === 'function' ? deps.apiGetJson : ((url, options = {}) => request.getJson(url, options));
         const apiPostJson = typeof deps.apiPostJson === 'function' ? deps.apiPostJson : ((url, data = {}, options = {}) => request.postJson(url, data, options));
         const selectJsonFile = typeof deps.selectJsonFile === 'function' ? deps.selectJsonFile : (() => new Promise((resolve, reject) => {
@@ -83,9 +84,18 @@
         let beforeApply = deps.beforeApply;
         let afterApply = deps.afterApply || (async () => {});
 
-        const normalizeDetection = model.normalizeDetection;
-
-        const normalizeReport = model.normalizeReport;
+        const loadMigrationTools = async () => {
+            await windowRef?.FolderViewPlusSettingsLoader?.loadFeature?.('migration');
+            const modules = windowRef?.FolderViewPlusFoundationModules;
+            migrationModel = modules?.folderView3Model;
+            applyModule = modules?.folderView3Apply;
+            if (typeof migrationModel?.validateSource !== 'function' || typeof migrationModel?.normalizeDetection !== 'function'
+                || typeof migrationModel?.normalizeReport !== 'function' || typeof applyModule?.buildReportHtml !== 'function'
+                || typeof applyModule?.loadingHtml !== 'function' || typeof applyModule?.runApply !== 'function') {
+                migrationModel = applyModule = null;
+                throw new Error('Reload the page to try loading Settings again.');
+            }
+        };
 
         const emptyHtml = () => `
             <div class="fv-recovery-empty-state">
@@ -139,7 +149,7 @@
                 return;
             }
             host.innerHTML = mode === 'loading' || mode === 'applying'
-                ? applyModule.loadingHtml(mode === 'applying', translate)
+                ? (applyModule?.loadingHtml?.(mode === 'applying', translate) || escapeHtml(translate('common.loading', 'Loading…')))
                 : buildReportHtml();
         };
 
@@ -151,11 +161,13 @@
             migrationResult = null;
             render();
             try {
+                if (!migrationModel || !applyModule) await loadMigrationTools();
+                if (currentGeneration !== generation) return null;
                 const response = await apiGetJson('/plugins/folderview.plus/server/environment_snapshot.php', {
                     data: { action: 'detect_folderview3' }
                 });
                 if (currentGeneration !== generation) return null;
-                detection = normalizeDetection(response?.detection || {});
+                detection = migrationModel.normalizeDetection(response?.detection || {});
                 mode = 'detection';
                 render();
                 return detection;
@@ -178,7 +190,9 @@
             migrationResult = null;
             render();
             try {
-                model.validateSource(source);
+                if (!migrationModel || !applyModule) await loadMigrationTools();
+                if (currentGeneration !== generation) return null;
+                migrationModel.validateSource(source);
                 const response = await apiPostJson('/plugins/folderview.plus/server/environment_snapshot.php', {
                     action: 'preview_folderview3',
                     sourceKind: source.kind,
@@ -187,7 +201,7 @@
                 });
                 if (currentGeneration !== generation) return null;
                 if (!/^[a-f0-9]{64}$/.test(String(response?.report?.source?.digest || ''))) throw new Error('The server returned an incomplete migration preview.');
-                report = normalizeReport(response?.report || {});
+                report = migrationModel.normalizeReport(response?.report || {});
                 selectedSource = source;
                 mode = 'preview';
                 render();
@@ -257,7 +271,7 @@
                 if (!response) { mode = 'preview'; render(); return null; }
                 if (response.migration?.transaction?.verified !== true) throw new Error('Migration verification did not complete. No successful migration was reported.');
                 migrationResult = response?.migration || null;
-                report = normalizeReport(migrationResult?.report || report);
+                report = migrationModel.normalizeReport(migrationResult?.report || report);
                 mode = 'applied';
                 render();
                 try { await afterApply(); }

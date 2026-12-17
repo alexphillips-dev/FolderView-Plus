@@ -72,6 +72,7 @@ const runHarness = (source = buildHarness(), run = invoke => invoke()) => {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fvplus-prefs-save-'));
     const harnessPath = path.join(tempDir, 'prefs-save.php');
     const documentRoot = path.join(tempDir, 'document-root');
+    fs.mkdirSync(path.join(tempDir, 'config'));
     fs.mkdirSync(documentRoot, { recursive: true });
     fs.writeFileSync(harnessPath, source, 'utf8');
     try {

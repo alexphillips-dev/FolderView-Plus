@@ -13,6 +13,8 @@ const fixturePrefix = 'fvplus-theme-state-';
 function run(input) {
     const root = fs.mkdtempSync(path.join(temporaryRoot, fixturePrefix));
     try {
+        // A fresh read-only preview must also work before the install directory exists.
+        if (input.action !== 'preview_profile') fs.mkdirSync(path.join(root, 'config'));
         const payload = Buffer.from(JSON.stringify(input)).toString('base64');
         const tempOption = `sys_temp_dir="${root.replaceAll('\\', '/')}"`;
         return JSON.parse(execFileSync('php', ['-d', tempOption, fixture, server, root, payload], {

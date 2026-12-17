@@ -18,7 +18,7 @@ class DockerClient {
     public function getDockerContainers(): array { return []; }
     public function getDockerJSON(string $path, $method = 'GET', &$code = null, $callback = null): array {
         global $operation;
-        if ($operation === 'setup-rollback-fence') {
+        if (in_array($operation, ['setup-rollback-fence', 'setup-native-undo'], true)) {
             $items = [['Id' => str_repeat('a', 64), 'Names' => ['/peer-during-restore'],
                 'Image' => 'fixture/image:latest', 'Labels' => [], 'State' => 'exited', 'Status' => 'Exited']];
             $code = true;
@@ -68,6 +68,31 @@ if ($operation === 'recovery-request') {
     exit;
 }
 
+if ($operation === 'wait-state-volume') {
+    // Simulate a volume that maps every chmod to its own fixed permissions.
+    eval('namespace FixedMode; function chmod(string $path, int $mode): bool { return \chmod($path, 0640); }');
+    foreach (['lib.storage.php', 'lib.docker-batch-wait-state.php'] as $file) {
+        $body = str_replace('__DIR__', var_export($server, true), file_get_contents("$server/$file"));
+        eval('namespace FixedMode; use \RuntimeException; use \Throwable;' . substr($body, 5));
+    }
+    $path = dockerBatchWaitStatePath();
+    $writes = [];
+    $record = fvplusTransactionRecordFileWrites($writes);
+    try {
+        fvplusWithConfigJournal([], static function () use ($path, $record, $argv): void {
+            FixedMode\writeTrackedDockerOrderFile($path, 'pending', $record, 0600);
+            FixedMode\writeTrackedDockerOrderFile($path, 'active', $record, 0600);
+            if ($argv[4] === 'peer-mode') chmod($path, 0600);
+            throw new RuntimeException('Interrupt after promotion');
+        });
+    } catch (RuntimeException $error) {
+        if ($error->getMessage() !== 'Interrupt after promotion') throw $error;
+    }
+    echo json_encode(['originalMissing' => !$writes[$path]['exists'], 'recordedMode' => $writes[$path]['restoreIfMatches']['mode'],
+        'restored' => fvplusTransactionCaptureFile($path)['content'], 'exists' => file_exists($path)], JSON_THROW_ON_ERROR);
+    exit;
+}
+
 if ($operation === 'history-reader') {
     $GLOBALS['historyBoundaryRoot'] = $root;
     eval('namespace HistoryBoundary;
@@ -99,7 +124,7 @@ if ($operation === 'history-current') {
     exit;
 }
 
-if ($operation === 'setup-rollback-fence') {
+if (in_array($operation, ['setup-rollback-fence', 'setup-native-undo'], true)) {
     putenv("FVPLUS_TEST_SECURITY_STATE_PATH=$root/config/setup-request-state.json");
     $request = static function (string $endpoint, array $post) use ($server): array {
         $_POST = $_REQUEST = $post;
@@ -112,6 +137,12 @@ if ($operation === 'setup-rollback-fence') {
         $_SERVER['HTTP_X_FV_NONCE'] = fvplus_issue_mutation_nonce($endpoint, $post['action'] ?? '')['nonce'];
         $body = str_replace('/usr/local/emhttp/plugins/folderview.plus/server/', str_replace('\\', '/', $server) . '/',
             substr(file_get_contents("$server/$endpoint"), 5));
+        if ($endpoint === 'sync_order.php' && ($GLOBALS['argv'][4] ?? '') === 'interrupted') {
+            // Fail between publishing the updated checkpoint and committing the journal.
+            $inject = '$GLOBALS["setup_before_commit"] = true; throw new FVPlusConfigConflictException("Docker start order sync failed"); ';
+            $body = str_replace("return ['type' => 'docker',", $inject . "return ['type' => 'docker',", $body);
+        }
+        http_response_code(200);
         ob_start(); eval($body);
         return [http_response_code() ?: 200, json_decode(ob_get_clean(), true, 512, JSON_THROW_ON_ERROR)];
     };
@@ -123,6 +154,40 @@ if ($operation === 'setup-rollback-fence') {
         'action' => 'rollback_restore_setup', 'name' => $checkpoint['name'], 'setupFence' => $fence]);
     $prefs = static fn(array $checkpoint, string $fence): array => $request('prefs.php', [
         'type' => 'vm', 'prefs' => '{"setupWizardCompleted":true}', 'setupCheckpoint' => $checkpoint['name'], 'setupFence' => $fence]);
+    if ($operation === 'setup-native-undo') {
+        $scenario = $argv[4];
+        $waits = dockerBatchWaitStatePath();
+        $checkpoint = $create();
+        $initial = "peer-during-restore 15\r\n";
+        file_put_contents($path, $initial);
+        $initialWaits = '{"active":[]}';
+        if ($scenario !== 'missing') file_put_contents($waits, $initialWaits);
+        $plan = ['mode' => 'custom-batches', 'batches' => [['id' => 'fixture', 'delay' => 52,
+            'items' => [['type' => 'container', 'name' => 'peer-during-restore']]]]];
+        [, $saved] = $request('prefs.php', ['type' => 'docker', 'prefs' => json_encode(['dockerStartOrder' => $plan]),
+            'setupCheckpoint' => $checkpoint['name'], 'setupFence' => $checkpoint['setupFence']]);
+        $sync = static fn(string $fence): array => $request('sync_order.php', ['type' => 'docker',
+            'setupCheckpoint' => $checkpoint['name'], 'setupFence' => $fence]);
+        [$stale] = $sync($checkpoint['setupFence']);
+        $untouched = file_get_contents($path) === $initial;
+        if ($scenario === 'failed') $lock = fvplusTryDockerNativeAutostartLock($path);
+        [$status, $completed] = $sync($saved['setupFence']);
+        if ($scenario === 'interrupted' && empty($GLOBALS['setup_before_commit'])) throw new RuntimeException('Setup commit boundary not reached.');
+        if (isset($lock)) fclose($lock);
+        $postSync = file_get_contents($path);
+        $fence = $completed['setupFence'] ?? $saved['setupFence'];
+        if ($scenario === 'peer') file_put_contents($path, "peer-during-restore 96\n");
+        if ($scenario === 'peer-waits') file_put_contents($waits, '{"active":{"peer":{}}}');
+        $paths = fvplusEnvironmentTransactionPaths([$path, $waits]);
+        $before = fvplusEnvironmentCaptureFiles($paths);
+        [$restoreStatus, $restored] = $restore($checkpoint, $fence);
+        echo json_encode(['stale' => $stale, 'untouched' => $untouched, 'status' => $status, 'postSync' => $postSync,
+            'rotated' => $fence !== $saved['setupFence'], 'restoreStatus' => $restoreStatus, 'verified' => $restored['restore']['verified'] ?? false,
+            'unchanged' => $before === fvplusEnvironmentCaptureFiles($paths), 'native' => file_get_contents($path),
+            'waitsRestored' => $scenario === 'missing' ? !file_exists($waits) : file_get_contents($waits) === $initialWaits,
+            'mode' => readTypePrefs('docker')['dockerStartOrder']['mode']], JSON_THROW_ON_ERROR);
+        exit;
+    }
     $checkpoint = $create();
     [$prefStatus, $prefResult] = $prefs($checkpoint, $checkpoint['setupFence']);
     [$batchStatus, $batchResult] = $request('batch.php', ['type' => 'vm', 'setupCheckpoint' => $checkpoint['name'],
@@ -182,7 +247,8 @@ if ($operation === 'setup-rollback-fence') {
         [$nextWriteStatus] = $prefs($checkpoint, $acknowledged['setupFence']);
         [$guardedStatus] = $restore($checkpoint, $acknowledged['setupFence']);
         $preserved = fvplusSetupAssistantFence($checkpoint['name']) === $current;
-        [$manualStatus, $manualResult] = $request('backup.php', ['action' => 'rollback_restore_named', 'name' => $checkpoint['name']]);
+        [$manualStatus, $manualResult] = $request('backup.php', ['action' => 'rollback_restore_named', 'name' => $checkpoint['name'],
+            'reviewHash' => hash_file('sha256', getGlobalRollbackSnapshotPath($checkpoint['name']))]);
         $rejections[$peer] = [$nextWriteStatus, $guardedStatus, $preserved, $manualStatus, $manualResult['restore']['verified'] ?? false];
     }
     echo json_encode(['normal' => $normal, 'native' => $native, 'rejections' => $rejections], JSON_THROW_ON_ERROR);
@@ -528,6 +594,9 @@ if ($operation === 'envelopes') {
     $cases['invalid-membership'] = $valid; $cases['invalid-membership']['types']['vm']['folders'] = ['x' => ['containers' => [['bad']]]];
     $cases['missing-prefs'] = $valid; unset($cases['missing-prefs']['types']['docker']['prefs']);
     $cases['invalid-prefs'] = $valid; $cases['invalid-prefs']['types']['docker']['prefs'] = 'bad';
+    $cases['wrapped-prefs'] = $valid; $cases['wrapped-prefs']['types']['docker']['prefs'] = [$valid['types']['docker']['prefs']];
+    $cases['wrapped-schedule'] = $valid; $cases['wrapped-schedule']['types']['vm']['prefs']['backupSchedule'] = [['enabled' => true]];
+    $cases['invalid-rules'] = $valid; $cases['invalid-rules']['types']['docker']['prefs']['autoRules'] = ['bad'];
     $cases['missing-theme'] = $valid; unset($cases['missing-theme']['themeWorkspace']);
     $capture = static fn(): array => fvplusEnvironmentCaptureFiles(fvplusEnvironmentTransactionPaths());
     $results = [];
@@ -548,18 +617,35 @@ if ($operation === 'envelopes') {
     $checkpoint = createGlobalRollbackSnapshot('invalid-folder-fixture')['name'];
     $path = getGlobalRollbackSnapshotPath($checkpoint);
     $saved = readJsonObjectFile($path);
-    foreach (['invalid-folder-record', 'invalid-folder-id', 'duplicate-folder-id', 'invalid-membership'] as $name) {
+    foreach (['invalid-folder-record', 'invalid-folder-id', 'duplicate-folder-id', 'invalid-membership',
+        'invalid-prefs', 'wrapped-prefs', 'wrapped-schedule', 'invalid-rules'] as $name) {
         $malformed = $saved;
-        $malformed['types']['vm']['folders'] = $cases[$name]['types']['vm']['folders'];
+        $malformed['types'] = $cases[$name]['types'];
         writeJsonObjectAtomic($path, $malformed);
         $before = $capture(); $backupNames = array_column(listGlobalRollbackSnapshots(), 'name');
         $error = '';
         try { restoreLatestGlobalRollbackSnapshot(); }
         catch (RuntimeException $failure) { $error = $failure->getMessage(); }
-        $results[$name]['global-rollback'] = ['rejected' => $error !== '',
+        $results[$name]['global-rollback'] = ['rejected' => $error !== '' && listGlobalRollbackSnapshots()[0]['restorable'] === false,
             'unchanged' => $before === $capture() && $backupNames === array_column(listGlobalRollbackSnapshots(), 'name')];
     }
     echo json_encode($results, JSON_THROW_ON_ERROR); exit;
+}
+if ($operation === 'legacy-member-keys') {
+    $names = [str_repeat('a', 64) . '1', str_repeat('a', 64) . '2'];
+    $members = array_fill_keys($names, ['legacy' => true]);
+    $result = [];
+    foreach (['docker', 'vm'] as $type) {
+        $path = getFolderFilePath($type);
+        $source = ['f' => ['name' => 'Folder', 'containers' => $members, 'hidden_preview' => $members,
+            'member_identities' => array_fill_keys($names, ['kind' => 'vm', 'uuid' => 'fixture'])]];
+        writeJsonObjectWithLastGood($path, $source);
+        $live = readRawFolderMap($type);
+        $result[$type] = [$live['f']['containers'], $live['f']['hiddenPreviewMembers'], array_keys($live['f']['memberIdentities']),
+            $live === readJsonObjectFile($path), $live === readJsonObjectFile(getLastGoodJsonPath($path)),
+            $live === readRawFolderMap($type)];
+    }
+    echo json_encode($result, JSON_THROW_ON_ERROR); exit;
 }
 if ($operation === 'seed-read') {
     seedState('initial');

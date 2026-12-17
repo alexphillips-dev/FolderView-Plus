@@ -77,14 +77,7 @@
                 docker: 0,
                 vm: 0
             },
-            layoutApplyTokenByType: {
-                docker: 0,
-                vm: 0
-            },
-            quickSwitchRetryTimerByType: {
-                docker: 0,
-                vm: 0
-            },
+            disposed: false,
             widgetVisibilityObserverByType: {
                 docker: null,
                 vm: null
@@ -318,6 +311,7 @@
         };
 
         const scheduleDashboardCompactMatrixSyncForType = (type, trigger = 'resize') => {
+            if (state.disposed) return;
             const resolvedType = normalizeDashboardType(type);
             state.compactMatrixCaptureTriggerByType[resolvedType] = String(trigger || 'resize').trim().slice(0, 40) || 'resize';
             if (state.compactMatrixResizeRafByType[resolvedType]) {
@@ -325,6 +319,7 @@
             }
             const callback = () => {
                 state.compactMatrixResizeRafByType[resolvedType] = 0;
+                if (state.disposed) return;
                 const layout = typeof deps.normalizeDashboardPrefsForType === 'function'
                     ? deps.normalizeDashboardPrefsForType(resolvedType).layout
                     : 'classic';
@@ -343,9 +338,7 @@
             const resolvedType = normalizeDashboardType(type);
             const $container = resolveDashboardWidgetInlineHostForType(resolvedType);
             const containerNode = $container.get(0) || null;
-            if (!containerNode) {
-                return;
-            }
+            if (state.disposed) return;
             if (
                 state.compactMatrixObservedNodeByType[resolvedType] === containerNode
                 && state.compactMatrixResizeObserverByType[resolvedType]
@@ -355,7 +348,7 @@
             state.compactMatrixResizeObserverByType[resolvedType]?.disconnect?.();
             state.compactMatrixResizeObserverByType[resolvedType] = null;
             state.compactMatrixObservedNodeByType[resolvedType] = containerNode;
-            if (typeof win.ResizeObserver !== 'function') {
+            if (!containerNode || typeof win.ResizeObserver !== 'function') {
                 return;
             }
             const observer = new win.ResizeObserver(() => {
@@ -375,7 +368,8 @@
             const $visibleItems = $container.children('.folder-showcase-outer, span.outer')
                 .filter((_, node) => isDashboardNodeVisible(node));
             const gridLayout = ['classic', 'fullwidth', 'inset', 'embossed'].includes(layout);
-            const columns = Math.max(1, Math.min($visibleItems.length || 1, Math.floor((measureDashboardContainerWidth($container.get(0)) + 8) / 168)));
+            const containerWidth = measureDashboardContainerWidth($container.get(0));
+            const columns = Math.max(1, Math.min($visibleItems.length || 1, Math.floor((containerWidth + 8) / 168)));
             $container.css('--fv-dashboard-grid-columns', gridLayout ? String(columns) : '');
             if (layout !== 'compactmatrix') {
                 state.compactMatrixMetricsByType[resolvedType] = null;
@@ -388,7 +382,7 @@
                 return;
             }
             const metrics = deriveCompactMatrixLayout({
-                containerWidth: measureDashboardContainerWidth($container.get(0)),
+                containerWidth,
                 folderCount: $visibleItems.filter('.folder-showcase-outer').length,
                 itemCount: $visibleItems.length
             });
@@ -726,6 +720,7 @@
                     : { ok: true };
                 if (result?.ok === false) throw (result.error instanceof Error ? result.error : new Error(String(result.error || 'Unable to save dashboard view preference.')));
             } catch (error) {
+                if (state.disposed) return;
                 ui?.alert?.({
                     title: translate('dashboard.quick.save-error-title', 'Dashboard view not saved'),
                     message: String(error?.message || translate('dashboard.quick.save-error-message', 'Unable to save the Dashboard view preference.')),
@@ -733,7 +728,7 @@
                 });
             } finally {
                 state.layoutPendingByType[resolvedType] = false;
-                syncDashboardWidgetLayoutQuickControlForType(resolvedType);
+                if (!state.disposed) syncDashboardWidgetLayoutQuickControlForType(resolvedType);
             }
         };
 
@@ -854,16 +849,7 @@
         const ensureDashboardWidgetLayoutQuickSwitchForType = (type) => {
             const resolvedType = normalizeDashboardType(type);
             const $container = resolveDashboardWidgetInlineHostForType(resolvedType);
-            if (!$container.length) {
-                if (state.quickSwitchRetryTimerByType[resolvedType]) {
-                    return;
-                }
-                state.quickSwitchRetryTimerByType[resolvedType] = win.setTimeout(() => {
-                    state.quickSwitchRetryTimerByType[resolvedType] = 0;
-                    ensureDashboardWidgetLayoutQuickSwitchForType(resolvedType);
-                }, 320);
-                return;
-            }
+            if (state.disposed || !$container.length) return;
             const hostSelector = `.fv-dashboard-layout-inline-host[data-fv-dashboard-type="${resolvedType}"]`;
             let $host = jq(hostSelector).first();
             if (!$host.length) {
@@ -980,20 +966,12 @@
         };
 
         const scheduleDashboardLayoutApplyForType = (type) => {
-            const meta = dashboardTypeMeta(type);
-            const resolvedType = meta.type;
-            state.layoutApplyTokenByType[resolvedType] = (state.layoutApplyTokenByType[resolvedType] || 0) + 1;
-            const token = state.layoutApplyTokenByType[resolvedType];
-            if (state.layoutRafByType[resolvedType]) {
-                return;
-            }
+            // The callback reads current preferences and the current widget at execution time.
+            const resolvedType = dashboardTypeMeta(type).type;
+            if (state.disposed || state.layoutRafByType[resolvedType]) return;
             const runApply = () => {
                 state.layoutRafByType[resolvedType] = 0;
-                if (token !== state.layoutApplyTokenByType[resolvedType]) {
-                    scheduleDashboardLayoutApplyForType(resolvedType);
-                    return;
-                }
-                applyDashboardLayoutStateForType(resolvedType);
+                if (!state.disposed) applyDashboardLayoutStateForType(resolvedType);
             };
             if (typeof win.requestAnimationFrame === 'function') {
                 state.layoutRafByType[resolvedType] = win.requestAnimationFrame(runApply);
@@ -1003,6 +981,7 @@
         };
 
         const scheduleDashboardWidgetVisibilitySyncForType = (type, delayMs = 40) => {
+            if (state.disposed) return;
             const resolvedType = normalizeDashboardType(type);
             const delay = Number.isFinite(Number(delayMs)) ? Math.max(0, Number(delayMs)) : 40;
             if (state.widgetVisibilitySyncTimerByType[resolvedType]) {
@@ -1010,53 +989,31 @@
             }
             state.widgetVisibilitySyncTimerByType[resolvedType] = win.setTimeout(() => {
                 state.widgetVisibilitySyncTimerByType[resolvedType] = 0;
-                syncDashboardWidgetQuickRailVisibilityForType(resolvedType);
+                if (!state.disposed) syncDashboardWidgetQuickRailVisibilityForType(resolvedType);
             }, delay);
         };
 
         const bindDashboardWidgetVisibilityObserverForType = (type) => {
             const resolvedType = normalizeDashboardType(type);
-            const $container = resolveDashboardWidgetInlineHostForType(resolvedType);
-            if (!$container.length || typeof MutationObserver !== 'function') {
-                return;
+            if (state.disposed || typeof win.MutationObserver !== 'function') return;
+            const containerNode = resolveDashboardWidgetInlineHostForType(resolvedType).get(0);
+            const previous = state.widgetVisibilityObserverByType[resolvedType];
+            const nodes = [];
+            for (let node = containerNode; node && nodes.length < 16; node = node.parentElement) nodes.push(node);
+            if (previous?.nodes.length === nodes.length && nodes.every((node, i) => previous.nodes[i] === node)) return;
+            previous?.observer.disconnect();
+            state.widgetVisibilityObserverByType[resolvedType] = null;
+            if (!containerNode) return;
+            const observer = new win.MutationObserver(() => scheduleDashboardWidgetVisibilitySyncForType(resolvedType, 30));
+            const attributes = { attributes: true, attributeFilter: ['class', 'style', 'hidden', 'aria-hidden'] };
+            for (const node of nodes) {
+                observer.observe(node, node === containerNode ? { ...attributes, childList: true, subtree: true } : attributes);
             }
-            const containerNode = $container.get(0);
-            if (!containerNode) {
-                return;
-            }
-            if (state.widgetVisibilityObserverByType[resolvedType]) {
-                state.widgetVisibilityObserverByType[resolvedType].disconnect();
-                state.widgetVisibilityObserverByType[resolvedType] = null;
-            }
-            const observer = new MutationObserver(() => {
-                scheduleDashboardWidgetVisibilitySyncForType(resolvedType, 30);
-            });
-            const nodesToObserve = [];
-            let current = containerNode;
-            for (let depth = 0; current && depth < 16; depth += 1) {
-                if (current instanceof Element) {
-                    nodesToObserve.push(current);
-                }
-                current = current.parentElement;
-            }
-            for (const node of nodesToObserve) {
-                observer.observe(node, {
-                    attributes: true,
-                    attributeFilter: ['class', 'style', 'hidden', 'aria-hidden']
-                });
-            }
-            observer.observe(containerNode, {
-                attributes: true,
-                attributeFilter: ['class', 'style', 'hidden', 'aria-hidden'],
-                childList: true,
-                subtree: true
-            });
-            state.widgetVisibilityObserverByType[resolvedType] = observer;
-            scheduleDashboardWidgetVisibilitySyncForType(resolvedType, 0);
+            state.widgetVisibilityObserverByType[resolvedType] = { observer, nodes };
         };
 
         const bindDashboardQuickActionSyncHandlers = () => {
-            if (state.quickActionSyncBound) {
+            if (state.disposed || state.quickActionSyncBound) {
                 return;
             }
             jq(win.document).on('change.fvplusdashboardquick', 'input#apps, input#vms', (event) => {
@@ -1074,10 +1031,6 @@
                 }
             });
             jq(win.document).on('click.fvplusdashboardquickcollapse', 'a.switch, .switch', () => {
-                scheduleDashboardWidgetVisibilitySyncForType('docker', 0);
-                scheduleDashboardWidgetVisibilitySyncForType('vm', 0);
-                scheduleDashboardWidgetVisibilitySyncForType('docker', 80);
-                scheduleDashboardWidgetVisibilitySyncForType('vm', 80);
                 scheduleDashboardWidgetVisibilitySyncForType('docker', 220);
                 scheduleDashboardWidgetVisibilitySyncForType('vm', 220);
             });
@@ -1091,7 +1044,30 @@
             state.quickActionSyncBound = true;
         };
 
+        const dispose = () => {
+            if (state.disposed) return;
+            state.disposed = true;
+            jq(win.document).off('.fvplusdashboardquick .fvplusdashboardquickcollapse');
+            jq(win).off('.fvplusdashboardquick');
+            jq('.fv-dashboard-layout-quick-rail').off('.fvplusdashboardquick').removeData('fvQuickActionBound');
+            for (const type of ['docker', 'vm']) {
+                state.viewPopoverByType[type]?.close('pagehide');
+                state.widgetVisibilityObserverByType[type]?.observer.disconnect();
+                state.widgetVisibilityObserverByType[type] = null;
+                state.compactMatrixResizeObserverByType[type]?.disconnect();
+                state.compactMatrixResizeObserverByType[type] = null;
+                state.compactMatrixObservedNodeByType[type] = null;
+                win.clearTimeout(state.widgetVisibilitySyncTimerByType[type]);
+                for (const id of [state.layoutRafByType[type], state.compactMatrixResizeRafByType[type]]) {
+                    if (!id) continue;
+                    if (typeof win.requestAnimationFrame === 'function') win.cancelAnimationFrame?.(id);
+                    else win.clearTimeout(id);
+                }
+            }
+        };
+
         return Object.freeze({
+            dispose,
             resolveDashboardWidgetInlineHostForType,
             getDashboardFolderCardsForType,
             getDashboardWidgetBodyForType,

@@ -433,6 +433,7 @@
         const inFlight = new Set();
         const queued = new Map();
         const intentGenerations = new Map();
+        let nextGeneration = 0;
         const onError = typeof options.onError === 'function'
             ? options.onError
             : (error, actionKey) => console.error(`folderview.plus: safe ui action failed (${actionKey})`, error);
@@ -453,7 +454,7 @@
                 if (pending) {
                     queued.delete(key);
                     void execute(key, pending.action, pending.intent).then(pending.resolve);
-                }
+                } else intentGenerations.delete(key);
             }
             return result;
         };
@@ -471,14 +472,19 @@
                     }
                     return { ok: false, skipped: true, reason: 'in-flight' };
                 }
-                const generation = Number(intentGenerations.get(key) || 0) + 1;
+                const generation = ++nextGeneration;
+                const previous = intentGenerations.get(key);
                 intentGenerations.set(key, generation);
                 const intent = Object.freeze({
                     generation,
                     isLatest: () => Number(intentGenerations.get(key) || 0) === generation
                 });
-                if (typeof settings.onIntent === 'function') {
-                    settings.onIntent(intent);
+                try {
+                    if (typeof settings.onIntent === 'function') settings.onIntent(intent);
+                } catch (error) {
+                    if (previous === undefined) intentGenerations.delete(key);
+                    else intentGenerations.set(key, previous);
+                    throw error;
                 }
                 if (inFlight.has(key)) {
                     const pending = queued.get(key);
@@ -503,7 +509,6 @@
             }
         };
     };
-
 
     return Object.freeze({
         createRuntimeStateStore,

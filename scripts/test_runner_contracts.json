@@ -141,8 +141,9 @@
     { "file": "tests/browser/helpers/icon-browser-host.mjs", "limit": 90, "owner": "production icon markup and shared editor icon controller fixture" },
     { "file": "tests/browser/helpers/upload-card-layout.mjs", "limit": 45, "owner": "uploaded icon card text containment and action target layout" },
     { "file": "tests/browser/helpers/icon-pack-filters.mjs", "limit": 65, "owner": "Icon Packs filter dropdown layout, checkbox filtering and lifecycle" },
-    { "file": "tests/browser/cases/settings-tree-persistence.mjs", "limit": 45, "owner": "Settings tree order and latest intent persistence before navigation", "requiredImports": ["../helpers/settings-hide-empty-host.mjs", "../helpers/settings-numeric-order.mjs", "../helpers/settings-folder-labels.mjs"] },
+    { "file": "tests/browser/cases/settings-tree-persistence.mjs", "limit": 45, "owner": "Settings tree order and latest intent persistence before navigation", "requiredImports": ["../helpers/settings-hide-empty-host.mjs", "../helpers/settings-numeric-order.mjs", "../helpers/settings-folder-labels.mjs", "../helpers/settings-optional-modules.mjs"] },
     { "file": "tests/browser/helpers/settings-filter-rendering.mjs", "limit": 40, "owner": "Settings folder filters, focus and retained rows" },
+    { "file": "tests/browser/helpers/settings-optional-modules.mjs", "limit": 62, "owner": "Settings on-demand module activation and keyboard behavior" },
     { "file": "tests/browser/helpers/settings-folder-labels.mjs", "limit": 34, "owner": "Literal folder labels in a localized Settings tree and search" },
     { "file": "tests/browser/helpers/settings-numeric-order.mjs", "limit": 30, "owner": "numeric folder ordering in the rendered Settings table", "requiredImports": ["./settings-hide-empty-host.mjs"] },
     { "file": "tests/browser/cases/settings-search-unicode.mjs", "limit": 15, "owner": "Localized Settings search and private indexing boundary", "requiredImports": ["./settings-search-layout.mjs"] },
@@ -365,6 +366,7 @@
       "supportFiles": [
         "tests/browser/helpers/runtime-nested-folders.mjs",
         "tests/browser/helpers/settings-filter-rendering.mjs",
+        "tests/browser/helpers/settings-optional-modules.mjs",
         "tests/browser/helpers/settings-folder-labels.mjs",
         "tests/browser/helpers/dashboard-privacy-scope.mjs",
         "tests/browser/helpers/script-preloads.mjs",
@@ -437,10 +439,10 @@
         "tests/browser/helpers/icon-pack-filters.mjs",
         "tests/browser/helpers/host-theme.mjs"
       ],
-      "testCount": 266,
-      "assertionCount": 2862,
-      "pageEvaluateCount": 1013,
-      "orderedTitleSha256": "9478821518da921775a1ac4e7f37c33f095520a95f3a297df7b3299e85bd377b"
+      "testCount": 267,
+      "assertionCount": 2873,
+      "pageEvaluateCount": 1014,
+      "orderedTitleSha256": "cef9d4b628a1ec72411945df40015fad936332a5d7b614c24ba128bd9568919b"
     }
   }
 }

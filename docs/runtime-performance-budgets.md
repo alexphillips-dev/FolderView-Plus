@@ -1,5 +1,75 @@
 # Runtime performance budgets
 
+## December 17 · dev 2026.12.17.04
+
+### Startup, interaction and memory checks
+
+Run the two profiles separately on an otherwise idle machine. Each profile uses an isolated Chromium fixture with shipped scripts and styles, a synthetic Unraid host and loopback API responses. No Unraid connection is required. Existing automatic job selection is unchanged.
+
+```bash
+node scripts/production_performance_benchmarks.mjs --profile=desktop
+node scripts/production_performance_benchmarks.mjs --profile=phone
+```
+
+Each profile checks Settings, Docker, VM and Dashboard. It uses the normal German scenario with 100 folders and 500 members, split evenly across the two Dashboard widgets. Desktop uses a 1440 × 900 viewport. The 390 × 844 profile enables touch in desktop Chromium. It does not emulate slower phone hardware. The runner checks the rendered inventory, translations and script cache before accepting each result. It checks that the Settings workspace loads its required scripts while leaving the Setup Assistant, Bulk Move and FolderView3 tools on demand.
+
+The runner writes JSON with individual samples plus a Markdown summary under `tmp/fixture-browser-artifacts/production-performance/{desktop,phone}/`. Each result is the median of three isolated browser contexts. Each context navigates twice on the same page, first cold and then warm. Standard startup ceilings still apply. The additional limits in `scripts/production_perf_profile_budgets.json` apply to each cache condition independently. They bound readiness, interaction, requests, response size, heap, listeners, observers and intervals. The profiles cannot rewrite the existing production baseline.
+
+To compare an older build, use the same runner, helper files, fixture host scripts and locked test dependencies with that build's `src/` directory in an isolated checkout. Add `--collect` to the profile command to record historical observations without applying the new comparison thresholds. Functional checks and absolute startup ceilings remain active. Never use collection mode for candidate qualification.
+
+### Comparison on the same machine
+
+The table compares dev 2026.12.17.02 (`66044d14f`), .03 (`a5e91c56e`) and .04 in Chromium 160.0.8195.19. Values show **cold / warm** medians in milliseconds. The Settings interaction narrows the full list to one folder and clears the search. Other interactions expand and collapse the first folder in each widget, checking native member ownership. The interaction columns include the wait for browser frames.
+
+| View | .02 ready | .03 ready | .04 ready | .02 interaction | .03 interaction | .04 interaction |
+|---|---:|---:|---:|---:|---:|---:|
+| desktop Settings | 414.6 / 387.9 | 390.3 / 368.6 | 394.2 / 339.9 | 844 / 832.8 | 760.9 / 747.7 | 158.5 / 147.2 |
+| desktop Docker | 3281.8 / 3528.1 | 3135.4 / 3420 | 2443.2 / 2644.4 | 106.6 / 118.2 | 120.8 / 115.9 | 104.4 / 107.8 |
+| desktop VM | 1276 / 1238 | 914.8 / 951.7 | 745.9 / 724.7 | 19.7 / 21.4 | 23 / 16.7 | 14.7 / 14.9 |
+| desktop Dashboard | 747 / 699.5 | 734.6 / 702 | 516 / 482.6 | 48.2 / 53.3 | 51.1 / 51.2 | 53.4 / 59.5 |
+| phone Settings | 420.9 / 374.6 | 328.1 / 326.8 | 311.3 / 302.1 | 177.5 / 174.4 | 103.5 / 98.2 | 90.9 / 101.5 |
+| phone Docker | 3344.8 / 3537.8 | 3320 / 3567.3 | 2302.1 / 2557.1 | 97.8 / 110.5 | 103.6 / 107 | 92.3 / 92.9 |
+| phone VM | 1192.9 / 1239.7 | 954.5 / 978.5 | 696.2 / 690.9 | 16.5 / 14.7 | 20 / 17.5 | 19.5 / 14.7 |
+| phone Dashboard | 783.2 / 716.3 | 748.7 / 820 | 520 / 498.6 | 51.4 / 55.9 | 49.6 / 47.5 | 53.1 / 53.1 |
+
+Desktop Settings readiness changed little from .03. Measuring table width once before styling the cells substantially reduced filtering work. Desktop Dashboard interaction and phone Settings warm interaction took slightly longer in this run. Three pairs cannot establish whether small differences are repeatable. Docker still takes more than two seconds at this workload.
+
+### Resource observations for .04
+
+Counts and encoded response sizes cover cold startup. Heap and thread CPU show **cold / warm** values. Response bytes cover subresources including API calls. Transfer bytes, including the effect of cache hits, are available separately in the JSON. DOM counts include host elements. Live observer counts use weak references, include the benchmark's observation overhead and do not indicate how many nodes are observed. Listener and heap readings come from Chromium after forced garbage collection. The fixture had no active repeating intervals at the sampling point.
+
+CPU is renderer main-thread time as a percentage of one second after the post-ready observation window. Late initialization can fall inside that second. These samples do not measure server CPU, long-term idle load or memory leaks. The component test separately samples retained heap across 30 view switches. The existing automatic benchmark selection and 500-member dev limit remain in effect.
+
+| View | Requests | Scripts | Body bytes | DOM elements | Observers | Listeners | Heap MiB | CPU % |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| desktop Settings | 138 | 101 | 4172952 | 8308 | 6 | 691 | 7.24 / 7.20 | 0.04 / 0.03 |
+| desktop Docker | 138 | 108 | 3920755 | 18203 | 11 | 203 | 10.78 / 10.72 | 0.02 / 0.03 |
+| desktop VM | 95 | 74 | 2801552 | 14336 | 8 | 166 | 7.14 / 7.18 | 0.03 / 0.02 |
+| desktop Dashboard | 109 | 82 | 2794121 | 4935 | 9 | 51 | 6.68 / 6.59 | 0.03 / 0.03 |
+| phone Settings | 138 | 101 | 4172952 | 7008 | 6 | 491 | 7.16 / 7.12 | 0.04 / 0.04 |
+| phone Docker | 138 | 108 | 3920755 | 18203 | 11 | 203 | 10.72 / 10.89 | 0.02 / 0.03 |
+| phone VM | 95 | 74 | 2801552 | 14336 | 8 | 166 | 7.15 / 7.08 | 0.02 / 0.03 |
+| phone Dashboard | 109 | 82 | 2794121 | 4935 | 9 | 51 | 6.73 / 6.68 | 0.03 / 0.03 |
+
+### Static asset accounting
+
+The size guard already failed on both .02 and .03. To separate prior growth from this update, the measurements below use the last asset budget commit `82ac2fc7c` and the published .03 tree. Both source snapshots were measured with Node 24.14.1 and the repository's per-file gzip level 9 script. Only the signed differences for the failing counters were applied to `scripts/perf_baseline.json`.
+
+| Counter | 82ac2fc7c | .03 | Change in bytes |
+|---|---:|---:|---:|
+| All JavaScript gzip | 1,093,688 | 1,108,960 | +15,272 |
+| All CSS gzip | 116,359 | 116,492 | +133 |
+| Settings runtime gzip | 288,422 | 295,774 | +7,352 |
+| Settings sections raw | 5,601 | 11,846 | +6,245 |
+| Settings sections gzip | 1,418 | 2,906 | +1,488 |
+| Download diagnostics gzip | 4,340 | 4,746 | +406 |
+| Activity diagnostics gzip | 25,459 | 25,628 | +169 |
+| Settings workspaces gzip | 13,122 | 14,116 | +994 |
+| Main Settings script gzip | 100,669 | 103,007 | +2,338 |
+| Docker hierarchy gzip | 8,466 | 8,613 | +147 |
+
+Moving shared format and import helpers out of the deferred wizard transfers 1,452 raw bytes and 521 gzip bytes to the setup module while removing 1,552 raw bytes and 468 gzip bytes from the wizard. These changes were applied to both individual asset budgets. The 8% ratchet, existing standard timing limits and package ceilings remain unchanged. The .04 aggregate JavaScript total grew to 1,113,091 gzip bytes, within the remaining allowance. The nine optional files still ship in the package. Their savings are in the initial download and execution work.
+
 ## December 2 hosted release comparison
 
 The size guards measured stable `b81fc05db880f1b89b74214494842afc3e6f0461`

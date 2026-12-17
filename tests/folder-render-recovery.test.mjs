@@ -39,7 +39,7 @@ for (const [file, type, suffix, index] of [
         const broken = folders.broken;
         const context = {
             folders, foldersDone: {}, order: ['folder-broken', 'folder-healthy'], folderRegex: /^folder-/, isDashboardFolderToken, dockerFolderGroupingModule,
-            captureDebug: false, renderMatch: () => null,
+            captureDebug: false, renderMatch: () => null, tileIndex: null,
             containersInfo: {}, vmInfo: {}, newOnes: [], folderMatchCache: {}, folderDepthById: {}, vmRenderIndex: {},
             dockerChildrenByParent: {}, vmChildrenByParent: {}, dockerFullMatchCache: {}, dockerMatchCache: {},
             vmFullMatchCache: {}, vmMatchCache: {}, createdRootIds: [], createdRootVmIds: [],
@@ -110,7 +110,7 @@ for (const [type, title, func] of [['docker', 'Docker', 'Docker'], ['vm', 'Vm', 
             folderTypePrefs: { [type]: {} }, sortFolderIdsByPrefs: (ids) => ids,
             orderChildFolderIds: require(root + 'folderviewplus.utils-ordering.js').orderChildFolderIds,
             [type + 'FullMatchCache']: {}, order, containersInfo: {}, vmInfo: {}, foldersDone: {},
-            captureDebug: false,
+            captureDebug: false, tileIndex: null,
             ['createFolder' + func]: (folder, id, _position, liveOrder, _info, _done, _cache, options) =>
                 controller.render(folder, id, liveOrder, () => {
                     if (id === 'failedChild') throw new Error('child failed');

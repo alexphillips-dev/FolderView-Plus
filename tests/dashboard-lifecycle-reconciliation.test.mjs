@@ -32,7 +32,7 @@ test('Dashboard pagehide commits both pending expansion maps before releasing ho
     const scripts = path.join(repoRoot, 'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts');
     const foundation = require(path.join(scripts, 'folderviewplus.utils-foundation.js'));
     const api = require(path.join(scripts, 'dashboard.state-store.js'));
-    const values = new Map(), events = [], hooks = [];
+    const values = new Map(), events = [], hooks = [], tokens = { docker: 7, vm: 8 };
     const storage = { get length() { return values.size; }, key: index => [...values.keys()][index] ?? null,
         getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
     const persisted = api.createStore({ storage });
@@ -47,6 +47,12 @@ test('Dashboard pagehide commits both pending expansion maps before releasing ho
         window: { addEventListener: (name, callback, options) => hooks.push({ name, callback, options }), removeEventListener: (name, callback) => { assert.equal(name,'pagehide'); assert.equal(callback,hooks[0].callback); events.push('removed'); } },
         dashboardStorageWriter: writer, queuedLoadlistTimer: null, dashboardThemeReflowTimer: null, dashboardThemeReflowUnsubscribe: () => events.push('theme-unsubscribe'), clearTimeout,
         dashboardAdvancedPreviewApi: { detachAll: () => events.push('previews-detached') },
+        dashboardLayoutPersistTokenByType: tokens,
+        unsubscribeDashboardPrefs: () => events.push('prefs-unsubscribe'),
+        document: {}, $: () => ({ off: name => events.push(name) }),
+        dashboardQuickRailController: { dispose: () => events.push('rail') },
+        dashboardDockerLifecycleApi: { disposeLifecycleRefreshes: () => events.push('docker-lifecycle') },
+        dashboardVmLifecycleApi: { dispose: () => events.push('vm-lifecycle') },
         dashboardUnassignedGroups: { docker: { clear: () => events.push('docker-unassigned') }, vm: { clear: () => events.push('vm-unassigned') } },
         dashboardLiveRefreshController: { dispose() {
             assert.deepEqual(persisted.read('docker'), { parent: true, child: true });
@@ -56,8 +62,135 @@ test('Dashboard pagehide commits both pending expansion maps before releasing ho
     });
     assert.equal(hooks.length, 1); assert.equal(hooks[0].name, 'pagehide');
     hooks[0].callback({persisted:true}); assert.deepEqual(events, []);
+    assert.deepEqual(tokens, { docker: 7, vm: 8 });
     assert.deepEqual(persisted.read('docker'), { parent: true, child: true });
-    hooks[0].callback({persisted:false}); assert.deepEqual(events, ['previews-detached','docker-unassigned','vm-unassigned','dispose','theme-unsubscribe','removed']);
+    hooks[0].callback({persisted:false});
+    assert.deepEqual(tokens, { docker: 8, vm: 9 });
+    assert.deepEqual(events, ['prefs-unsubscribe', '.fvDashboardFolderToggle', 'rail', 'docker-lifecycle', 'vm-lifecycle',
+        'previews-detached', 'docker-unassigned', 'vm-unassigned', 'dispose', 'theme-unsubscribe', 'removed']);
+});
+
+test('Dashboard quick rail follows host replacement, coalesces layout and disconnects on disposal', () => {
+    const { createController } = require(path.join(repoRoot,
+        'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/dashboard.layout-quickrail.js'));
+    const observers = [], frames = new Map(), timers = new Map(), detached = [];
+    let host = { parentElement: {} }, id = 0, layoutReads = 0;
+    class Observer {
+        constructor(callback) { observers.push(this); this.callback = callback; this.targets = []; }
+        observe(node) { this.targets.push(node); }
+        disconnect() { this.targets.length = 0; }
+    }
+    const window = {
+        document: {}, ResizeObserver: Observer, MutationObserver: Observer,
+        requestAnimationFrame: callback => { frames.set(++id, callback); return id; },
+        cancelAnimationFrame: key => frames.delete(key),
+        setTimeout: callback => { timers.set(++id, callback); return id; }, clearTimeout: key => timers.delete(key)
+    };
+    const controller = createController({ window,
+        isDashboardPrefsHydratedForType: () => { layoutReads++; return false; },
+        $: () => ({
+            length: 1, first() { return this; }, children() { return this; }, get: () => host,
+            on() {}, off(namespace) { detached.push(namespace); return this; }, removeData() {}
+        })
+    });
+    const bind = () => {
+        controller.bindDashboardQuickActionSyncHandlers();
+        controller.bindDashboardWidgetVisibilityObserverForType('docker');
+        controller.bindDashboardCompactMatrixResizeObserverForType('docker');
+        controller.scheduleDashboardLayoutApplyForType('docker');
+    };
+    bind(); bind();
+    assert.equal(observers.length, 2);
+    assert.deepEqual(observers[0].targets, [host, host.parentElement]);
+    const [[key, apply]] = frames;
+    frames.delete(key);
+    apply();
+    assert.equal(layoutReads, 1);
+    assert.equal(frames.size, 0);
+    host = { parentElement: {} };
+    bind();
+    assert.equal(observers.length, 4);
+    assert.ok(observers.slice(0, 2).every(observer => !observer.targets.length));
+    observers[2].callback();
+    observers[3].callback();
+    assert.equal(timers.size, 1);
+    controller.dispose(); controller.dispose();
+    observers[2].callback();
+    observers[3].callback();
+    assert.equal(frames.size + timers.size, 0);
+    assert.ok(observers.every(observer => !observer.targets.length));
+    assert.deepEqual(detached, ['.fvplusdashboardquick .fvplusdashboardquickcollapse', '.fvplusdashboardquick', '.fvplusdashboardquick']);
+});
+
+test('Dashboard CPU lookup is shared by advanced previews and skipped by native previews', async () => {
+    const settings = dashboardSource.slice(dashboardSource.indexOf('const getDashboardAdvancedPreviewSettings ='),
+        dashboardSource.indexOf('const resolveDashboardPreviewActionPrefs ='));
+    const request = dashboardSource.slice(dashboardSource.indexOf('const refreshDashboardDockerCpuCores ='),
+        dashboardSource.indexOf('const renderDashboardWidget ='));
+    const dashboard = { previewContext: 'native' }, calls = [], window = {};
+    const api = vm.runInNewContext(`let dashboardCpuRequest, dashboardDockerCpuCores = 1;
+        ${request}
+        ${settings}
+        ({ read: getDashboardAdvancedPreviewSettings, settled: () => dashboardCpuRequest })`, {
+        folderTypePrefs: { docker: { dashboard } }, window, dashboardHostAdapter: null,
+        requestClient: { getText: async url => { calls.push(url); return '8'; } }
+    });
+    api.read();
+    assert.deepEqual(calls, []);
+    dashboard.previewContext = 'advanced';
+    api.read(); api.read();
+    await api.settled();
+    api.read();
+    assert.deepEqual(calls, ['/plugins/folderview.plus/server/cpu.php']);
+    assert.equal(window.fvplusCpuCores, 8);
+});
+
+test('Dashboard tile lookup preserves identity, direct ownership and rollback for duplicate labels', () => {
+    const scripts = path.join(repoRoot, 'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts');
+    const { runtimeMemberModel } = require(path.join(scripts, 'folderviewplus.membership.js'));
+    const source = dashboardSource.slice(dashboardSource.indexOf('const matchesDashboardNativeTile ='),
+        dashboardSource.indexOf('const refreshDashboardTypeRuntimeStateInPlace ='));
+    for (const type of ['docker', 'vm']) {
+        const tile = (id, label) => ({
+            id: type === 'vm' ? 'vm-' + id : id.repeat(12), label, isConnected: true, direct: true,
+            matches() { return this.direct; }, attr() { return this.label; },
+            children() { return { attr: () => this.id, get: () => this }; }
+        });
+        const stale = tile('b', 'alpha'), current = tile('a', 'alpha'), other = tile('c', 'other'), beta = tile('d', 'beta');
+        const tiles = [stale, current, other, beta], patched = [], actions = [], previews = [];
+        const runtime = { alpha: { fullContainerId: 'a'.repeat(64), uuid: 'a' }, beta: { id: beta.id, uuid: 'd' } };
+        const api = vm.runInNewContext(source + '\n({ indexDashboardNativeTiles, syncDashboardRuntimeRows })', {
+            window: { FolderViewPlusFoundationModules: { runtimeMemberModel } },
+            dashboardTypeMeta: () => ({ tbodySelector: 'tbody#' + type + '_view' }),
+            $: node => typeof node !== 'string' ? node : {
+                not() { return this; }, each(callback) { tiles.forEach((item, i) => callback(i, item)); }
+            },
+            globalFolders: {}, getSafeWebUiUrl: null, applyDashboardStartedOnlyFilterForType() {},
+            syncDashboardRuntimeSurface: (_, row) => patched.push(row),
+            dashboardRuntimeSurfaceApi: { syncDockerWebUiAction: row => actions.push(row) },
+            dashboardAdvancedPreviewApi: { refreshAdvancedPreview: row => previews.push(row) }
+        });
+        const lookup = api.indexDashboardNativeTiles(type);
+        assert.equal(lookup('alpha', runtime.alpha), current);
+        current.direct = false;
+        assert.equal(lookup('alpha', runtime.alpha), undefined);
+        current.direct = true;
+        assert.equal(lookup('alpha', runtime.alpha), current);
+        current.isConnected = false;
+        assert.equal(lookup('alpha', runtime.alpha), undefined);
+        current.isConnected = true;
+        current.label = 'changed';
+        assert.equal(lookup('alpha', runtime.alpha), undefined);
+        current.label = 'alpha';
+        api.syncDashboardRuntimeRows(type, ['alpha', 'beta'], runtime);
+        assert.deepEqual(patched, [current, beta]);
+        assert.deepEqual(actions, type === 'docker' ? patched : []);
+        assert.deepEqual(previews, actions);
+        current.isConnected = false;
+        const replacement = tile('a', 'alpha');
+        tiles.splice(1, 1, replacement);
+        assert.equal(lookup('alpha', runtime.alpha), replacement);
+    }
 });
 
 const flushPromises = async () => {

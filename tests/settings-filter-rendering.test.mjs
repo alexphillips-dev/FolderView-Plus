@@ -16,6 +16,26 @@ const definition = name => {
     return main.slice(start, end + 3) + '\n' + name;
 };
 
+test('Settings reads viewport layout once per table pass and updates after resizing', () => {
+    const writes = [], reads = [];
+    const style = { setProperty: (key, value) => writes.push(value), removeProperty: () => writes.push(null) };
+    const columns = { name: {}, status: {} };
+    const single = vm.runInNewContext(definition('applySingleColumnWidth'), {
+        TABLE_COLUMN_RESIZE_CONFIG_BY_TYPE: { docker: columns },
+        getSettingsTableElement: () => ({ querySelectorAll: () => [{ style }, { style }] }),
+        normalizeSingleColumnWidth: (type, key, width) => width
+    });
+    const apply = vm.runInNewContext(definition('applyColumnWidths'), {
+        TABLE_COLUMN_RESIZE_KEYS_BY_TYPE: { docker: Object.keys(columns) },
+        buildEffectiveSettingsTableWidths: () => ({ name: 140, status: 80 }), applySingleColumnWidth: single,
+        shouldUseCompactMobileLayout: () => reads.push(writes.length) > 1
+    });
+    apply('docker');
+    apply('docker');
+    assert.deepEqual(reads, [0, 12]);
+    assert.deepEqual(writes, [...Array(6).fill('140px'), ...Array(6).fill('80px'), ...Array(12).fill(null)]);
+});
+
 test('Settings filters never downgrade a queued full refresh in either order', () => {
     const frames = [], result = [];
     const schedule = vm.runInNewContext(definition('scheduleTableRender'), {

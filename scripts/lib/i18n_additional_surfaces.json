@@ -12161,7 +12161,7 @@
     "phrase": "Validated schema",
     "locations": [
       {
-        "file": "scripts/folderviewplus.wizard.js",
+        "file": "scripts/folderviewplus.setup-assistant.js",
         "anchor": "'Validated schema'"
       }
     ]

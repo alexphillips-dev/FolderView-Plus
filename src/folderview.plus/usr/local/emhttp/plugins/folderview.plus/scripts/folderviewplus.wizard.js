@@ -226,22 +226,6 @@ const getSetupAssistantStepSequence = (routeOverride = null) => {
     return SETUP_ASSISTANT_STEPS;
 };
 
-const formatBytesShort = (bytes) => {
-    const value = Number(bytes);
-    if (!Number.isFinite(value) || value <= 0) {
-        return '';
-    }
-    const units = ['B', 'KB', 'MB', 'GB'];
-    let size = value;
-    let index = 0;
-    while (size >= 1024 && index < units.length - 1) {
-        size /= 1024;
-        index += 1;
-    }
-    const rounded = size >= 100 || index === 0 ? Math.round(size) : Number(size.toFixed(1));
-    return `${globalThis.FolderViewPlusI18n?.formatNumber?.(rounded, { maximumFractionDigits: 1 }) || rounded} ${units[index]}`;
-};
-
 const getSetupAssistantImportFormatLabel = (parsed) => {
     if (!parsed || typeof parsed !== 'object') {
         return 'No import selected';
@@ -253,32 +237,6 @@ const getSetupAssistantImportFormatLabel = (parsed) => {
         return `Schema v${Number(parsed.schemaVersion)} (FolderView Plus)`;
     }
     return 'Custom/unknown format';
-};
-
-const resolveImportTrustInfo = (parsed) => {
-    const trustValue = parsed && typeof parsed === 'object' && parsed.trust && typeof parsed.trust === 'object'
-        ? parsed.trust
-        : {};
-    const rawLevel = String(trustValue.level || '').trim().toLowerCase();
-    let level = 'trusted';
-    if (rawLevel === 'legacy' || rawLevel === 'untrusted') {
-        level = rawLevel;
-    } else if (parsed?.legacy === true) {
-        level = 'legacy';
-    }
-
-    const defaultLabels = {
-        trusted: 'Validated schema',
-        legacy: 'Legacy compatibility',
-        untrusted: 'Validation warning'
-    };
-    const label = String(trustValue.label || '').trim() || defaultLabels[level];
-    const reason = String(trustValue.reason || '').trim();
-    return {
-        level,
-        label,
-        reason
-    };
 };
 
 const createSetupAssistantBehavior = (type) => {
@@ -672,8 +630,6 @@ const saveCurrentSetupAssistantPreset = (name) => getWizardPersistenceApi().save
 const loadSetupAssistantPresetById = (presetId) => getWizardPersistenceApi().loadPreset(presetId);
 const deleteSetupAssistantPresetById = (presetId) => getWizardPersistenceApi().deletePreset(presetId);
 const restoreSetupAssistantDraftFromStorage = () => getWizardPersistenceApi().restoreDraft();
-const isSetupAssistantCompletedLocal = () => getWizardPersistenceApi().isCompleted();
-const markSetupAssistantCompletedLocal = () => getWizardPersistenceApi().markCompleted();
 
 const applyDetectedSetupAssistantDefaults = () => {
     setupAssistantState.route = ['new', 'migrate', 'advanced'].includes(setupAssistantState.suggestedRoute)

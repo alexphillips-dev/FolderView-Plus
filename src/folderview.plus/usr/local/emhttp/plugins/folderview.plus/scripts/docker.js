@@ -551,6 +551,7 @@ let dockerHostGuardsApi = null;
 let dockerRuntimeDiagnosticsApi = null;
 let dockerRuntimeReconcileApi = null;
 let dockerFolderGroupingSession = null;
+let dockerFolderGroupingSnapshot = null;
 const dockerHostAdapter = runtimeHostAdapters?.getOrCreate?.('docker', { window, document }) || null;
 const getDockerHostGuardsApi = () => {
     if (!dockerHostGuardsApi && dockerHostGuardsModule && typeof dockerHostGuardsModule.createApi === 'function') {
@@ -1106,7 +1107,7 @@ const getDockerRuntimeDiagnosticsApi = () => {
             getRuntimeInfoEntry: (containerName) => dockerRuntimeInfoByName?.[containerName] || {},
             getCorrelationContext: () => buildDockerDiagnosticsCorrelationContext(),
             getLayoutStabilityDiagnostics: () => getDockerRuntimeLayoutStabilitySnapshot(),
-            getFolderGroupingDiagnostics: () => dockerFolderGroupingSession?.snapshot?.() || { available: false }
+            getFolderGroupingDiagnostics: () => dockerFolderGroupingSession?.snapshot?.() || dockerFolderGroupingSnapshot || { available: false }
         });
     }
     return dockerRuntimeDiagnosticsApi;
@@ -4833,6 +4834,9 @@ const createFolders = async () => {
         dockerFolderGroupingSession.filterEmptyFolders(globalFolders, (id) => $(`tr[class~="folder-id-${id}"], tr[id="name-${id}"]`).remove());
     }
     if (!useSavedOrder) dockerFolderGroupingSession.placeStandaloneRowsLast(reconciledOrder.order);
+    // Diagnostics only need counts. Release the per-render row and inventory indexes.
+    dockerFolderGroupingSnapshot = dockerFolderGroupingSession.snapshot();
+    dockerFolderGroupingSession = null;
     syncDockerPinnedFolderUi();
     queueDockerPinnedFolderServerReconcile('post-render', 160);
 
@@ -5123,6 +5127,7 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
         .css('padding-left', `${depthIndentPx}px`);
 
     const $createdFolderPreview = $createdFolderRow.find('div.folder-preview').first();
+    const $storage = $createdFolderRow.find('div.folder-storage').first();
     const previewElement = $createdFolderPreview.get(0);
     applyPreviewBorderStyle(previewElement, folder.settings);
     applyFolderDropdownStyle($createdFolderRow, folder.settings);
@@ -5228,11 +5233,10 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
                     .attr('data-fv-container-name', String(previewEntry?.name || '').trim());
                 $previewItem.append($name.clone().toggleClass('autostart', autostart));
                 if(folder.settings.context === 2 || folder.settings.context === 0) {
-                    let tmpId = $(`tr[class~="folder-id-${folderTrId}"] div.folder-preview span.inner:last > span.appname > a.exec`);
-                    tmpId.attr("id", "folder-preview-" + ctid);
-                    tmpId.removeAttr("onclick");
+                    const $appName = $previewItem.children('span.appname');
+                    const tmpId = $appName.children('a.exec').attr('id', 'folder-preview-' + ctid).removeAttr('onclick');
                     if(folder.settings.context === 2) {
-                        return tmpId.length>0 ? tmpId : $(`tr[class~="folder-id-${folderTrId}"] div.folder-preview span.inner:last > span.appname`).attr("id", "folder-preview-" + ctid);
+                        return tmpId.length ? tmpId : $appName.attr('id', 'folder-preview-' + ctid);
                     }
                 }
             }; break;
@@ -5415,7 +5419,7 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
                 offsetIndex: indexInLiveOrderArray
             }}));
 
-            $(`tr[class~="folder-id-${id}"] div.folder-storage`).append(
+            $storage.append(
                 $containerTR.addClass(`folder-${id}-element folder-element`).removeClass('sortable ui-sortable-handle')
             );
             decorateDockerFolderMemberRow($containerTR, id, ct.info.Name || container_name_in_folder);
@@ -5827,13 +5831,13 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
     }
     if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] createFolder (id: ${id}): Finished loop over combinedContainers. Final remBefore for this folder = ${remBefore}`);
 
-    $(`[class~="folder-${id}-element"]:last`).css('border-bottom', '1px solid rgba(128, 128, 128, 0.3)');
+    $storage.children('tr').last().css('border-bottom', '1px solid rgba(128, 128, 128, 0.3)');
     if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] createFolder (id: ${id}): Set border-bottom on last .folder-${id}-element.`);
     folder.containers = newFolder;
     if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] createFolder (id: ${id}): Replaced folder.containers with newFolder:`, JSON.parse(JSON.stringify(newFolder)));
     syncDockerFolderMemberRows(id, newFolder);
 
-    $(`tr[class~="folder-id-${id}"] div.folder-storage i[id^="load-"]`).get().forEach((e) => {
+    $storage.find('i[id^="load-"]').get().forEach((e) => {
         folderobserver.observe(e, folderobserverConfig);
     });
     if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] createFolder (id: ${id}): Attached folderobserver to .folder-storage load icons.`);
@@ -5846,19 +5850,18 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
         dockerDeferredPreviewController.cancel(previewElement);
     }
     if (FOLDER_VIEW_DEBUG_MODE && folder.settings.preview_vertical_bars) console.log(`[FV3_DEBUG] createFolder (id: ${id}): Added preview_vertical_bars.`);
-    if(folder.settings.update_column) {
-        $(`tr[class~="folder-id-${id}"] > td.updatecolumn`).next().attr('colspan',6).end().remove();
-        if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] createFolder (id: ${id}): Handled update_column setting (removed column).`);
-    }
+    const $folderRow = $createdFolderRow;
+    const badgePrefs = folderTypePrefs?.badges || {};
+    const $updateColumn = $folderRow.children('td.updatecolumn');
     if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] createFolder (id: ${id}): Setting folder status indicators based on aggregate states. managerTypes:`, Array.from(managerTypes));
-    renderFolderUpdateColumn(id, $(`tr[class~="folder-id-${id}"] > td.updatecolumn`), managerTypes, upToDate, managed, needsRebuild);
-    $(`tr[class~="folder-id-${id}"] .folder-appname`).toggleClass(
+    if (folder.settings.update_column || badgePrefs.updates === false) $updateColumn.next().attr('colspan', 6).end().remove();
+    else renderFolderUpdateColumn(id, $updateColumn, managerTypes, upToDate, managed, needsRebuild);
+    $folderRow.find('.folder-appname').toggleClass(
         'orange-text fv-folder-update-ready',
         folder.settings?.folder_update_highlight === true && upToDate === false
     );
     const total = Object.entries(folder.containers).length;
     dockerFolderGroupingSession?.finishFolder?.(id, { renderedMemberCount: total, removedByHideEmpty: false });
-    const $folderRow = $(`tr[class~="folder-id-${id}"]`);
     applyFolderStatusColorOverrides($folderRow, folder.settings);
     applyFolderAccentStyle($folderRow, folder.settings);
     applyFolderDropdownStyle($folderRow, folder.settings);
@@ -5875,30 +5878,19 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
         $folderIcon.attr('class', 'fa fa-square stopped folder-load-status');
         $folderState.text(`${stopped}/${total} ${$.i18n('stopped')}`).addClass('fv-folder-state-stopped');
     }
-    const badgePrefs = folderTypePrefs?.badges || {};
-    const showUpdateBadge = badgePrefs.updates !== false;
-
-    if (!showUpdateBadge && !folder.settings.update_column) {
-        $(`tr[class~="folder-id-${id}"] > td.updatecolumn`).next().attr('colspan', 6).end().remove();
-    }
-
     folderBadgeApi.applyStatus($folderIcon, badgePrefs);
 
     if (!managerTypes.has('dockerman')) {
-        $(`tr[class~="folder-id-${id}"] td.folder-autostart`).empty();
+        $folderRow.children('td.folder-autostart').empty();
     } else {
-        $(`[id="folder-${id}-auto"]`)
+        $folderRow.children('td.folder-autostart').find('input[type="checkbox"]')
             .switchButton({ labels_placement: 'right', off_label: $.i18n('off'), on_label: $.i18n('on'), checked: autostart > 0 })
             .off('change', folderAutostart).on('change', folderAutostart);
     }
 
-    if(autostart === 0) { $(`tr[class~="folder-id-${id}"]`).addClass('no-autostart'); }
-    else if (autostart > 0 && autostartStarted === 0) { $(`tr[class~="folder-id-${id}"]`).addClass('autostart-off'); }
-    else if (autostart > 0 && autostartStarted > 0 && autostart !== autostartStarted) { $(`tr[class~="folder-id-${id}"]`).addClass('autostart-partial'); }
-    else if (autostart > 0 && autostartStarted > 0 && autostart === autostartStarted) { $(`tr[class~="folder-id-${id}"]`).addClass('autostart-full'); }
-    if(managed === 0) { $(`tr[class~="folder-id-${id}"]`).addClass('no-managed'); }
-    else if (managed > 0 && managed < Object.values(folder.containers).length) { $(`tr[class~="folder-id-${id}"]`).addClass('managed-partial'); }
-    else if (managed > 0 && managed === Object.values(folder.containers).length) { $(`tr[class~="folder-id-${id}"]`).addClass('managed-full'); }
+    $folderRow.addClass(autostart === 0 ? 'no-autostart' : autostartStarted === 0 ? 'autostart-off'
+        : autostart === autostartStarted ? 'autostart-full' : 'autostart-partial');
+    $folderRow.addClass(managed === 0 ? 'no-managed' : managed === total ? 'managed-full' : 'managed-partial');
     if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] createFolder (id: ${id}): Applied managed status class. Managed: ${managed}, Total: ${Object.values(folder.containers).length}.`);
 
     folder.status = { upToDate, needsRebuild, started, paused, stopped, autostart, autostartStarted, managed, managerTypes: Array.from(managerTypes), expanded: false };
@@ -7942,6 +7934,10 @@ window.addEventListener('pagehide', function releaseDockerPage(event) {
     if (event?.persisted) return;
     window.removeEventListener('pagehide', releaseDockerPage);
     dockerRuntimePageDisposed = true;
+    dockerRuntimeInfoApi?.dispose?.();
+    folderobserver?.disconnect();
+    dockerAdvancedPreviewContextBindersByName.clear();
+    dockerFolderGroupingSession = null;
     clearDockerUnassignedGroup({ resetFocus: true });
     dockerBootstrapGeneration += 1;
     dockerRuntimeRefreshGeneration += 1;

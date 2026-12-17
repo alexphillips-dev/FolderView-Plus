@@ -77,8 +77,9 @@ const themeWorkspaceModule = window.FolderViewPlusThemeWorkspace || null;
 const settingsTreeModule = window.FolderViewPlusSettingsTree || null;
 const treeIntegrityModule = window.FolderViewPlusTreeIntegrity || null;
 const mobileReorderModule = window.FolderViewPlusMobileReorder || null;
-const bulkAssignmentSharedModule = window.FolderViewPlusBulkAssignmentShared || null;
-const bulkAssignmentModule = window.FolderViewPlusBulkAssignment || null;
+const settingsLoader = window.FolderViewPlusSettingsLoader;
+const deferredBulk = settingsLoader?.hasFeature?.('bulk') === true;
+const deferredWizard = settingsLoader?.hasFeature?.('wizard') === true;
 const settingsRuntimeActionsModule = window.FolderViewPlusSettingsRuntimeActions || null;
 const fatalBanner = window.FolderViewPlusFatalBanner || null;
 const markFatalBannerStep = (step) => {
@@ -408,36 +409,35 @@ checkSettingsDependency(
     !mobileReorderModule || window.FolderViewPlusMobileReorderModuleLoaded !== true || typeof mobileReorderModule.createApi !== 'function',
     'mobile reorder api unavailable', 'mobile reorder api ready'
 );
-checkSettingsDependency(
-    'folderviewplus.bulk-assignment.shared.js',
-    !bulkAssignmentSharedModule || window.FolderViewPlusBulkAssignmentSharedModuleLoaded !== true || typeof bulkAssignmentSharedModule.createApi !== 'function',
-    'bulk assignment shared api unavailable', 'bulk assignment shared api ready'
-);
-checkSettingsDependency(
-    'folderviewplus.bulk-assignment.js',
-    !bulkAssignmentModule || window.FolderViewPlusBulkAssignmentModuleLoaded !== true || typeof bulkAssignmentModule.createApi !== 'function',
-    'bulk assignment api unavailable', 'bulk assignment api ready'
-);
-checkSettingsDependency(
-    'folderviewplus.bulk-assignment.view.js',
-    window.FolderViewPlusBulkAssignmentViewModuleLoaded !== true || typeof window.FolderViewPlusBulkAssignmentView?.createApi !== 'function',
-    'bulk move view unavailable', 'bulk move view ready'
-);
+const checkBulkDependencies = (checkSettingsDependency) => {
+    const bulkAssignmentSharedModule = window.FolderViewPlusBulkAssignmentShared || null;
+    const bulkAssignmentModule = window.FolderViewPlusBulkAssignment || null;
+    checkSettingsDependency(
+        'folderviewplus.bulk-assignment.shared.js',
+        !bulkAssignmentSharedModule || window.FolderViewPlusBulkAssignmentSharedModuleLoaded !== true || typeof bulkAssignmentSharedModule.createApi !== 'function',
+        'bulk assignment shared api unavailable', 'bulk assignment shared api ready'
+    );
+    checkSettingsDependency(
+        'folderviewplus.bulk-assignment.js',
+        !bulkAssignmentModule || window.FolderViewPlusBulkAssignmentModuleLoaded !== true || typeof bulkAssignmentModule.createApi !== 'function',
+        'bulk assignment api unavailable', 'bulk assignment api ready'
+    );
+    checkSettingsDependency(
+        'folderviewplus.bulk-assignment.view.js',
+        window.FolderViewPlusBulkAssignmentViewModuleLoaded !== true || typeof window.FolderViewPlusBulkAssignmentView?.createApi !== 'function',
+        'bulk move view unavailable', 'bulk move view ready'
+    );
+};
+if (!deferredBulk) checkBulkDependencies(checkSettingsDependency);
 checkSettingsDependency(
     'folderviewplus.runtime-actions.js',
     !settingsRuntimeActionsModule || window.FolderViewPlusSettingsRuntimeActionsModuleLoaded !== true || typeof settingsRuntimeActionsModule.createApi !== 'function',
     'settings runtime action api unavailable', 'settings runtime action api ready'
 );
-checkSettingsDependency('folderviewplus.wizard-smart-detect.js', window.FolderViewPlusWizardSmartDetectModuleLoaded !== true);
 checkSettingsDependency(
     'folderviewplus.wizard-persistence.js',
     typeof window.FolderViewPlusFoundationModules?.wizardPersistence?.createApi !== 'function',
     'wizard persistence api unavailable', 'wizard persistence api ready'
-);
-checkSettingsDependency(
-    'folderviewplus.wizard-review.js',
-    typeof window.FolderViewPlusFoundationModules?.wizardReview?.createApi !== 'function',
-    'wizard review api unavailable', 'wizard review api ready'
 );
 checkSettingsDependency(
     'folderviewplus.prefs-store.js',
@@ -445,7 +445,16 @@ checkSettingsDependency(
     || window.FolderViewPlusPrefsStoreModuleLoaded !== true
     || typeof prefsStoreModule.getDefaultCoordinator !== 'function'
 );
-checkSettingsDependency('folderviewplus.wizard.js', window.FolderViewPlusWizardModuleLoaded !== true);
+const checkWizardDependencies = (checkSettingsDependency) => {
+    checkSettingsDependency('folderviewplus.wizard-smart-detect.js', window.FolderViewPlusWizardSmartDetectModuleLoaded !== true);
+    checkSettingsDependency(
+        'folderviewplus.wizard-review.js',
+        typeof window.FolderViewPlusFoundationModules?.wizardReview?.createApi !== 'function',
+        'wizard review api unavailable', 'wizard review api ready'
+    );
+    checkSettingsDependency('folderviewplus.wizard.js', window.FolderViewPlusWizardModuleLoaded !== true);
+};
+if (!deferredWizard) checkWizardDependencies(checkSettingsDependency);
 checkSettingsDependency('folderviewplus.import.js', window.FolderViewPlusImportModuleLoaded !== true);
 checkSettingsDependency(
     'folderviewplus.actions-support.js',
@@ -1664,6 +1673,7 @@ const applySettingsSectionVisibility = () => {
         section.heading.classList.toggle('fv-search-match', visible && Boolean(settingsUiState.query));
     }
 
+    if (visibleKeys.has('bulk-assignment') && deferredBulk) void activateBulkWorkspace();
     renderAdvancedNav();
     const searchScopeSelect = $('#fv-settings-search-scope');
     if (searchScopeSelect.length) {
@@ -1983,7 +1993,15 @@ const updateRuleLiveMatch = (type) => {
     $(`[data-fv-onclick="addAutoRule('${type}')"]`).prop('disabled', problems.length > 0 || validation !== 'valid');
 };
 
+let wizardOpening = null;
 const runQuickSetupWizard = (force = false, options = {}) => {
+    if (settingsLoader?.disposed) return false;
+    if (wizardOpening) return wizardOpening;
+    wizardOpening = startQuickSetupWizard(force, options).finally(() => { wizardOpening = null; });
+    return wizardOpening;
+};
+
+const startQuickSetupWizard = async (force, options) => {
     if (['docker', 'vm'].some(isSettingsConfigurationUnavailable)) {
         if (force) showError(surfaceT('wizard.title', 'Setup Assistant'), settingsConfigurationUnavailableMessage());
         return false;
@@ -1995,6 +2013,21 @@ const runQuickSetupWizard = (force = false, options = {}) => {
             lastAction: source === 'auto-first-run' ? 'Open first-run setup assistant' : 'Open setup assistant',
             lastStep: 'Starting setup assistant'
         });
+        if (deferredWizard || deferredBulk) {
+            const button = document.getElementById('fv-run-wizard');
+            button?.setAttribute('aria-busy', 'true');
+            try {
+                await Promise.all([settingsLoader.loadFeature('wizard'), loadBulkDependencies()]);
+                if (settingsLoader.disposed) return false;
+                checkWizardDependencies(settingsLoader.verifyFeatureModule);
+            } finally {
+                if (!settingsLoader.disposed) button?.removeAttribute('aria-busy');
+            }
+            if (['docker', 'vm'].some(isSettingsConfigurationUnavailable)) {
+                if (force) showError(surfaceT('wizard.title', 'Setup Assistant'), settingsConfigurationUnavailableMessage());
+                return false;
+            }
+        }
         openSetupAssistant(force === true);
         markSettingsBootstrapState({
             lastPhase: 'setup-assistant',
@@ -2003,6 +2036,7 @@ const runQuickSetupWizard = (force = false, options = {}) => {
         });
         return true;
     } catch (error) {
+        if (settingsLoader?.disposed) return false;
         annotateFatalBannerError(error, {
             phase: 'setup-assistant',
             category: 'setup-assistant-failed',
@@ -2267,16 +2301,10 @@ const initSettingsControls = () => {
         });
     $('#fv-settings-search').val(settingsUiState.query || '');
     $('#fv-settings-search-scope').val(settingsUiState.searchAllAdvanced === true ? 'all' : 'current');
-    renderOperationsWorkspace();
-    syncRecoveryWorkspaceUi();
-    syncRulesWorkspaceUi();
     updateRuleValidationHint('docker');
     updateRuleValidationHint('vm');
     validateTemplateNameInput('docker', false);
     validateTemplateNameInput('vm', false);
-    ADVANCED_MODULE_KEYS.forEach((moduleKey) => {
-        renderAdvancedModuleStatus(moduleKey);
-    });
 
     settingsUiState.controlsInitialized = true;
 };
@@ -2945,7 +2973,16 @@ const normalizeStatusPrefs = (type, prefsOverride = null) => {
     };
 };
 
-// Setup assistant logic is loaded from folderviewplus.wizard.js.
+// Local completion and draft cleanup are needed before the optional wizard opens.
+const setupCompletion = window.FolderViewPlusFoundationModules.wizardPersistence.createApi({
+    window, constants: {
+        setupDoneStorageKey: SETUP_ASSISTANT_DONE_STORAGE_KEY,
+        wizardDoneStorageKey: WIZARD_DONE_STORAGE_KEY,
+        draftStorageKey: SETUP_ASSISTANT_DRAFT_STORAGE_KEY
+    }
+});
+const isSetupAssistantCompletedLocal = () => setupCompletion.isCompleted();
+const markSetupAssistantCompletedLocal = () => setupCompletion.markCompleted();
 
 const normalizeStatusFilterMode = (value) => {
     const mode = String(value || 'all').trim().toLowerCase();
@@ -3366,6 +3403,8 @@ const getBulkAssignmentApi = (() => {
         if (cachedApi) {
             return cachedApi;
         }
+        const bulkAssignmentModule = window.FolderViewPlusBulkAssignment || null;
+        const bulkAssignmentSharedModule = window.FolderViewPlusBulkAssignmentShared || null;
         cachedApi = bulkAssignmentModule.createApi({
             window,
             document,
@@ -3584,8 +3623,11 @@ const renderFirstRunQuickPathPanel = () => {
     if (!panel.length) {
         return;
     }
-    const dockerCount = Object.keys(getFolderMap('docker') || {}).length;
-    const vmCount = Object.keys(getFolderMap('vm') || {}).length;
+    const dockerCount = Object.keys(typeFolders('docker') || {}).length;
+    const vmCount = Object.keys(typeFolders('vm') || {}).length;
+    const state = `${dockerCount > 0}:${vmCount > 0}`;
+    if (panel.attr('data-fv-quick-path') === state) return;
+    panel.attr('data-fv-quick-path', state);
     if (dockerCount > 0 && vmCount > 0) {
         panel.hide().empty();
         return;
@@ -3839,7 +3881,7 @@ const applyColumnVisibility = (type) => {
     });
 };
 
-const applySingleColumnWidth = (type, key, widthPx) => {
+const applySingleColumnWidth = (type, key, widthPx, compact) => {
     const resolvedType = type === 'vm' ? 'vm' : 'docker';
     const table = getSettingsTableElement(resolvedType);
     if (!table) {
@@ -3852,7 +3894,7 @@ const applySingleColumnWidth = (type, key, widthPx) => {
     const targets = table.querySelectorAll(`${config.header}, ${config.cell}`);
     const width = normalizeSingleColumnWidth(resolvedType, key, widthPx);
     targets.forEach((element) => {
-        if (!width || shouldUseCompactMobileLayout()) {
+        if (!width || compact) {
             element.style.removeProperty('width');
             element.style.removeProperty('min-width');
             element.style.removeProperty('max-width');
@@ -3873,8 +3915,9 @@ const applyColumnWidths = (type) => {
     const resolvedType = type === 'vm' ? 'vm' : 'docker';
     const keys = TABLE_COLUMN_RESIZE_KEYS_BY_TYPE[resolvedType] || [];
     const widths = buildEffectiveSettingsTableWidths(resolvedType);
+    const compact = shouldUseCompactMobileLayout();
     keys.forEach((key) => {
-        applySingleColumnWidth(resolvedType, key, widths[key]);
+        applySingleColumnWidth(resolvedType, key, widths[key], compact);
     });
 };
 
@@ -6538,6 +6581,8 @@ const bindViewSettingsRangeControls = () => viewSettingsRangeLifecycle?.start?.(
 window.addEventListener('pagehide', function releaseSettingsPage(event) {
     if (event?.persisted) return;
     window.removeEventListener('pagehide', releaseSettingsPage);
+    window.FolderViewPlusSettingsLoader?.dispose?.();
+    window.FolderViewPlusFoundationModules?.folderView3MigrationApi?.disconnect?.();
     settingsStorageWriter?.flush?.();
     disposeSettingsSearch();
     dockerPageTitleSettings.dispose();
@@ -7367,6 +7412,26 @@ const renderRulesTable = (type) => {
     }
 };
 
+const loadBulkDependencies = async () => {
+    if (!deferredBulk) return;
+    await settingsLoader.loadFeature('bulk');
+    if (!settingsLoader.disposed) checkBulkDependencies(settingsLoader.verifyFeatureModule);
+};
+
+let bulkWorkspaceReady = !deferredBulk;
+const activateBulkWorkspace = () => {
+    if (bulkWorkspaceReady) return;
+    return settingsLoader.activateWorkspace({
+        host: document.querySelector('.fv-bulk-workspace'), heading: document.querySelector('.fv-bulk-hero'),
+        surfaceT, load: loadBulkDependencies, render: () => {
+            const api = getBulkAssignmentApi();
+            api.renderBulkItemOptions('docker');
+            api.renderBulkItemOptions('vm');
+            bulkWorkspaceReady = true;
+        }
+    });
+};
+
 const getBulkAssignableNames = (...args) => getBulkAssignmentApi().getBulkAssignableNames(...args);
 const clearBulkExecutionState = (...args) => getBulkAssignmentApi().clearBulkExecutionState(...args);
 
@@ -7375,7 +7440,9 @@ const updateBulkResultActions = (...args) => getBulkAssignmentApi().updateBulkRe
 
 const updateBulkPreviewPanel = (...args) => getBulkAssignmentApi().updateBulkPreviewPanel(...args);
 const updateBulkSelectedCount = (...args) => getBulkAssignmentApi().updateBulkSelectedCount(...args);
-const renderBulkItemOptions = (...args) => getBulkAssignmentApi().renderBulkItemOptions(...args);
+const renderBulkItemOptions = (...args) => bulkWorkspaceReady
+    ? getBulkAssignmentApi().renderBulkItemOptions(...args)
+    : activateBulkWorkspace();
 
 const renderBackupRows = (type) => {
     const rowsEl = $(`#${type}-backups`);
@@ -7947,6 +8014,12 @@ const renderSettingsSecondarySurfaces = (type) => {
             renderDockerStartOrderWorkspace({ preservePreview: true });
             if (runtimeHydrationStateByType.docker !== 'pending') dockerStartOrderPreviewActivation.hydrate();
         }
+    }
+    // The initial config pass paints both tables before refreshCoreData
+    // performs the shared visibility, search and status work once.
+    if (!settingsUiState.initialized) {
+        if (resolvedType === 'vm') renderFirstRunQuickPathPanel();
+        return;
     }
     renderFirstRunQuickPathPanel();
     refreshSettingsUx({ renderSecondaryWorkspaces: false });
@@ -10829,8 +10902,6 @@ if (window.FolderViewPlusUI?.registerAction) {
             initCompactMobileLayoutGuard();
             initThemeAwareSettingsReflow();
             getThemeWorkspaceApi().bindEvents();
-            renderFolderDefaultsPanel('docker');
-            renderFolderDefaultsPanel('vm');
             renderPerformanceDiagnostics();
         });
         const pluginVersionPromise = fetchPluginVersion();
@@ -10884,7 +10955,7 @@ if (window.FolderViewPlusUI?.registerAction) {
             if (!hasLocalModePreference && serverMode && !settingsLaunchOverrides?.mode) {
                 settingsUiState.mode = serverMode;
             }
-            refreshSettingsUx();
+            if (!settingsUiState.sections.length) refreshSettingsUx();
             captureSettingsBaseline();
             if (settingsUiState.mode) {
                 setSettingsMode(settingsUiState.mode);

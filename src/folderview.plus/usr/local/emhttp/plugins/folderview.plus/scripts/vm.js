@@ -1212,12 +1212,8 @@ let vmLastNativeDetailRequest = {
 
 const applyVmZebra = () => {
     let visibleIndex = 0;
-    $('#kvm_table tbody tr').each(function applyVmZebraRow() {
-        const $row = $(this);
-        if (!$row.is(':visible')) {
-            return;
-        }
-        if ($row.hasClass('fv-runtime-loading-row')) {
+    $('#kvm_table tbody tr').filter(':visible').each(function applyVmZebraRow() {
+        if (this.classList.contains('fv-runtime-loading-row')) {
             this.style.backgroundColor = '';
             return;
         }
@@ -1289,21 +1285,21 @@ const findVmFolderOwnerIdForRow = (row) => {
     return match ? String(match[1] || '').trim() : '';
 };
 
-const findVmNativeToggleAnchorForDetailId = (detailId) => {
-    const targetDetailId = String(detailId || '').trim();
-    if (!targetDetailId) {
-        return null;
+const indexVmNativeToggleAnchors = () => {
+    const anchors = new Map();
+    for (const anchor of document.querySelectorAll(VM_NATIVE_TOGGLE_SELECTOR)) {
+        const id = extractVmNativeToggleDetailId(anchor.getAttribute('onclick'));
+        if (id && !anchors.has(id)) anchors.set(id, anchor);
     }
-    const anchors = Array.from(document.querySelectorAll(VM_NATIVE_TOGGLE_SELECTOR));
-    return anchors.find((anchor) => extractVmNativeToggleDetailId(anchor.getAttribute('onclick')) === targetDetailId) || null;
+    return anchors;
 };
 
-const findVmRuntimeRowForDetailId = (detailId) => {
+const findVmRuntimeRowForDetailId = (detailId, anchors) => {
     const targetDetailId = String(detailId || '').trim();
     if (!targetDetailId) {
         return null;
     }
-    const directAnchor = findVmNativeToggleAnchorForDetailId(targetDetailId);
+    const directAnchor = anchors.get(targetDetailId);
     const directRow = directAnchor instanceof Element ? directAnchor.closest('tr') : null;
     if (directRow instanceof HTMLTableRowElement) {
         return directRow;
@@ -1390,12 +1386,15 @@ const placeVmNativeDetailRowForOwner = (detailRow, vmRow) => {
 
 const adoptVmNativeDetailRows = (rows = []) => {
     let adoptedCount = 0;
+    let anchors;
+    if (!vmLastNativeDetailRequest.row?.isConnected) vmLastNativeDetailRequest.row = null;
     rows.forEach((row) => {
         if (!isVmNativeDetailRow(row)) {
             return;
         }
         const detailId = getVmNativeDetailRowId(row);
-        const vmRow = findVmRuntimeRowForDetailId(detailId);
+        anchors ??= indexVmNativeToggleAnchors();
+        const vmRow = findVmRuntimeRowForDetailId(detailId, anchors);
         if (!(vmRow instanceof HTMLTableRowElement)) {
             return;
         }
@@ -2098,7 +2097,7 @@ const renderVmFolder = (folder, id, position, order, vmInfo, foldersDone, matchC
     }
 
     // set the border on the last element
-    $(`[class~="folder-${id}-element"]:last`).css('border-bottom', '1px solid rgba(128, 128, 128, 0.3)');
+    $(storage).children('tr').last().css('border-bottom', '1px solid rgba(128, 128, 128, 0.3)');
 
     // replace the old containers array with the newFolder object
     folder.containers = newFolder;
@@ -2128,17 +2127,10 @@ const renderVmFolder = (folder, id, position, order, vmInfo, foldersDone, matchC
     // This prevents the bug where checked:false + click() could fire a change event
     // that propagates to folderAutostart and resets VM autostart settings.
     const folderHasAutostart = autostart > 0;
-    $(`[id="folder-${id}-auto"]`).switchButton({ labels_placement: 'right', off_label: $.i18n('off'), on_label: $.i18n('on'), checked: folderHasAutostart });
-
-    if(autostart === 0) {
-        $(`tr[class~="folder-id-${id}"]`).addClass('no-autostart');
-    } else if (autostart > 0 && autostartStarted === 0) {
-        $(`tr[class~="folder-id-${id}"]`).addClass('autostart-off');
-    } else if (autostart > 0 && autostartStarted > 0 && autostart !== autostartStarted) {
-        $(`tr[class~="folder-id-${id}"]`).addClass('autostart-partial');
-    } else if (autostart > 0 && autostartStarted > 0 && autostart === autostartStarted) {
-        $(`tr[class~="folder-id-${id}"]`).addClass('autostart-full');
-    }
+    const $autostart = $folderRow.find(`[id="folder-${id}-auto"]`);
+    $autostart.switchButton({ labels_placement: 'right', off_label: $.i18n('off'), on_label: $.i18n('on'), checked: folderHasAutostart });
+    $folderRow.addClass(!folderHasAutostart ? 'no-autostart' : autostartStarted === 0 ? 'autostart-off'
+        : autostart === autostartStarted ? 'autostart-full' : 'autostart-partial');
 
     // set the status
     folder.status = {};
@@ -2151,7 +2143,7 @@ const renderVmFolder = (folder, id, position, order, vmInfo, foldersDone, matchC
     folder.status.expanded = false;
 
     // Attach handler AFTER switchButton is fully initialized with correct state
-    $(`[id="folder-${id}-auto"]`).off("change", folderAutostart).on("change", folderAutostart);
+    $autostart.off("change", folderAutostart).on("change", folderAutostart);
 
     folderEvents.dispatchEvent(new CustomEvent('vm-post-folder-creation', {detail: {
         folder: folder,
@@ -3879,8 +3871,10 @@ window.addEventListener('pagehide', function releaseVmPage(event) {
     clearTimeout(vmZebraRefreshTimer);
     vmFolderRowActionsController.destroy();
     vmNativeDetailRowObserver?.disconnect?.();
+    vmNativeDetailRowObserver = vmNativeDetailRowObserverHost = null;
     if (vmNativeToggleClickHost instanceof HTMLTableElement) {
         vmNativeToggleClickHost.removeEventListener('click', handleVmNativeToggleClick, true);
+        vmNativeToggleClickHost = vmLastNativeDetailRequest.row = null;
     }
     vmDeferredPreviewController.destroy();
     runtimeHostAdapters?.release?.('vm', { window, restoreHooks: true });

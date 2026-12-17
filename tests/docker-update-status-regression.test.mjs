@@ -473,12 +473,12 @@ test('docker runtime sync rewrites both hidden and expanded member rows', () => 
             }),
             escapeHtml: (value) => String(value ?? '')
         }).syncDockerFolderMemberRows.toString(),
-        /findDockerFolderMemberRow/
+        /createDockerFolderMemberLookup/
     );
     assert.match(dockerPreviewActionsJs, /const getDirectMemberRowsForFolder = typeof deps\.getDirectMemberRowsForFolder === 'function'/);
-    assert.match(dockerPreviewActionsJs, /const findDockerFolderMemberRow = \(id,\s*containerName\) => \{/);
+    assert.match(dockerPreviewActionsJs, /const createDockerFolderMemberLookup = \(id\) => \{/);
     assert.match(dockerPreviewActionsJs, /tr\[class~="folder-id-\$\{folderId\}"\] div\.folder-storage > tr, tr\[class~="folder-\$\{folderId\}-element"\]/);
-    assert.match(dockerPreviewActionsJs, /return matchRows\(getDirectMemberRowsForFolder\(folderId\)\);/);
+    assert.match(dockerPreviewActionsJs, /indexRows\(getDirectMemberRowsForFolder\(folderId\)\);/);
     assert.match(dockerJs, /getDirectMemberRowsForFolder: \(id\) => getDirectMemberRowsForFolder\(id\),/);
 });
 

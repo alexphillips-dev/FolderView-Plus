@@ -13,7 +13,9 @@ const runtimeStateObserverJs = read('src/folderview.plus/usr/local/emhttp/plugin
 const dashboardJs = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/dashboard.js');
 
 test('Dashboard pagehide flushes its shared pending writer before lifecycle disposal', () => {
-    assert.match(dashboardJs, /window\.addEventListener\('pagehide', function releaseDashboardPage\(event\) \{\s*dashboardStorageWriter\?\.flush\?\.\(\);\s*if \(event\?\.persisted\) return;\s*dashboardAdvancedPreviewApi\?\.detachAll\(\);\s*Object\.values\(dashboardUnassignedGroups\)\.forEach\(group => group\?\.clear\(\)\);\s*dashboardLiveRefreshController\.dispose\(\);/);
+    const release = dashboardJs.match(/window\.addEventListener\('pagehide', function releaseDashboardPage\(event\) \{[\s\S]*?^\}\);/m)?.[0] || '';
+    assert.match(release, /\{\s*dashboardStorageWriter\?\.flush\?\.\(\);\s*if \(event\?\.persisted\) return;/);
+    assert.match(release, /dashboardQuickRailController\?\.dispose\?\.\(\);[\s\S]*dashboardAdvancedPreviewApi\?\.detachAll\(\);\s*Object\.values\(dashboardUnassignedGroups\)\.forEach\(group => group\?\.clear\(\)\);\s*dashboardLiveRefreshController\.dispose\(\);/);
 });
 
 test('docker runtime persists expanded/collapsed folder state and restores it during render', () => {

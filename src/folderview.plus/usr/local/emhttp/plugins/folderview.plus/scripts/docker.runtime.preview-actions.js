@@ -1143,26 +1143,27 @@
             }
         };
 
-        const findDockerFolderMemberRow = (id, containerName) => {
+        const createDockerFolderMemberLookup = (id) => {
             const folderId = String(id || '').trim();
-            const safeContainerName = String(containerName || '').trim();
-            if (!folderId || !safeContainerName) {
-                return jq();
-            }
-            const matchRows = ($rows) => $rows.filter((_, row) => {
+            if (!folderId) return () => jq();
+            // Preserve the first match in DOM order, including expanded rows. Rebuild on each sync.
+            const byName = new Map();
+            const indexRows = ($rows) => $rows.each((_, row) => {
                 const rowId = String(row?.id || '').trim();
-                if (rowId === `ct-${safeContainerName}`) {
-                    return true;
+                const name = String(row.querySelector('td.ct-name .appname')?.textContent || '').trim();
+                for (const key of [rowId.startsWith('ct-') ? rowId.slice(3) : '', name]) {
+                    if (key && !byName.has(key)) byName.set(key, row);
                 }
-                const $row = jq(row);
-                return String($row.find('td.ct-name .appname').first().text() || '').trim() === safeContainerName;
-            }).first();
-            const $rows = jq(`tr[class~="folder-id-${folderId}"] div.folder-storage > tr, tr[class~="folder-${folderId}-element"]`);
-            const $matchedRow = matchRows($rows);
-            if ($matchedRow.length) {
-                return $matchedRow;
-            }
-            return matchRows(getDirectMemberRowsForFolder(folderId));
+            });
+            indexRows(jq(`tr[class~="folder-id-${folderId}"] div.folder-storage > tr, tr[class~="folder-${folderId}-element"]`));
+            let recovered = false;
+            return name => {
+                if (!byName.has(name) && !recovered) {
+                    recovered = true;
+                    indexRows(getDirectMemberRowsForFolder(folderId));
+                }
+                return jq(byName.get(name));
+            };
         };
 
         const syncDockerStorageRowStatus = ($row, entry = {}) => {
@@ -1180,8 +1181,9 @@
             const $appName = $inner.children('span.appname').first();
             const $stateLabel = $inner.children('span.state').first();
             const $icon = $inner.children('i[id^="load-"]').first();
-            clearDockerRuntimeStateClasses($outer.add($hand).add($inner).add($appName).add($stateLabel));
-            $outer.add($hand).add($inner).add($appName).add($stateLabel).addClass(statusMeta.legacyStateClass);
+            const $targets = $outer.add($hand).add($inner).add($appName).add($stateLabel);
+            clearDockerRuntimeStateClasses($targets);
+            $targets.addClass(statusMeta.legacyStateClass);
             $row.attr('data-fv-runtime-state', statusMeta.key);
             if ($icon.length) {
                 $icon
@@ -1213,12 +1215,14 @@
             const entries = Object.values(runtimeContainers || {}).filter((entry) => (
                 !changedSet || changedSet.has(String(entry?.name || '').trim())
             ));
+            if (!entries.length) return;
+            const findRow = createDockerFolderMemberLookup(id);
             entries.forEach((entry) => {
                 const containerName = String(entry?.name || '').trim();
                 if (!containerName) {
                     return;
                 }
-                const $row = findDockerFolderMemberRow(id, containerName);
+                const $row = findRow(containerName);
                 syncDockerStorageRowStatus($row, entry);
                 syncDockerStorageRowUpdateColumn($row, entry);
             });

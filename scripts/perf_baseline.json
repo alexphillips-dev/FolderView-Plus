@@ -8,12 +8,12 @@
       "gzipBytes": 508
     },
     "scripts/folderviewplus.settings-sections.js": {
-      "bytes": 5787,
-      "gzipBytes": 1402
+      "bytes": 12032,
+      "gzipBytes": 2890
     },
     "scripts/folderviewplus.setup-assistant.js": {
-      "bytes": 11297,
-      "gzipBytes": 2513
+      "bytes": 12749,
+      "gzipBytes": 3034
     },
     "scripts/folderviewplus.smart-detect-config.js": {
       "bytes": 2085,
@@ -29,7 +29,7 @@
     },
     "scripts/folderviewplus.download-diagnostics.js": {
       "bytes": 20648,
-      "gzipBytes": 4340
+      "gzipBytes": 4746
     },
     "scripts/folderviewplus.support-bundle-browser.js": {
       "bytes": 27633,
@@ -49,7 +49,7 @@
     },
     "scripts/folderviewplus.activity-diagnostics.js": {
       "bytes": 111861,
-      "gzipBytes": 23660
+      "gzipBytes": 23829
     },
     "scripts/folderviewplus.settings-tree.js": {
       "bytes": 32601,
@@ -73,7 +73,7 @@
     },
     "scripts/folderviewplus.settings-workspaces.js": {
       "bytes": 74317,
-      "gzipBytes": 12975
+      "gzipBytes": 13969
     },
     "scripts/folderviewplus.bulk-assignment.shared.js": {
       "bytes": 19498,
@@ -89,11 +89,11 @@
     },
     "scripts/folderviewplus.js": {
       "bytes": 483932,
-      "gzipBytes": 94422
+      "gzipBytes": 96760
     },
     "scripts/folderviewplus.wizard.js": {
-      "bytes": 205193,
-      "gzipBytes": 37031
+      "bytes": 203641,
+      "gzipBytes": 36563
     },
     "scripts/folderviewplus.import.js": {
       "bytes": 67376,
@@ -105,7 +105,7 @@
     },
     "scripts/docker.runtime.hierarchy.js": {
       "bytes": 42736,
-      "gzipBytes": 7916
+      "gzipBytes": 8063
     },
     "scripts/docker.runtime.actions.js": {
       "bytes": 58568,
@@ -135,9 +135,9 @@
   "totals": {
     "totalJs": 4747897,
     "totalCss": 748778,
-    "totalJsGzip": 1018123,
-    "totalCssGzip": 107814,
+    "totalJsGzip": 1033395,
+    "totalCssGzip": 107947,
     "settingsRuntimeJs": 1371979,
-    "settingsRuntimeJsGzip": 271724
+    "settingsRuntimeJsGzip": 279076
   }
 }

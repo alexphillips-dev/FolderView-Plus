@@ -1,13 +1,13 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:59771ce6-5a54-8a02-9db6-d1d85b0ea8d7",
+  "serialNumber": "urn:uuid:cb2dce30-fd08-8387-bd9b-0b5cd0472130",
   "version": 1,
   "metadata": {
     "component": {
       "type": "application",
       "name": "FolderView Plus",
-      "version": "2026.12.17.05",
+      "version": "2026.12.17.06",
       "properties": [
         {
           "name": "folderview-plus:runtime-dependencies",
@@ -1796,7 +1796,7 @@
     {
       "type": "library",
       "name": "semver",
-      "version": "7.8.5",
+      "version": "7.8.6",
       "scope": "optional",
       "licenses": [
         {
@@ -1805,7 +1805,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/semver@7.8.5"
+      "purl": "pkg:npm/semver@7.8.6"
     },
     {
       "type": "library",

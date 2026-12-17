@@ -1529,9 +1529,6 @@ const orderVmNestedFolderRows = (folders) => {
     }
 };
 
-/**
- * Handles the creation of all folders
- */
 const vmFolderRenderRecovery = window.FolderViewPlusFoundationModules.folderRenderRecovery.createForPage('vm', '#kvm_list', { deferred: vmDeferredPreviewController });
 
 const createFolders = async (currentBundle) => {
@@ -1556,7 +1553,6 @@ const createFolders = async (currentBundle) => {
     persistVmExpandedStateFromDom();
     const previousFolders = (globalFolders && typeof globalFolders === 'object') ? globalFolders : {};
     markVmFatalBannerStep('VM runtime request bundle resolved');
-    // Parse the results
     let folders = JSON.parse(prom[0]);
     let unraidOrder = Object.values(JSON.parse(prom[1]));
     const vmInfo = JSON.parse(prom[2]);
@@ -1575,11 +1571,10 @@ const createFolders = async (currentBundle) => {
     
 
     
-    // Filter the webui order to get the container that aren't in the order, this happen when a new container is created
+    // New VMs precede the saved folder slots.
     const savedOrder = new Set(unraidOrder);
     const newOnes = order.filter(name => !savedOrder.has(name));
 
-    // Insert the folder in the unraid folder into the order shifted by the unlisted containers
     for (let index = 0; index < unraidOrder.length; index++) {
         const element = unraidOrder[index];
         if (isVmSavedFolderToken(element, vmInfo) && folders[element.slice(7)]) {
@@ -1606,7 +1601,6 @@ const createFolders = async (currentBundle) => {
         vmUnassignedNames = new Set(vmUnassignedGroupModule?.getNames(utils.getMembershipSnapshotFromCache(folderMatchCache)));
     }
 
-    // Draw the folders in the order
     for (let key = 0; key < order.length; key++) {
         const container = order[key];
         if (container && isVmSavedFolderToken(container, vmInfo)) {
@@ -1632,11 +1626,9 @@ const createFolders = async (currentBundle) => {
         }
     }
 
-    // Draw the foldes outside of the order
     // Preserve original folder order when inserting at the top with unshift.
     const remainingFolders = utils.orderFolderEntriesByPrefs(folders, folderTypePrefs).reverse();
     for (const [id, value] of remainingFolders) {
-        // Add the folder on top of the array
         const token = `folder-${id}`;
         if (!Object.hasOwn(vmInfo || {}, token)) order.unshift(token);
         createFolder(
@@ -1650,7 +1642,6 @@ const createFolders = async (currentBundle) => {
             folderDepthById[id] || 0,
             vmRenderIndex
         );
-        // Move the folder to the done object and delete it from the undone one
         if (!vmFolderRenderRecovery.hasFailed(id)) foldersDone[id] = folders[id];
         delete folders[id];
     }
@@ -1734,7 +1725,6 @@ const createFolders = async (currentBundle) => {
         vmInfo: vmInfo
     }}));
 
-    // Assing the folder done to the global object
     globalFolders = foldersDone;
     ensureVmQuickFinder();
     ensureVmNativeDetailInteractionHooks();
@@ -1824,7 +1814,6 @@ const renderVmFolder = (folder, id, position, order, vmInfo, foldersDone, matchC
         foldersDone: foldersDone
     }}));
 
-    // default varibles
     let started = 0;
     let paused = 0;
     let stopped = 0;
@@ -1883,7 +1872,6 @@ const renderVmFolder = (folder, id, position, order, vmInfo, foldersDone, matchC
         && combinedMembers.length >= Math.max(10, Math.min(200, Math.round(lazyPreviewThreshold)))
         && !isExpandedByDefault;
 
-    // the HTML template for the folder
     const totalCols = document.querySelector("#kvm_table > thead > tr").childElementCount;
     const colspan = totalCols - 2; // minus name + autostart columns
     const hoverClass = folder.settings.preview_hover && !FV_VM_TOUCH_MODE ? 'hover' : '';
@@ -1985,7 +1973,6 @@ const renderVmFolder = (folder, id, position, order, vmInfo, foldersDone, matchC
         }
     });
 
-    // new folder is needed for not altering the old containers
     let newFolder = {};
 
     const customOrderCursor = runtimeFolderOrdering.createOrderCursor({
@@ -1997,10 +1984,8 @@ const renderVmFolder = (folder, id, position, order, vmInfo, foldersDone, matchC
     foldersDone = foldersDone.map(e => 'folder-'+e);
 
     const hiddenPreviewSet = new Set(Array.isArray(folder?.hiddenPreviewMembers) ? folder.hiddenPreviewMembers : []);
-    // loop over the containers
     for (const container of combinedMembers) {
 
-        // get both index, tis is needed for removing from the orders later
         const index = customOrderCursor.indexOf(container);
         const offsetIndex = order.indexOf(container);
 
@@ -2024,16 +2009,14 @@ const renderVmFolder = (folder, id, position, order, vmInfo, foldersDone, matchC
                 continue;
             }
 
-            // Keep track of removed elements before the folder to set back the for loop for creating folders, otherwise folder will be skipped
+            // Earlier removals shift the next folder index.
             if(offsetIndex < position) {
                 remBefore += 1;
             }
 
-            // remove the containers from the order
             customOrderCursor.remove(container);
             order.splice(offsetIndex, 1);
 
-            // add the id to the container name
             newFolder[container] = {};
             newFolder[container].id = ct.uuid;
             newFolder[container].state = ct.state;
@@ -2061,7 +2044,6 @@ const renderVmFolder = (folder, id, position, order, vmInfo, foldersDone, matchC
                 else appendMember($preview, member);
             }
 
-            // set the status of the folder
             const meta = getVmRuntimeStateMeta(ct);
             if (meta.className === 'started') {
                 started += 1;
@@ -2097,15 +2079,12 @@ const renderVmFolder = (folder, id, position, order, vmInfo, foldersDone, matchC
         }
     }
 
-    // set the border on the last element
     $(storage).children('tr').last().css('border-bottom', '1px solid rgba(128, 128, 128, 0.3)');
 
-    // replace the old containers array with the newFolder object
     folder.containers = newFolder;
 
     if (!deferred) finishPreview();
 
-    //set tehe status of a folder
 
     const total = Object.entries(folder.containers).length;
     const $folderRow = $createdFolderRow;
@@ -2124,16 +2103,13 @@ const renderVmFolder = (folder, id, position, order, vmInfo, foldersDone, matchC
     folderBadgeApi.applyStatus($folderIcon, badgePrefs);
 
 
-    // Initialize switchButton with the correct checked state directly â€” no click() needed.
-    // This prevents the bug where checked:false + click() could fire a change event
-    // that propagates to folderAutostart and resets VM autostart settings.
+    // Bind change after initialization to avoid toggling native VM autostart.
     const folderHasAutostart = autostart > 0;
     const $autostart = $folderRow.find(`[id="folder-${id}-auto"]`);
     $autostart.switchButton({ labels_placement: 'right', off_label: $.i18n('off'), on_label: $.i18n('on'), checked: folderHasAutostart });
     $folderRow.addClass(!folderHasAutostart ? 'no-autostart' : autostartStarted === 0 ? 'autostart-off'
         : autostart === autostartStarted ? 'autostart-full' : 'autostart-partial');
 
-    // set the status
     folder.status = {};
     folder.status.started = started;
     folder.status.paused = paused;
@@ -2143,7 +2119,6 @@ const renderVmFolder = (folder, id, position, order, vmInfo, foldersDone, matchC
     folder.status.autostartStarted = autostartStarted;
     folder.status.expanded = false;
 
-    // Attach handler AFTER switchButton is fully initialized with correct state
     $autostart.off("change", folderAutostart).on("change", folderAutostart);
 
     folderEvents.dispatchEvent(new CustomEvent('vm-post-folder-creation', {detail: {
@@ -2159,7 +2134,7 @@ const renderVmFolder = (folder, id, position, order, vmInfo, foldersDone, matchC
 };
 
 /**
- * Hanled the click of the autostart button and changes the container to reflect the status of the folder
+ * Match each VM switch to the folder switch.
  * @param {*} el element passed by the event caller
  */
 const folderAutostart = (el) => {
@@ -2167,9 +2142,7 @@ const folderAutostart = (el) => {
     const id = el.target.id.slice('folder-'.length, -'-auto'.length);
     const containers = $(`tr[class~="folder-${id}-element"]`);
     for (const container of containers) {
-        // Select the td with the switch inside
         const el = $(container).children().last();
-        // Get the status of the container
         const input = el.children('.autostart')[0];
         if (!input) continue;
         const cstatus = input.checked;
@@ -3058,7 +3031,6 @@ const addVMFolderContext = (id) => {
     queueVmFolderContextQuickIcons();
     vmPerfTelemetry.end('context-menu-build', { id, optsCount: opts.length });
 };
-// Global variables
 let loadedFolder = false;
 let globalFolders = {};
 let lastAppliedRuntimePrefs = null;
@@ -3844,7 +3816,6 @@ $.ajaxPrefilter((options, originalOptions, jqXHR) => {
         data.set('index', names.map((_, index) => `${index};`).join(''));
         options.data = data.toString();
         $('.unhide').show();
-    // this is needed to trigger the funtion to create the folders
     } else if (options.url === "/plugins/dynamix.vm.manager/include/VMMachines.php" && !loadedFolder) {
         const bundle = folderReq;
         vmNativeListRequest = jqXHR;

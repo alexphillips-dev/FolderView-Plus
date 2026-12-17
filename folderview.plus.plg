@@ -6,9 +6,9 @@
 <!ENTITY launch "Settings/FolderViewPlus">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/dev/folderview.plus.plg">
-<!ENTITY version "2026.12.17.04">
-<!ENTITY md5 "62abf1b7136a11760bba6811d8d68842">
-<!ENTITY sha256 "dfec09087d37827d57199e8349db2946006aa90c732671cd01a7c9d6b81b0991">
+<!ENTITY version "2026.12.17.05">
+<!ENTITY md5 "773ef362f34ebc17bd301571caa34b95">
+<!ENTITY sha256 "6695a6060155819aa74e18208f6e932a85f70cc87ced8851e8b5aabf729054d0">
 <!ENTITY iconPackVersion "1.0.0">
 <!ENTITY iconPackMd5 "a149c36b41339949bb5c1eecad550704">
 <!ENTITY iconPackSha256 "992f6c3544a8a3c1db80b861472fdd8b3d499f20f81796ed71405a10beb750bd">
@@ -17,6 +17,11 @@
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="folder-icon.png" support="https://forums.unraid.net/topic/197631-plugin-folderview-plus/" min="7.0.0">
     <CHANGES>
+
+###2026.12.17.05
+- Fix: Stop VM folders, previews and Autostart switches from jumping sideways when all VMs are in collapsed folders. Folder names and status labels now have room beside the expand button, including after a theme or window size change.
+
+
 
 ###2026.12.17.04
 - Improvement: Settings loads the Setup Assistant, Bulk Assignment and FolderView3 migration tools when you need them. You can retry a failed download without reloading the rest of Settings.

@@ -177,7 +177,8 @@
     { "file": "tests/browser/cases/docker-folder-menu-state.mjs", "limit": 120, "owner": "Docker folder shortcut states and removal presentation", "requiredImports": ["../helpers/docker-folder-menu-host.mjs"] },
     { "file": "tests/browser/cases/docker-nested-folder-menu.mjs", "limit": 90, "owner": "Nested preview native folder-menu interactions", "requiredImports": ["../helpers/docker-folder-menu-host.mjs"] },
     { "file": "tests/browser/cases/docker-folder-feedback.mjs", "limit": 108, "owner": "Docker folder action feedback and accessible status breakdown across navigation", "requiredImports": ["../helpers/docker-folder-menu-host.mjs"] },
-    { "file": "tests/browser/cases/vm-runtime-recovery.mjs", "limit": 213, "owner": "Mounted VM runtime recovery, native ordering and Quick Finder parity", "requiredImports": ["../helpers/filter-view-settings-host.mjs", "./vm-runtime-row-recovery.mjs"] },
+    { "file": "tests/browser/cases/vm-runtime-recovery.mjs", "limit": 213, "owner": "Mounted VM runtime recovery, native ordering and Quick Finder parity", "requiredImports": ["../helpers/filter-view-settings-host.mjs", "./vm-runtime-row-recovery.mjs", "./vm-column-stability.mjs"] },
+    { "file": "tests/browser/cases/vm-column-stability.mjs", "limit": 120, "owner": "VM folder column stability under native button styling, grouping, theme and viewport changes", "requiredImports": ["../helpers/filter-view-settings-host.mjs"] },
     { "file": "tests/browser/cases/vm-runtime-row-recovery.mjs", "limit": 95, "owner": "VM row identity, empty inventory, and failed folder isolation" },
     { "file": "tests/browser/helpers/docker-folder-menu-host.mjs", "limit": 50, "owner": "synthetic Docker folder context markup with production actions", "requiredImports": ["./docker-hierarchy-move-host.mjs"] },
     { "file": "scripts/lib/fixture-browser-config.mjs", "limit": 30, "owner": "fixture environment configuration" },
@@ -305,6 +306,7 @@
         "tests/browser/cases/vm-runtime-recovery.mjs",
         "tests/browser/cases/vm-runtime-remediation.mjs",
         "tests/browser/cases/vm-runtime-row-recovery.mjs",
+        "tests/browser/cases/vm-column-stability.mjs",
         "tests/browser/cases/settings-global-exclusion.mjs",
         "tests/browser/cases/settings-rule-predicate-validation.mjs",
         "tests/browser/cases/settings-rules.mjs",
@@ -439,10 +441,10 @@
         "tests/browser/helpers/icon-pack-filters.mjs",
         "tests/browser/helpers/host-theme.mjs"
       ],
-      "testCount": 267,
-      "assertionCount": 2873,
-      "pageEvaluateCount": 1014,
-      "orderedTitleSha256": "cef9d4b628a1ec72411945df40015fad936332a5d7b614c24ba128bd9568919b"
+      "testCount": 268,
+      "assertionCount": 2898,
+      "pageEvaluateCount": 1024,
+      "orderedTitleSha256": "8246985963b3b1c322d4e94834af83dd019b43c706bd01583bd0be5d2ab6d32a"
     }
   }
 }

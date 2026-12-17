@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { closeFilterViewHost as closeHost, createFilterViewSettingsHost, mountFilterViewVmHost } from '../helpers/filter-view-settings-host.mjs';
 import { closeVmInfoFolder, mountAndOpenVmInfoFolder, registerVmRuntimeRowRecoveryCases } from './vm-runtime-row-recovery.mjs';
 import { registerVmRuntimeRemediationCases } from './vm-runtime-remediation.mjs';
+import { registerVmColumnStabilityCases } from './vm-column-stability.mjs';
 
 export const registerVmRuntimeRecoveryCases = ({ test }) => {
     test('VM view preferences defer preview creation through a conditional live update and restore the latest state on focus', async ({ page }) => {
@@ -87,6 +88,7 @@ export const registerVmRuntimeRecoveryCases = ({ test }) => {
     }, { skipAccessibility: true });
 
     registerVmRuntimeRowRecoveryCases({ test });
+    registerVmColumnStabilityCases({ test });
 
     test('VM view preferences keep the mounted group and native hooks through persisted navigation', async ({ page }) => {
         const host = await createFilterViewSettingsHost(page);

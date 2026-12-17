@@ -147,6 +147,13 @@ td.vm-name.folder-name > .folder-name-sub > .folder-outer {
     margin-bottom: 0 !important;
 }
 
+/* Keep the host's general button sizing out of the VM name column. */
+td.vm-name.folder-name button.folder-dropdown {
+    min-width: var(--fvplus-folder-dropdown-min-width, 12px);
+    padding: var(--fvplus-folder-dropdown-padding, 0 4px);
+    margin: 0 var(--fvplus-folder-dropdown-right-margin, 10px) 0 auto;
+}
+
 .folder-inner {
     display: inline-flex;
     flex-direction: column;
@@ -438,7 +445,7 @@ div.folder-preview-4 span.outer{
         right: 10px;
     }
 
-    .folder-dropdown {
+    td.vm-name.folder-name button.folder-dropdown {
         margin: 0 6px 0 auto;
     }
 

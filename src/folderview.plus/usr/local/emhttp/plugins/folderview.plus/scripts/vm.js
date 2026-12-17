@@ -590,6 +590,7 @@ const syncVmRuntimeExpandedStore = () => {
 const runtimeColumnLayout = window.FolderViewPlusRuntimeColumnLayout || null;
 const VM_RUNTIME_APP_WIDTH_MIN = 160;
 const VM_RUNTIME_APP_WIDTH_MAX = 920;
+const VM_RUNTIME_APP_MOBILE_SCALE = 0.82;
 const VM_RUNTIME_APP_CHROME_WIDTH = 122;
 const VM_RUNTIME_APP_TEXT_BUFFER = 12;
 const VM_RUNTIME_APP_OVERFLOW_CLIENT_WIDTH_MIN = 28;
@@ -607,7 +608,7 @@ const vmRuntimeColumnLayoutEngine = runtimeColumnLayout && typeof runtimeColumnL
         presetWidths: VM_RUNTIME_APP_PRESET_WIDTHS,
         desktopVarName: '--fvplus-vm-app-column-width',
         mobileVarName: '--fvplus-vm-app-column-width-mobile',
-        mobileScale: 0.82,
+        mobileScale: VM_RUNTIME_APP_MOBILE_SCALE,
         mobileMin: 156
     })
     : null;
@@ -3301,7 +3302,10 @@ const syncVmRuntimeRows = (changedNames) => {
         updateVmFolderRuntimeSummary(id, folder);
         patchedFolders += 1;
     });
-    if (patchedFolders) renderRuntimeHealthBadge(globalFolders, folderTypePrefs);
+    if (patchedFolders) {
+        renderRuntimeHealthBadge(globalFolders, folderTypePrefs);
+        scheduleVmRuntimeWidthReflow('folder-status');
+    }
     vmRuntimeStateStore.set({
         rowReconciliation: {
             mode: 'incremental',
@@ -3509,21 +3513,34 @@ const adjustVmRuntimeAppWidthForRenderedOverflow = (baseWidth = null) => {
     if (maxOverflow <= 0) {
         return startingWidth;
     }
+    const scale = window.matchMedia?.('(max-width: 980px)').matches ? VM_RUNTIME_APP_MOBILE_SCALE : 1;
     return Math.max(
         VM_RUNTIME_APP_WIDTH_MIN,
-        Math.min(VM_RUNTIME_APP_WIDTH_MAX, startingWidth + maxOverflow + VM_RUNTIME_APP_TEXT_BUFFER)
+        Math.min(VM_RUNTIME_APP_WIDTH_MAX, startingWidth + Math.ceil((maxOverflow + VM_RUNTIME_APP_TEXT_BUFFER) / scale))
     );
 };
 
 const runVmRuntimeWidthReflow = (reason = 'direct') => {
     vmRuntimeLastWidthReflowReason = String(reason || 'direct');
+    // Scope writes below the document theme watcher, including after a native table replacement.
+    const table = vmHostAdapter.getTable();
+    const targets = vmHostAdapter.getBodies().filter(body => !table?.contains(body));
+    if (table) targets.push(table);
+    if (!targets.length) return;
+
+    // Measure at the same baseline on every pass. Both writes complete before paint,
+    // so a correction that made the text fit cannot invalidate itself on the next pass.
     const estimatedWidth = estimateVmRuntimeAutoAppWidth();
+    targets.forEach(target => applyVmRuntimeAppWidthVariables(estimatedWidth, target));
     const overflowAdjustedWidth = adjustVmRuntimeAppWidthForRenderedOverflow(estimatedWidth);
-    applyVmRuntimeAppWidthVariables(overflowAdjustedWidth || estimatedWidth);
-    return overflowAdjustedWidth || estimatedWidth;
+    if (overflowAdjustedWidth !== estimatedWidth) {
+        targets.forEach(target => applyVmRuntimeAppWidthVariables(overflowAdjustedWidth, target));
+    }
+    return overflowAdjustedWidth;
 };
 
 const scheduleVmRuntimeWidthReflow = (reason = 'event', delayMs = VM_RUNTIME_WIDTH_REFLOW_DEBOUNCE_MS) => {
+    if (vmRuntimePageDisposed) return;
     const safeReason = String(reason || 'event');
     const safeDelay = Number.isFinite(Number(delayMs)) ? Math.max(0, Number(delayMs)) : VM_RUNTIME_WIDTH_REFLOW_DEBOUNCE_MS;
     if (vmRuntimeWidthReflowTimer !== null) {
@@ -3535,23 +3552,14 @@ const scheduleVmRuntimeWidthReflow = (reason = 'event', delayMs = VM_RUNTIME_WID
     }, safeDelay);
 };
 
-const applyVmRuntimeAppWidthVariables = (desktopWidthPx = null) => {
+const applyVmRuntimeAppWidthVariables = (desktopWidthPx, target) => {
     if (vmRuntimeColumnLayoutEngine && typeof vmRuntimeColumnLayoutEngine.applyCssWidthVars === 'function') {
-        vmRuntimeColumnLayoutEngine.applyCssWidthVars(desktopWidthPx);
+        vmRuntimeColumnLayoutEngine.applyCssWidthVars(desktopWidthPx, target);
         return;
     }
-    const safeDesktopWidth = Number.isFinite(Number(desktopWidthPx)) ? Math.round(Number(desktopWidthPx)) : null;
-    if (!document.body || !document.body.style) {
-        return;
-    }
-    if (!safeDesktopWidth) {
-        document.body.style.removeProperty('--fvplus-vm-app-column-width');
-        document.body.style.removeProperty('--fvplus-vm-app-column-width-mobile');
-        return;
-    }
-    const mobileWidth = Math.max(156, Math.round(safeDesktopWidth * 0.82));
-    document.body.style.setProperty('--fvplus-vm-app-column-width', `${safeDesktopWidth}px`);
-    document.body.style.setProperty('--fvplus-vm-app-column-width-mobile', `${mobileWidth}px`);
+    const mobileWidth = Math.max(156, Math.round(desktopWidthPx * VM_RUNTIME_APP_MOBILE_SCALE));
+    target.style.setProperty('--fvplus-vm-app-column-width', `${desktopWidthPx}px`);
+    target.style.setProperty('--fvplus-vm-app-column-width-mobile', `${mobileWidth}px`);
 };
 
 const vmRuntimeThemeReflowController = runtimeStateObserverModule && typeof runtimeStateObserverModule.createThemeReflowController === 'function'

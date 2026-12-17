@@ -95,6 +95,23 @@ test('runtime column layout engine clamps and applies CSS vars deterministically
     assert.equal(style.getPropertyValue('--fvplus-docker-app-column-width'), '200px');
     assert.equal(style.getPropertyValue('--fvplus-docker-app-column-width-mobile'), '160px');
 
+    const scoped = new Map();
+    let writes = 0;
+    const table = { style: {
+        getPropertyValue: key => scoped.get(key),
+        setProperty(key, value) { writes++; scoped.set(key, value); },
+        removeProperty: key => scoped.delete(key)
+    } };
+    engine.applyCssWidthVars(240, table);
+    engine.applyCssWidthVars(240, table);
+    assert.equal(writes, 2, 'reapplying the same width does not mutate either variable');
+    assert.equal(scoped.get('--fvplus-docker-app-column-width'), '240px');
+    assert.equal(scoped.get('--fvplus-docker-app-column-width-mobile'), '192px');
+    engine.applyCssWidthVars(Number.NaN, table);
+    assert.equal(scoped.size, 0);
+    assert.equal(style.getPropertyValue('--fvplus-docker-app-column-width'), '200px');
+    assert.equal(style.getPropertyValue('--fvplus-docker-app-column-width-mobile'), '160px');
+
     engine.applyCssWidthVars(Number.NaN);
     assert.equal(style.getPropertyValue('--fvplus-docker-app-column-width'), '');
     assert.equal(style.getPropertyValue('--fvplus-docker-app-column-width-mobile'), '');

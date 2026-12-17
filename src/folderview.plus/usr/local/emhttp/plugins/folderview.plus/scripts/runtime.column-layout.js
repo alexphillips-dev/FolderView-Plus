@@ -253,19 +253,24 @@
             }
         });
 
-        const applyCssWidthVars = (desktopWidthPx = null) => {
+        const applyCssWidthVars = (desktopWidthPx = null, target = document.body) => {
             const safeDesktopWidth = clampWidth(desktopWidthPx);
-            if (!document.body || !document.body.style) {
+            const style = target?.style;
+            if (!style) {
                 return;
             }
             if (!safeDesktopWidth) {
-                document.body.style.removeProperty(desktopVarName);
-                document.body.style.removeProperty(mobileVarName);
+                style.removeProperty(desktopVarName);
+                style.removeProperty(mobileVarName);
                 return;
             }
             const mobileWidth = Math.max(mobileMin, Math.round(safeDesktopWidth * mobileScale));
-            document.body.style.setProperty(desktopVarName, `${safeDesktopWidth}px`);
-            document.body.style.setProperty(mobileVarName, `${mobileWidth}px`);
+            if (style.getPropertyValue?.(desktopVarName) !== `${safeDesktopWidth}px`) {
+                style.setProperty(desktopVarName, `${safeDesktopWidth}px`);
+            }
+            if (style.getPropertyValue?.(mobileVarName) !== `${mobileWidth}px`) {
+                style.setProperty(mobileVarName, `${mobileWidth}px`);
+            }
         };
 
         const estimateFromRows = ({

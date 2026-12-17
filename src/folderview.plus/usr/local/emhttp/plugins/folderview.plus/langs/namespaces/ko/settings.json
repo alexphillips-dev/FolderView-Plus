@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ko",
         "namespace": "settings",
-        "content-revision": "0e5ca95364022538331211f38e6d42ed67190c896e7c71aaef00717eb63068c2"
+        "content-revision": "3a2d43f21a41b4a4d712de6340edc9c5d62d0a527f8d20e8eeae3dd9264cc12e"
     },
     "settings.visibility.group-unassigned-items": "미할당 항목 그룹화",
     "settings.visibility.group-unassigned-items-help": "대시보드의 해당 타일에도 적용됩니다.",
@@ -292,5 +292,6 @@
     "settings.operations.item-unavailable": "현재 실행 목록에 항목이 없습니다.",
     "settings.configuration.unavailable": "저장된 구성을 사용할 수 없습니다. 자세한 내용은 복구를 열어 백업 또는 진단을 검토하세요.",
     "settings.order.saved-sync-queued": "폴더 순서가 저장되었습니다. Docker 시작 순서 동기화가 대기 중입니다.",
-    "settings.order.saved-sync-failed": "폴더 순서가 저장되었습니다. Docker 시작 순서 동기화에 실패했습니다."
+    "settings.order.saved-sync-failed": "폴더 순서가 저장되었습니다. Docker 시작 순서 동기화에 실패했습니다.",
+    "settings.groups.name-length": "UTF-8 기준으로 그룹 이름은 최대 $1바이트, 폴더 이름은 최대 $2바이트까지 사용할 수 있습니다."
 }

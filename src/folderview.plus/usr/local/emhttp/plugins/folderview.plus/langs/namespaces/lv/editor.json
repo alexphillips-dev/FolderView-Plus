@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "lv",
         "namespace": "editor",
-        "content-revision": "41f2beabace2df9dfb3db0d6a75e93a19e741236085d38ed7d27bf4c1978c422"
+        "content-revision": "e2b1ec03328c0c260ac63b608c5fc6ea62b6421a61d19a1fc3d89d6087d55c36"
     },
     "editor.settings.information-about": "Informācija par $1",
     "editor.actions.add-custom": "Pievienojiet pielāgotu darbību",
@@ -63,5 +63,6 @@
     "editor.members.assignment-match": "Atbilst $1 · $2",
     "editor.members.assignment-preview": "Priekšskatījums · $1",
     "editor.members.assignment-none": "Nav piešķirta mape",
-    "editor.members.assignment-loading": "Notiek uzdevuma ielāde…"
+    "editor.members.assignment-loading": "Notiek uzdevuma ielāde…",
+    "editor.actions.limit": "Mapē var būt līdz $1 pielāgotām darbībām."
 }

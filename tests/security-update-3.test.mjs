@@ -118,6 +118,7 @@ test('security audit records are HMAC chained and tampering is detected', () => 
     const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'fv-security-audit-'));
     try {
         const configDir = path.join(temp, 'config');
+        fs.mkdirSync(configDir);
         const result = runPhp(`
             require_once(${phpString(libPath)});
             fvplus_append_security_audit_event('mutation_authorized','ok',[
@@ -211,6 +212,7 @@ test('packaged runtime manifest excludes unrelated assets and detects modified e
 test('audit retention rolls over healthy events and preserves a broken history', () => {
     const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'fv-audit-retention-'));
     try {
+        fs.mkdirSync(path.join(temp, 'config'));
         const result = runPhp(`
             require_once(${phpString(libPath)});
             $path = fvplus_security_audit_path();

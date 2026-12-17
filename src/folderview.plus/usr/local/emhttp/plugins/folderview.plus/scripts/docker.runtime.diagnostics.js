@@ -408,7 +408,15 @@
             return normalizeText(segments.join(' '));
         };
 
-        const resolveActionToken = (text) => {
+        const resolveActionToken = (text, $cell) => {
+            const cell = $cell?.get?.(0);
+            const tokens = Array.from(cell?.querySelectorAll?.('[data-fv-update-token]') || [])
+                .filter(node => isNodeVisible(node, cell))
+                .map(node => node.getAttribute('data-fv-update-token'));
+            for (const token of ['applyUpdate', 'forceUpdate', 'upToDate']) {
+                if (tokens.includes(token)) return token;
+            }
+            // Native rows from older host versions may only provide text.
             const normalized = normalizeText(text).toLowerCase();
             if (!normalized) {
                 return 'none';
@@ -491,8 +499,9 @@
                             folderName: normalizeText($row.find('td.ct-name .appname').first().text())
                         });
                     }
-                    const updateCellText = readVisibleUpdateCellText($row.find('td.updatecolumn').first());
-                    const actionToken = resolveActionToken(updateCellText);
+                    const updateCell = $row.children('td.updatecolumn').first();
+                    const updateCellText = readVisibleUpdateCellText(updateCell);
+                    const actionToken = resolveActionToken(updateCellText, updateCell);
                     const expectedActionToken = resolveExpectedFolderActionToken(folderId);
                     const expanded = $(`[class~="dropDown-${folderId}"]`).attr('active') === 'true';
                     const mismatch = expectedActionToken !== 'unknown' && expectedActionToken !== actionToken;
@@ -538,8 +547,9 @@
                     return;
                 }
                 const containerName = normalizeText($row.find('td.ct-name .appname').first().text()) || rawId.slice(3);
-                const updateCellText = readVisibleUpdateCellText($row.find('td.updatecolumn').first());
-                const actionToken = resolveActionToken(updateCellText);
+                const updateCell = $row.children('td.updatecolumn').first();
+                const updateCellText = readVisibleUpdateCellText(updateCell);
+                const actionToken = resolveActionToken(updateCellText, updateCell);
                 const memberFolderId = parseMemberFolderId(row);
                 if (!memberFolderId) {
                     topLevelRowCount += 1;

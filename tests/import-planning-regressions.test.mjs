@@ -213,6 +213,31 @@ test('explicit incoming IDs are reserved before path inference for every inserti
     }
 });
 
+test('literal separators never match nested ancestry or each other in either direction', () => {
+    const cases = [
+        { root: folder('A'), child: folder('B', 'root') },
+        { slash: folder('A/B') },
+        { backslash: folder('A\\B') },
+        { repeated: folder('A//B') }
+    ];
+    for (const current of cases) for (const folders of cases) {
+        if (current === folders) continue;
+        for (const mode of ['merge', 'replace', 'skip']) {
+            const { operations, summary, diffRows } = utils.buildImportPlan(current, { mode: 'full', folders }, mode);
+            assert.deepEqual(operations.pathMappings, []);
+            assert.deepEqual(operations.upserts.map(row => [row.id, row.folder.parentId]),
+                Object.entries(folders).map(([id, item]) => [id, item.parentId]));
+            assert.deepEqual(operations.deletes, mode === 'replace' ? Object.keys(current) : []);
+            assert.deepEqual(summary.creates.map(row => row.id), Object.keys(folders));
+            assert.deepEqual(diffRows.filter(row => row.action === 'create').map(row => row.id).sort(), Object.keys(folders).sort());
+        }
+    }
+    const folders = { same: folder(' a/B '), leaf: folder('C', 'same') };
+    const { operations } = utils.buildImportPlan({ ...cases[0], ...cases[1], ...cases[2] }, { mode: 'full', folders }, 'merge');
+    assert.deepEqual(operations.pathMappings, [{ sourceId: 'same', targetId: 'slash', path: 'a/b' }]);
+    assert.equal(operations.upserts.find(row => row.id === 'leaf').folder.parentId, 'slash');
+});
+
 test('ambiguous inferred targets retain all incoming records and report every conflict', () => {
     for (const folders of [{ B: folder('Media'), C: folder('Media') }, { C: folder('Media'), B: folder('Media') }]) {
         const plan = utils.buildImportPlan({ A: folder('Media') }, { mode: 'full', folders }, 'merge');

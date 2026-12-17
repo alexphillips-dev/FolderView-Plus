@@ -55,7 +55,9 @@ namespace {
     if ($request['operation'] === 'template') {
         $prefs = readTypePrefs($type);
         $prefs['manualOrder'][] = 'deleted-folder';
+        $prefs['backupSchedule']['retention'] = 1;
         writeTypePrefs($type, $prefs);
+        $previous = createBackupSnapshot($type)['name'];
     }
     file_put_contents(fvplusEnvironmentDockerAutostartPath(), "original-native 5\n");
     $paths = fvplusTypeTransactionPaths($type);
@@ -69,7 +71,7 @@ namespace {
     $error = ''; $result = null;
     try {
         if ($request['operation'] === 'template') {
-            $result = FolderBoundary\applyFolderTemplateToFolder($type, 'template', 'target');
+            $result = FolderBoundary\applyFolderTemplateToFolder($type, 'template', 'target', true);
         } elseif ($request['operation'] === 'bulk') {
             $result = FolderBoundary\bulkAssignItemsToFolders($type, [['folderId' => 'target', 'items' => ['resource']]], ['resource' => []]);
         } else {
@@ -81,6 +83,8 @@ namespace {
     } catch (Throwable $failure) { $error = $failure->getMessage(); }
     $GLOBALS['folder_boundary']['stage'] = '';
     echo json_encode(['error' => $error, 'result' => $result, 'exactRestored' => $before === $capture(),
+        'previousRetained' => isset($previous) && is_file(getBackupSnapshotPath($type, $previous)),
+        'backups' => array_column(listBackupSnapshots($type), 'name'),
         'otherUnchanged' => $other === fvplusEnvironmentCaptureFiles(fvplusTypeTransactionPaths($type === 'docker' ? 'vm' : 'docker')),
         'folders' => readRawFolderMap($type), 'prefs' => readTypePrefs($type)], JSON_THROW_ON_ERROR);
 }

@@ -42,37 +42,22 @@ function syncCustomIconMetadataIndex(string $directory): array {
         $prev = is_array($existing[$name] ?? null) ? $existing[$name] : [];
         $mtime = max(1, (int)($file['mtime'] ?? time()));
         $defaultTimestamp = gmdate('c', $mtime);
-        $hash = strtolower(trim((string)($prev['hash'] ?? '')));
-        if ($hash === '') {
-            $hash = computeCustomIconHash((string)$file['path']);
-            $changed = true;
-        }
-        $mime = trim((string)($prev['mime'] ?? ''));
-        if ($mime === '') {
-            $mime = detectUploadedMimeType((string)$file['path']);
-            $changed = true;
-        }
+        // An externally replaced file can have the same name, size and modification time.
+        $hash = computeCustomIconHash((string)$file['path']);
+        $sameContent = $hash !== '' && $hash === ($prev['hash'] ?? '');
+        $mime = $sameContent ? trim((string)($prev['mime'] ?? '')) : '';
+        if ($mime === '') $mime = detectUploadedMimeType((string)$file['path']);
         $dimensions = readImageDimensions((string)$file['path']);
-        $width = max(0, (int)($prev['width'] ?? 0));
-        $height = max(0, (int)($prev['height'] ?? 0));
-        if ($width <= 0 && (int)$dimensions['width'] > 0) {
-            $width = (int)$dimensions['width'];
-            $changed = true;
-        }
-        if ($height <= 0 && (int)$dimensions['height'] > 0) {
-            $height = (int)$dimensions['height'];
-            $changed = true;
-        }
         $entry = [
             'originalName' => trim((string)($prev['originalName'] ?? $name)),
             'uploadedAt' => trim((string)($prev['uploadedAt'] ?? $defaultTimestamp)),
-            'updatedAt' => trim((string)($prev['updatedAt'] ?? $defaultTimestamp)),
+            'updatedAt' => $sameContent ? trim((string)($prev['updatedAt'] ?? $defaultTimestamp)) : $defaultTimestamp,
             'size' => max(0, (int)($file['size'] ?? 0)),
             'hash' => $hash,
             'mime' => $mime,
-            'width' => $width,
-            'height' => $height,
-            'optimized' => ($prev['optimized'] ?? false) === true
+            'width' => $dimensions['width'] ?: ($sameContent ? (int)($prev['width'] ?? 0) : 0),
+            'height' => $dimensions['height'] ?: ($sameContent ? (int)($prev['height'] ?? 0) : 0),
+            'optimized' => $sameContent && ($prev['optimized'] ?? false) === true
         ];
         if (!isset($existing[$name]) || $entry != $existing[$name]) {
             $changed = true;
@@ -172,7 +157,8 @@ function findCustomIconNameByHash(array $meta, string $hash): string {
         $value = strtolower(trim((string)($entry['hash'] ?? '')));
         if ($value !== '' && $value === $needle) {
             $path = customIconDirPath() . '/' . $name;
-            if (is_file($path)) {
+            if (is_file($path) && computeCustomIconHash($path) === $needle
+                && computeCustomIconHash(fvplusCustomIconRuntimeDirPath() . '/' . $name) === $needle) {
                 return (string)$name;
             }
         }

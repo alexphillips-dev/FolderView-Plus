@@ -44,6 +44,31 @@ test('clean absence initializes configuration and verified mirrors recover corru
     });
 });
 
+test('legacy member maps beyond supported limits cannot overwrite the primary or last-good copy', () => withFixture(({ config, run }) => {
+    run('seed');
+    const primary = path.join(config, 'vm.json');
+    const mirror = primary + '.lastgood';
+    const untouched = fs.readFileSync(mirror);
+    for (const [key, map] of [
+        ['containers', { ['z'.repeat(2049)]: true }],
+        ['hidden_preview', Object.fromEntries(Array.from({ length: 5001 }, (_, i) => ['item-' + i, true]))],
+        ['hiddenPreviewMembers', { duplicate: true, ' duplicate ': true }],
+        ['member_identities', { ['m'.repeat(256)]: {} }]
+    ]) {
+        const bytes = JSON.stringify({ retained: { name: 'Retained folder', [key]: map } });
+        fs.writeFileSync(primary, bytes);
+        assert.deepEqual(run('reject', 'folder'), [true, true, true, true], key);
+        assert.equal(fs.readFileSync(primary, 'utf8'), bytes);
+        assert.deepEqual(fs.readFileSync(mirror), untouched);
+    }
+    const names = Array.from({ length: 5000 }, (_, i) => i ? 'item-' + i : 'x'.repeat(2048));
+    const folder = { name: 'Boundary folder', containers: Object.fromEntries(names.map(name => [name, true])) };
+    fs.writeFileSync(primary, JSON.stringify({ retained: folder }));
+    assert.deepEqual(run('read').folders, ['retained']);
+    assert.deepEqual(JSON.parse(fs.readFileSync(primary, 'utf8')).retained.containers, names);
+    assert.deepEqual(fs.readFileSync(mirror), fs.readFileSync(primary));
+}));
+
 for (const kind of ['folder', 'prefs']) {
     test(`unrecoverable ${kind} data blocks ordinary readers and writes but permits a reviewed restore`, () => withFixture(({ config, run }) => {
         run('seed');
@@ -108,7 +133,19 @@ test('restart preserves native Docker changes that superseded the interrupted wr
     assert.deepEqual({ ...recovered, 'native-autostart': baseline['native-autostart'] }, baseline);
 }));
 
-test('restart recognizes a native replacement interrupted before its mode is restored', { skip: process.platform === 'win32' }, () => withFixture(({ config, run, invoke }) => {
+test('restart preserves mode-only peer edits after a tracked native replacement', { skip: process.platform === 'win32' }, () => withFixture(({ config, run, invoke }) => {
+    run('seed');
+    const native = path.join(config, 'native-autostart');
+    fs.chmodSync(native, 0o644);
+    const baseline = run('snapshot');
+    assert.equal(invoke('exit', 'external').status, 75);
+    assert.equal(fs.statSync(native).mode & 0o777, 0o644);
+    fs.chmodSync(native, 0o600);
+    const expected = { exists: true, mode: 0o600, bytes: Buffer.from('fixture-new 20\n').toString('base64') };
+    assert.deepEqual(run('snapshot'), { ...baseline, 'native-autostart': expected });
+}));
+
+test('restart recognizes a legacy native replacement interrupted before its mode is restored', { skip: process.platform === 'win32' }, () => withFixture(({ config, run, invoke }) => {
     run('seed');
     const native = path.join(config, 'native-autostart');
     fs.chmodSync(native, 0o644);

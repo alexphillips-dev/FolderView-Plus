@@ -19,7 +19,6 @@ archive_dir="$CWD/archive"
 prune_archives_script="$CWD/scripts/prune_archives.sh"
 archive_prune_keep_raw="${FVPLUS_ARCHIVE_PRUNE_KEEP:-24}"
 archive_prune_keep=24
-icon_ext_regex='^(png|jpg|jpeg|gif|webp|svg|bmp|ico|avif)$'
 validate_after_build=true
 dry_run=false
 run_install_smoke=false
@@ -108,19 +107,6 @@ validate_manifest_branch_matrix() {
             exit 1
         fi
     done
-}
-
-apply_branch_channel_messaging() {
-    local package_root="${1:-}"
-    local target_branch="${2:-}"
-    if [ -z "$package_root" ] || [ -z "$target_branch" ]; then
-        echo "ERROR: apply_branch_channel_messaging requires package root and branch." >&2
-        exit 1
-    fi
-    if [[ "$target_branch" != "dev" ]]; then
-        return
-    fi
-    "${NODE_BIN}" "$(fvplus::path_for_command "${NODE_BIN}" "$CWD/scripts/package_channel_messages.mjs")" "$(fvplus::path_for_command "${NODE_BIN}" "$package_root/usr/local/emhttp/plugins/folderview.plus")" "$target_branch"
 }
 
 print_usage() {
@@ -378,28 +364,6 @@ next_stable_version_for_date() {
     next_patch_version "$highest_for_date"
 }
 
-should_package_file() {
-    local file_path="${1:-}"
-    local basename="${file_path##*/}"
-    case "${basename,,}" in
-        pkg_build.sh|sftp-config.json) return 1 ;;
-    esac
-    case "$file_path" in
-        ./usr/local/emhttp/plugins/folderview.plus/images/third-party-icons/*)
-            return 1
-            ;;
-        ./usr/local/emhttp/plugins/folderview.plus/images/custom/*)
-            local ext="${file_path##*.}"
-            ext="${ext,,}"
-            if [[ "$ext" =~ $icon_ext_regex ]]; then
-                return 0
-            fi
-            return 1
-            ;;
-    esac
-    return 0
-}
-
 # Parse flags
 # Usage: pkg_build.sh [--dry-run] [--validate|--no-validate]
 #   --dry-run  -> Print build plan without writing files
@@ -638,55 +602,7 @@ fi
 
 package_dir="$tmpdir/package"
 mkdir "$package_dir" "$staged_archive_dir"
-fvplus::copy_indexed_package_source "$CWD" "$package_dir" should_package_file
-
-plugin_package_root="$package_dir/usr/local/emhttp/plugins/folderview.plus"
-"${NODE_BIN}" "$(fvplus::path_for_command "${NODE_BIN}" "$CWD/scripts/package_page_format.mjs")" \
-    --normalize "$(fvplus::path_for_command "${NODE_BIN}" "$plugin_package_root")"
-apply_branch_channel_messaging "$package_dir" "$branch"
-
-build_metadata_path="$plugin_package_root/build-metadata.json"
-build_source_content_sha256="$(
-    cd "$package_dir"
-    while IFS= read -r -d '' source_file; do
-        sha256sum --text "$source_file"
-    done < <(find . -type f -print0 | sort -z) | sha256sum | awk '{print $1}'
-)"
-# The archive must remain reproducible from the commit that stores it. A Git
-# commit cannot be embedded in an archive committed by that same commit without
-# creating a self-reference, so packaged identity is content-addressed instead.
-build_git_head_commit_sha=""
-build_git_snapshot_mode="content"
-build_git_tree_sha=""
-build_git_source_commit_sha=""
-build_git_commit_exact=false
-build_manifest_url="https://raw.githubusercontent.com/alexphillips-dev/FolderView-Plus/${branch}/folderview.plus.plg"
-build_archive_url="https://raw.githubusercontent.com/alexphillips-dev/FolderView-Plus/${branch}/archive/${archive_prefix}-${version}.txz"
-build_icon_pack_version="$(sed -n 's/^<!ENTITY iconPackVersion "\([^"]*\)".*/\1/p' "$plgfile" | head -n 1)"
-build_icon_pack_sha256="$(sed -n 's/^<!ENTITY iconPackSha256 "\([^"]*\)".*/\1/p' "$plgfile" | head -n 1)"
-build_icon_pack_url="https://raw.githubusercontent.com/alexphillips-dev/FolderView-Plus/${branch}/asset-packs/folderview.plus-icons-${build_icon_pack_version}.txz"
-cat > "$build_metadata_path" <<EOF
-{
-  "sourceCommitSha": "${build_git_source_commit_sha}",
-  "headCommitSha": "${build_git_head_commit_sha}",
-  "sourceTreeSha": "${build_git_tree_sha}",
-  "sourceContentSha256": "${build_source_content_sha256}",
-  "sourceSnapshotMode": "${build_git_snapshot_mode}",
-  "sourceCommitExact": ${build_git_commit_exact},
-  "sourceBranch": "${branch}",
-  "manifestUrl": "${build_manifest_url}",
-  "archiveUrl": "${build_archive_url}",
-  "packageVersion": "${version}",
-  "iconAssetPackVersion": "${build_icon_pack_version}",
-  "iconAssetPackSha256": "${build_icon_pack_sha256}",
-  "iconAssetPackUrl": "${build_icon_pack_url}"
-}
-EOF
-
-"${NODE_BIN}" \
-    "$(fvplus::path_for_command "${NODE_BIN}" "$runtime_integrity_generator")" \
-    --root "$(fvplus::path_for_command "${NODE_BIN}" "$plugin_package_root")" \
-    --output "$(fvplus::path_for_command "${NODE_BIN}" "$plugin_package_root/runtime-integrity.json")"
+fvplus::prepare_package_tree "$CWD" "$package_dir" "$branch" "$version" "$staged_plg"
 
 # Set permissions for Unraid (only in temp dir, not the repo)
 if ! chmod -R 0755 "$package_dir"; then
@@ -695,7 +611,7 @@ fi
 
 cd "$package_dir"
 tar_status=0
-if tar --sort=name \
+if LC_ALL=C tar --sort=name \
     --mtime='UTC 1970-01-01' \
     --owner=0 \
     --group=0 \

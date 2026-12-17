@@ -36,14 +36,7 @@
     } = utilityDependencies;
 
     const normalizeFolderGroups = (value) => folderGroupsModel.normalizeFolderGroups(value);
-    const normalizeDockerStartOrderText = (value, maxBytes) => {
-        // Use the same whitespace and UTF-8 boundaries as PHP.
-        const trim = text => text.replace(/^[ \t\n\r\v\0]+|[ \t\n\r\v\0]+$/g, '');
-        const bytes = new TextEncoder().encode(trim(String(value ?? '')));
-        let end = Math.min(maxBytes, bytes.length);
-        while ((bytes[end] & 0xc0) === 0x80) end--;
-        return trim(new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes.subarray(0, end)));
-    };
+    const normalizeDockerStartOrderText = folderGroupsModel.normalizePreferenceText;
     const normalizePrefs = (prefs) => {
         const incoming = isPlainObject(prefs) ? prefs : {};
         const incomingMetadata = isPlainObject(incoming._metadata) ? incoming._metadata : {};

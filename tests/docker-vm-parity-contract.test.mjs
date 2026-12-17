@@ -36,9 +36,9 @@ const parityContracts = [
         vm: /const persistVmPinnedFolderIds = async/
     },
     {
-        name: 'standardized pin persistence request',
-        docker: /pluginRequestClient\.postJson\('\/plugins\/folderview\.plus\/server\/prefs\.php',\s*payload\)/,
-        vm: /pluginRequestClient\.postJson\('\/plugins\/folderview\.plus\/server\/prefs\.php',\s*payload\)/
+        name: 'pin persistence uses the pre-edit baseline and a revision-checked single fallback request',
+        docker: /persistDockerPinnedFolderIds\(nextPinned, currentPrefs\)/,
+        vm: /persistVmPinnedFolderIds\(nextPinned, currentPrefs\)/
     },
     {
         name: 'lock toggle handler',
@@ -88,6 +88,13 @@ const parityContracts = [
 ];
 
 test('docker/vm runtime parity contracts remain aligned for core folder capabilities', () => {
+    for (const source of [dockerJs, vmJs]) {
+        const persist = source.match(/const persist(?:Docker|Vm)PinnedFolderIds = async [\s\S]+?\n};/)[0];
+        assert.match(persist, /currentPrefs,\s+immediate: true/);
+        assert.match(persist, /expectedRevision = currentPrefs\?\._metadata\?\.prefsRevision/);
+        assert.match(persist, /type: '(?:vm|docker)', expectedRevision/);
+        assert.equal(persist.match(/\.postJson\(/g).length, 1);
+    }
     for (const contract of parityContracts) {
         assert.match(dockerRuntimeSources, contract.docker, `Docker missing parity contract: ${contract.name}`);
         assert.match(vmJs, contract.vm, `VM missing parity contract: ${contract.name}`);

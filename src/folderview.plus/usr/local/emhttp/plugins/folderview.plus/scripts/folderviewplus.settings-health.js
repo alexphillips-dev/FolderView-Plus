@@ -442,21 +442,29 @@
         };
         const valueIsTruthy = typeof deps.valueIsTruthy === 'function' ? deps.valueIsTruthy : ((value) => Boolean(value));
 
-        const buildStatusSnapshot = (type, folders, memberSnapshot, infoByName) => {
+        const memberStatus = (type, members, infoByName) => {
+            const countsByState = { started: 0, paused: 0, stopped: 0 };
+            const namesByState = { started: [], paused: [], stopped: [] };
+            const dockerUpdateNames = [];
+            for (const member of members) {
+                const item = infoByName[member] || {};
+                const state = getItemRuntimeStateKind(type, item);
+                if (Object.prototype.hasOwnProperty.call(countsByState, state)) {
+                    countsByState[state] += 1;
+                    namesByState[state].push(String(member));
+                }
+                if (type === 'docker' && isDockerUpdateAvailable(item)) dockerUpdateNames.push(String(member));
+            }
+            return { members, countsByState, namesByState, dockerUpdateNames };
+        };
+
+        const buildStatusSnapshot = (type, folders, memberSnapshot, infoByName, rowData = null) => {
             const snapshot = {};
             for (const [id] of Object.entries(folders || {})) {
                 const members = Array.isArray(memberSnapshot?.[id]?.members) ? memberSnapshot[id].members : [];
-                const countsByState = { started: 0, paused: 0, stopped: 0 };
-                for (const member of members) {
-                    const runtimeState = getItemRuntimeStateKind(type, infoByName[member] || {});
-                    if (runtimeState === 'started') {
-                        countsByState.started += 1;
-                    } else if (runtimeState === 'paused') {
-                        countsByState.paused += 1;
-                    } else if (runtimeState === 'stopped') {
-                        countsByState.stopped += 1;
-                    }
-                }
+                const data = memberStatus(type, members, infoByName);
+                rowData?.set(id, data);
+                const { countsByState } = data;
                 snapshot[String(id)] = {
                     total: members.length,
                     started: countsByState.started,
@@ -629,7 +637,7 @@
             }
         };
 
-        const buildTypeHealthMetrics = (type, folders, memberSnapshot = {}, prefsOverride = null) => {
+        const buildTypeHealthMetrics = (type, folders, memberSnapshot = {}, prefsOverride = null, rowData = null, membership = null) => {
             const normalizedType = normalizeType(type);
             const folderMap = typeof utils.normalizeFolderMap === 'function' ? utils.normalizeFolderMap(folders) : (folders && typeof folders === 'object' ? folders : {});
             const prefsSource = prefsOverride || getPrefsByType(normalizedType);
@@ -637,7 +645,7 @@
             const healthPrefs = normalizeHealthPrefs(normalizedType, prefs);
             const info = getInfoByType(normalizedType) || {};
             const conflictReport = typeof utils.getConflictReport === 'function'
-                ? utils.getConflictReport({
+                ? utils.getConflictReport(membership ? { membership } : {
                     type: normalizedType,
                     folders: folderMap,
                     prefs,
@@ -666,19 +674,8 @@
             };
             for (const [folderId, folder] of Object.entries(folderMap)) {
                 const members = Array.isArray(memberSnapshot?.[folderId]?.members) ? memberSnapshot[folderId].members : [];
-                let started = 0;
-                let paused = 0;
-                let stopped = 0;
-                for (const name of members) {
-                    const state = getItemRuntimeStateKind(normalizedType, info[name] || {});
-                    if (state === 'started') {
-                        started += 1;
-                    } else if (state === 'paused') {
-                        paused += 1;
-                    } else if (state === 'stopped') {
-                        stopped += 1;
-                    }
-                }
+                const data = rowData?.get(folderId) || memberStatus(normalizedType, members, info);
+                const { started, paused, stopped } = data.countsByState;
                 const isEmpty = members.length === 0;
                 const isStoppedOnly = members.length > 0 && stopped === members.length;
                 const hasConflict = conflictFolderIds.has(String(folderId));
@@ -686,12 +683,7 @@
                 let needsAttention = isEmpty || isStoppedOnly || hasConflict || invalidRegex;
                 let dockerHealth = null;
                 if (normalizedType === 'docker') {
-                    let updateCount = 0;
-                    for (const member of members) {
-                        if (isDockerUpdateAvailable(info[member] || {})) {
-                            updateCount += 1;
-                        }
-                    }
+                    const updateCount = data.dockerUpdateNames.length;
                     dockerHealth = evaluateDockerFolderHealth(
                         folder,
                         members.length,
@@ -699,6 +691,7 @@
                         updateCount,
                         healthPrefs.warnStoppedPercent
                     );
+                    data.dockerHealth = dockerHealth;
                     if (dockerHealth && typeof dockerHealth === 'object') {
                         const severityKey = String(dockerHealth.filterSeverity || dockerHealth.severity || '').trim().toLowerCase();
                         if (['maintenance', 'warn', 'critical'].includes(severityKey)) {

@@ -37,6 +37,29 @@
         if (!safeName && !safeUuid) return [];
         return Array.from(doc.querySelectorAll('#kvm_list tr')).filter((row) => matchesVmRow(row, safeName, safeUuid));
     };
+    // One index per grouping or update pass. A row lacking a UUID can still
+    // match by name, in its original position relative to UUID matches.
+    const indexVmRows = (rows) => {
+        const byUuid = new Map(), byName = new Map(), positions = new Map();
+        const add = (map, key, row) => {
+            if (!key) return;
+            if (!map.has(key)) map.set(key, []);
+            map.get(key).push(row);
+        };
+        for (const row of rows) {
+            if (row.classList.contains('folder')) continue;
+            positions.set(row, positions.size);
+            add(byUuid, getVmRowUuid(row), row);
+            add(byName, getVmRowName(row), row);
+        }
+        return (name, uuid) => {
+            const named = byName.get(name) || [];
+            if (!uuid) return named;
+            const identified = byUuid.get(uuid) || [];
+            const fallback = named.filter(row => !getVmRowUuid(row));
+            return fallback.length ? identified.concat(fallback).sort((a, b) => positions.get(a) - positions.get(b)) : identified;
+        };
+    };
     const resolveMount = (doc, table, type) => {
         if (!table) return null;
         const host = doc.querySelector('.ToggleViewMode');
@@ -182,5 +205,5 @@
         });
         return Object.freeze({ ...api, dispose: () => { active = false; api.dispose(); } });
     };
-    return Object.freeze({ createApi, resolveMount, findViewToggleAnchor, getVmRowName, getVmRowUuid, matchesVmRow, findVmRows });
+    return Object.freeze({ createApi, resolveMount, findViewToggleAnchor, getVmRowName, getVmRowUuid, matchesVmRow, findVmRows, indexVmRows });
 }));

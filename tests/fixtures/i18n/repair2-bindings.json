@@ -67,12 +67,6 @@
   },
   {
     "file": "scripts/folderviewplus.actions-support.js",
-    "key": "common.repair.force-refresh-helper-unavailable-ddce25",
-    "english": "Force-refresh helper unavailable.",
-    "params": []
-  },
-  {
-    "file": "scripts/folderviewplus.actions-support.js",
     "key": "common.repair.rollback-checkpoint-failed-3f552f",
     "english": "Rollback checkpoint failed",
     "params": []
@@ -645,30 +639,6 @@
     "file": "scripts/folderviewplus.tree-integrity.js",
     "key": "common.repair.tree-integrity-scan-failed-72e06b",
     "english": "Tree integrity scan failed",
-    "params": []
-  },
-  {
-    "file": "scripts/folderviewplus.updates.js",
-    "key": "common.repair.preparing-force-refresh-helper-d4997a",
-    "english": "Preparing force-refresh helper...",
-    "params": []
-  },
-  {
-    "file": "scripts/folderviewplus.updates.js",
-    "key": "common.repair.force-refresh-helper-ready-copy-from-dialog-15af4f",
-    "english": "Force-refresh helper ready (copy from dialog).",
-    "params": []
-  },
-  {
-    "file": "scripts/folderviewplus.updates.js",
-    "key": "common.repair.force-refresh-helper-failed-2bb06e",
-    "english": "Force-refresh helper failed.",
-    "params": []
-  },
-  {
-    "file": "scripts/folderviewplus.updates.js",
-    "key": "common.repair.force-refresh-helper-failed-86dd15",
-    "english": "Force-refresh helper failed",
     "params": []
   },
   {

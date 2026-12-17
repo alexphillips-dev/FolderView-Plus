@@ -208,6 +208,59 @@ test('a fresh install exposes empty-configuration skips before any persistent hi
     } finally { fixture.close(); }
 });
 
+test('a paused save holds the shared installation lock across nested writes and releases it on exceptions', { skip: process.platform !== 'linux' }, async () => {
+    const fixture = setup();
+    const core = path.resolve('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/server/lib.php');
+    const installLock = path.join(fixture.root, 'install.lock');
+    const writer = spawn('php', ['-r', `
+        $_SERVER['DOCUMENT_ROOT'] = getenv('FVPLUS_TEST_DOCUMENT_ROOT');
+        require $argv[1];
+        try {
+            withConfigMutationLock(function () {
+                withConfigMutationLock(function () { readConfigMetadata('docker'); });
+                echo "paused\\n"; fflush(STDOUT); fgets(STDIN);
+                writeJsonObjectAtomic(getenv('FVPLUS_TEST_CONFIG_DIR') . '/fixture.json', ['saved' => true]);
+                throw new RuntimeException('fixture');
+            });
+        } catch (RuntimeException $e) { if ($e->getMessage() !== 'fixture') throw $e; }
+        $handle = fopen($argv[2], 'c');
+        exit(flock($handle, LOCK_EX | LOCK_NB) ? 0 : 1);
+    `, core, installLock], { env: fixture.env });
+    const done = new Promise(resolve => writer.once('close', resolve));
+    try {
+        await new Promise((resolve, reject) => {
+            writer.stdout.once('data', resolve);
+            writer.once('error', reject);
+            writer.once('close', () => reject(new Error('Save exited before the pause.')));
+        });
+        assert.equal(spawnSync('flock', ['-n', installLock, 'true']).status, 1);
+        assert.equal(spawnSync('flock', ['-s', '-n', installLock, 'true']).status, 0);
+        writer.stdin.end();
+        assert.equal(await done, 0);
+        assert.deepEqual(JSON.parse(fs.readFileSync(path.join(fixture.root, 'config/fixture.json'))), { saved: true });
+        const refused = spawnSync('flock', ['-n', installLock, 'php', '-r', `
+            $_SERVER['DOCUMENT_ROOT'] = getenv('FVPLUS_TEST_DOCUMENT_ROOT');
+            require $argv[1];
+            ensureConfiguredRequestTokenFile();
+            if (file_exists(getOptionalRequestTokenPath())) exit(2);
+            try { acquireConfigMutationLock(); } catch (FVPlusStorageException $e) { exit(0); }
+            exit(1);
+        `, core], { env: fixture.env });
+        assert.equal(refused.status, 0, String(refused.stderr));
+        fs.renameSync(fixture.env.FVPLUS_TEST_CONFIG_DIR, path.join(fixture.root, 'removed'));
+        execFileSync('php', ['-r', `
+            $_SERVER['DOCUMENT_ROOT'] = getenv('FVPLUS_TEST_DOCUMENT_ROOT');
+            require $argv[1];
+            ensureConfiguredRequestTokenFile();
+        `, core], { env: fixture.env });
+        assert.equal(fs.existsSync(fixture.env.FVPLUS_TEST_CONFIG_DIR), false);
+    } finally {
+        writer.stdin.end();
+        await done;
+        fixture.close();
+    }
+});
+
 test('the cron run holds the install lock over both types and a removed installation cannot recreate config', { skip: process.platform === 'win32' }, async () => {
     const fixture = setup();
     const config = path.join(fixture.root, 'config');
@@ -228,22 +281,40 @@ test('the cron run holds the install lock over both types and a removed installa
     let release = async () => {};
     try {
         release = await hold(path.join(config, '.config-mutation.lock'));
+        // The runner reads its version after acquiring the shared lifecycle lock.
+        // Wait at that read so the test's exclusive probe cannot win admission.
+        const version = path.join(config, 'version');
+        const saved = path.join(fixture.root, 'installed-version');
+        fs.renameSync(version, saved);
+        execFileSync('mkfifo', [version]);
         const cron = spawn('php', [runner], { env: fixture.env });
         let output = '';
         cron.stdout.on('data', data => { output += data; });
         const complete = new Promise(resolve => cron.once('close', resolve));
         const tryRemove = () => spawnSync('php', ['-r', 'exit(flock(fopen($argv[1], "c"), LOCK_EX | LOCK_NB) ? 0 : 1);', installLock]).status;
-        let removalStatus = 0;
+        let removalStatus, writer;
         try {
-            for (let attempt = 0; attempt < 50 && removalStatus === 0; attempt++) {
-                removalStatus = tryRemove();
-                if (removalStatus === 0) await new Promise(resolve => setTimeout(resolve, 20));
+            for (let attempt = 0; attempt < 250 && cron.exitCode === null; attempt++) {
+                try {
+                    writer = fs.openSync(version, fs.constants.O_WRONLY | fs.constants.O_NONBLOCK);
+                    break;
+                } catch (error) {
+                    if (error.code !== 'ENXIO') throw error;
+                    await new Promise(resolve => setTimeout(resolve, 20));
+                }
             }
+            assert.ok(Number.isInteger(writer), 'scheduler must reach its installed-version check');
+            removalStatus = tryRemove();
         } finally {
+            fs.renameSync(saved, version);
+            if (writer !== undefined) {
+                try { fs.writeFileSync(writer, fs.readFileSync(version)); }
+                finally { fs.closeSync(writer); }
+            } else if (cron.exitCode === null) cron.kill();
             await release();
             release = async () => {};
         }
-        assert.equal(await complete, 0);
+        assert.equal(await complete, 0, output);
         assert.equal(removalStatus, 1, 'a running scheduler must block uninstall before reaching either type');
         assert.deepEqual(Object.keys(JSON.parse(output).schedules).sort(), ['docker', 'vm']);
 

@@ -175,7 +175,7 @@ test('single-folder writes reject a deleted parent and changed invalid regex wit
             const [childId, child] = Object.entries(snapshot.folders).find(([, folder]) => folder.name === 'Child');
             assert.equal(child.parentId, parentId);
             assert.equal(child.regex, ' ^fixture$');
-            assert.equal(mutate('delete.php', { type, id: parentId }).status, 200);
+            assert.equal(mutate('delete.php', { type, id: parentId, expectedRevision: snapshot.metadata.folderRevision }).status, 200);
             assert.equal(create({ name: 'Stale child', parentId }).status, 409);
             assert.equal(create({ name: 'Oversized', regex: '(?:' + 'x'.repeat(1021) + ')' }).status, 400);
             assert.equal(create({ name: 'Oversized UTF-8', regex: 'é'.repeat(513) }).status, 400);

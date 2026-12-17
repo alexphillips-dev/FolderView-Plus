@@ -66,7 +66,7 @@ function createClock() {
     };
 }
 
-function createHarness({ source = new StatsEventSource(), subscribe = true, chartStack } = {}) {
+function createHarness({ source = new StatsEventSource(), subscribe = true, chartStack, cpus = 2 } = {}) {
     const clock = createClock();
     const subscriptions = [];
     const observers = [];
@@ -136,7 +136,7 @@ function createHarness({ source = new StatsEventSource(), subscribe = true, char
         triggerEl: origin,
         ct: container,
         settings: { previewGraph: chartStack ? 1 : 0 },
-        cpus: 2
+        cpus
     }), true);
 
     function open() {
@@ -174,6 +174,20 @@ function createHarness({ source = new StatsEventSource(), subscribe = true, char
     const close = (preview) => $trigger.options.functionAfter(null, preview && { tooltip: preview.node });
     return { api, clock, source, win, open, close, cleanup: () => cleanup(), subscriptions, observers, charts };
 }
+
+test('open Dashboard previews read late core counts for both native and GraphQL stats', () => {
+    let cores = 1;
+    const { open, close, source, subscriptions } = createHarness({ cpus: () => cores });
+    const preview = open();
+    source.publish(nativeFrame(40));
+    assert.equal(preview.text[0], '40.0%');
+    cores = 4;
+    source.publish(nativeFrame(40));
+    assert.equal(preview.text[0], '10.0%');
+    subscriptions[0].onData(graphql(80, 12));
+    assert.equal(preview.text[0], '20.0%');
+    close();
+});
 
 test('preview keeps native stats after acknowledgement and accepts only finite stats for its container', () => {
     const { open, close, source, subscriptions, clock, api } = createHarness();

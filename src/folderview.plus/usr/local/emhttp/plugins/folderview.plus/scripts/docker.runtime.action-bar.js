@@ -527,11 +527,12 @@
             const drawnFolders = new Set(entries.map((entry) => entry.folderId).filter(Boolean));
             const folderRowsPending = Object.keys(getFolders() || {}).some((id) => !drawnFolders.has(id)
                 && Object.keys(getScopedContainers(id) || {}).length > 0);
+            const missing = inventory.filter((name) => !containers.includes(name));
             if (!containers.length || folderRowsPending || new Set(names).size !== names.length
+                || (missing.length && nativeOrder.maskNames?.())
                 || names.some((name) => !name || name.includes(';')) || containers.some((name) => !inventory.includes(name))) {
                 return translate('docker.native-order.not-ready', 'The Docker list on this page is incomplete or out of date. Nothing was changed. Reload the Docker tab and try again.');
             }
-            const missing = inventory.filter((name) => !containers.includes(name));
             return missing.length
                 ? translate('docker.native-order.incomplete', 'These containers are not in the list on this page: $1. Unraid moves any container that is left out when the order of the containers is saved to the top of its list, so nothing was changed. Reload the Docker tab and try again.', missing.join(', '))
                 : '';
@@ -539,9 +540,14 @@
         const buildNativeOrderPreviewHtml = (entries) => {
             const folders = getFolders() || {};
             const managed = String(utils.normalizePrefs(getPrefs() || {})?.dockerStartOrder?.mode || 'docker-page') !== 'unmanaged';
-            const items = entries.filter((entry) => !entry.folderId).map((entry) => {
-                const folderName = entry.ownerId ? String(folders[entry.ownerId]?.name || entry.ownerId) : '';
-                return `<li><span class="fvplus-native-order-name">${escapeHtml(entry.name)}</span>${folderName
+            const masked = nativeOrder.maskNames?.() === true;
+            const folderNumbers = new Map();
+            const items = entries.filter((entry) => !entry.folderId).map((entry, index) => {
+                if (entry.ownerId && !folderNumbers.has(entry.ownerId)) folderNumbers.set(entry.ownerId, folderNumbers.size + 1);
+                const displayName = masked ? `${translate('docker.feedback.container', 'Container')} #${index + 1}` : entry.name;
+                const folderName = !entry.ownerId ? '' : masked ? `#${folderNumbers.get(entry.ownerId)}`
+                    : String(folders[entry.ownerId]?.name || entry.ownerId);
+                return `<li><span class="fvplus-native-order-name">${escapeHtml(displayName)}</span>${folderName
                     ? ` <span class="fvplus-native-order-folder">${escapeHtml(translate('docker.native-order.folder', 'Folder: $1', folderName))}</span>` : ''}</li>`;
             }).join('');
             return `<div class="fvplus-native-order-preview">
@@ -552,7 +558,11 @@
                 <ol class="fvplus-native-order-list">${items}</ol>
             </div>`;
         };
-        const describeRequestError = (error) => String(error?.status ? `HTTP ${error.status}` : (error?.message || error?.statusText || 'no response'));
+        const describeRequestError = (error) => {
+            if (/^\d{3}$/.test(String(error?.status))) return `HTTP ${error.status}`;
+            return nativeOrder.maskNames?.() ? translate('common.runtime.unknown', 'Unknown')
+                : String(error?.message || error?.statusText || 'no response');
+        };
         const showNativeOrderResult = (saved, message, unconfirmed = false) => {
             let title = translate('docker.native-order.not-saved-title', 'The order of the containers was not saved');
             if (saved) title = translate('docker.native-order.saved-title', 'The order of the containers was saved');

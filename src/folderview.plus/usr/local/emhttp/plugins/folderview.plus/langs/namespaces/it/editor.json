@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "it",
         "namespace": "editor",
-        "content-revision": "3f3fb0fbaa249dbc452cc40c7321863ba888da64e19023a0ee5712e9845af9cc"
+        "content-revision": "076736692e934402a12d08e897f56b2daa366b4f2764bee2dfa49f6f2749b974"
     },
     "editor.settings.information-about": "Informazioni su $1",
     "editor.actions.add-custom": "Aggiungi un'azione personalizzata",
@@ -63,5 +63,6 @@
     "editor.members.assignment-match": "Partite $1 · $2",
     "editor.members.assignment-preview": "Anteprima · $1",
     "editor.members.assignment-none": "Nessuna assegnazione di cartella",
-    "editor.members.assignment-loading": "Caricamento compito…"
+    "editor.members.assignment-loading": "Caricamento compito…",
+    "editor.actions.limit": "Una cartella può avere fino a $1 azioni personalizzate."
 }

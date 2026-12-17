@@ -4,7 +4,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "en",
         "namespace": "editor",
-        "content-revision": "d8fa71c6e0dd9429de02331c1422e2f028ff03ed47ccbf2aec3bf31ea6fe8368"
+        "content-revision": "150952ad1f502fcc84b920215a9ab5fc015401e0f3d946843698c2682bddaff7"
     },
     "editor.actions.add-custom": "Add a custom action",
     "editor.actions.standard": "Standard",
@@ -63,5 +63,6 @@
     "editor.members.assignment-match": "Matches $1 · $2",
     "editor.members.assignment-preview": "Preview · $1",
     "editor.members.assignment-none": "No folder assignment",
-    "editor.members.assignment-loading": "Loading assignment…"
+    "editor.members.assignment-loading": "Loading assignment…",
+    "editor.actions.limit": "A folder can have up to $1 custom actions."
 }

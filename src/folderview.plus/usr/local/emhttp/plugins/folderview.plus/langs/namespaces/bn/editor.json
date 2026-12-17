@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "bn",
         "namespace": "editor",
-        "content-revision": "bc72ad7ac972b381e46fb1f141f34c3744be55f5d8071f2019fea9f3371b266e"
+        "content-revision": "3c7c01710f2f3215892503c5413df10d7e70b5f89b0512548f2bbb7e878c6f4c"
     },
     "editor.settings.information-about": "$1 সম্পর্কে তথ্য",
     "editor.actions.add-custom": "একটি কাস্টম কর্ম যোগ করুন",
@@ -63,5 +63,6 @@
     "editor.members.assignment-match": "মেলে $1 · $2",
     "editor.members.assignment-preview": "পূর্বরূপ · $1",
     "editor.members.assignment-none": "কোনো ফোল্ডার অ্যাসাইনমেন্ট নেই",
-    "editor.members.assignment-loading": "অ্যাসাইনমেন্ট লোড হচ্ছে..."
+    "editor.members.assignment-loading": "অ্যাসাইনমেন্ট লোড হচ্ছে...",
+    "editor.actions.limit": "একটি ফোল্ডারে সর্বোচ্চ $1টি কাস্টম অ্যাকশন থাকতে পারে।"
 }

@@ -69,15 +69,12 @@
         };
 
         const updateField = (field, value) => {
-            if (field === 'template') {
-                draft.templateId = String(value || '');
-                requestRender();
-            } else if (field === 'effect') {
-                draft.effect = String(value || '') === 'exclude' ? 'exclude' : 'include';
-            } else if (field === 'value') {
-                draft.value = String(value || '');
-            }
+            if (field === 'template') draft.templateId = String(value || '');
+            else if (field === 'effect') draft.effect = value === 'exclude' ? 'exclude' : 'include';
+            else if (field === 'value') draft.value = String(value || '');
+            if (preview) deps.clearPreview?.();
             preview = null;
+            if (field === 'template') requestRender();
         };
 
         const previewTemplate = () => {

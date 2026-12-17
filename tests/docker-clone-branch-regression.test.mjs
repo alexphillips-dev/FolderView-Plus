@@ -5,6 +5,7 @@ import path from 'node:path';
 
 const repoRoot = path.resolve(process.cwd());
 const require = createRequire(import.meta.url);
+const utils = require('../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folderviewplus.utils.js');
 const dockerRuntimeActionsModule = require(
     path.join(repoRoot, 'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/docker.runtime.actions.js')
 );
@@ -13,6 +14,7 @@ const normalizeFolderParentId = (value) => String(value || '').trim();
 const cloneJson = (value) => JSON.parse(JSON.stringify(value));
 
 const createActionsApi = (deps = {}) => dockerRuntimeActionsModule.createApi({
+    utils,
     window: {
         prompt: () => '',
         crypto: null,
@@ -401,9 +403,9 @@ test('Docker branch delete reviews the authoritative branch and applies one revi
 
 test('docker branch clone leaves rollback to one failed transaction and never issues individual deletes', async () => {
     const folders = {
-        root: { name: 'Root', parentId: '' },
-        child: { name: 'Child', parentId: 'root' },
-        grand: { name: 'Grand', parentId: 'child' }
+        root: { name: 'Root', parentId: '', containers: [] },
+        child: { name: 'Child', parentId: 'root', containers: [] },
+        grand: { name: 'Grand', parentId: 'child', containers: [] }
     };
     const calls = [];
     const api = createActionsApi({

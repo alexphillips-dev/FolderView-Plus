@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "pl",
         "namespace": "editor",
-        "content-revision": "903c2072dc4bf00ad6c2527b1babbfd6a20cfceb088521f7f1d8eba4da02cdd2"
+        "content-revision": "1ac31774c137365378c0c13c13f676d2170c828190412bbcb9ea05dadf8a7aed"
     },
     "editor.settings.information-about": "Informacje o $1",
     "editor.actions.add-custom": "Dodaj niestandardową akcję",
@@ -63,5 +63,6 @@
     "editor.members.assignment-match": "Dopasowania $1 · $2",
     "editor.members.assignment-preview": "Podgląd · $1",
     "editor.members.assignment-none": "Brak przypisania folderu",
-    "editor.members.assignment-loading": "Ładowanie zadania…"
+    "editor.members.assignment-loading": "Ładowanie zadania…",
+    "editor.actions.limit": "Folder może mieć maksymalnie $1 niestandardowych działań."
 }

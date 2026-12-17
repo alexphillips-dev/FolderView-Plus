@@ -134,7 +134,10 @@ echo json_encode([
         assert.equal(bundle.pluginState.docker.configurationAvailable, false);
         assert.deepEqual(bundle.pluginState.docker.counts, { backups: 1 });
         assert.equal(bundle.runtimeState.docker.runtimeSnapshotAvailable, false);
-        assert.equal(bundle.runtimeState.vm.runtimeSnapshotAvailable, true);
+        assert.equal(report.types.vm.stateSnapshot.available, false);
+        assert.equal(bundle.runtimeState.vm.configurationAvailable, true);
+        assert.equal(bundle.runtimeState.vm.runtimeSnapshotAvailable, false);
+        assert.equal(bundle.runtimeState.vm.entitySummary, undefined);
         assert.doesNotMatch(JSON.stringify([report, bundle]), /Fixture-private-/);
         assert.deepEqual(saved, ['{Fixture-private-damaged-primary', '{Fixture-private-damaged-mirror']);
     } finally {

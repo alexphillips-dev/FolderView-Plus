@@ -24,7 +24,7 @@ export const mountSettingsEditor = async (page, baseUrl, type, eventSource = sou
     for (const name of ['folderviewplus.folder-contract', 'folder.editor.shared', 'folder.editor.schema', `folder.editor.type-${type}`, 'folder.editor.chrome', 'folder.editor.preview-runtime']) await page.addScriptTag({ url: `${baseUrl}/plugin/scripts/${name}.js` });
     await page.evaluate(({ type, applyMode, serializer, eventRuntime, inputDelay, explicitMemberNamesSource }) => {
         const form = document.querySelector('form');
-        const schema = window.FolderViewPlusFolderEditorSchema.createModernSchema();
+        const schema = window.FolderViewPlusFolderEditorSchema.createModernSchema({ type });
         Object.values(schema.SECTION_DEFAULT_VALUES).forEach(fields => Object.entries(fields).forEach(([key, value]) => {
             const field = form.elements.namedItem(key);
             if (!field) return;
@@ -51,7 +51,7 @@ export const mountSettingsEditor = async (page, baseUrl, type, eventSource = sou
                 markSmartDefaultFieldTouched = noop, markUnsavedIndicatorDirty = noop, scheduleNameDrivenRegexSync = noop, updateRegex = noop, scheduleEditorPreviewRender = noop;
             ${eventRuntime}`)($, form, () => api, setDropdownHoverColor, getDropdownHoverColorOverride);
         window.updateForm = () => api.updatePreviewConstraints();
-        $('.fv-section-nav > button').on('click.settingsFixture', function () { switchSection($(this).attr('data-target')); });
+        window.FolderViewPlusRefreshModernEditorChromeLayout({ section: 'general', onSectionChange: switchSection });
         api.updatePreviewConstraints();
         window.FolderViewPlusRevealModernEditorStage?.({ force: true });
         form.classList.remove('fv-modern-editor-booting');

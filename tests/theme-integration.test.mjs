@@ -245,6 +245,9 @@ for(const surface of ['settings','dashboard']) test(`${surface} production liste
     const context={window:f.win,document:f.doc,applySettingsThemeAwareReflow:()=>{},
         queueSettingsThemeAwareReflow:reason=>changes.push(reason),queueDashboardThemeReflow:reason=>changes.push(reason),
         clearTimeout:f.win.clearTimeout,queuedLoadlistTimer:null,dashboardStorageWriter:null,dashboardUnassignedGroups:{},
+        dashboardLayoutPersistTokenByType:{docker:0,vm:0},unsubscribeDashboardPrefs:null,
+        dashboardQuickRailController:null,dashboardDockerLifecycleApi:null,dashboardVmLifecycleApi:null,
+        $:target=>{assert.equal(target,f.doc);return {off:event=>assert.equal(event,'.fvDashboardFolderToggle')};},
         dashboardLiveRefreshController:{dispose(){}},dashboardHostAdapterModule:null,runtimeHostAdapters:null,dashboardDockerProviderRegistry:null,
         dashboardAdvancedPreviewApi:{detachAll:()=>previewDisposals++}};
     const scope=`let ${prefix}ThemeReflowBound=false, ${prefix}ThemeReflowUnsubscribe=null, ${prefix}ThemeReflowTimer=null;\n`;
@@ -257,6 +260,8 @@ for(const surface of ['settings','dashboard']) test(`${surface} production liste
     context.bindPage();context.bindPage();assert.equal(f.observers.length,1);
     f.win.emit('folderviewplus:theme-change');f.flush();assert.deepEqual(changes,['theme-event']);
     f.win.emit('pagehide',{persisted:true});f.win.emit('pageshow',{persisted:true});f.flush();assert.equal(changes.at(-1),'pageshow');
+    assert.deepEqual(context.dashboardLayoutPersistTokenByType,{docker:0,vm:0});
     f.win.emit('pagehide',{persisted:false});f.flush();assert.equal(f.win.count(),0);assert.equal(f.doc.count(),0);
+    if(surface==='dashboard') assert.deepEqual(context.dashboardLayoutPersistTokenByType,{docker:1,vm:1});
     assert.equal(previewDisposals,surface==='dashboard'?1:0);
 });

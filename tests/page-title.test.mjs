@@ -21,6 +21,7 @@ test('page title defaults, safe text, limits, PHP parity and persistence round t
         { text: '\ufeff\u00a0Title\u3000' }, { text: 'x'.repeat(99) + '\u00a0tail' }, ...fontIds.map(font => ({ font })),
         { underline: true, strikethrough: true }, { underline: 'true', strikethrough: 1 }, { underline: false, strikethrough: false }];
     const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'fvplus-page-title-'));
+    fs.mkdirSync(path.join(temp, 'config'));
     const driver = path.join(temp, 'driver.php');
     fs.writeFileSync(driver, `<?php
 require getenv('FVPLUS_SETTINGS_LIB_PATH');

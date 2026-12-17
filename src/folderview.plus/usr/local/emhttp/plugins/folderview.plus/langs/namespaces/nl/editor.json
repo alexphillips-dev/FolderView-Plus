@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "nl",
         "namespace": "editor",
-        "content-revision": "d9c9d69cd1064b02e5cfc668a3ac964b34ad442a0259c9506f26fcc40a9c8cf0"
+        "content-revision": "61c1835eb904b31c51712dd64fdcdea5bb6163d529eaea7e090a7ece9213aa7f"
     },
     "editor.settings.information-about": "Informatie over $1",
     "editor.actions.add-custom": "Een aangepaste actie toevoegen",
@@ -63,5 +63,6 @@
     "editor.members.assignment-match": "Komt overeen met $1 · $2",
     "editor.members.assignment-preview": "Voorbeeld · $1",
     "editor.members.assignment-none": "Geen maptoewijzing",
-    "editor.members.assignment-loading": "Opdracht laden…"
+    "editor.members.assignment-loading": "Opdracht laden…",
+    "editor.actions.limit": "Een map kan maximaal $1 aangepaste acties hebben."
 }

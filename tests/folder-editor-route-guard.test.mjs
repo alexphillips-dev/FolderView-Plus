@@ -86,32 +86,87 @@ test('folder editor runtime accepts query and hash bootstrap identity fallbacks'
     assert.match(folderEditorChromeJs, /root\.addEventListener\('unhandledrejection'/);
 });
 
-test('editor bootstrap publishes the authoritative folder map and revision together', async () => {
-    const start = folderJs.indexOf('const foldersResponse = await requestClient.getJson(');
-    const end = folderJs.indexOf('let currentEditFolder = null;', start);
-    assert.ok(start >= 0 && end > start);
-    const readSnapshot = new Function('requestClient', 'type', 'utils', 'createFolderMap', 'setFolderMapEntry',
-        'normalizeFolderRecordForEditor', 'window', 'cacheBust', `
-            return async () => {
-                let allFoldersById = { cached: { name: 'Stale' } };
-                let folderEditorExpectedFolderRevision = 1;
-                ${folderJs.slice(start, end)}
-                return { allFoldersById, folderEditorExpectedFolderRevision };
-            };
-        `);
+function editorReads() {
+    const block = (first, after) => {
+        const start = folderJs.indexOf(first);
+        const end = folderJs.indexOf(after, start);
+        assert.ok(start >= 0 && end > start, first);
+        return folderJs.slice(start, end);
+    };
+    const run = new Function('window', 'requestClient', `
+        const folderThemeSurfaceBinding = null, folderEditorRegexSelectionApi = null,
+            folderEditorMemberListApi = null, folderEditorMembersApi = null, folderWebuiProfilesApi = null;
+        ${block('const registerFolderEditorModuleTeardown =', 'const resetStatusColorDefaults')}
+        const setValidationBannerState = message => { window.failure = message; };
+        const startFolderEditorRuntime = async () => {
+            registerFolderEditorModuleTeardown();
+            const type = 'vm', cacheBust = 42, utils = { normalizeFolderMap: value => value };
+            const createFolderMap = () => ({}), normalizeFolderRecordForEditor = folder => folder;
+            const setFolderMapEntry = (map, id, folder) => { map[id] = folder; };
+            let allFoldersById = { cached: { name: 'Stale' } }, folderEditorExpectedFolderRevision = 1;
+            ${block('const { signal } = editorStartup;', 'let currentEditFolder = null;')}
+            ${block('const result = await inventoryRequest;', 'choose = Object.values(memberInventory)')}
+            return { allFoldersById, folderEditorExpectedFolderRevision, memberInventory };
+        };
+        return ${block('startFolderEditorRuntime().catch((error)', '})(window, window.jQuery')}
+    `);
+    const window = new EventTarget();
     const requests = [];
+    const done = run(window, { getJson(url, options) {
+        const { promise, resolve, reject } = Promise.withResolvers();
+        requests.push({ url, options, resolve, reject });
+        return promise;
+    } });
+    assert.equal(requests.length, 2, 'both reads must start before either response arrives');
+    const hide = persisted => window.dispatchEvent(Object.assign(new Event('pagehide'), { persisted }));
+    return { window, done, hide, config: requests[0], members: requests[1] };
+}
+
+test('editor loads members concurrently while publishing the authoritative folder map and revision together', async () => {
+    const { window, done, hide, config, members } = editorReads();
     const folders = { canonical: { name: 'Latest', icon: '/new.png' } };
-    const run = response => readSnapshot({
-        getJson: async (url, options) => { requests.push({ url, options }); return response; }
-    }, 'vm', { normalizeFolderMap: value => value }, () => ({}),
-    (map, id, folder) => { map[id] = folder; }, folder => folder, {}, 42)();
-    assert.deepEqual(await run({ folders, metadata: { folderRevision: 2 } }),
-        { allFoldersById: folders, folderEditorExpectedFolderRevision: 2 });
-    assert.deepEqual(requests[0], {
-        url: '/plugins/folderview.plus/server/read.php',
-        options: { data: { type: 'vm', includeMetadata: 1, nocache: 1, _: 42 }, cache: false }
-    });
-    await assert.rejects(run({ folders }), /Folder configuration snapshot is invalid/);
+    const inventory = { member: { Name: 'example' } };
+    const { signal } = config.options;
+    assert.equal(config.url, '/plugins/folderview.plus/server/read.php');
+    assert.deepEqual(config.options, { data: { type: 'vm', includeMetadata: 1, nocache: 1, _: 42 }, cache: false, signal });
+    assert.equal(members.url, '/plugins/folderview.plus/server/read_info.php');
+    assert.deepEqual(members.options, { data: { type: 'vm', mode: 'state', _: 42 }, cache: false, signal });
+    hide(true);
+    assert.equal(signal.aborted, false);
+    config.resolve({ folders, metadata: { folderRevision: 2 } });
+    await Promise.resolve();
+    assert.equal(window.FolderViewPlusFolderEditorRuntimeBootStage, 'folders-loaded');
+    members.resolve(inventory);
+    assert.deepEqual(await done, { allFoldersById: folders, folderEditorExpectedFolderRevision: 2, memberInventory: inventory });
+});
+
+test('editor observes an early inventory failure and rejects invalid configuration without waiting for inventory', async () => {
+    const early = editorReads();
+    early.members.reject(new Error('inventory unavailable'));
+    await new Promise(setImmediate);
+    early.config.resolve({ folders: {}, metadata: { folderRevision: 0 } });
+    await assert.rejects(early.done, /inventory unavailable/);
+    const invalid = editorReads();
+    invalid.config.resolve({ folders: {} });
+    await assert.rejects(invalid.done, /Folder configuration snapshot is invalid/);
+    assert.equal(invalid.members.options.signal.aborted, true);
+    invalid.members.reject(new Error('aborted'));
+});
+
+test('editor ignores late startup responses and abort errors after navigation', async () => {
+    for (const configReady of [false, true]) {
+        const { hide, config, members, window, done } = editorReads();
+        const snapshot = { folders: {}, metadata: { folderRevision: 1 } };
+        if (configReady) { config.resolve(snapshot); await Promise.resolve(); }
+        hide(false);
+        assert.equal(config.options.signal.aborted, true);
+        assert.equal(members.options.signal.aborted, true);
+        if (configReady) members.reject(new Error('aborted'));
+        else { config.resolve(snapshot); members.resolve({}); }
+        assert.equal(await done, undefined);
+        assert.equal(window.failure, undefined);
+        assert.equal(window.FolderViewPlusFolderEditorRuntimeBootStage, configReady ? 'folders-loaded' : undefined);
+    }
 });
 
 test('folder editor URLs duplicate folder identity into the hash for navigation-safe fallback', () => {

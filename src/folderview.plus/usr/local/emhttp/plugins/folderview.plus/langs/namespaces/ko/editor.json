@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ko",
         "namespace": "editor",
-        "content-revision": "42613b3e838080a42d2f970312f1e5513f647f2531d613a124d5b6e4b386cff8"
+        "content-revision": "28cb3cb667943ff7e670bc1ed6e8f6fce22e8ddd8e2d2beba2fc6d6d191b7321"
     },
     "editor.settings.information-about": "$1에 대한 정보",
     "editor.actions.add-custom": "사용자 정의 동작 추가",
@@ -63,5 +63,6 @@
     "editor.members.assignment-match": "$1 · $2과 일치",
     "editor.members.assignment-preview": "미리보기 · $1",
     "editor.members.assignment-none": "폴더 할당 없음",
-    "editor.members.assignment-loading": "과제 로드 중…"
+    "editor.members.assignment-loading": "과제 로드 중…",
+    "editor.actions.limit": "폴더에 사용자 지정 작업을 최대 $1개까지 추가할 수 있습니다."
 }

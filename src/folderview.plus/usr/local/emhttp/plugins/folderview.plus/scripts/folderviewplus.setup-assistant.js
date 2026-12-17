@@ -7,6 +7,49 @@ const SETUP_ASSISTANT_DRAFT_MAX_AGE_MS = 1000 * 60 * 60 * 24 * 14;
 const SETUP_ASSISTANT_PRESETS_MAX = 20;
 const SETUP_ASSISTANT_VERSION = 2;
 
+// Shared by normal Settings imports, VM summaries and the optional wizard.
+const formatBytesShort = (bytes) => {
+    const value = Number(bytes);
+    if (!Number.isFinite(value) || value <= 0) {
+        return '';
+    }
+    const units = ['B', 'KB', 'MB', 'GB'];
+    let size = value;
+    let index = 0;
+    while (size >= 1024 && index < units.length - 1) {
+        size /= 1024;
+        index += 1;
+    }
+    const rounded = size >= 100 || index === 0 ? Math.round(size) : Number(size.toFixed(1));
+    return `${globalThis.FolderViewPlusI18n?.formatNumber?.(rounded, { maximumFractionDigits: 1 }) || rounded} ${units[index]}`;
+};
+
+const resolveImportTrustInfo = (parsed) => {
+    const trustValue = parsed && typeof parsed === 'object' && parsed.trust && typeof parsed.trust === 'object'
+        ? parsed.trust
+        : {};
+    const rawLevel = String(trustValue.level || '').trim().toLowerCase();
+    let level = 'trusted';
+    if (rawLevel === 'legacy' || rawLevel === 'untrusted') {
+        level = rawLevel;
+    } else if (parsed?.legacy === true) {
+        level = 'legacy';
+    }
+
+    const defaultLabels = {
+        trusted: 'Validated schema',
+        legacy: 'Legacy compatibility',
+        untrusted: 'Validation warning'
+    };
+    const label = String(trustValue.label || '').trim() || defaultLabels[level];
+    const reason = String(trustValue.reason || '').trim();
+    return {
+        level,
+        label,
+        reason
+    };
+};
+
 const SETUP_ASSISTANT_STEPS = ['welcome', 'profile', 'import', 'rules', 'behavior', 'review'];
 const SETUP_ASSISTANT_STEPS_BY_ROUTE = {
     new: ['welcome', 'profile', 'templates', 'rules', 'behavior', 'review'],
@@ -243,8 +286,7 @@ const createSetupAssistantApplySession = async (globalRollbackApi, conflictError
     };
     if (!name) throw conflictError();
     let fence = requireFence(checkpoint?.setupFence);
-    let changed = false;
-    let needsDockerSync = false;
+    let changed = false, needsDockerSync = false;
     return {
         name,
         fields: () => ({ setupCheckpoint: name, setupFence: fence }),
@@ -260,14 +302,15 @@ const createSetupAssistantApplySession = async (globalRollbackApi, conflictError
     };
 };
 
-const syncSetupAssistantDockerOrder = async (apiPostJson) => {
-    const result = await apiPostJson('/plugins/folderview.plus/server/sync_order.php', { type: 'docker' });
+const syncSetupAssistantDockerOrder = async (apiPostJson, setupApply) => {
+    const result = await apiPostJson('/plugins/folderview.plus/server/sync_order.php', { type: 'docker', ...setupApply?.fields() });
     if (result?.syncOutcome === 'queued') {
         throw new Error(setupAssistantT('common.server.folderview-plus-configuration-is-busy-please-retry-the-action-260891', 'FolderView Plus configuration is busy. Please retry the action.'));
     }
     if (!result?.ok || !['synced', 'unmanaged'].includes(result.syncOutcome)) {
         throw new Error(result?.error || setupAssistantT('common.repair.docker-start-order-sync-failed-5c0ab5', 'Docker start order sync failed'));
     }
+    setupApply?.acknowledge(result);
     return result.syncOutcome;
 };
 

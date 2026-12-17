@@ -2,8 +2,45 @@ import assert from 'node:assert/strict';
 import { closeFilterViewHost as closeHost, createFilterViewSettingsHost, mountFilterViewVmHost } from '../helpers/filter-view-settings-host.mjs';
 import { closeVmInfoFolder, mountAndOpenVmInfoFolder, registerVmRuntimeRowRecoveryCases } from './vm-runtime-row-recovery.mjs';
 import { registerVmRuntimeRemediationCases } from './vm-runtime-remediation.mjs';
+import { registerVmColumnStabilityCases } from './vm-column-stability.mjs';
 
 export const registerVmRuntimeRecoveryCases = ({ test }) => {
+    test('VM view preferences defer preview creation through a conditional live update and restore the latest state on focus', async ({ page }) => {
+        const host = await createFilterViewSettingsHost(page);
+        const first = host.names[0];
+        for (let index = host.names.length; index < 10; index++) {
+            const name = 'guest-' + index;
+            host.names.push(name);
+            host.runtime.vm[name] = { name, uuid: 'fixture-vm-' + index, state: 'running' };
+        }
+        const folder = host.folders['fixture-folder-0'];
+        folder.containers = [...host.names];
+        folder.hiddenPreviewMembers = [host.names[1]];
+        Object.assign(folder.settings, { expand_tab: false, preview: 1, preview_rows: 2 });
+        Object.assign(host.prefs('vm'), { runtimePrefsSchema: 5, lazyPreviewEnabled: true, lazyPreviewThreshold: 10, liveRefreshEnabled: true });
+        try {
+            await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { document.body.style.paddingTop = '300vh'; }));
+            await mountFilterViewVmHost(page, host);
+            const row = page.locator('tr.folder-id-fixture-folder-0'), preview = row.locator('.folder-preview');
+            await preview.locator('.fv-preview-deferred-placeholder').waitFor({ state: 'attached' });
+            host.runtime.vm[first].state = 'paused';
+            const reads = [];
+            await page.route('**/server/runtime_snapshot.php?**', route => {
+                const query = new URL(route.request().url()).searchParams;
+                reads.push([query.get('mode'), query.get('includeState')]);
+                return route.fulfill({ json: { ...host.snapshot('vm'), mode: 'state', snapshotToken: 'c'.repeat(64) } });
+            });
+            assert.equal(await page.evaluate(() => vmLiveRefreshController.run('vm')), true);
+            assert.deepEqual(reads, [['check', '1']]);
+            assert.equal(await row.locator('.folder-storage #fixture-vm-0').getAttribute('data-fv-runtime-state'), 'paused');
+            assert.equal(await preview.locator('.folder-preview-wrapper').count(), 0);
+            await row.locator('button.folder-dropdown').evaluate(node => node.focus({ preventScroll: true }));
+            assert.equal(await preview.locator('[data-fv-runtime-name]').count(), 9);
+            assert.equal(await preview.locator('[data-fv-runtime-state="paused"]').count(), 1);
+            assert.equal(await page.evaluate(() => window.fixtureNativeRefreshCount), 1);
+        } finally { await closeHost(page, host); }
+    }, { skipAccessibility: true });
+
     test('VM view preferences keep populated ancestors when empty folders are hidden', async ({ page }) => {
         const host = await createFilterViewSettingsHost(page);
         host.folders['fixture-folder-0'].parentId = 'empty';
@@ -51,6 +88,7 @@ export const registerVmRuntimeRecoveryCases = ({ test }) => {
     }, { skipAccessibility: true });
 
     registerVmRuntimeRowRecoveryCases({ test });
+    registerVmColumnStabilityCases({ test });
 
     test('VM view preferences keep the mounted group and native hooks through persisted navigation', async ({ page }) => {
         const host = await createFilterViewSettingsHost(page);

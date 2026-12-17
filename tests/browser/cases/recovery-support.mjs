@@ -56,7 +56,13 @@ export const registerRecoverySupportCases = ({ test, baseUrl, loadI18n }) => {
             }));
             let activeType = 'docker';
             window.recoveryActions = [];
+            window.checkpointReviews = [];
             window.recoveryFixture = window.FolderViewPlusSettingsWorkspaces.createApi({ window, document, $: window.jQuery,
+                globalRollbackApi: async () => [
+                    { name: 'global-20261217-010203-00abc9.json', createdAt: '2026-12-17T01:02:03Z', reason: 'before-folderview3-migration', reviewHash: 'a'.repeat(64) },
+                    { name: 'earlier.json', createdAt: '2026-12-14', reviewHash: 'b'.repeat(64) }
+                ],
+                rollbackLatestCheckpoint: async row => { window.checkpointReviews.push([row.name, row.reviewHash]); return true; },
                 escapeHtml: value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;'),
                 getFolderMap: type => type === 'docker' ? { one: {}, two: {} } : { one: {} },
                 getSortedBackupsForType: snapshots,
@@ -142,6 +148,16 @@ export const registerRecoverySupportCases = ({ test, baseUrl, loadI18n }) => {
         assert.equal(await page.locator('#fv-recovery-policy-editor').evaluate(node => node.hidden), false);
         assert.equal(await page.locator('[data-fv-onclick="openActiveRecoverySnapshotCompare()"]').getAttribute('aria-haspopup'), 'dialog');
         assert.equal(await page.locator('#fv-recovery-compare-panel').count(), 0);
+        const checkpoints = page.locator('#fv-recovery-checkpoints');
+        await checkpoints.locator('summary').click();
+        const select = checkpoints.locator('select');
+        const restore = checkpoints.locator('[data-checkpoint-restore]');
+        await select.selectOption({ index: 1 });
+        assert.match(await select.locator('option').nth(1).textContent(), /FolderView3/);
+        await restore.click();
+        assert.deepEqual(await page.evaluate(() => window.checkpointReviews), [['global-20261217-010203-00abc9.json', 'a'.repeat(64)]]);
+        assert.equal(await restore.isDisabled(), true);
+        await select.selectOption({ index: 1 });
         for (const type of ['docker', 'vm']) {
             await page.evaluate(type => window.recoveryFixture.setRecoveryWorkspaceType(type, false), type);
             if (type === 'vm') {

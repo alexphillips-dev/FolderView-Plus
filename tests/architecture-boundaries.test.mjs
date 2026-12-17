@@ -31,7 +31,7 @@ test('the membership script preserves both foundation namespaces in browser and 
         runtimeMemberModel: [
             'dockerIdentityId', 'matchesDockerIdentityId', 'matchesSavedMemberIdentity',
             'memberIdentityPrefixCounts', 'runtimeMemberIdentityFacts', 'buildManualMatcher',
-            'getLiveManualNames', 'normalizeSavedIdentityMap', 'vmRuntimeStateKind', 'vmRuntimeStateMeta'
+            'getLiveManualNames', 'normalizeSavedIdentityMap', 'vmRuntimeStateKind', 'vmRuntimeStateMeta', 'aggregateFolderState'
         ],
         legacyMembership: ['build', 'reconcileCache', 'labelValue', 'effective', 'appendConflict']
     };

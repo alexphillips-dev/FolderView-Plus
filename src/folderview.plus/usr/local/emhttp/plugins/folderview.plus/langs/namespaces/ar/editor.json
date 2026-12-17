@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ar",
         "namespace": "editor",
-        "content-revision": "705d8e969d73d045a1304adde23fb50bd5915c86e694b54a1e0d4bbe67e8a0d3"
+        "content-revision": "477e53ce38ea1a5171243fc6e70959ee7c3f9b8d1ca5997e5de1c2bda4b0e063"
     },
     "editor.settings.information-about": "معلومات حول $1",
     "editor.actions.add-custom": "إضافة إجراء مخصص",
@@ -63,5 +63,6 @@
     "editor.members.assignment-match": "التطابقات $1 · $2",
     "editor.members.assignment-preview": "معاينة · $1",
     "editor.members.assignment-none": "لا توجد مهمة المجلد",
-    "editor.members.assignment-loading": "جارٍ تحميل المهمة…"
+    "editor.members.assignment-loading": "جارٍ تحميل المهمة…",
+    "editor.actions.limit": "يمكن أن يحتوي المجلد على ما يصل إلى $1 من الإجراءات المخصصة."
 }

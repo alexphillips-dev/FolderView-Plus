@@ -69,25 +69,22 @@ function fvplusCompensateConfigWrite(array $before, Throwable $error): never {
     throw $error;
 }
 
-function fvplusRecordConfigJournalNativeWrite(array $before, array $after, bool $atomicRename = false): void {
+function fvplusRecordConfigJournalNativeWrite(array $before, array $after): void {
     if (!isset($GLOBALS['fvplus_config_journal'])) return;
-
     $path = $before['path'];
     $native = $path === fvplusEnvironmentDockerAutostartPath();
-    if (!$native && $path !== dockerBatchWaitStatePath()) {
+    $key = $native ? 'native-autostart' : basename($path);
+    $setup = str_starts_with($key, 'global-') && getGlobalRollbackSnapshotPath($key) === $path
+        && (json_decode($before['content'], true)['reason'] ?? null) === 'setup_assistant_apply';
+    if (!$native && !$setup && $path !== dockerBatchWaitStatePath()) {
         throw new FVPlusStorageException('Native Docker autostart verification failed.');
     }
-    $key = $native ? 'native-autostart' : basename($path);
     $files = $GLOBALS['fvplus_config_journal'];
     $entry = $files[$key] ?? [];
     if (!in_array(fvplusConfigJournalFileStamp($before), $entry['written'] ?? [], true)) {
         $entry = fvplusConfigJournalEntry($before) + ['pathHash' => hash('sha256', $path), 'written' => []];
     }
     $entry['written'][] = fvplusConfigJournalFileStamp($after);
-    if ($atomicRename && $after['mode'] !== 0600) {
-        // An interruption after rename can retain the private staging permissions.
-        $entry['written'][] = fvplusConfigJournalFileStamp(array_replace($after, ['mode' => 0600]));
-    }
     $files[$key] = $entry;
     fvplusPersistConfigJournal($files);
     $GLOBALS['fvplus_config_journal'] = $files;
@@ -105,7 +102,10 @@ function fvplusRestoreConfigJournal(array $files): void {
         $exists = $entry['exists'] ?? null;
         $mode = $entry['mode'] ?? null;
         $bytes = is_string($entry['bytes'] ?? null) ? base64_decode($entry['bytes'], true) : false;
-        $conditional = $key === 'native-autostart' || $path === dockerBatchWaitStatePath();
+        $setup = str_starts_with((string)$key, 'global-') && $bytes !== false
+            && (json_decode($bytes, true)['reason'] ?? null) === 'setup_assistant_apply';
+        if ($setup) $path = getGlobalRollbackSnapshotPath($key);
+        $conditional = $setup || $key === 'native-autostart' || $path === dockerBatchWaitStatePath();
         if ($path === null || $bytes === false || !is_bool($exists)
             || ($exists ? !is_int($mode) || $mode < 0 || $mode > 0777 : $mode !== null || $bytes !== '')
             || ($conditional && (!is_string($entry['pathHash'] ?? null) || !is_array($entry['written'] ?? null)))) {

@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "hu",
         "namespace": "settings",
-        "content-revision": "aa839379760c9a3c7c6be9a6c7a06c37ec332c8677181b59dcfbd5a5b9935c75"
+        "content-revision": "0bb8a3da7c00ade002cf6bbbc504f7a1e2f49890bad0209dd3eadc297d788184"
     },
     "settings.visibility.group-unassigned-items": "Hozzá nem rendelt elemek csoportosítása",
     "settings.visibility.group-unassigned-items-help": "Az irányítópult megfelelő csempéjére is érvényes.",
@@ -292,5 +292,6 @@
     "settings.operations.item-unavailable": "Az elem nem található az aktuális futási listában.",
     "settings.configuration.unavailable": "A mentett konfiguráció nem érhető el. Nyissa meg a Helyreállítást a biztonsági másolatok vagy a Diagnosztika megtekintéséhez a részletekért.",
     "settings.order.saved-sync-queued": "Mappasorrend mentve. A Docker indítási rendelés szinkronizálása sorba van állítva.",
-    "settings.order.saved-sync-failed": "Mappasorrend mentve. A Docker indítási rendelés szinkronizálása nem sikerült."
+    "settings.order.saved-sync-failed": "Mappasorrend mentve. A Docker indítási rendelés szinkronizálása nem sikerült.",
+    "settings.groups.name-length": "UTF-8 kódolásban a csoportnevek legfeljebb $1, a mappanevek legfeljebb $2 bájtosak lehetnek."
 }

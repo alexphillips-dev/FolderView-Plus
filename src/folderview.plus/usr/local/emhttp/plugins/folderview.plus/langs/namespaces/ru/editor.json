@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ru",
         "namespace": "editor",
-        "content-revision": "85a6c1068b09f80c5a92937b63525643b10a55da14b6860f5a258c6d06763863"
+        "content-revision": "3c683056706818c57a37e177cf0cefbdb8e79087edd02e67dfe4982d999af818"
     },
     "editor.settings.information-about": "Информация о $1",
     "editor.actions.add-custom": "Добавить пользовательское действие",
@@ -63,5 +63,6 @@
     "editor.members.assignment-match": "Соответствует $1 · $2",
     "editor.members.assignment-preview": "Предварительный просмотр · $1",
     "editor.members.assignment-none": "Нет назначения папок",
-    "editor.members.assignment-loading": "Загрузка задания…"
+    "editor.members.assignment-loading": "Загрузка задания…",
+    "editor.actions.limit": "В папке может быть до $1 пользовательских действий."
 }

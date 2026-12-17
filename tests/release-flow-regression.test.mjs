@@ -208,7 +208,7 @@ test('package compression is identical with single and multi-threaded XZ default
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'fvplus-compression-'));
     t.after(() => cleanupTempDir(tempRoot));
     const pkgBuild = fs.readFileSync(path.join(repoRoot, 'pkg_build.sh'), 'utf8');
-    const command = pkgBuild.match(/if (tar --sort=name[\s\S]*?); then/)?.[1];
+    const command = pkgBuild.match(/if (LC_ALL=C tar --sort=name[\s\S]*?); then/)?.[1];
     assert.ok(command, 'exercise the actual package archive command');
     writeFile(path.join(tempRoot, 'input', 'payload.txt'), 'FolderView Plus reproducibility fixture\n'.repeat(4096));
     const archives = [];

@@ -948,6 +948,7 @@ const globalRollbackApi = async (action, fields = {}) => {
         const response = await apiGetJson(`${endpoint}?action=rollback_list`, { cache: false });
         if (!response?.ok) throw new Error(response?.error || 'Rollback restore failed.');
         const snapshots = Array.isArray(response.snapshots) ? response.snapshots : [];
+        if (fields.all === true) return snapshots.filter(row => row?.restorable === true && row.name && /^[a-f0-9]{64}$/.test(row.reviewHash));
         return snapshots.slice(1).find((snapshot) => snapshot?.restorable === true && snapshot.name) || null;
     }
     const creating = action === 'rollback_checkpoint';
@@ -969,11 +970,13 @@ const restoreLatest = async (type, expectedName, reviewHash) => {
     return response.restore;
 };
 
-const restoreLatestUndo = async (type) => {
+const restoreLatestUndo = async (type, target) => {
     const resolvedType = normalizeManagedType(type);
     assertRuntimeConflictActionAllowed(`Undo latest ${resolvedType === 'docker' ? 'Docker' : 'VM'} restore`);
     if (!isSettingsConfigurationUnavailable(resolvedType)) await diagnosticsPrefsCoordinator?.flush?.(resolvedType);
-    const response = await apiPostJson('/plugins/folderview.plus/server/backup.php', { type: resolvedType, action: 'restore_latest_undo' });
+    const response = await apiPostJson('/plugins/folderview.plus/server/backup.php', {
+        type: resolvedType, action: 'restore_latest_undo', expectedName: target.name, reviewHash: target.reviewHash
+    });
     if (!response.ok) {
         throw new Error(response.error || 'Undo restore failed.');
     }
@@ -1649,7 +1652,7 @@ const renderDiagnosticsSummary = (diagnostics = lastDiagnostics) => {
     if (!summaryHost || !viewApi || !diagnosticsViewModelModule?.buildDiagnosticsViewModel) {
         return;
     }
-    const hasResults = Boolean(diagnostics && typeof diagnostics === 'object');
+    const hasResults = Array.isArray(diagnostics?.summary?.cards) && diagnostics.summary.cards.length > 0;
     const checkedAt = hasResults ? formatCheckedAtLabel(diagnostics.checkedAt) : '';
     const summary = hasResults && diagnostics.summary && typeof diagnostics.summary === 'object'
         ? diagnostics.summary
@@ -1704,6 +1707,7 @@ const runDiagnostics = async () => {
     renderDiagnosticsSummary(lastDiagnostics);
     try {
         const diagnostics = await getDiagnostics('full');
+        if (!Array.isArray(diagnostics?.summary?.cards) || !diagnostics.summary.cards.length) throw new Error(diagnosticsT('diagnostics.overall.failed', 'Health check could not finish.'));
         diagnosticsRunState = Object.freeze({ running: false, errorMessage: '' });
         renderDiagnostics(diagnostics);
         runThemeDiagnostics();

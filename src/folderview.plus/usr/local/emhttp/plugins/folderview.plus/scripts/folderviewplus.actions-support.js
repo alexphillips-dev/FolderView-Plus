@@ -146,25 +146,6 @@
             return null;
         };
 
-        const showDevForceRefreshHelper = async () => {
-            if (updateTools && typeof updateTools.showDevForceRefreshHelper === 'function') {
-                return updateTools.showDevForceRefreshHelper({
-                    apiGetJson: deps.apiGetJson,
-                    apiGetText: deps.apiGetText,
-                    setUpdateStatus,
-                    showError,
-                    swalFn
-                });
-            }
-            setUpdateStatus(repairT88902831("common.repair.force-refresh-helper-unavailable-ddce25", "Force-refresh helper unavailable."));
-            notify({
-                title: 'Force-refresh helper unavailable',
-                text: 'Reload the page to load helper scripts.',
-                type: 'warning'
-            });
-            return null;
-        };
-
         const createRollbackCheckpoint = async () => {
             try {
                 const checkpoint = await deps.globalRollbackApi('rollback_checkpoint', { reason: 'manual' });
@@ -180,26 +161,41 @@
                 showError(repairT88902831("common.repair.rollback-checkpoint-failed-3f552f", "Rollback checkpoint failed"), error);
             }
         };
-        const rollbackLatestCheckpoint = async () => {
+        const rollbackLatestCheckpoint = async (selected = null) => {
+            let restore;
             try {
-                const checkpoint = await deps.globalRollbackApi('rollback_list');
+                const checkpoint = selected ? { ...selected } : await deps.globalRollbackApi('rollback_list');
                 if (!/^[a-f0-9]{64}$/.test(checkpoint?.reviewHash || '')) throw new Error(repairT88902831('common.server.no-previous-rollback-snapshot-available-d7dc01', 'No previous rollback snapshot available.'));
-                const explanation = repairT88902831('legacy.surface.5902ad5c407a5713', 'This restores Docker + VM folders and settings from the previous rollback snapshot.');
+                const folders = repairT88902831('legacy.surface.c4d6bb200f4c058a', 'Folders');
+                const prefs = repairT88902831('legacy.surface.66962f72a0888373', 'Preferences');
+                const scope = ['docker', 'vm'].map(type => [type === 'docker' ? 'Docker' : 'VM', folders, checkpoint[type + 'Count'],
+                    checkpoint[type + 'Prefs'] && prefs].filter(entry => entry !== false && entry != null).join(' · '));
+                if (checkpoint.themeWorkspace) scope.push(repairT88902831('settings.navigation.themes', 'Themes') + ' · Theme Workspace');
+                scope.push(checkpoint.nativeDockerAutostart
+                    ? repairT88902831('import.folderview3.confirm-native-suffix', ' Native Docker autostart enablement and waits will also be replaced.')
+                    : repairT88902831('settings.navigation.docker-start-order', 'Docker start order'));
                 const confirmed = await requestConfirmation({
                     title: 'Rollback plugin settings?',
-                    text: explanation + '\n' + repairT88902831('legacy.surface.7cd563c9fb21ade7', 'Rollback checkpoint: $1', checkpoint.name),
+                    text: [repairT88902831('legacy.surface.7cd563c9fb21ade7', 'Rollback checkpoint: $1', checkpoint.name), ...scope].join('\n'),
                     confirmButtonText: 'Rollback now'
                 });
                 if (!confirmed) return;
-                const restore = await deps.globalRollbackApi('rollback_restore_previous', { expectedName: checkpoint.name, reviewHash: checkpoint.reviewHash });
-                await deps.refreshAll();
+                restore = selected
+                    ? await deps.globalRollbackApi('rollback_restore_named', { name: checkpoint.name, reviewHash: checkpoint.reviewHash })
+                    : await deps.globalRollbackApi('rollback_restore_previous', { expectedName: checkpoint.name, reviewHash: checkpoint.reviewHash });
+                const refreshes = await Promise.allSettled([deps.refreshAll(), deps.refreshThemeWorkspace?.()]);
+                const stale = refreshes.some(({ status, value }) => status === 'rejected' || value === false || value?.hasErrors || value?.degradedReasons?.length);
                 const undo = restore?.undoSnapshot ? `\nUndo snapshot created: ${restore.undoSnapshot}` : '';
                 const status = `Restored ${restore?.targetName || restore?.name || 'previous snapshot'}`;
                 setRollbackStatus(status);
-                const notice = { title: 'Rollback complete', text: `${status}${undo}`, type: 'success' };
-                return ['queued', 'failed'].includes(restore?.dockerOrderSync)
-                    ? await deps.offerRecoveryDockerOrderRetry?.(restore.dockerOrderSync, notice) : notify(notice);
+                const text = status + undo + (stale ? '\n' + repairT88902831('settings.groups.refresh-needed', 'The folders were saved. Refresh the page to show the latest configuration.') : '');
+                const notice = { title: 'Rollback complete', text, type: stale ? 'warning' : 'success' };
+                if (['queued', 'failed'].includes(restore?.dockerOrderSync)) await deps.offerRecoveryDockerOrderRetry?.(restore.dockerOrderSync, notice);
+                else await notify(notice);
+                return true;
             } catch (error) {
+                if (restore) return notify({ title: 'Rollback complete', type: 'warning',
+                    text: repairT88902831('settings.groups.refresh-needed', 'The folders were saved. Refresh the page to show the latest configuration.') });
                 setRollbackStatus('Rollback failed.');
                 showError(repairT88902831("common.repair.rollback-failed-69b0b6", "Rollback failed"), error);
             }
@@ -223,7 +219,6 @@
             runScheduledBackupNow,
             runConflictInspector,
             checkForUpdatesNow,
-            showDevForceRefreshHelper,
             createRollbackCheckpoint,
             rollbackLatestCheckpoint,
             fileManager,

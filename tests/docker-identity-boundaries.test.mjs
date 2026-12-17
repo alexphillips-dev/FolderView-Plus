@@ -201,6 +201,84 @@ test('direct-member recovery accepts short-ID rows without stealing another fold
     assert.equal(find('fixture').length, 0, 'recovery cannot steal a row claimed by another folder');
 });
 
+test('member row lookup preserves DOM priority, recovered rows and replacement native nodes', () => {
+    const first = new ElementFixture('ct-' + 'a'.repeat(12), 'first');
+    const duplicate = new ElementFixture('ct-first', 'first');
+    const recovered = new ElementFixture('ct-middle');
+    let mounted = [first, duplicate];
+    const rows = nodes => ({ each: callback => nodes.forEach((node, index) => callback(index, node)) });
+    const createLookup = loadFunction('docker.runtime.preview-actions.js', 'createDockerFolderMemberLookup',
+        'const syncDockerStorageRowStatus =', {
+            jq: value => typeof value === 'string' ? rows(mounted) : value,
+            getDirectMemberRowsForFolder: () => rows([recovered])
+        });
+    const find = createLookup('fixture');
+    assert.equal(find('first'), first);
+    assert.equal(find('middle'), recovered);
+    assert.equal(find('missing'), undefined);
+    mounted = [duplicate];
+    assert.equal(createLookup('fixture')('first'), duplicate);
+});
+
+test('host update observation ignores preview edits, publishes changed cells together and stops on dispose', () => withDomGlobals(() => {
+    const previous = globalThis.MutationObserver;
+    let observer, queued = null;
+    globalThis.MutationObserver = class {
+        constructor(callback) { this.send = callback; observer = this; }
+        observe(body) { this.body = body; }
+        disconnect() { this.body = null; }
+    };
+    try {
+        const body = new ElementFixture('docker_list');
+        const cells = ['first', 'middle'].map(name => {
+            const row = new ElementFixture('ct-' + name, name);
+            const cell = new ElementFixture();
+            cell.textContent = 'update ready';
+            row.querySelector = () => cell;
+            cell.closest = selector => selector === 'td.updatecolumn' ? cell : row;
+            return { row, cell };
+        });
+        const preview = Object.assign(new ElementFixture(), { closest: () => null, matches: () => false });
+        const original = structuredClone(runtime);
+        let current = original;
+        const published = [], reconciled = [];
+        const host = cells.map(({ row }) => ({ info: { Name: row.name, State: {} } }));
+        const api = infoModule.createApi({
+            document: {
+                querySelectorAll: () => [body],
+                getElementById: id => cells.find(({ row }) => row.id === id)?.row
+            },
+            window: { docker: host, setTimeout: fn => { queued = fn; return 1; }, clearTimeout: () => { queued = null; } },
+            getDockerRuntimeInfoMap: () => current,
+            setDockerRuntimeInfoMap: next => { current = next; published.push(next); },
+            syncDockerVisibleFoldersFromRuntimeCache: names => reconciled.push(names)
+        });
+        for (const { row } of cells) row.dataset.name = row.name;
+        api.ensureDockerHostRowUpdateObserver();
+        assert.equal(observer.body, body);
+        observer.send([{ type: 'childList', target: preview, addedNodes: [] }]);
+        assert.equal(queued, null);
+        observer.send(cells.map(({ cell }) => ({ type: 'characterData', target: cell })));
+        queued();
+        assert.deepEqual(reconciled, [['first', 'middle']]);
+        assert.deepEqual(published, [current]);
+        assert.equal(current.last, original.last);
+        assert.equal(original.first.info.State, undefined);
+        for (const entry of host) assert.equal(entry.info.State.Updated, false);
+        observer.send([{ type: 'childList', target: cells[0].cell, addedNodes: [] }]);
+        const late = queued;
+        api.dispose();
+        assert.equal(observer.body, null);
+        assert.equal(queued, null);
+        cells[0].cell.textContent = 'up-to-date';
+        late();
+        assert.equal(current.first.info.State.Updated, false);
+    } finally {
+        if (previous === undefined) delete globalThis.MutationObserver;
+        else globalThis.MutationObserver = previous;
+    }
+}));
+
 test('incremental preview actions follow rendered identity after any hidden member, preserving complete membership', () => {
     const noop = () => {};
     const empty = { length: 0, each: noop, css: noop, remove: noop, removeClass() { return this; }, first() { return this; } };
@@ -212,8 +290,10 @@ test('incremental preview actions follow rendered identity after any hidden memb
         }));
         targets.push({ length: 1, identity: 'unknown', closest: () => owner('unknown', ''), hasClass: () => false });
         targets.push({ length: 1, identity: 'conflict', closest: () => owner('first', runtime.last.id), hasClass: () => false });
-        const preview = { length: 1, find: () => empty };
+        let pending = true;
+        const preview = { length: 1, find: () => empty, get: () => preview };
         const sync = loadFunction('docker.runtime.preview-actions.js', 'syncDockerLeafFolderPreviewActions', '\n        return Object.freeze({', {
+            deps: { deferredPreviewController: { isPending: target => target === preview && pending } },
             grouping, jq: () => preview, collectDockerPreviewActionTargets: () => targets,
             syncDockerFolderMemberRows: (_id, all) => updated.push(Object.keys(all)),
             getSafeWebuiUrl: value => value, normalizePreviewStatusMode: () => 'none',
@@ -221,7 +301,11 @@ test('incremental preview actions follow rendered identity after any hidden memb
             reconcileDockerPreviewActionButtons: (target, _settings, name) => actions.push([target.identity, name]),
             applyFolderPreviewLayout: noop, layoutFolderPreviewRows: noop, auditDockerPreviewContextBridges: noop
         });
-        sync('fixture', { settings: { preview: mode, preview_rows: compact ? 2 : 1 }, hiddenPreviewMembers: [hidden] }, runtime);
+        const folder = { settings: { preview: mode, preview_rows: compact ? 2 : 1 }, hiddenPreviewMembers: [hidden] };
+        sync('fixture', folder, runtime);
+        assert.deepEqual(actions, [], 'pending previews do not build action slots during a status refresh');
+        pending = false;
+        sync('fixture', folder, runtime, null, false);
         assert.deepEqual(actions, Object.keys(runtime).filter(name => name !== hidden).map(name => [name, name]));
         assert.deepEqual(updated, [Object.keys(runtime)], 'hidden previews remain part of full member/native reconciliation');
     }

@@ -417,6 +417,7 @@
                 return fullId && currentFullId && fullId !== currentFullId ? null : entry;
             };
             const graphMode = clampGraphMode(settings.previewGraph);
+            const readCpuCount = typeof cpus === 'function' ? cpus : () => cpus;
             let activePreview = null;
             let tooltipInstance = null;
             const disposePreview = () => {
@@ -558,7 +559,7 @@
                                 bindLegacyStats();
                                 return;
                             }
-                            renderStats(parseStatsMessage(event, entry, cpus));
+                            renderStats(parseStatsMessage(event, entry, readCpuCount()));
                         };
                         if (typeof target?.addEventListener === 'function' && typeof target.removeEventListener === 'function') {
                             target.addEventListener('message', handleLegacyStats);
@@ -585,7 +586,7 @@
                     };
                     const handleGraphqlStats = (payload) => {
                         if (!isCurrent() || !acceptGraphqlStats) return;
-                        const next = parseGraphqlStats(payload, entry, cpus);
+                        const next = parseGraphqlStats(payload, entry, readCpuCount());
                         if (!next) return;
                         stopLegacyStats();
                         clearGraphqlTimer();

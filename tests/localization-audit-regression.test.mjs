@@ -49,6 +49,7 @@ test('reviewed audit messages retain context and parameters in all locales indep
 
 test('backup deletion remains localized and requires both confirmations before mutation', async () => {
     const code = extract('scripts/folderviewplus.js', 'deleteAllBackupEntries');
+    const accept = extract('scripts/folderviewplus.js', 'acceptBackupDeletion');
     for (const locale of locales) for (const type of ['docker', 'vm']) for (const count of [0, 1, 2, 5, 21]) {
         const messages = catalog(locale);
         for (const answers of [[false], [true, false], [true, true]]) {
@@ -57,13 +58,20 @@ test('backup deletion remains localized and requires both confirmations before m
             const context = vm.createContext({
                 surfaceT: (key, fallback, ...params) => interpolate(messages[key] || fallback, params),
                 normalizeManagedType: value => value, backupsByType: { [type]: Array(count).fill({}) },
+                backupSetHashByType: { [type]: 'reviewed' },
+                backupRefreshSequence: { [type]: 0 }, backupRefreshRequests: {}, markAdvancedModuleLoadSuccess: () => {},
                 ensureRuntimeConflictActionAllowed: () => true,
                 showError: (_title, error) => errors.push(error.message),
                 swal: (options, callback) => dialogs.push({ options, callback }),
                 withAdvancedOperationLock: async (_type, _kind, _label, action) => action(),
-                deleteAllBackupsForType: async () => { mutations++; return { backups: [], result: { deletedCount: count, failedCount: 0 } }; },
+                deleteAllBackupsForType: async (target, hash) => {
+                    assert.deepEqual([target, hash], [type, 'reviewed']);
+                    mutations++;
+                    return { backups: [], backupSetHash: 'empty', result: { deletedCount: count, failedCount: 0 } };
+                },
                 addActivityEntry: message => activities.push(message), renderBackupRows: () => {}
             });
+            context.acceptBackupDeletion = vm.runInContext(`(${accept})`, context);
             const run = vm.runInContext(`(${code})`, context);
             run(type);
             if (count === 0) {
@@ -73,10 +81,12 @@ test('backup deletion remains localized and requires both confirmations before m
             }
             assert.equal(dialogs[0].options.text, interpolate(messages['common.counts.delete-backups'], [type === 'docker' ? 'Docker' : 'VM', count]));
             assert.equal(mutations, 0);
+            context.backupSetHashByType[type] = 'refreshed';
             await dialogs[0].callback(answers[0]);
             assert.equal(mutations, 0, 'first confirmation alone never deletes');
             if (answers[0]) await dialogs[1].callback(answers[1]);
             assert.equal(mutations, answers[1] === true ? 1 : 0);
+            assert.equal(context.backupSetHashByType[type], mutations ? 'empty' : 'refreshed');
             if (mutations) assert.equal(activities[0], interpolate(messages['common.counts.backups-deleted'], [type === 'docker' ? 'Docker' : 'VM', count, 0]));
         }
     }

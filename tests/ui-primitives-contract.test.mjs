@@ -117,9 +117,10 @@ test('global rollback API selects a restorable previous row and sends the review
     const api = bind(async (_url, options) => {
         assert.equal(options.cache, false);
         return { ok: true, snapshots: [
-            { name: 'unreadable-newest', restorable: false },
+            { name: 'migration-newest', restorable: true, reviewHash: 'b'.repeat(64) },
             { name: 'unreadable-previous', restorable: false },
-            { name: 'reviewed-checkpoint', restorable: true, reviewHash: 'a'.repeat(64) }
+            { name: 'reviewed-checkpoint', restorable: true, reviewHash: 'a'.repeat(64) },
+            { name: 'missing-hash', restorable: true }
         ] };
     }, async (_url, fields) => {
         calls.push(fields);
@@ -127,12 +128,14 @@ test('global rollback API selects a restorable previous row and sends the review
     }, () => {}, async () => calls.push('drain'));
     const previous = await api('rollback_list');
     assert.equal(previous.name, 'reviewed-checkpoint');
+    const choices = await api('rollback_list', { all: true });
+    assert.deepEqual(choices.map(row => row.name), ['migration-newest', 'reviewed-checkpoint']);
     await api('rollback_restore_previous', { expectedName: previous.name, reviewHash: previous.reviewHash });
-    await api('rollback_restore_named', { name: 'setup-checkpoint' });
+    await api('rollback_restore_named', { name: choices[0].name, reviewHash: choices[0].reviewHash });
     await api('rollback_restore_setup', { name: 'setup-checkpoint', setupFence: 'fixture-fence' });
     assert.deepEqual(calls, [
         'drain', { action: 'rollback_restore_previous', expectedName: 'reviewed-checkpoint', reviewHash: 'a'.repeat(64) },
-        'drain', { action: 'rollback_restore_named', name: 'setup-checkpoint' },
+        'drain', { action: 'rollback_restore_named', name: 'migration-newest', reviewHash: 'b'.repeat(64) },
         { action: 'rollback_restore_setup', name: 'setup-checkpoint', setupFence: 'fixture-fence' }
     ]);
 });

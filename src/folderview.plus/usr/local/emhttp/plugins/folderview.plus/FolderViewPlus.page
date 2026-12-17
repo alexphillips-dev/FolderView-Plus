@@ -1397,6 +1397,15 @@ if (!empty($fvplusRuntimeConflicts)) {
                     <button type="button" data-fv-onclick="importEnvironmentSnapshot()"><i class="fa fa-download"></i> Import Environment</button>
                 </div>
                 <div id="fv-recovery-environment-summary" class="fv-recovery-history-list" aria-live="polite"></div>
+                <details id="fv-recovery-checkpoints">
+                    <summary id="fv-recovery-checkpoint-label"><span data-i18n="legacy.surface.111f2048fc357538">Rollback checkpoint</span> · Docker + VM</summary>
+                    <div class="fv-recovery-environment-actions">
+                        <select aria-labelledby="fv-recovery-checkpoint-label" data-fvplus-user-content disabled></select>
+                        <button type="button" data-checkpoint-refresh data-i18n="legacy.surface.0e91610117029a62">Refresh</button>
+                        <button type="button" data-checkpoint-restore data-i18n="legacy.surface.a76e13b9839270eb" disabled>Restore</button>
+                    </div>
+                    <p class="rules-help" role="status" data-checkpoint-status></p>
+                </details>
                 <h3 data-i18n="import.folderview3.preview-title">FolderView3 migration preview</h3>
                 <p data-i18n="import.folderview3.read-only-preview-help">Detect an installed FolderView3 configuration or preview a FolderView3 export. Previewing never writes plugin or Unraid configuration.</p>
                 <div class="fv-recovery-environment-actions">

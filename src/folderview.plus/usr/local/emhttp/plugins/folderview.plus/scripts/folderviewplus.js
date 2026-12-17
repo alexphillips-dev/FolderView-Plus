@@ -77,8 +77,9 @@ const themeWorkspaceModule = window.FolderViewPlusThemeWorkspace || null;
 const settingsTreeModule = window.FolderViewPlusSettingsTree || null;
 const treeIntegrityModule = window.FolderViewPlusTreeIntegrity || null;
 const mobileReorderModule = window.FolderViewPlusMobileReorder || null;
-const bulkAssignmentSharedModule = window.FolderViewPlusBulkAssignmentShared || null;
-const bulkAssignmentModule = window.FolderViewPlusBulkAssignment || null;
+const settingsLoader = window.FolderViewPlusSettingsLoader;
+const deferredBulk = settingsLoader?.hasFeature?.('bulk') === true;
+const deferredWizard = settingsLoader?.hasFeature?.('wizard') === true;
 const settingsRuntimeActionsModule = window.FolderViewPlusSettingsRuntimeActions || null;
 const fatalBanner = window.FolderViewPlusFatalBanner || null;
 const markFatalBannerStep = (step) => {
@@ -341,7 +342,7 @@ checkSettingsDependency(
 checkSettingsDependency(
     'folderviewplus.settings-table.js',
     !settingsTableModule || ![
-        'normalizeSettingsTableColumnWidthPreset', 'normalizeSettingsTablePreset', 'buildPresetColumnVisibilityForType',
+        'normalizeSettingsTableColumnWidthPreset', 'normalizeSettingsTablePreset', 'buildPresetColumnVisibilityForType', 'reconcileFolderRows',
         'buildDefaultColumnWidthsForType', 'normalizeColumnVisibilityForType', 'normalizeSingleColumnWidth', 'buildEffectiveSettingsTableWidths'
     ].every((name) => typeof settingsTableModule[name] === 'function') || ![
         'TABLE_COLUMN_SELECTOR_MAP', 'SETTINGS_TABLE_WIDTH_PRESET_VALUES',
@@ -408,36 +409,35 @@ checkSettingsDependency(
     !mobileReorderModule || window.FolderViewPlusMobileReorderModuleLoaded !== true || typeof mobileReorderModule.createApi !== 'function',
     'mobile reorder api unavailable', 'mobile reorder api ready'
 );
-checkSettingsDependency(
-    'folderviewplus.bulk-assignment.shared.js',
-    !bulkAssignmentSharedModule || window.FolderViewPlusBulkAssignmentSharedModuleLoaded !== true || typeof bulkAssignmentSharedModule.createApi !== 'function',
-    'bulk assignment shared api unavailable', 'bulk assignment shared api ready'
-);
-checkSettingsDependency(
-    'folderviewplus.bulk-assignment.js',
-    !bulkAssignmentModule || window.FolderViewPlusBulkAssignmentModuleLoaded !== true || typeof bulkAssignmentModule.createApi !== 'function',
-    'bulk assignment api unavailable', 'bulk assignment api ready'
-);
-checkSettingsDependency(
-    'folderviewplus.bulk-assignment.view.js',
-    window.FolderViewPlusBulkAssignmentViewModuleLoaded !== true || typeof window.FolderViewPlusBulkAssignmentView?.createApi !== 'function',
-    'bulk move view unavailable', 'bulk move view ready'
-);
+const checkBulkDependencies = (checkSettingsDependency) => {
+    const bulkAssignmentSharedModule = window.FolderViewPlusBulkAssignmentShared || null;
+    const bulkAssignmentModule = window.FolderViewPlusBulkAssignment || null;
+    checkSettingsDependency(
+        'folderviewplus.bulk-assignment.shared.js',
+        !bulkAssignmentSharedModule || window.FolderViewPlusBulkAssignmentSharedModuleLoaded !== true || typeof bulkAssignmentSharedModule.createApi !== 'function',
+        'bulk assignment shared api unavailable', 'bulk assignment shared api ready'
+    );
+    checkSettingsDependency(
+        'folderviewplus.bulk-assignment.js',
+        !bulkAssignmentModule || window.FolderViewPlusBulkAssignmentModuleLoaded !== true || typeof bulkAssignmentModule.createApi !== 'function',
+        'bulk assignment api unavailable', 'bulk assignment api ready'
+    );
+    checkSettingsDependency(
+        'folderviewplus.bulk-assignment.view.js',
+        window.FolderViewPlusBulkAssignmentViewModuleLoaded !== true || typeof window.FolderViewPlusBulkAssignmentView?.createApi !== 'function',
+        'bulk move view unavailable', 'bulk move view ready'
+    );
+};
+if (!deferredBulk) checkBulkDependencies(checkSettingsDependency);
 checkSettingsDependency(
     'folderviewplus.runtime-actions.js',
     !settingsRuntimeActionsModule || window.FolderViewPlusSettingsRuntimeActionsModuleLoaded !== true || typeof settingsRuntimeActionsModule.createApi !== 'function',
     'settings runtime action api unavailable', 'settings runtime action api ready'
 );
-checkSettingsDependency('folderviewplus.wizard-smart-detect.js', window.FolderViewPlusWizardSmartDetectModuleLoaded !== true);
 checkSettingsDependency(
     'folderviewplus.wizard-persistence.js',
     typeof window.FolderViewPlusFoundationModules?.wizardPersistence?.createApi !== 'function',
     'wizard persistence api unavailable', 'wizard persistence api ready'
-);
-checkSettingsDependency(
-    'folderviewplus.wizard-review.js',
-    typeof window.FolderViewPlusFoundationModules?.wizardReview?.createApi !== 'function',
-    'wizard review api unavailable', 'wizard review api ready'
 );
 checkSettingsDependency(
     'folderviewplus.prefs-store.js',
@@ -445,7 +445,16 @@ checkSettingsDependency(
     || window.FolderViewPlusPrefsStoreModuleLoaded !== true
     || typeof prefsStoreModule.getDefaultCoordinator !== 'function'
 );
-checkSettingsDependency('folderviewplus.wizard.js', window.FolderViewPlusWizardModuleLoaded !== true);
+const checkWizardDependencies = (checkSettingsDependency) => {
+    checkSettingsDependency('folderviewplus.wizard-smart-detect.js', window.FolderViewPlusWizardSmartDetectModuleLoaded !== true);
+    checkSettingsDependency(
+        'folderviewplus.wizard-review.js',
+        typeof window.FolderViewPlusFoundationModules?.wizardReview?.createApi !== 'function',
+        'wizard review api unavailable', 'wizard review api ready'
+    );
+    checkSettingsDependency('folderviewplus.wizard.js', window.FolderViewPlusWizardModuleLoaded !== true);
+};
+if (!deferredWizard) checkWizardDependencies(checkSettingsDependency);
 checkSettingsDependency('folderviewplus.import.js', window.FolderViewPlusImportModuleLoaded !== true);
 checkSettingsDependency(
     'folderviewplus.actions-support.js',
@@ -540,6 +549,7 @@ let runtimeHydrationStateByType = {
     docker: 'pending',
     vm: 'pending'
 };
+const backupSetHashByType = { docker: '', vm: '' };
 let backupsByType = {
     docker: [],
     vm: []
@@ -664,7 +674,7 @@ let pendingSecondarySurfaceFrameByType = {
     docker: null,
     vm: null
 };
-let pendingActiveAdvancedSurfaceFrame = null;
+
 let settingsSectionRegistrySignature = '';
 let trackedSettingsInputsCache = null;
 let rowLongPressByType = {
@@ -785,24 +795,6 @@ const settingsUiState = {
 const SETTINGS_SEARCH_ALIASES_BY_SECTION = window.FolderViewPlusSettingsSections?.SETTINGS_SEARCH_ALIASES_BY_SECTION
     || window.SETTINGS_SEARCH_ALIASES_BY_SECTION
     || {};
-const createAdvancedModuleLoadEntry = () => ({
-    loaded: false,
-    pending: null,
-    lastLoadedAt: 0,
-    lastErrorAt: 0,
-    lastErrorMessage: ''
-});
-const advancedDataLoadState = {
-    loaded: false,
-    pending: null,
-    modules: {
-        docker_backups: createAdvancedModuleLoadEntry(),
-        vm_backups: createAdvancedModuleLoadEntry(),
-        docker_templates: createAdvancedModuleLoadEntry(),
-        vm_templates: createAdvancedModuleLoadEntry(),
-        change_history: createAdvancedModuleLoadEntry()
-    }
-};
 const advancedModuleStatusByKey = {
     docker_backups: { state: 'idle', message: '' },
     vm_backups: { state: 'idle', message: '' },
@@ -1230,49 +1222,6 @@ const writeActiveAdvancedSearchQuery = (query) => {
     const map = normalizeAdvancedSearchMap(settingsUiState.advancedSearchByTab);
     map[tab] = normalizedFilter(query);
     settingsUiState.advancedSearchByTab = map;
-};
-
-const normalizeAdvancedModuleKeys = (modulesInput = null) => {
-    if (!Array.isArray(modulesInput)) {
-        return [];
-    }
-    const deduped = new Set();
-    for (const key of modulesInput) {
-        const normalized = String(key || '').trim().toLowerCase();
-        if (!normalized || !ADVANCED_MODULE_KEYS.includes(normalized)) {
-            continue;
-        }
-        deduped.add(normalized);
-    }
-    return Array.from(deduped);
-};
-
-const getAdvancedModulesForTab = (tab, includeSearchAll = false) => {
-    if (includeSearchAll) {
-        return [...ADVANCED_MODULE_KEYS];
-    }
-    const group = normalizeAdvancedGroup(tab);
-    return [...(ADVANCED_MODULE_KEYS_BY_TAB[group] || [])];
-};
-
-const getRequestedAdvancedModuleKeys = ({
-    force = false,
-    explicitModules = null,
-    tab = null,
-    includeSearchAll = false
-} = {}) => {
-    const normalizedExplicit = normalizeAdvancedModuleKeys(explicitModules);
-    if (normalizedExplicit.length > 0) {
-        return normalizedExplicit;
-    }
-    if (force === true) {
-        return [...ADVANCED_MODULE_KEYS];
-    }
-    if (settingsUiState.mode !== 'advanced') {
-        return [];
-    }
-    const targetTab = tab === null ? settingsUiState.advancedTab : tab;
-    return getAdvancedModulesForTab(targetTab, includeSearchAll);
 };
 
 const persistActiveAdvancedSection = (sectionKey) => {
@@ -1724,6 +1673,7 @@ const applySettingsSectionVisibility = () => {
         section.heading.classList.toggle('fv-search-match', visible && Boolean(settingsUiState.query));
     }
 
+    if (visibleKeys.has('bulk-assignment') && deferredBulk) void activateBulkWorkspace();
     renderAdvancedNav();
     const searchScopeSelect = $('#fv-settings-search-scope');
     if (searchScopeSelect.length) {
@@ -1752,7 +1702,7 @@ const syncSectionJumpOptions = () => {
         settingsUiState.activeSectionKey = visibleSections[0]?.key || '';
     }
     const activeSection = settingsUiState.sections.find((section) => section.key === settingsUiState.activeSectionKey);
-    if (activeSection?.advanced && !(settingsUiState.query && settingsUiState.searchAllAdvanced)) {
+    if (activeSection?.advanced && activeSection.advancedGroup !== settingsUiState.advancedTab && !(settingsUiState.query && settingsUiState.searchAllAdvanced)) {
         setAdvancedTab(activeSection.advancedGroup);
     }
     persistActiveAdvancedSection(settingsUiState.activeSectionKey);
@@ -2043,7 +1993,15 @@ const updateRuleLiveMatch = (type) => {
     $(`[data-fv-onclick="addAutoRule('${type}')"]`).prop('disabled', problems.length > 0 || validation !== 'valid');
 };
 
+let wizardOpening = null;
 const runQuickSetupWizard = (force = false, options = {}) => {
+    if (settingsLoader?.disposed) return false;
+    if (wizardOpening) return wizardOpening;
+    wizardOpening = startQuickSetupWizard(force, options).finally(() => { wizardOpening = null; });
+    return wizardOpening;
+};
+
+const startQuickSetupWizard = async (force, options) => {
     if (['docker', 'vm'].some(isSettingsConfigurationUnavailable)) {
         if (force) showError(surfaceT('wizard.title', 'Setup Assistant'), settingsConfigurationUnavailableMessage());
         return false;
@@ -2055,6 +2013,21 @@ const runQuickSetupWizard = (force = false, options = {}) => {
             lastAction: source === 'auto-first-run' ? 'Open first-run setup assistant' : 'Open setup assistant',
             lastStep: 'Starting setup assistant'
         });
+        if (deferredWizard || deferredBulk) {
+            const button = document.getElementById('fv-run-wizard');
+            button?.setAttribute('aria-busy', 'true');
+            try {
+                await Promise.all([settingsLoader.loadFeature('wizard'), loadBulkDependencies()]);
+                if (settingsLoader.disposed) return false;
+                checkWizardDependencies(settingsLoader.verifyFeatureModule);
+            } finally {
+                if (!settingsLoader.disposed) button?.removeAttribute('aria-busy');
+            }
+            if (['docker', 'vm'].some(isSettingsConfigurationUnavailable)) {
+                if (force) showError(surfaceT('wizard.title', 'Setup Assistant'), settingsConfigurationUnavailableMessage());
+                return false;
+            }
+        }
         openSetupAssistant(force === true);
         markSettingsBootstrapState({
             lastPhase: 'setup-assistant',
@@ -2063,6 +2036,7 @@ const runQuickSetupWizard = (force = false, options = {}) => {
         });
         return true;
     } catch (error) {
+        if (settingsLoader?.disposed) return false;
         annotateFatalBannerError(error, {
             phase: 'setup-assistant',
             category: 'setup-assistant-failed',
@@ -2327,16 +2301,10 @@ const initSettingsControls = () => {
         });
     $('#fv-settings-search').val(settingsUiState.query || '');
     $('#fv-settings-search-scope').val(settingsUiState.searchAllAdvanced === true ? 'all' : 'current');
-    renderOperationsWorkspace();
-    syncRecoveryWorkspaceUi();
-    syncRulesWorkspaceUi();
     updateRuleValidationHint('docker');
     updateRuleValidationHint('vm');
     validateTemplateNameInput('docker', false);
     validateTemplateNameInput('vm', false);
-    ADVANCED_MODULE_KEYS.forEach((moduleKey) => {
-        renderAdvancedModuleStatus(moduleKey);
-    });
 
     settingsUiState.controlsInitialized = true;
 };
@@ -2357,7 +2325,7 @@ const refreshSettingsUx = (options = {}) => {
         }
         if (settingsUiState.activeSectionKey) {
             const activeSection = settingsUiState.sections.find((section) => section.key === settingsUiState.activeSectionKey);
-            if (activeSection?.advanced) {
+            if (activeSection?.advanced && activeSection.advancedGroup !== settingsUiState.advancedTab) {
                 setAdvancedTab(activeSection.advancedGroup);
             }
         }
@@ -3005,7 +2973,16 @@ const normalizeStatusPrefs = (type, prefsOverride = null) => {
     };
 };
 
-// Setup assistant logic is loaded from folderviewplus.wizard.js.
+// Local completion and draft cleanup are needed before the optional wizard opens.
+const setupCompletion = window.FolderViewPlusFoundationModules.wizardPersistence.createApi({
+    window, constants: {
+        setupDoneStorageKey: SETUP_ASSISTANT_DONE_STORAGE_KEY,
+        wizardDoneStorageKey: WIZARD_DONE_STORAGE_KEY,
+        draftStorageKey: SETUP_ASSISTANT_DRAFT_STORAGE_KEY
+    }
+});
+const isSetupAssistantCompletedLocal = () => setupCompletion.isCompleted();
+const markSetupAssistantCompletedLocal = () => setupCompletion.markCompleted();
 
 const normalizeStatusFilterMode = (value) => {
     const mode = String(value || 'all').trim().toLowerCase();
@@ -3027,7 +3004,7 @@ const setQuickFolderFilter = (type = 'docker', mode = 'all') => {
     quickFolderFilterByType[resolvedType] = current === normalizedMode ? 'all' : normalizedMode;
     persistTableUiState();
     renderQuickFolderFilters(resolvedType);
-    scheduleTableRender(resolvedType);
+    scheduleTableRender(resolvedType, { filterOnly: true });
 };
 
 const getStatusFilterLabel = (mode) => {
@@ -3373,6 +3350,8 @@ const getSettingsWorkspacesApi = (() => {
             createManualBackup,
             restoreLatestBackup,
             restoreBackupEntry,
+            globalRollbackApi,
+            rollbackLatestCheckpoint,
             offerRecoveryDockerOrderRetry,
             flushRecoveryPreferenceSaves,
             downloadBackupEntry,
@@ -3424,6 +3403,8 @@ const getBulkAssignmentApi = (() => {
         if (cachedApi) {
             return cachedApi;
         }
+        const bulkAssignmentModule = window.FolderViewPlusBulkAssignment || null;
+        const bulkAssignmentSharedModule = window.FolderViewPlusBulkAssignmentShared || null;
         cachedApi = bulkAssignmentModule.createApi({
             window,
             document,
@@ -3642,8 +3623,11 @@ const renderFirstRunQuickPathPanel = () => {
     if (!panel.length) {
         return;
     }
-    const dockerCount = Object.keys(getFolderMap('docker') || {}).length;
-    const vmCount = Object.keys(getFolderMap('vm') || {}).length;
+    const dockerCount = Object.keys(typeFolders('docker') || {}).length;
+    const vmCount = Object.keys(typeFolders('vm') || {}).length;
+    const state = `${dockerCount > 0}:${vmCount > 0}`;
+    if (panel.attr('data-fv-quick-path') === state) return;
+    panel.attr('data-fv-quick-path', state);
     if (dockerCount > 0 && vmCount > 0) {
         panel.hide().empty();
         return;
@@ -3689,12 +3673,16 @@ const evaluateVmResourceBadge = (...args) => getSettingsHealthApi().evaluateVmRe
 const hasInvalidFolderRegex = (...args) => getSettingsHealthApi().hasInvalidFolderRegex(...args);
 const buildTypeHealthMetrics = (...args) => getSettingsHealthApi().buildTypeHealthMetrics(...args);
 
-const getEffectiveMemberSnapshot = (type, folders, displayFolderIds = []) => {
+const getSettingsMembership = (type, folders, displayFolderIds = []) => {
     const info = infoByType[type] || {};
     const names = Object.keys(info);
     const rules = prefsByType[type]?.autoRules || [];
+    return utils.buildMembershipSnapshot({ type, folders: folders || {}, names, infoByName: info, rules, displayFolderIds });
+};
+
+const getEffectiveMemberSnapshot = (type, folders, displayFolderIds = []) => {
+    const membership = getSettingsMembership(type, folders, displayFolderIds);
     const snapshot = {};
-    const membership = utils.buildMembershipSnapshot({ type, folders: folders || {}, names, infoByName: info, rules, displayFolderIds });
     for (const [folderId, folder] of Object.entries(folders || {})) {
         snapshot[String(folderId)] = utils.getEffectiveFolderMembers({ type, folderId, folder, folders, snapshot: membership });
     }
@@ -3893,7 +3881,7 @@ const applyColumnVisibility = (type) => {
     });
 };
 
-const applySingleColumnWidth = (type, key, widthPx) => {
+const applySingleColumnWidth = (type, key, widthPx, compact) => {
     const resolvedType = type === 'vm' ? 'vm' : 'docker';
     const table = getSettingsTableElement(resolvedType);
     if (!table) {
@@ -3906,7 +3894,7 @@ const applySingleColumnWidth = (type, key, widthPx) => {
     const targets = table.querySelectorAll(`${config.header}, ${config.cell}`);
     const width = normalizeSingleColumnWidth(resolvedType, key, widthPx);
     targets.forEach((element) => {
-        if (!width || shouldUseCompactMobileLayout()) {
+        if (!width || compact) {
             element.style.removeProperty('width');
             element.style.removeProperty('min-width');
             element.style.removeProperty('max-width');
@@ -3927,8 +3915,9 @@ const applyColumnWidths = (type) => {
     const resolvedType = type === 'vm' ? 'vm' : 'docker';
     const keys = TABLE_COLUMN_RESIZE_KEYS_BY_TYPE[resolvedType] || [];
     const widths = buildEffectiveSettingsTableWidths(resolvedType);
+    const compact = shouldUseCompactMobileLayout();
     keys.forEach((key) => {
-        applySingleColumnWidth(resolvedType, key, widths[key]);
+        applySingleColumnWidth(resolvedType, key, widths[key], compact);
     });
 };
 
@@ -3993,7 +3982,7 @@ const setFilterQuery = (section, type, value) => {
     filtersByType[type][section] = normalizedFilter(value);
     persistTableUiState();
     if (section === 'folders') {
-        scheduleTableRender(type);
+        scheduleTableRender(type, { filterOnly: true });
         return;
     }
     if (section === 'rules') {
@@ -4076,13 +4065,13 @@ const toggleDockerUpdatesFilter = (hasUpdatesInRow = false) => {
     if (dockerUpdatesOnlyFilter) {
         dockerUpdatesOnlyFilter = false;
         persistTableUiState();
-        scheduleTableRender('docker');
+        scheduleTableRender('docker', { filterOnly: true });
         return;
     }
     if (hasUpdatesInRow) {
         dockerUpdatesOnlyFilter = true;
         persistTableUiState();
-        scheduleTableRender('docker');
+        scheduleTableRender('docker', { filterOnly: true });
         return;
     }
     swal({
@@ -4098,7 +4087,7 @@ const toggleHealthSeverityFilter = (type = 'docker', severity = 'all') => {
     const current = normalizeHealthSeverityFilterMode(healthSeverityFilterByType[resolvedType]);
     healthSeverityFilterByType[resolvedType] = current === target ? 'all' : target;
     persistTableUiState();
-    scheduleTableRender(resolvedType);
+    scheduleTableRender(resolvedType, { filterOnly: true });
 };
 
 const toggleStatusFilter = (type = 'docker', statusKey = 'all') => {
@@ -4107,7 +4096,7 @@ const toggleStatusFilter = (type = 'docker', statusKey = 'all') => {
     const current = normalizeStatusFilterMode(statusFilterByType[resolvedType]);
     statusFilterByType[resolvedType] = current === target ? 'all' : target;
     persistTableUiState();
-    scheduleTableRender(resolvedType);
+    scheduleTableRender(resolvedType, { filterOnly: true });
 };
 
 const clearFolderTableFilters = (type = 'docker') => {
@@ -4124,7 +4113,7 @@ const clearFolderTableFilters = (type = 'docker') => {
     }
     persistTableUiState();
     renderQuickFolderFilters(resolvedType);
-    scheduleTableRender(resolvedType);
+    scheduleTableRender(resolvedType, { filterOnly: true });
 };
 
 const recordFatalBannerRequestResult = (method, url, source, outcome, error = null) => {
@@ -4695,7 +4684,7 @@ const fetchBackups = async (type) => {
     if (!response.ok) {
         throw new Error(response.error || 'Failed to fetch backups.');
     }
-    return { backups: Array.isArray(response.backups) ? response.backups : [], schedule: response.schedule || {} };
+    return { backups: Array.isArray(response.backups) ? response.backups : [], backupSetHash: response.backupSetHash, schedule: response.schedule || {} };
 };
 
 const fetchBackupSnapshot = async (type, name) => {
@@ -4728,32 +4717,33 @@ const restoreBackupByName = async (type, name, createSafetyBackup, reviewHash) =
     return response.restore;
 };
 
-const deleteBackupByName = async (type, name) => {
+const deleteBackupByName = async (type, name, backupSetHash) => {
     const resolvedType = normalizeManagedType(type);
     assertRuntimeConflictActionAllowed(`Delete ${resolvedType === 'docker' ? 'Docker' : 'VM'} backup`);
     const response = await apiPostJson('/plugins/folderview.plus/server/backup.php', {
         type: resolvedType,
         action: 'delete',
-        name
+        name, backupSetHash
     });
     if (!response.ok) {
         throw new Error(response.error || 'Delete failed.');
     }
-    return Array.isArray(response.backups) ? response.backups : [];
+    return { backups: Array.isArray(response.backups) ? response.backups : [], backupSetHash: response.backupSetHash };
 };
 
-const deleteAllBackupsForType = async (type) => {
+const deleteAllBackupsForType = async (type, backupSetHash) => {
     const resolvedType = normalizeManagedType(type);
     assertRuntimeConflictActionAllowed(`Delete all ${resolvedType === 'docker' ? 'Docker' : 'VM'} backups`);
     const response = await apiPostJson('/plugins/folderview.plus/server/backup.php', {
         type: resolvedType,
-        action: 'delete_all'
+        action: 'delete_all', backupSetHash
     });
     if (!response.ok) {
         throw new Error(response.error || 'Delete all backups failed.');
     }
     return {
         result: response.deleted || {},
+        backupSetHash: response.backupSetHash,
         backups: Array.isArray(response.backups) ? response.backups : []
     };
 };
@@ -4798,13 +4788,13 @@ const deleteTemplate = async (type, templateId) => {
     return Array.isArray(response.templates) ? response.templates : [];
 };
 
-const applyTemplate = async (type, templateId, folderId) => {
+const applyTemplate = async (type, templateId, folderId, expectedRevision) => {
     assertRuntimeConflictActionAllowed(`Apply ${type === 'docker' ? 'Docker' : 'VM'} template`);
     const response = await apiPostJson('/plugins/folderview.plus/server/templates.php', {
         type,
         action: 'apply',
         templateId,
-        folderId
+        folderId, expectedRevision
     });
     if (!response.ok) {
         throw new Error(response.error || 'Template apply failed.');
@@ -5410,21 +5400,22 @@ const applyTreeMoveRedo = async (type) => {
     }
 };
 
-const scheduleTableRender = (type, { immediate = false } = {}) => {
+const folderTableViews = new Map();
+const pendingTableFilters = new Set();
+
+const scheduleTableRender = (type, { immediate = false, filterOnly = false } = {}) => {
     const resolvedType = normalizeManagedType(type);
     if (immediate) {
-        if (pendingTableRenderFrameByType[resolvedType] !== null) {
-            window.cancelAnimationFrame(pendingTableRenderFrameByType[resolvedType]);
-            pendingTableRenderFrameByType[resolvedType] = null;
-        }
         renderTable(resolvedType);
         return;
     }
-    if (pendingTableRenderFrameByType[resolvedType] !== null) {
-        return;
-    }
+    // A full update always wins, regardless of the order of requests.
+    if (!filterOnly) pendingTableFilters.delete(resolvedType);
+    if (pendingTableRenderFrameByType[resolvedType] !== null) return;
+    if (filterOnly) pendingTableFilters.add(resolvedType);
     pendingTableRenderFrameByType[resolvedType] = window.requestAnimationFrame(() => {
         pendingTableRenderFrameByType[resolvedType] = null;
+        if (pendingTableFilters.delete(resolvedType) && renderFilteredTable(resolvedType)) return;
         renderTable(resolvedType);
     });
 };
@@ -5470,7 +5461,7 @@ const resolveFolderStatusWarnThresholdForId = ({
     fallbackThreshold
 }) => {
     const resolvedType = normalizeManagedType(type);
-    const folderMap = utils.normalizeFolderMap(folders || getFolderMap(resolvedType));
+    const folderMap = hierarchyMeta && folders ? folders : utils.normalizeFolderMap(folders || getFolderMap(resolvedType));
     const sourceId = String(folderId || '').trim();
     if (!sourceId || !Object.prototype.hasOwnProperty.call(folderMap, sourceId)) {
         return { value: Math.min(100, Math.max(0, Math.round(Number(fallbackThreshold) || 60))), source: 'global' };
@@ -5678,13 +5669,15 @@ const resolveBasicFolderDropPlacement = (row, clientY) => {
     return fraction < 0.3 ? 'before' : (fraction > 0.7 ? 'after' : 'inside');
 };
 
-const bindBasicFolderDragHandles = (type) => {
+const bindBasicFolderDragHandles = (type, addedRows = null) => {
     const resolvedType = normalizeManagedType(type);
     const tbody = document.querySelector(`tbody#${tableIdByType[resolvedType]}`);
     if (!tbody) {
         return;
     }
-    tbody.querySelectorAll('.folder-drag-handle').forEach((handle) => {
+    const handles = addedRows ? addedRows.flatMap(row => Array.from(row.querySelectorAll('.folder-drag-handle')))
+        : tbody.querySelectorAll('.folder-drag-handle');
+    handles.forEach((handle) => {
         handle.addEventListener('dragstart', (event) => {
             const row = handle.closest('tr[data-folder-id]');
             const folderId = String(handle.getAttribute('data-fv-drag-id') || row?.getAttribute('data-folder-id') || '').trim();
@@ -5715,7 +5708,7 @@ const bindBasicFolderDragHandles = (type) => {
         });
         handle.addEventListener('dragend', clearBasicFolderDragState);
     });
-    tbody.querySelectorAll('tr[data-folder-id]').forEach((row) => {
+    (addedRows || tbody.querySelectorAll('tr[data-folder-id]')).forEach((row) => {
         row.addEventListener('dragover', (event) => {
             if (!basicFolderDragState || basicFolderDragState.type !== resolvedType) {
                 return;
@@ -5817,7 +5810,7 @@ const buildNameCellMetricsHtml = (type, memberCount, subfolderCount, membersTitl
     return `<span class="name-cell-metrics"><span class="name-cell-members-meta is-member-count" title="${escapeHtml(membersTitle)}">${memberIcon}<span>${escapeHtml(memberLabel)}</span></span>${subfolderHtml}</span>`;
 };
 
-const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = false, healthMetrics = null, statusContext = null) => {
+const buildRowsHtml = (type, folders, statusContext) => {
     if (isSettingsConfigurationUnavailable(type)) return '';
     const isDockerType = type === 'docker';
     const runtimeState = ['ready', 'unavailable'].includes(String(statusContext?.runtimeState || ''))
@@ -5826,9 +5819,8 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
     const runtimeReady = runtimeState === 'ready';
     const TABLE_COLUMN_COUNT = SETTINGS_TABLE_COLUMN_COUNT;
     const folderCount = Object.keys(folders || {}).length;
-    const dockerHealthPrefs = isDockerType ? normalizeHealthPrefs('docker') : null;
-    const statusPrefs = normalizeStatusPrefs(type);
-    const rows = [];
+    const { rowData, hideEmptyFolders, previousRows } = statusContext;
+    const { rows, statusPrefs } = statusContext;
     const visibleFolderIds = [];
     const filter = normalizedFilter(filtersByType[type]?.folders);
     const healthSeverityFilterMode = normalizeHealthSeverityFilterMode(healthSeverityFilterByType[type]);
@@ -5847,16 +5839,12 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
     const treeErrors = folderTreeMoveErrorsByType[type] && typeof folderTreeMoveErrorsByType[type] === 'object'
         ? folderTreeMoveErrorsByType[type]
         : {};
-    const pathLabelById = {};
-    Object.keys(folders || {}).forEach((id) => {
-        pathLabelById[id] = buildFolderPathLabel(type, id, folders, hierarchyMeta);
-    });
+    const chipFilters = [statusFilterMode, healthSeverityFilterMode, dockerUpdatesOnlyFilter].join(':');
+    const unchangedChips = statusContext.chipFilters === chipFilters;
+    statusContext.chipFilters = chipFilters;
     const filterVisibleIds = new Set();
     if (filter) {
-        Object.keys(folders || {}).forEach((id) => {
-            const nameText = String(folders[id]?.name || '');
-            const pathLabel = String(pathLabelById[id] || nameText || id);
-            const haystack = `${String(id)} ${nameText} ${pathLabel}`.toLowerCase();
+        rowData.forEach(({ haystack }, id) => {
             if (!haystack.includes(filter)) {
                 return;
             }
@@ -5876,8 +5864,8 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
     const activeCollapsedParents = filter ? new Set() : collapsedParents;
     for (const id of hierarchyMeta.orderedIds || Object.keys(folders)) {
         const folder = folders[id];
-        const nameText = String(folder.name || '');
-        const pathLabel = String(pathLabelById[id] || nameText || id);
+        const data = rowData.get(id);
+        const { pathLabel, members, countsByState, namesByState, dockerUpdateNames, folderRules } = data;
         if (filter && !filterVisibleIds.has(id)) {
             renderedDiagnostics.hiddenSearch += 1;
             continue;
@@ -5886,54 +5874,18 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
             renderedDiagnostics.hiddenCollapsed += 1;
             continue;
         }
-        const members = Array.isArray(memberSnapshot[id]?.members) ? memberSnapshot[id].members : [];
         const directMemberCount = members.length;
-        const descendantIds = Array.isArray(hierarchyMeta?.descendantsById?.[id]) ? hierarchyMeta.descendantsById[id] : [];
-        const totalMembersSet = new Set(members);
-        for (const descendantId of descendantIds) {
-            const descendantMembers = Array.isArray(memberSnapshot[descendantId]?.members)
-                ? memberSnapshot[descendantId].members
-                : [];
-            for (const member of descendantMembers) {
-                totalMembersSet.add(String(member || ''));
+        if (data.totalMemberCount === undefined) {
+            const totalMembersSet = new Set(members);
+            for (const descendantId of hierarchyMeta.descendantsById?.[id] || []) {
+                for (const member of rowData.get(descendantId)?.members || []) totalMembersSet.add(String(member || ''));
             }
+            data.totalMemberCount = totalMembersSet.size;
         }
-        const totalMemberCount = totalMembersSet.size;
+        const { totalMemberCount, pinned } = data;
         if (hideEmptyFolders && totalMemberCount === 0) {
             renderedDiagnostics.hiddenEmpty += 1;
             continue;
-        }
-        const pinned = isFolderPinned(type, id);
-        const pinTitle = pinned ? 'Unpin folder' : 'Pin folder to top';
-        const infoByName = infoByType[type] || {};
-        const countsByState = { started: 0, paused: 0, stopped: 0 };
-        const namesByState = { started: [], paused: [], stopped: [] };
-        for (const member of members) {
-            const runtimeState = getItemRuntimeStateKind(type, infoByName[member] || {});
-            if (runtimeState === 'started') {
-                countsByState.started += 1;
-                namesByState.started.push(String(member));
-            } else if (runtimeState === 'paused') {
-                countsByState.paused += 1;
-                namesByState.paused.push(String(member));
-            } else if (runtimeState === 'stopped') {
-                countsByState.stopped += 1;
-                namesByState.stopped.push(String(member));
-            }
-        }
-        const folderRules = (prefsByType[type]?.autoRules || []).filter((rule) => String(rule?.folderId || '') === String(id));
-        const activeRuleCount = folderRules.reduce((count, rule) => (rule?.enabled === false ? count : count + 1), 0);
-        const ruleText = folderRules.length === 0 ? '0' : (activeRuleCount === folderRules.length ? String(folderRules.length) : `${activeRuleCount}/${folderRules.length}`);
-        const ruleTitle = folderRules.length === 0
-            ? 'No rules for this folder'
-            : `${activeRuleCount} active of ${folderRules.length} total rules`;
-        let dockerUpdateNames = [];
-        if (isDockerType) {
-            for (const member of members) {
-                if (isDockerUpdateAvailable(infoByName[member] || {})) {
-                    dockerUpdateNames.push(String(member));
-                }
-            }
         }
         if (runtimeReady && !folderMatchesQuickFilter({
             type,
@@ -5950,8 +5902,38 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
         const folderNameRaw = String(folder.name || id);
         const safeNameText = escapeHtml(folderNameRaw);
         const safeNameDisplayHtml = filter ? highlightSearchText(folderNameRaw, filter) : safeNameText;
-        const safeIcon = escapeHtml(resolveInheritedFolderIcon(type, id, folders, hierarchyMeta));
         const folderDepth = Math.max(0, Math.min(6, Number(hierarchyMeta?.depthById?.[id] || 0)));
+        const showBreadcrumb = folderDepth > 0 || Boolean(filter);
+        const breadcrumbTitle = `Path: ${pathLabel}`;
+        const breadcrumbHtml = showBreadcrumb
+            ? `<span class="name-cell-breadcrumb" data-fvplus-user-content title="${escapeHtml(breadcrumbTitle)}">${highlightSearchText(pathLabel, filter)}</span>`
+            : '';
+        if (runtimeReady && !folderMatchesStatusFilter(statusFilterMode, countsByState, members.length)) {
+            renderedDiagnostics.hiddenStatus += 1;
+            continue;
+        }
+        const healthStatus = data.dockerHealth;
+        if (runtimeReady && isDockerType) {
+            if (dockerUpdatesOnlyFilter && !dockerUpdateNames.length) {
+                renderedDiagnostics.hiddenUpdates += 1;
+                continue;
+            }
+            if (healthSeverityFilterMode !== 'all' && healthStatus.filterSeverity !== healthSeverityFilterMode) {
+                renderedDiagnostics.hiddenHealth += 1;
+                continue;
+            }
+        }
+        renderedDiagnostics.displayedFolders += 1;
+        visibleFolderIds.push(id);
+        if (hideEmptyFolders && directMemberCount === 0 && totalMemberCount > 0) renderedDiagnostics.parentsKeptByDescendants += 1;
+        const retained = previousRows?.get(id);
+        const row = { name: safeNameDisplayHtml, breadcrumb: breadcrumbHtml, chips: {}, html: '' };
+        rows.set(id, row);
+        if (retained && unchangedChips) {
+            row.chips = retained.chips;
+            continue;
+        }
+        const safeIcon = escapeHtml(resolveInheritedFolderIcon(type, id, folders, hierarchyMeta));
         const childFolderIds = Array.isArray(hierarchyMeta?.childrenById?.[id]) ? hierarchyMeta.childrenById[id] : [];
         const hasChildren = childFolderIds.length > 0;
         const isCollapsed = hasChildren && collapsedParents.has(id);
@@ -5974,16 +5956,7 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
         const nestedMetaHtml = folderDepth > 0
             ? `<span class="name-cell-nested-meta" title="${escapeHtml(nestedMetaTitleRaw)}">${NAME_CELL_TREE_ICONS.nested}<span>${escapeHtml(nestedMetaTextRaw)}</span></span>`
             : '';
-        const showBreadcrumb = folderDepth > 0 || Boolean(filter);
-        const breadcrumbTitle = `Path: ${pathLabel}`;
-        const breadcrumbHtml = showBreadcrumb
-            ? `<span class="name-cell-breadcrumb" data-fvplus-user-content title="${escapeHtml(breadcrumbTitle)}">${highlightSearchText(pathLabel, filter)}</span>`
-            : '';
         const nameCellClass = folderDepth > 0 ? 'name-cell-content is-nested' : 'name-cell-content is-root';
-        if (runtimeReady && !folderMatchesStatusFilter(statusFilterMode, countsByState, members.length)) {
-            renderedDiagnostics.hiddenStatus += 1;
-            continue;
-        }
         const statusWarnThresholdInfo = resolveFolderStatusWarnThresholdForId({
             type,
             folderId: id,
@@ -6041,6 +6014,7 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
             statusThresholdLabel,
             statusChipHint
         ].filter(Boolean).join('\n');
+        if (runtimeReady) row.chips['.status-chip'] = { active: statusChipFilterActive, title: statusChipTitle };
         const runtimePendingText = runtimeState === 'unavailable' ? 'Runtime unavailable' : 'Loading runtime…';
         const runtimePendingIcon = runtimeState === 'unavailable' ? 'fa-exclamation-circle' : 'fa-circle-o-notch fa-spin';
         const statusSummaryChipHtml = runtimeReady
@@ -6125,10 +6099,6 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
         } else if (isDockerType) {
             const updateNames = dockerUpdateNames;
             const updateCount = updateNames.length;
-            if (dockerUpdatesOnlyFilter && updateCount === 0) {
-                renderedDiagnostics.hiddenUpdates += 1;
-                continue;
-            }
             let updateClass = 'is-ok';
             let updateIcon = 'fa-check-circle';
             if (updateCount > 0 && updateCount <= 9) {
@@ -6143,22 +6113,13 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
             const updateTitle = updateNames.length
                 ? (dockerUpdatesOnlyFilter ? surfaceT('common.repair.updates-show-all', 'Containers with updates: $1. Click to show all folders.', updatePreview + updateExtra) : surfaceT('common.repair.updates-show-matching', 'Containers with updates: $1. Click to show folders with updates only.', updatePreview + updateExtra))
                 : `${members.length > 0 ? 'No updates in this folder' : 'Folder has no members'}\nClick to ${dockerUpdatesOnlyFilter ? 'show all folders' : 'show folders with updates only'}`;
-            const healthStatus = evaluateDockerFolderHealth(
-                folder,
-                members.length,
-                countsByState,
-                updateCount,
-                dockerHealthPrefs.warnStoppedPercent
-            );
-            if (healthSeverityFilterMode !== 'all' && healthStatus.filterSeverity !== healthSeverityFilterMode) {
-                renderedDiagnostics.hiddenHealth += 1;
-                continue;
-            }
             const healthFilterActive = healthSeverityFilterMode === healthStatus.filterSeverity;
             const healthToggleHint = healthFilterActive
                 ? 'Click to show all folders.'
                 : `Click to show ${healthStatus.text} folders only.`;
             const healthTitle = [...healthStatus.details, healthToggleHint].join('\n');
+            row.chips['.health-chip'] = { active: healthFilterActive, title: healthTitle };
+            if (updateCount) row.chips['.updates-chip'] = { active: dockerUpdatesOnlyFilter, title: updateTitle };
             const updateButtonHtml = updateCount > 0
                 ? `<button type="button" class="folder-metric-chip updates-chip ${updateClass} ${dockerUpdatesOnlyFilter ? 'is-filter-active' : ''}" title="${escapeHtml(updateTitle)}" aria-label="${escapeHtml(updateTitle)}" data-fv-onclick="toggleDockerUpdatesFilter(true)"><i class="fa ${updateIcon}" aria-hidden="true"></i></button>`
                 : '';
@@ -6166,7 +6127,8 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
                 + `<td class="updates-cell signals-cell"><span class="signals-cell-content">${updateButtonHtml}<button type="button" class="health-breakdown-btn" title="Open health details" aria-label="Open health details for ${safeNameText}" data-fv-onclick="showFolderHealthBreakdown('${type}','${escapeHtml(id)}')"><i class="fa fa-heartbeat" aria-hidden="true"></i></button><button type="button" class="folder-metric-chip health-chip ${healthStatus.className} ${healthFilterActive ? 'is-filter-active' : ''}" title="${escapeHtml(healthTitle)}" aria-label="${escapeHtml(healthTitle)}" data-fv-onclick="toggleHealthSeverityFilter('${type}','${escapeHtml(healthStatus.filterSeverity)}')"><span>${escapeHtml(healthStatus.text)}</span></button></span></td>`
                 + '<td class="health-cell fv-col-hidden"></td>';
         } else {
-            const vmResources = collectVmFolderResources(members, infoByName);
+            if (retained) continue;
+            const vmResources = collectVmFolderResources(members, statusContext.info || {});
             const membersCount = vmResources.membersCount;
             const autostartCount = vmResources.autostartCount;
             const autostartMembers = vmResources.autostartMembers;
@@ -6222,6 +6184,13 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
                 + `<td class="autostart-cell"><span class="folder-metric-chip autostart-chip ${autostartClass}" title="${escapeHtml(autostartTitle)}"><i class="fa ${autostartIcon}" aria-hidden="true"></i><span>${escapeHtml(autostartText)}</span></span></td>`
                 + `<td class="resources-cell"><span class="vm-resource-stack" title="${escapeHtml(resourcesTitle)}"><span class="folder-metric-chip vm-resource-chip is-cpu ${escapeHtml(String(cpuChip.className || 'is-empty'))}" title="${escapeHtml(String(cpuChip.title || ''))}"><i class="fa fa-microchip" aria-hidden="true"></i><span class="vm-resource-value">${escapeHtml(String(cpuChip.text || '0 vCPU'))}</span></span><span class="folder-metric-chip vm-resource-chip is-ram ${escapeHtml(String(memoryChip.className || 'is-empty'))}" title="${escapeHtml(String(memoryChip.title || ''))}"><i class="fa fa-hdd-o" aria-hidden="true"></i><span class="vm-resource-value">${escapeHtml(String(memoryChip.text || '0 GB RAM'))}</span></span><span class="folder-metric-chip vm-resource-chip is-storage ${escapeHtml(String(storageChip.className || 'is-empty'))}" title="${escapeHtml(String(storageChip.title || ''))}"><i class="fa fa-database" aria-hidden="true"></i><span class="vm-resource-value">${escapeHtml(String(storageChip.text || '0 B Storage'))}</span></span></span></td>`;
         }
+        if (retained) continue;
+        const pinTitle = pinned ? 'Unpin folder' : 'Pin folder to top';
+        const activeRuleCount = folderRules.reduce((count, rule) => (rule?.enabled === false ? count : count + 1), 0);
+        const ruleText = folderRules.length === 0 ? '0' : (activeRuleCount === folderRules.length ? String(folderRules.length) : `${activeRuleCount}/${folderRules.length}`);
+        const ruleTitle = folderRules.length === 0
+            ? 'No rules for this folder'
+            : `${activeRuleCount} active of ${folderRules.length} total rules`;
         const treeErrorText = String(treeErrors[id] || '').trim();
         const membersTitle = totalMemberCount > directMemberCount
             ? `${directMemberCount} direct members | ${totalMemberCount} including nested folders`
@@ -6233,12 +6202,8 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
         const compactMobileLayout = shouldUseCompactMobileLayout();
         const mobileTreeReorderMode = compactMobileLayout && mobileTreeReorderModeByType[type] === true;
         const hideOrderControls = compactMobileLayout && !mobileTreeReorderMode;
-        const siblingIds = Object.keys(folders || {}).filter((candidateId) => (
-            String(hierarchyMeta?.parentById?.[candidateId] || '').trim() === parentFolderId
-        ));
-        const siblingIndex = siblingIds.indexOf(id);
-        const canMoveUp = siblingIndex > 0;
-        const canMoveDown = siblingIndex >= 0 && siblingIndex < siblingIds.length - 1;
+        const canMoveUp = data.siblingIndex > 0;
+        const canMoveDown = data.siblingIndex < data.siblings.length - 1;
         const mobileMoveStepHtml = mobileTreeReorderMode
             ? (''
                 + `<button type="button" class="folder-tree-action fv-mobile-reorder-step" title="Move up within this level" aria-label="Move ${safeNameText} up within this level" data-fv-onclick="moveFolderRow('${type}','${escapeHtml(id)}',-1)" ${canMoveUp ? '' : 'disabled'}><i class="fa fa-arrow-up" aria-hidden="true"></i></button>`
@@ -6250,6 +6215,7 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
         const moveToRootButtonHtml = (!hideOrderControls && folderDepth > 0)
             ? `<button type="button" class="folder-tree-action" title="Move to root" aria-label="Move ${safeNameText} to root" data-fv-onclick="moveFolderToRootQuick('${type}','${escapeHtml(id)}')">${NAME_CELL_TREE_ICONS.root}</button>`
             : '';
+        const descendantIds = hierarchyMeta.descendantsById?.[id] || [];
         const treeMoveAvailable = (folderCount - (descendantIds.length + 1)) > 0;
         const treeMoveTitle = treeMoveAvailable
             ? `Tree move ${folderNameRaw} (before/inside/after)`
@@ -6270,10 +6236,7 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
                 + `</span>`
                 + (treeErrorText ? `<span class="row-order-error">${escapeHtml(treeErrorText)}</span>` : '')
                 + `</div>`);
-        renderedDiagnostics.displayedFolders += 1;
-        visibleFolderIds.push(id);
-        if (hideEmptyFolders && directMemberCount === 0 && totalMemberCount > 0) renderedDiagnostics.parentsKeptByDescendants += 1;
-        rows.push(
+        row.html = (
             `<tr class="${folderDepth > 0 ? 'is-nested-row' : 'is-root-row'}" data-folder-depth="${folderDepth}" data-folder-parent="${escapeHtml(parentFolderId)}" data-folder-id="${escapeHtml(id)}" tabindex="0" data-fv-onkeydown="handleFolderRowKeydown('${type}','${escapeHtml(id)}',event)">`
             + `<td class="order-cell">${orderCellHtml}</td>`
             + `<td class="name-cell" title="${escapeHtml(id)}"><span class="${nameCellClass} fv-folder-depth-${folderDepth}">${treeToggleHtml}<img src="${safeIcon}" alt="" class="img" data-fv-onerror="this.src='/plugins/dynamix.docker.manager/images/question.png';"><span class="name-cell-text-wrap"><span class="name-cell-text" data-fvplus-user-content>${safeNameDisplayHtml}</span>${breadcrumbHtml}${membersMetaHtml}${nestedMetaHtml}</span></span></td>`
@@ -6288,7 +6251,7 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
         );
     }
     window.FolderViewPlusUiStateDiagnostics?.record('settings', type, renderedDiagnostics);
-    if (rows.length === 0) {
+    if (rows.size === 0) {
         const suffixes = [];
         if (isDockerType && dockerUpdatesOnlyFilter) {
             suffixes.push('updates only');
@@ -6330,7 +6293,17 @@ const buildRowsHtml = (type, folders, memberSnapshot = {}, hideEmptyFolders = fa
         return `<tr><td colspan="${TABLE_COLUMN_COUNT}" class="folder-empty-cell">No folders match current filters${filterSuffix}. ${clearButton}</td></tr>`;
     }
     const treeGuides = buildNameCellTreeGuides(visibleFolderIds, hierarchyMeta);
-    return rows.map((row, index) => row.replace(/(<td class="name-cell"[^>]*>)/, `$1${treeGuides[index]}`)).join('');
+    let html = '';
+    visibleFolderIds.forEach((id, index) => {
+        const row = rows.get(id);
+        row.guides = treeGuides[index];
+        if (row.html) row.html = row.html.replace(/(<td class="name-cell"[^>]*>)/, `$1${row.guides}`);
+        if (!previousRows) {
+            html += row.html;
+            row.html = '';
+        }
+    });
+    return html;
 };
 
 const currentOrderedIdsFromTable = (type) => {
@@ -6608,6 +6581,8 @@ const bindViewSettingsRangeControls = () => viewSettingsRangeLifecycle?.start?.(
 window.addEventListener('pagehide', function releaseSettingsPage(event) {
     if (event?.persisted) return;
     window.removeEventListener('pagehide', releaseSettingsPage);
+    window.FolderViewPlusSettingsLoader?.dispose?.();
+    window.FolderViewPlusFoundationModules?.folderView3MigrationApi?.disconnect?.();
     settingsStorageWriter?.flush?.();
     disposeSettingsSearch();
     dockerPageTitleSettings.dispose();
@@ -6684,7 +6659,10 @@ const renderBackupScheduleControls = (type) => {
 
 const renderFilterInputs = (type) => {
     const filterState = filtersByType[type] || {};
-    $(`#${type}-folder-filter`).val(filterState.folders || '');
+    const search = document.getElementById(`${type}-folder-filter`);
+    if (search && (document.activeElement !== search || normalizedFilter(search.value) !== filterState.folders)) {
+        search.value = filterState.folders || '';
+    }
     $(`#${type}-rules-filter`).val(filterState.rules || '');
     $(`#${type}-backups-filter`).val(filterState.backups || '');
     $(`#${type}-templates-filter`).val(filterState.templates || '');
@@ -7434,6 +7412,26 @@ const renderRulesTable = (type) => {
     }
 };
 
+const loadBulkDependencies = async () => {
+    if (!deferredBulk) return;
+    await settingsLoader.loadFeature('bulk');
+    if (!settingsLoader.disposed) checkBulkDependencies(settingsLoader.verifyFeatureModule);
+};
+
+let bulkWorkspaceReady = !deferredBulk;
+const activateBulkWorkspace = () => {
+    if (bulkWorkspaceReady) return;
+    return settingsLoader.activateWorkspace({
+        host: document.querySelector('.fv-bulk-workspace'), heading: document.querySelector('.fv-bulk-hero'),
+        surfaceT, load: loadBulkDependencies, render: () => {
+            const api = getBulkAssignmentApi();
+            api.renderBulkItemOptions('docker');
+            api.renderBulkItemOptions('vm');
+            bulkWorkspaceReady = true;
+        }
+    });
+};
+
 const getBulkAssignableNames = (...args) => getBulkAssignmentApi().getBulkAssignableNames(...args);
 const clearBulkExecutionState = (...args) => getBulkAssignmentApi().clearBulkExecutionState(...args);
 
@@ -7442,7 +7440,9 @@ const updateBulkResultActions = (...args) => getBulkAssignmentApi().updateBulkRe
 
 const updateBulkPreviewPanel = (...args) => getBulkAssignmentApi().updateBulkPreviewPanel(...args);
 const updateBulkSelectedCount = (...args) => getBulkAssignmentApi().updateBulkSelectedCount(...args);
-const renderBulkItemOptions = (...args) => getBulkAssignmentApi().renderBulkItemOptions(...args);
+const renderBulkItemOptions = (...args) => bulkWorkspaceReady
+    ? getBulkAssignmentApi().renderBulkItemOptions(...args)
+    : activateBulkWorkspace();
 
 const renderBackupRows = (type) => {
     const rowsEl = $(`#${type}-backups`);
@@ -7559,7 +7559,7 @@ const getDockerStartOrderFolderOptionsCached = () => {
             options,
             byId: new Map(options.map((folder) => [String(folder.id), folder])),
             html: options.length
-                ? options.map((folder) => `<option value="${escapeHtml(folder.id)}">${escapeHtml(folder.name)}</option>`).join('')
+                ? options.map((folder) => `<option value="${escapeHtml(folder.id)}" data-fvplus-user-content>${escapeHtml(folder.name)}</option>`).join('')
                 : '<option value="">No folders available</option>'
         };
     }
@@ -7574,7 +7574,7 @@ const getDockerStartOrderContainerOptionsCached = () => {
             signature,
             names,
             html: names.length
-                ? names.map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('')
+                ? names.map((name) => `<option value="${escapeHtml(name)}" data-fvplus-user-content>${escapeHtml(name)}</option>`).join('')
                 : '<option value="">No containers available</option>'
         };
     }
@@ -8015,6 +8015,12 @@ const renderSettingsSecondarySurfaces = (type) => {
             if (runtimeHydrationStateByType.docker !== 'pending') dockerStartOrderPreviewActivation.hydrate();
         }
     }
+    // The initial config pass paints both tables before refreshCoreData
+    // performs the shared visibility, search and status work once.
+    if (!settingsUiState.initialized) {
+        if (resolvedType === 'vm') renderFirstRunQuickPathPanel();
+        return;
+    }
     renderFirstRunQuickPathPanel();
     refreshSettingsUx({ renderSecondaryWorkspaces: false });
     enforceNoHorizontalOverflow();
@@ -8076,24 +8082,6 @@ const scheduleSettingsSecondarySurfaces = (type, { immediate = false } = {}) => 
     });
 };
 
-const scheduleActiveAdvancedSecondarySurfaces = ({ immediate = false } = {}) => {
-    if (immediate) {
-        if (pendingActiveAdvancedSurfaceFrame !== null) {
-            window.cancelAnimationFrame(pendingActiveAdvancedSurfaceFrame);
-            pendingActiveAdvancedSurfaceFrame = null;
-        }
-        renderActiveAdvancedSecondarySurfaces();
-        return;
-    }
-    if (pendingActiveAdvancedSurfaceFrame !== null) {
-        return;
-    }
-    pendingActiveAdvancedSurfaceFrame = window.requestAnimationFrame(() => {
-        pendingActiveAdvancedSurfaceFrame = null;
-        renderActiveAdvancedSecondarySurfaces();
-    });
-};
-
 const syncSettingsConfigurationAvailability = (type) => {
     const table = document.getElementById(tableIdByType[type])?.closest('.folder-table');
     if (!table) return;
@@ -8120,6 +8108,57 @@ const syncSettingsConfigurationAvailability = (type) => {
     }
 };
 
+const prepareSettingsFolderRows = (type, { folders, rowData, hierarchyMeta }) => {
+    const siblings = new Map();
+    const pinned = new Set(prefsByType[type]?.pinnedFolderIds || []);
+    for (const id of hierarchyMeta.orderedIds) {
+        const data = rowData.get(id);
+        const parent = String(hierarchyMeta.parentById?.[id] || '').trim();
+        if (!siblings.has(parent)) siblings.set(parent, []);
+        data.siblings = siblings.get(parent);
+        data.siblingIndex = data.siblings.push(id) - 1;
+        data.folderRules = [];
+        data.pinned = pinned.has(id);
+        const name = String(folders[id]?.name || '');
+        data.pathLabel = String(buildFolderPathLabel(type, id, folders, hierarchyMeta) || name || id);
+        data.haystack = `${id} ${name} ${data.pathLabel}`.toLowerCase();
+    }
+    for (const rule of prefsByType[type]?.autoRules || []) {
+        rowData.get(String(rule?.folderId || ''))?.folderRules.push(rule);
+    }
+};
+
+const renderFilteredTable = (type) => {
+    const view = folderTableViews.get(type);
+    const tbody = document.querySelector(`tbody#${tableIdByType[type]}`);
+    // A view lasts only until its input snapshots, layout or table change.
+    if (!view || !tbody || isSettingsConfigurationUnavailable(type)
+        || view.source !== typeFolders(type) || view.orderPrefs !== getSettingsFolderOrderPrefs(type)
+        || view.info !== infoByType[type] || view.runtimeState !== runtimeHydrationStateByType[type]
+        || view.compact !== shouldUseCompactMobileLayout() || view.collapsedParents !== collapsedTreeParentsByType[type]) return false;
+    const existing = tbody.querySelectorAll('tr[data-folder-id]');
+    let index = 0;
+    if (existing.length !== view.rows.size) return false;
+    for (const id of view.rows.keys()) {
+        if (existing[index++].getAttribute('data-folder-id') !== id) return false;
+    }
+    const next = { ...view, previousRows: view.rows, rows: new Map() };
+    const emptyHtml = buildRowsHtml(type, view.folders, next);
+    const focused = document.activeElement;
+    const hadFocus = tbody.contains(focused);
+    const added = settingsTableModule.reconcileFolderRows(tbody, view.rows, next.rows, emptyHtml);
+    view.rows = next.rows;
+    view.chipFilters = next.chipFilters;
+    if (added.length) {
+        bindBasicFolderDragHandles(type, added);
+        applyColumnVisibility(type);
+        applyColumnWidths(type);
+    }
+    if (hadFocus && !focused.isConnected) document.getElementById(`${type}-folder-filter`)?.focus({ preventScroll: true });
+    window.FolderViewPlusUiStateDiagnostics?.recordSettingsSurface(type);
+    return true;
+};
+
 const renderTable = (type) => {
     const resolvedType = normalizeSettingsTableRenderType(type);
     if (pendingTableRenderFrameByType[resolvedType] !== null) {
@@ -8127,19 +8166,23 @@ const renderTable = (type) => {
         pendingTableRenderFrameByType[resolvedType] = null;
     }
     type = resolvedType;
+    pendingTableFilters.delete(type);
+    folderTableViews.delete(type);
     const ordered = getFolderMap(type);
     const orderPrefs = getSettingsFolderOrderPrefs(type);
     const hierarchyMeta = buildFolderHierarchyMeta(ordered, utils.orderFolderIdsByPrefs(ordered, orderPrefs));
     const collapsedParents = syncCollapsedTreeParentsForType(type, ordered, hierarchyMeta);
-    const memberSnapshot = getEffectiveMemberSnapshot(type, ordered, hierarchyMeta.orderedIds);
+    const membership = getSettingsMembership(type, ordered, hierarchyMeta.orderedIds);
+    const memberSnapshot = membership.byFolder;
     const previousStatusSnapshot = statusSnapshotByType[type] && typeof statusSnapshotByType[type] === 'object'
         ? statusSnapshotByType[type]
         : {};
-    const nextStatusSnapshot = buildStatusSnapshot(type, ordered, memberSnapshot, infoByType[type] || {});
+    const rowData = new Map();
+    const nextStatusSnapshot = buildStatusSnapshot(type, ordered, memberSnapshot, infoByType[type] || {}, rowData);
     const runtimeState = runtimeHydrationStateByType[type] || 'pending';
     const runtimeReady = runtimeState === 'ready';
     const healthMetrics = runtimeReady
-        ? buildTypeHealthMetrics(type, ordered, memberSnapshot, prefsByType[type])
+        ? buildTypeHealthMetrics(type, ordered, memberSnapshot, prefsByType[type], rowData, membership)
         : null;
     const basicSummaryHost = document.getElementById(`${type}-basic-summary`);
     if (runtimeReady) {
@@ -8158,13 +8201,14 @@ const renderTable = (type) => {
     const sortMode = orderPrefs.sortMode || 'created';
     $(`#${type}-sort-mode`).val(sortMode);
     const tbodyId = tableIdByType[type];
-    $(`tbody#${tbodyId}`).html(buildRowsHtml(type, ordered, memberSnapshot, hideEmptyFolders, healthMetrics, {
-        previous: previousStatusSnapshot,
-        current: nextStatusSnapshot,
-        runtimeState,
-        hierarchyMeta,
-        collapsedParents
-    }));
+    const view = {
+        source: typeFolders(type), orderPrefs, info: infoByType[type], folders: ordered, rowData,
+        hideEmptyFolders, previous: previousStatusSnapshot, runtimeState, hierarchyMeta, collapsedParents,
+        compact: shouldUseCompactMobileLayout(), statusPrefs: normalizeStatusPrefs(type), rows: new Map()
+    };
+    prepareSettingsFolderRows(type, view);
+    $(`tbody#${tbodyId}`).html(buildRowsHtml(type, ordered, view));
+    if (!isSettingsConfigurationUnavailable(type)) folderTableViews.set(type, view);
     statusSnapshotByType[type] = nextStatusSnapshot;
     syncSettingsConfigurationAvailability(type);
     bindRowTouchQuickActions(type);
@@ -8377,51 +8421,17 @@ const refreshType = async (type, options = {}) => {
     };
 };
 
-const getAdvancedModuleLoadEntry = (moduleKey) => {
-    if (!Object.prototype.hasOwnProperty.call(advancedDataLoadState.modules, moduleKey)) {
-        return null;
-    }
-    return advancedDataLoadState.modules[moduleKey];
-};
-
-const markAdvancedModuleLoadSuccess = (moduleKey) => {
-    const state = getAdvancedModuleLoadEntry(moduleKey);
-    if (!state) {
-        return;
-    }
-    state.loaded = true;
-    state.lastLoadedAt = Date.now();
-    state.lastErrorAt = 0;
-    state.lastErrorMessage = '';
-    setAdvancedModuleStatus(moduleKey, 'idle', '');
-};
-
-const markAdvancedModuleLoadError = (moduleKey, error) => {
-    const state = getAdvancedModuleLoadEntry(moduleKey);
-    if (!state) {
-        return;
-    }
-    const message = error?.message || String(error || 'Unknown error');
-    state.loaded = false;
-    state.lastErrorAt = Date.now();
-    state.lastErrorMessage = message;
-    setAdvancedModuleStatus(moduleKey, 'error', message);
-};
-
-const isAdvancedModuleStale = (moduleKey, force = false) => {
-    if (force === true) {
-        return true;
-    }
-    const state = getAdvancedModuleLoadEntry(moduleKey);
-    if (!state || state.loaded !== true) {
-        return true;
-    }
-    const age = Date.now() - Number(state.lastLoadedAt || 0);
-    return !Number.isFinite(age) || age >= ADVANCED_MODULE_STALE_MS;
-};
-
 const backupRefreshSequence = { docker: 0, vm: 0 };
 const backupRefreshRequests = { docker: null, vm: null };
+const acceptBackupDeletion = (type, response) => {
+    // A list requested before the mutation must never resurrect a deleted snapshot.
+    backupRefreshSequence[type]++;
+    backupRefreshRequests[type] = Promise.resolve(true);
+    backupsByType[type] = response.backups;
+    backupSetHashByType[type] = response.backupSetHash;
+    markAdvancedModuleLoadSuccess(`${type}_backups`);
+    renderBackupRows(type);
+};
 const refreshBackups = (type, { quiet = false } = {}) => {
     const resolvedType = normalizeManagedType(type);
     const sequence = ++backupRefreshSequence[resolvedType];
@@ -8433,6 +8443,7 @@ const refreshBackups = (type, { quiet = false } = {}) => {
             const backups = await fetchBackups(resolvedType);
             if (sequence !== backupRefreshSequence[resolvedType]) return backupRefreshRequests[resolvedType];
             backupsByType[resolvedType] = backups.backups;
+            backupSetHashByType[resolvedType] = backups.backupSetHash;
             backupScheduleByType[resolvedType] = backups.schedule;
             markAdvancedModuleLoadSuccess(moduleKey);
         } catch (error) {
@@ -8452,109 +8463,51 @@ const refreshBackups = (type, { quiet = false } = {}) => {
     return request;
 };
 
-const refreshTemplates = async (type, { quiet = false } = {}) => {
+const templateRefreshRequests = { docker: null, vm: null };
+const acceptTemplateMutation = (type, templates) => {
+    templateRefreshRequests[type] = Promise.resolve(true);
+    templatesByType[type] = templates;
+    markAdvancedModuleLoadSuccess(`${type}_templates`);
+};
+const refreshTemplates = (type, { quiet = false } = {}) => {
     const resolvedType = normalizeManagedType(type);
     const moduleKey = `${resolvedType}_templates`;
     setAdvancedModuleStatus(moduleKey, 'loading');
-    try {
-        templatesByType[resolvedType] = await fetchTemplates(resolvedType);
-        markAdvancedModuleLoadSuccess(moduleKey);
-    } catch (error) {
-        templatesByType[resolvedType] = [];
-        markAdvancedModuleLoadError(moduleKey, error);
-        if (!quiet) {
-            showError(`Failed to load ${resolvedType.toUpperCase()} templates`, error);
+    const request = Promise.resolve().then(async () => {
+        let succeeded = true;
+        try {
+            const templates = await fetchTemplates(resolvedType);
+            if (request !== templateRefreshRequests[resolvedType]) return templateRefreshRequests[resolvedType];
+            templatesByType[resolvedType] = templates;
+            markAdvancedModuleLoadSuccess(moduleKey);
+        } catch (error) {
+            if (request !== templateRefreshRequests[resolvedType]) return templateRefreshRequests[resolvedType];
+            succeeded = false;
+            templatesByType[resolvedType] = [];
+            markAdvancedModuleLoadError(moduleKey, error);
+            if (!quiet) showError(`Failed to load ${resolvedType.toUpperCase()} templates`, error);
         }
         renderTemplateRows(resolvedType);
         renderOperationsWorkspace();
         refreshSettingsUx();
-        return false;
-    }
-    renderTemplateRows(resolvedType);
-    renderOperationsWorkspace();
-    refreshSettingsUx();
-    return true;
+        return succeeded;
+    });
+    templateRefreshRequests[resolvedType] = request;
+    return request;
 };
 
-const ensureAdvancedDataLoaded = async (options = {}) => {
-    const resolvedOptions = options && typeof options === 'object' ? options : {};
-    const force = resolvedOptions.force === true;
-    const requestedModules = getRequestedAdvancedModuleKeys({
-        force,
-        explicitModules: resolvedOptions.modules,
-        tab: resolvedOptions.tab ?? null,
-        includeSearchAll: resolvedOptions.includeSearchAll === true
-            || (settingsUiState.searchAllAdvanced === true && Boolean(settingsUiState.query))
-    });
-    if (requestedModules.length <= 0) {
-        advancedDataLoadState.loaded = ADVANCED_MODULE_KEYS.every((key) => advancedDataLoadState.modules[key]?.loaded === true);
-        return;
+const { ensureAdvancedDataLoaded, scheduleActiveAdvancedSecondarySurfaces,
+    markAdvancedModuleLoadSuccess, markAdvancedModuleLoadError } = window.FolderViewPlusSettingsSections.createAdvancedCoordinator({
+    settingsUiState, normalizeAdvancedGroup, renderActiveAdvancedSecondarySurfaces,
+    setAdvancedModuleStatus: (...args) => setAdvancedModuleStatus(...args),
+    loaders: {
+        docker_backups: options => refreshBackups('docker', options),
+        vm_backups: options => refreshBackups('vm', options),
+        docker_templates: options => refreshTemplates('docker', options),
+        vm_templates: options => refreshTemplates('vm', options),
+        change_history: options => refreshChangeHistory(options)
     }
-    const quiet = resolvedOptions.quiet !== false;
-
-    const runModuleRefresh = async (moduleKey) => {
-        const state = getAdvancedModuleLoadEntry(moduleKey);
-        if (!state) {
-            return;
-        }
-        if (!isAdvancedModuleStale(moduleKey, force === true)) {
-            return;
-        }
-        if (state.pending) {
-            await state.pending;
-            return;
-        }
-        state.pending = (async () => {
-            if (moduleKey === 'docker_backups') {
-                await refreshBackups('docker', { quiet });
-                return;
-            }
-            if (moduleKey === 'vm_backups') {
-                await refreshBackups('vm', { quiet });
-                return;
-            }
-            if (moduleKey === 'docker_templates') {
-                await refreshTemplates('docker', { quiet });
-                return;
-            }
-            if (moduleKey === 'vm_templates') {
-                await refreshTemplates('vm', { quiet });
-                return;
-            }
-            if (moduleKey === 'change_history') {
-                await refreshChangeHistory({ quiet });
-            }
-        })();
-        try {
-            await state.pending;
-        } finally {
-            state.pending = null;
-        }
-    };
-
-    const pending = Promise.allSettled(requestedModules.map((moduleKey) => runModuleRefresh(moduleKey)));
-    advancedDataLoadState.pending = pending;
-    let results = [];
-    try {
-        results = await pending;
-    } finally {
-        if (advancedDataLoadState.pending === pending) {
-            advancedDataLoadState.pending = null;
-        }
-        advancedDataLoadState.loaded = ADVANCED_MODULE_KEYS.every((key) => advancedDataLoadState.modules[key]?.loaded === true);
-    }
-    scheduleActiveAdvancedSecondarySurfaces({ immediate: settingsUiState.initialized !== true });
-    return results.flatMap((result, index) => {
-        const moduleKey = requestedModules[index];
-        if (result.status === 'rejected') {
-            return [`${moduleKey} failed to load`];
-        }
-        if (result.value === false) {
-            return [`${moduleKey} returned an incomplete result`];
-        }
-        return [];
-    });
-};
+});
 
 let releaseInitialSettingsHydration = null;
 const hydrateSettingsRuntime = async (initialBootstrap = false) => {
@@ -8642,7 +8595,7 @@ const refreshAll = async () => {
     const coreResult = await refreshCoreData();
     // Explicit refresh/recovery workflows retain their historical completion
     // semantics even though first paint no longer waits for host discovery.
-    await coreResult?.runtimeHydrationPromise;
+    const runtimeResults = await coreResult?.runtimeHydrationPromise;
     const advancedFailures = await ensureAdvancedDataLoaded({ force: true });
     refreshSettingsUx();
     recordPerformanceDiagnosticsSample('settings', 'manualRefresh', perfNowMs() - startedAt, {
@@ -8652,6 +8605,7 @@ const refreshAll = async () => {
     return {
         degradedReasons: [
             ...(Array.isArray(coreResult?.degradedReasons) ? coreResult.degradedReasons : []),
+            ...(runtimeResults || []).flatMap(result => result.status === 'rejected' ? ['runtime'] : result.value?.degradedReasons || []),
             ...(Array.isArray(advancedFailures) ? advancedFailures : [])
         ]
     };
@@ -9913,11 +9867,36 @@ const previewFolderRuntimeAction = (...args) => getSettingsRuntimeActionsApi().p
 const applyFolderRuntimeAction = (...args) => getSettingsRuntimeActionsApi().applyFolderRuntimeAction(...args);
 const invalidateFolderRuntimePreview = (...args) => getSettingsRuntimeActionsApi().invalidateFolderRuntimePreview(...args);
 
-const refreshRestoredConfiguration = (type, restore) => Promise.all([
-    refreshType(type),
-    refreshBackups(type),
-    ...(restore?.templatesRestored === true ? [refreshTemplates(type, { quiet: true })] : [])
-]);
+const describeBackupRestore = (type, target, undo = false) => {
+    const details = [(type === 'docker' ? 'Docker' : 'VM') + ' · ' + formatTimestamp(target.createdAt),
+        surfaceT('legacy.surface.c4d6bb200f4c058a', 'Folders') + ' · ' + target.count];
+    if (target.hasPrefs !== false) details.push(surfaceT('legacy.surface.66962f72a0888373', 'Preferences'));
+    if (Number.isSafeInteger(target.templateCount)) {
+        const label = type === 'docker' ? surfaceT('legacy.surface.7dc3b883bd969129', 'Docker templates')
+            : surfaceT('legacy.surface.dd0cd068e29a63da', 'VM templates');
+        details.push(surfaceT('legacy.surface.95e154398a4bc009', 'Replace') + ' · ' + label + ' · ' + target.templateCount);
+    }
+    if (!undo && !isSettingsConfigurationUnavailable(type) && target.hasPrefs !== false) {
+        details.push(surfaceT('legacy.surface.170796299d00e8f9', 'Restore this snapshot’s folders and saved preferences? A safety backup is created first.'));
+    }
+    return details.join('\n');
+};
+
+const refreshRestoredConfiguration = async (type, restore, undo = false) => {
+    const requests = [() => refreshType(type), () => refreshBackups(type, { quiet: true })];
+    if (restore?.templatesRestored === true) requests.push(() => refreshTemplates(type, { quiet: true }));
+    if (undo) requests.push(() => refreshChangeHistory({ quiet: true }));
+    const results = await Promise.allSettled(requests.map(async request => request()));
+    return results.every(({ status, value }) => status === 'fulfilled' && value !== false && !value?.hasErrors && !value?.degradedReasons?.length);
+};
+
+const showCommittedRestoreWarning = (restore) => {
+    const warning = surfaceT('settings.groups.refresh-needed', 'The folders were saved. Refresh the page to show the latest configuration.');
+    const notice = { title: surfaceT('common.repair.restore-complete-8f83d9', 'Restore complete.'), type: 'warning',
+        text: [warning, restore.backup?.name].filter(Boolean).join('\n') };
+    if (['queued', 'failed'].includes(restore.dockerOrderSync)) return offerRecoveryDockerOrderRetry(restore.dockerOrderSync, notice);
+    return window.FolderViewPlusUI.alert({ title: notice.title, message: notice.text, tone: notice.type });
+};
 
 const offerRecoveryDockerOrderRetry = async (status, { title, text } = {}) => {
     while (status === 'queued' || status === 'failed') {
@@ -9947,17 +9926,22 @@ const offerRecoveryDockerOrderRetry = async (status, { title, text } = {}) => {
     }
 };
 
-const undoLatestChange = (type) => {
-    let resolvedType;
+const undoLatestChange = async (type) => {
+    let resolvedType, target;
     try {
         resolvedType = normalizeManagedType(type);
+        const response = await apiGetJson('/plugins/folderview.plus/server/backup.php', {
+            data: { type: resolvedType, action: 'preview_undo' }, cache: false
+        });
+        target = { ...response?.target };
+        if (!response?.ok || !target?.name || !target?.reviewHash) throw new Error(response?.error || 'No undo-capable backups found.');
     } catch (error) {
         showError('Undo failed', error);
         return;
     }
     swal({
         title: 'Undo latest change?',
-        text: `Restore the latest undo-capable ${resolvedType.toUpperCase()} backup snapshot.`,
+        text: describeBackupRestore(resolvedType, target, true),
         type: 'warning',
         showCancelButton: true,
         confirmButtonText: 'Undo',
@@ -9968,10 +9952,10 @@ const undoLatestChange = (type) => {
             return;
         }
         await withAdvancedOperationLock(resolvedType, 'backups', `${resolvedType.toUpperCase()} undo restore`, async () => {
+            let restore;
             try {
-                const restore = await restoreLatestUndo(resolvedType);
-                await refreshRestoredConfiguration(resolvedType, restore);
-                await refreshChangeHistory();
+                restore = await restoreLatestUndo(resolvedType, target);
+                if (!await refreshRestoredConfiguration(resolvedType, restore, true)) return showCommittedRestoreWarning(restore);
                 await offerRecoveryDockerOrderRetry(restore.dockerOrderSync);
                 swal({
                     title: 'Undo complete',
@@ -9979,6 +9963,7 @@ const undoLatestChange = (type) => {
                     type: 'success'
                 });
             } catch (error) {
+                if (restore) return showCommittedRestoreWarning(restore);
                 showError('Undo failed', error);
             }
         });
@@ -10031,16 +10016,15 @@ const restoreBackupEntry = (type, name, reviewHash = '') => {
     if (!ensureRuntimeConflictActionAllowed(`Restore ${resolvedType === 'docker' ? 'Docker' : 'VM'} backup`)) {
         return;
     }
-    const reviewedHash = reviewHash || (backupsByType[resolvedType] || []).find((backup) => backup.name === name)?.reviewHash;
-    if (!reviewedHash) {
+    const target = (backupsByType[resolvedType] || []).find(backup => backup.name === name);
+    const reviewedHash = target?.reviewHash;
+    if (!reviewedHash || (reviewHash && reviewHash !== reviewedHash)) {
         showError('Restore failed', 'The selected backup changed. Refresh and try again.');
         return;
     }
     swal({
         title: 'Restore this backup?',
-        text: isSettingsConfigurationUnavailable(resolvedType)
-            ? formatTimestamp((backupsByType[resolvedType] || []).find(backup => backup.name === name)?.createdAt)
-            : surfaceT('legacy.surface.170796299d00e8f9', 'Restore this snapshot’s folders and saved preferences? A safety backup is created first.'),
+        text: describeBackupRestore(resolvedType, target),
         type: 'warning',
         showCancelButton: true,
         confirmButtonText: 'Restore',
@@ -10051,12 +10035,14 @@ const restoreBackupEntry = (type, name, reviewHash = '') => {
             return;
         }
         await withAdvancedOperationLock(resolvedType, 'backups', `${resolvedType.toUpperCase()} backup restore`, async () => {
+            let restore;
             try {
-                const restore = await restoreBackupByName(resolvedType, name, true, reviewedHash);
-                await refreshRestoredConfiguration(resolvedType, restore);
+                restore = await restoreBackupByName(resolvedType, name, true, reviewedHash);
+                if (!await refreshRestoredConfiguration(resolvedType, restore)) return showCommittedRestoreWarning(restore);
                 await offerRecoveryDockerOrderRetry(restore.dockerOrderSync);
                 await offerUndoAction(resolvedType, restore.backup, 'Backup restore');
             } catch (error) {
+                if (restore) return showCommittedRestoreWarning(restore);
                 showError('Restore failed', error);
             }
         });
@@ -10077,7 +10063,7 @@ const restoreLatestBackup = async (type) => {
     let target;
     try {
         const { backups } = await fetchBackups(resolvedType);
-        target = backups.find((backup) => Number.isSafeInteger(backup?.count) && backup.count > 0);
+        target = { ...backups.find((backup) => Number.isSafeInteger(backup?.count) && backup.count > 0) };
         if (!target?.name || !target.reviewHash) throw new Error('No non-empty backups available.');
     } catch (error) {
         showError('Restore failed', error);
@@ -10085,9 +10071,7 @@ const restoreLatestBackup = async (type) => {
     }
     swal({
         title: 'Restore latest backup?',
-        text: isSettingsConfigurationUnavailable(resolvedType)
-            ? formatTimestamp(target.createdAt)
-            : [surfaceT('legacy.surface.170796299d00e8f9', 'Restore this snapshot’s folders and saved preferences? A safety backup is created first.'), formatTimestamp(target.createdAt)].join('\n'),
+        text: describeBackupRestore(resolvedType, target),
         type: 'warning',
         showCancelButton: true,
         confirmButtonText: 'Restore',
@@ -10100,6 +10084,7 @@ const restoreLatestBackup = async (type) => {
         await withAdvancedOperationLock(resolvedType, 'backups', `${resolvedType.toUpperCase()} latest-backup restore`, async () => {
             const progressTotal = 4;
             let progressOpen = false;
+            let restore;
             const setProgress = (completed, label) => {
                 updateImportApplyProgressDialog({
                     completed: Math.max(0, Math.min(progressTotal, completed)),
@@ -10114,12 +10099,16 @@ const restoreLatestBackup = async (type) => {
                     setProgress(0, surfaceT("common.repair.creating-safety-backup-99eaaf", "Creating safety backup..."));
                 }
 
-                const restore = await restoreLatest(resolvedType, target.name, target.reviewHash), undoBackup = restore.backup;
+                restore = await restoreLatest(resolvedType, target.name, target.reviewHash);
+                const undoBackup = restore.backup;
                 if (undoBackup?.name) setProgress(1, `Safety backup created: ${undoBackup.name}`);
 
                 setProgress(2, 'Restored latest backup snapshot.');
 
-                await refreshRestoredConfiguration(resolvedType, restore);
+                if (!await refreshRestoredConfiguration(resolvedType, restore)) {
+                    closeImportApplyProgressDialog();
+                    return showCommittedRestoreWarning(restore);
+                }
                 setProgress(3, `Refreshed ${resolvedType === 'docker' ? 'Docker' : 'VM'} folders.`);
                 setProgress(progressTotal, surfaceT("common.repair.restore-complete-8f83d9", "Restore complete."));
                 await new Promise((resolve) => setTimeout(resolve, 180));
@@ -10132,6 +10121,7 @@ const restoreLatestBackup = async (type) => {
                 if (progressOpen) {
                     closeImportApplyProgressDialog();
                 }
+                if (restore) return showCommittedRestoreWarning(restore);
                 showError('Restore failed', error);
             }
         });
@@ -10191,6 +10181,7 @@ const deleteBackupEntry = (type, name) => {
     if (!ensureRuntimeConflictActionAllowed(`Delete ${resolvedType === 'docker' ? 'Docker' : 'VM'} backup`)) {
         return;
     }
+    const backupSetHash = backupSetHashByType[resolvedType];
     swal({
         title: 'Delete backup?',
         text: `Delete ${name}? This cannot be undone.`,
@@ -10205,8 +10196,8 @@ const deleteBackupEntry = (type, name) => {
         }
         await withAdvancedOperationLock(resolvedType, 'backups', `${resolvedType.toUpperCase()} backup delete`, async () => {
             try {
-                backupsByType[resolvedType] = await deleteBackupByName(resolvedType, name);
-                renderBackupRows(resolvedType);
+                const response = await deleteBackupByName(resolvedType, name, backupSetHash);
+                acceptBackupDeletion(resolvedType, response);
                 addActivityEntry(surfaceT('diagnostics.history.backup-deleted', 'Backup deleted'), 'success');
             } catch (error) {
                 showError('Delete failed', error);
@@ -10224,6 +10215,7 @@ const deleteAllBackupEntries = (type) => {
         return;
     }
     const label = resolvedType === 'docker' ? 'Docker' : 'VM';
+    const backupSetHash = backupSetHashByType[resolvedType];
     const count = Array.isArray(backupsByType[resolvedType]) ? backupsByType[resolvedType].length : 0;
     if (count < 1) {
         showError(surfaceT("common.repair.delete-all-backups-failed-0c0f29", "Delete all backups failed"), new Error(surfaceT("common.server.no-backups", "No backups available.")));
@@ -10257,12 +10249,11 @@ const deleteAllBackupEntries = (type) => {
             }
             await withAdvancedOperationLock(resolvedType, 'backups', `${resolvedType.toUpperCase()} backup delete all`, async () => {
                 try {
-                    const response = await deleteAllBackupsForType(resolvedType);
-                    backupsByType[resolvedType] = response.backups;
+                    const response = await deleteAllBackupsForType(resolvedType, backupSetHash);
+                    acceptBackupDeletion(resolvedType, response);
                     const deletedCount = Number(response.result?.deletedCount || 0);
                     const failedCount = Number(response.result?.failedCount || 0);
                     addActivityEntry(surfaceT("common.counts.backups-deleted", "Backup deletion ($1): deleted $2; failed $3.", label, deletedCount, failedCount), failedCount > 0 ? 'warning' : 'success');
-                    renderBackupRows(resolvedType);
                 } catch (error) {
                     showError(surfaceT("common.repair.delete-all-backups-failed-0c0f29", "Delete all backups failed"), error);
                 }
@@ -10310,8 +10301,7 @@ const createTemplateFromFolder = async (type) => {
     }
     await withAdvancedOperationLock(type, 'templates', `${type.toUpperCase()} template create`, async () => {
         try {
-            templatesByType[type] = await createTemplate(type, folderId, templateName);
-            markAdvancedModuleLoadSuccess(`${type}_templates`);
+            acceptTemplateMutation(type, await createTemplate(type, folderId, templateName));
             $(`#${type}-template-name`).val('');
             $(`#${type}-operations-template-search`).val('');
             selectedOperationsTemplateIdByType[type] = String(templatesByType[type][templatesByType[type].length - 1]?.id || '');
@@ -10331,13 +10321,20 @@ const applyTemplateToFolder = (type, templateId, selectId) => {
         return;
     }
     const folderId = String($(`#${selectId}`).val() || '');
-    if (!folderId) {
-        swal({ title: 'Error', text: 'Select a target folder.', type: 'error' });
+    if (!folderId || !Object.prototype.hasOwnProperty.call(getFolderMap(type), folderId)) {
+        swal({ title: 'Error', text: surfaceT('legacy.surface.c5d93c31d5193036', 'Select a target folder.'), type: 'error' });
         return;
     }
+    const expectedRevision = readFolderConfigurationRevision(type);
+    if (!expectedRevision) {
+        swal({ title: 'Error', text: surfaceT('legacy.surface.332e7fb224979d90', 'The current folder configuration revision is unavailable.'), type: 'error' });
+        return;
+    }
+    const targetFolderName = folderNameForId(type, folderId);
     swal({
-        title: 'Apply template?',
-        text: 'This overwrites icon/settings/actions/regex on the target folder.',
+        title: surfaceT('legacy.surface.4c184cff075e9309', 'Apply template?'),
+        text: surfaceT('legacy.surface.471ab6fa269f5fa9', 'This overwrites icon/settings/actions/regex on the target folder.') + '\n' + targetFolderName,
+        html: false,
         type: 'warning',
         showCancelButton: true,
         confirmButtonText: surfaceT("common.actions.apply", "Apply"),
@@ -10349,10 +10346,8 @@ const applyTemplateToFolder = (type, templateId, selectId) => {
         }
         await withAdvancedOperationLock(type, 'templates', `${type.toUpperCase()} template apply`, async () => {
             try {
-                const backup = await createBackup(type, 'before-template-apply');
-                const result = await applyTemplate(type, templateId, folderId);
+                const result = await applyTemplate(type, templateId, folderId, expectedRevision);
                 await Promise.all([refreshType(type), refreshBackups(type)]);
-                const targetFolderName = folderNameForId(type, folderId);
                 showActionSummaryToast({
                     title: 'Template applied',
                     message: `Updated ${targetFolderName} from saved template.`,
@@ -10361,7 +10356,7 @@ const applyTemplateToFolder = (type, templateId, selectId) => {
                     focusFolderId: folderId
                 });
                 await offerRecoveryDockerOrderRetry(result.dockerOrderSync, { title: 'Template applied' });
-                await offerUndoAction(type, backup, 'Template apply');
+                await offerUndoAction(type, result.backup, 'Template apply');
             } catch (error) {
                 showError(surfaceT("common.repair.template-apply-failed-e0f788", "Template apply failed"), error);
             }
@@ -10387,8 +10382,7 @@ const deleteTemplateEntry = (type, templateId) => {
         }
         await withAdvancedOperationLock(type, 'templates', `${type.toUpperCase()} template delete`, async () => {
             try {
-                templatesByType[type] = await deleteTemplate(type, templateId);
-                markAdvancedModuleLoadSuccess(`${type}_templates`);
+                acceptTemplateMutation(type, await deleteTemplate(type, templateId));
                 renderTemplateRows(type);
                 renderOperationsWorkspace();
             } catch (error) {
@@ -10642,8 +10636,7 @@ const bulkTemplateAction = (type, action) => {
                 for (const template of selectedTemplates) {
                     nextTemplates = await deleteTemplate(type, String(template.id || ''));
                 }
-                templatesByType[type] = nextTemplates;
-                markAdvancedModuleLoadSuccess(`${type}_templates`);
+                acceptTemplateMutation(type, nextTemplates);
                 selectedTemplateIdsByType[type] = new Set();
                 renderTemplateRows(type);
             } catch (error) {
@@ -10691,13 +10684,13 @@ const settingsSupportActions = settingsActionSupportModule.createSupportActions(
     toPrettyJson,
     trackDiagnosticsEvent,
     apiGetJson,
-    apiGetText,
     setUpdateStatus,
     setRollbackStatus,
     showError,
     updateTools,
     globalRollbackApi,
     offerRecoveryDockerOrderRetry,
+    refreshThemeWorkspace: () => getThemeWorkspaceApi().readWorkspace(),
     refreshAll,
     downloadType,
     importType,
@@ -10707,7 +10700,6 @@ const {
     runScheduledBackupNow,
     runConflictInspector,
     checkForUpdatesNow,
-    showDevForceRefreshHelper,
     createRollbackCheckpoint,
     rollbackLatestCheckpoint,
     fileManager,
@@ -10806,7 +10798,6 @@ settingsActionSupportModule.registerActions(window, {
     exportSupportBundle,
     runConflictInspector,
     checkForUpdatesNow,
-    showDevForceRefreshHelper,
     moveFolderRow,
     moveFolderRowBesideSibling,
     moveFolderToRootQuick,
@@ -10911,8 +10902,6 @@ if (window.FolderViewPlusUI?.registerAction) {
             initCompactMobileLayoutGuard();
             initThemeAwareSettingsReflow();
             getThemeWorkspaceApi().bindEvents();
-            renderFolderDefaultsPanel('docker');
-            renderFolderDefaultsPanel('vm');
             renderPerformanceDiagnostics();
         });
         const pluginVersionPromise = fetchPluginVersion();
@@ -10966,7 +10955,7 @@ if (window.FolderViewPlusUI?.registerAction) {
             if (!hasLocalModePreference && serverMode && !settingsLaunchOverrides?.mode) {
                 settingsUiState.mode = serverMode;
             }
-            refreshSettingsUx();
+            if (!settingsUiState.sections.length) refreshSettingsUx();
             captureSettingsBaseline();
             if (settingsUiState.mode) {
                 setSettingsMode(settingsUiState.mode);

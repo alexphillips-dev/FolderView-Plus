@@ -27,6 +27,18 @@ test('start-order sequence preview exposes app rows, waits, switches, and safe e
     assert.match(html, /class="fv-start-order-switch"/);
 });
 
+test('batch and startup rows keep names that match translation phrases literal', () => {
+    const preview = view.buildPreviewHtml({ sequence: [{ name: 'Start', batchId: 'Order' }] }, { disabledNames: ['Stop'] });
+    assert.match(preview, /class="fv-start-order-container" data-fvplus-user-content>[^]*?<strong>Start<\/strong><small>Order<\/small>/);
+    assert.match(preview, /<span data-fvplus-user-content>Stop<\/span>/);
+    const html = view.buildBatchesHtml([{ id: 'one', items: [{ type: 'folder', id: 'group' }, { type: 'container', name: 'Add' }] }], {
+        folderOptionsCache: { byId: new Map([['group', { name: 'Save & Close' }]]), html: '' }, containerOptionsHtml: ''
+    });
+    assert.match(html, /<strong data-fvplus-user-content>Save &amp; Close<\/strong>/);
+    assert.match(html, /<strong data-fvplus-user-content>Add<\/strong>/);
+    assert.match(html, /<span class="fv-docker-start-order-kind">/);
+});
+
 test('authoritative autostart reconciliation updates both lightweight and full Docker metadata', () => {
     const row = { autostart: true, info: { State: { Autostart: true } }, State: { Autostart: true } };
     api.setRowAutostart(row, false);

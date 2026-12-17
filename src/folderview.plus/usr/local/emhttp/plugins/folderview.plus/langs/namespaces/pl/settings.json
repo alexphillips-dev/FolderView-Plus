@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "pl",
         "namespace": "settings",
-        "content-revision": "cc69a7fe636ab6917813c08515aded9cfd49ad2ad4e672d77c17d66845dd7e27"
+        "content-revision": "1d7da953c4be1b853e5306dec5f57f36c5b776c49e8388a61096a465326d21b8"
     },
     "settings.visibility.group-unassigned-items": "Grupuj nieprzypisane elementy",
     "settings.visibility.group-unassigned-items-help": "Dotyczy także odpowiedniego kafelka na pulpicie.",
@@ -292,5 +292,6 @@
     "settings.operations.item-unavailable": "Elementu brakuje w aktualnym wykazie uruchomieniowym.",
     "settings.configuration.unavailable": "Zapisana konfiguracja jest niedostępna. Otwórz Odzyskiwanie, aby przejrzeć kopie zapasowe lub Diagnostykę w celu uzyskania szczegółowych informacji.",
     "settings.order.saved-sync-queued": "Kolejność folderów została zapisana. Synchronizacja kolejności uruchamiania platformy Docker znajduje się w kolejce.",
-    "settings.order.saved-sync-failed": "Kolejność folderów została zapisana. Synchronizacja kolejności uruchamiania platformy Docker nie powiodła się."
+    "settings.order.saved-sync-failed": "Kolejność folderów została zapisana. Synchronizacja kolejności uruchamiania platformy Docker nie powiodła się.",
+    "settings.groups.name-length": "W kodowaniu UTF-8 nazwy grup mogą zajmować do $1 bajtów, a nazwy folderów do $2."
 }

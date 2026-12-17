@@ -1273,6 +1273,8 @@ ${listHtml}
         win.addEventListener('error', (event) => {
             const target = event?.target || null;
             if (target && target !== win && (target.tagName === 'SCRIPT' || target.tagName === 'LINK')) {
+                // These failures are recorded and retried by the requesting Settings feature.
+                if (win.FolderViewPlusSettingsLoader?.ownsOptionalAsset?.(target)) return;
                 const assetUrl = String(target.src || target.href || '').trim();
                 if (assetUrl.includes('/plugins/folderview.plus/')) {
                     persistBrowserError({

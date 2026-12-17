@@ -33,10 +33,10 @@ fvplus_json_try(function (): array {
     if ($action === 'apply') {
         $templateId = (string)($_POST['templateId'] ?? '');
         $folderId = (string)($_POST['folderId'] ?? '');
-        $apply = applyFolderTemplateToFolder($type, $templateId, $folderId);
-        return [
-            'apply' => $apply
-        ];
+        return withConfigMutationLock(static function () use ($type, $templateId, $folderId): array {
+            assertReviewedFolderRevision($type, $_POST['expectedRevision'] ?? null);
+            return ['apply' => applyFolderTemplateToFolder($type, $templateId, $folderId, true)];
+        });
     }
 
     throw new RuntimeException('Unsupported action.');

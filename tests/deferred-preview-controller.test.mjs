@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import observers from '../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folder.runtime.state-observers.js';
 
 class FakeElement {
     constructor(tagName = 'div') {
@@ -135,4 +136,92 @@ test('deferred preview destroy restores content, disconnects observation, and di
     const nextTarget = new FakeElement();
     nextTarget.appendChild(new FakeElement('img'));
     assert.equal(controller.defer(nextTarget), false);
+});
+
+test('offscreen builders run once with current data and never run for cancelled or replaced rows', () => {
+    const controller = loadSharedRuntime().createDeferredPreviewController();
+    const target = new FakeElement(), row = new FakeElement('tr');
+    const values = [];
+    let state = 'running';
+    const build = () => values.push(state);
+    const options = { interactionTarget: row, build };
+    assert.equal(controller.defer(target, options), true);
+    assert.equal(controller.isPending(target), true);
+    assert.deepEqual(values, []);
+    state = 'paused';
+    row.dispatch('focusin');
+    row.dispatch('click');
+    assert.deepEqual(values, ['paused']);
+    assert.equal(controller.isPending(target), false);
+    const enter = () => FakeIntersectionObserver.latest.callback([{ target, isIntersecting: true }]);
+    controller.defer(target, options);
+    target.firstChild.remove();
+    enter();
+    controller.defer(target, options);
+    controller.cancelPending();
+    enter();
+    controller.defer(target, options);
+    target.isConnected = false;
+    enter();
+    target.isConnected = true;
+    controller.defer(target, options);
+    controller.destroy();
+    assert.equal(row.listeners.get('focusin').size, 0);
+    assert.deepEqual(values, ['paused']);
+    controller.start();
+    controller.defer(target, options);
+    enter();
+    assert.deepEqual(values, ['paused', 'paused']);
+    row.getBoundingClientRect = () => ({ top: 10, bottom: 90 });
+    assert.equal(controller.defer(target, options), false);
+});
+
+test('a broken deferred preview cannot block another row in the same visibility batch', () => {
+    const controller = loadSharedRuntime().createDeferredPreviewController();
+    const bad = new FakeElement(), good = new FakeElement();
+    controller.defer(bad, { build() { throw new Error('fixture'); } });
+    controller.defer(good, { build: node => node.appendChild(new FakeElement('img')) });
+    FakeIntersectionObserver.latest.callback([bad, good].map(target => ({ target, isIntersecting: true })));
+    assert.equal(good.firstChild.tagName, 'IMG');
+    assert.equal(bad.getAttribute('data-fv-preview-hydrated'), '0');
+    assert.equal(controller.snapshot().pending, 0);
+});
+
+test('preview layouts ignore height changes, batch width changes and release old targets on rerender', () => {
+    let resize, frame;
+    const seen = new Set();
+    const layoutObserver = observers.createPreviewLayoutObserver({
+        ResizeObserver: class {
+            constructor(callback) { resize = callback; }
+            observe(node) { seen.add(node); }
+            unobserve(node) { seen.delete(node); }
+            disconnect() { seen.clear(); }
+        },
+        requestAnimationFrame(callback) { assert.equal(frame, undefined); frame = callback; return 1; },
+        cancelAnimationFrame() { frame = undefined; }
+    });
+    const controller = loadSharedRuntime().createDeferredPreviewController({ layoutObserver });
+    const targets = [new FakeElement(), new FakeElement()];
+    const changed = [];
+    const notify = (width, height) => resize(targets.map((target, index) => ({
+        target, contentRect: { width: index ? 260 : width, height }
+    })));
+    for (const target of targets) {
+        target.isConnected = true;
+        controller.observeLayout(target, node => changed.push(node));
+    }
+    notify(100, 50);
+    notify(100, 30);
+    assert.equal(frame, undefined);
+    notify(110, 30);
+    notify(115, 30);
+    frame();
+    frame = undefined;
+    assert.deepEqual(changed, [targets[0]]);
+    notify(0, 0);
+    assert.equal(frame, undefined);
+    notify(140, 60);
+    controller.cancelPending();
+    assert.equal(frame, undefined);
+    assert.equal(seen.size, 0);
 });

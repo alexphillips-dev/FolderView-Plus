@@ -111,10 +111,8 @@
             : ((handler, delay) => setTimeout(handler, delay));
 
         let dockerHostUpdateCellObserver = null;
-        let dockerHostUpdateRowObserver = null;
-        let dockerHostUpdateRowObserverRoot = null;
         let dockerHostUpdateSyncTimer = null;
-        const dockerHostUpdateObservedCells = typeof WeakSet === 'function' ? new WeakSet() : null;
+        let disposed = false;
         const dockerHostUpdatePendingNames = new Set();
 
         const isDockerRuntimeInfoEntryFull = (entry) => !!(
@@ -214,27 +212,41 @@
             return resolveDockerHostRowName(row);
         };
 
-        const getDockerWindowRuntimeEntry = (name) => {
+        const getDockerWindowRuntimeEntry = (name, batch = null) => {
             const safeName = String(name || '').trim();
             if (!safeName || !Array.isArray(win?.docker)) {
                 return null;
             }
-            return win.docker.find((entry) => String(entry?.info?.Name || '').trim() === safeName) || null;
+            if (!batch) return win.docker.find((entry) => String(entry?.info?.Name || '').trim() === safeName) || null;
+            if (!batch.hostEntries) {
+                batch.hostEntries = new Map();
+                for (const entry of win.docker) {
+                    const key = String(entry?.info?.Name || '').trim();
+                    if (key && !batch.hostEntries.has(key)) batch.hostEntries.set(key, entry);
+                }
+            }
+            return batch.hostEntries.get(safeName) || null;
         };
 
-        const applyDockerRuntimeEntryUpdatedState = (name, updated) => {
+        const publishHostUpdateStates = (runtimeInfoMap, changes) => {
+            const nextRuntimeInfoMap = { ...runtimeInfoMap, ...changes };
+            setDockerRuntimeInfoMap(nextRuntimeInfoMap);
+            if (hostIdentityMap === runtimeInfoMap && Object.keys(changes).every(key => Object.hasOwn(runtimeInfoMap, key))) hostIdentityMap = nextRuntimeInfoMap;
+            if (nativeRowsMap === runtimeInfoMap) nativeRowsMap = nextRuntimeInfoMap;
+        };
+        const applyDockerRuntimeEntryUpdatedState = (name, updated, batch = null) => {
             const safeName = resolveHostIdentity(String(name || '').trim()) || String(name || '').trim();
             const rebuild = updated === 'rebuild';
             if (!safeName || (!rebuild && typeof updated !== 'boolean')) {
                 return false;
             }
             const runtimeInfoMap = getDockerRuntimeInfoMap();
-            const previousEntry = (
+            const previousEntry = batch?.changes[safeName] || (
                 runtimeInfoMap[safeName]
                 && typeof runtimeInfoMap[safeName] === 'object'
                 ? runtimeInfoMap[safeName]
                 : null
-            ) || getDockerWindowRuntimeEntry(safeName);
+            ) || getDockerWindowRuntimeEntry(safeName, batch);
             if (!previousEntry) return false;
             const previousState = previousEntry?.info?.State && typeof previousEntry.info.State === 'object'
                 ? previousEntry.info.State
@@ -252,32 +264,28 @@
                 && nextRebuild === previousEntry.isRebuildReady && rebuildFromHost === previousEntry.isRebuildReadyFromHost) {
                 return false;
             }
-            const nextRuntimeInfoMap = {
-                ...runtimeInfoMap,
-                [safeName]: {
-                    ...(previousEntry && typeof previousEntry === 'object' ? previousEntry : {}),
-                    isRebuildReady: nextRebuild,
-                    isRebuildReadyFromHost: rebuildFromHost,
-                    info: {
-                        ...((previousEntry?.info && typeof previousEntry.info === 'object') ? previousEntry.info : {}),
-                        Name: safeName,
-                        Config: {
-                            ...((previousEntry?.info?.Config && typeof previousEntry.info.Config === 'object') ? previousEntry.info.Config : {})
-                        },
-                        State: {
-                            ...previousState,
-                            manager: nextManager,
-                            Updated: updateStatus
-                        }
+            const changes = batch?.changes || Object.create(null);
+            changes[safeName] = {
+                ...(previousEntry && typeof previousEntry === 'object' ? previousEntry : {}),
+                isRebuildReady: nextRebuild,
+                isRebuildReadyFromHost: rebuildFromHost,
+                info: {
+                    ...((previousEntry?.info && typeof previousEntry.info === 'object') ? previousEntry.info : {}),
+                    Name: safeName,
+                    Config: {
+                        ...((previousEntry?.info?.Config && typeof previousEntry.info.Config === 'object') ? previousEntry.info.Config : {})
                     },
-                    Labels: (previousEntry?.Labels && typeof previousEntry.Labels === 'object') ? previousEntry.Labels : {},
-                    Mounts: Array.isArray(previousEntry?.Mounts) ? previousEntry.Mounts : []
-                }
+                    State: {
+                        ...previousState,
+                        manager: nextManager,
+                        Updated: updateStatus
+                    }
+                },
+                Labels: (previousEntry?.Labels && typeof previousEntry.Labels === 'object') ? previousEntry.Labels : {},
+                Mounts: Array.isArray(previousEntry?.Mounts) ? previousEntry.Mounts : []
             };
-            setDockerRuntimeInfoMap(nextRuntimeInfoMap);
-            if (hostIdentityMap === runtimeInfoMap && Object.prototype.hasOwnProperty.call(runtimeInfoMap, safeName)) hostIdentityMap = nextRuntimeInfoMap;
-            if (nativeRowsMap === runtimeInfoMap) nativeRowsMap = nextRuntimeInfoMap;
-            const windowEntry = getDockerWindowRuntimeEntry(safeName);
+            if (!batch) publishHostUpdateStates(runtimeInfoMap, changes);
+            const windowEntry = getDockerWindowRuntimeEntry(safeName, batch);
             if (windowEntry?.info?.State && typeof windowEntry.info.State === 'object') {
                 windowEntry.info.State.manager = String(windowEntry.info.State.manager || nextManager).trim() || nextManager;
                 windowEntry.info.State.Updated = updateStatus;
@@ -303,17 +311,20 @@
                     .map((row) => getDockerHostRowContainerName(row))
                     .filter((entry) => entry !== '');
             let changed = false;
+            const batch = targetNames.length > 1 ? { changes: Object.create(null) } : null;
             targetNames.forEach((entry) => {
                 const updated = readDockerHostRowUpdateEvidence(entry);
                 if (updated === null) {
                     return;
                 }
-                changed = applyDockerRuntimeEntryUpdatedState(entry, updated) || changed;
+                changed = applyDockerRuntimeEntryUpdatedState(entry, updated, batch) || changed;
             });
+            if (changed && batch) publishHostUpdateStates(getDockerRuntimeInfoMap(), batch.changes);
             return changed;
         };
 
         const queueDockerHostRowUpdateStateSync = (names = []) => {
+            if (disposed) return;
             if (Array.isArray(names)) {
                 names.forEach((entry) => {
                     const safeName = String(entry || '').trim();
@@ -327,6 +338,7 @@
             }
             dockerHostUpdateSyncTimer = defer(() => {
                 dockerHostUpdateSyncTimer = null;
+                if (disposed) return;
                 const pendingNames = Array.from(dockerHostUpdatePendingNames);
                 dockerHostUpdatePendingNames.clear();
                 if (syncDockerHostRowUpdateStatesFromDom(pendingNames)) {
@@ -335,88 +347,51 @@
             }, 36);
         };
 
-        const bindDockerHostUpdateCellObserver = (cell) => {
-            if (!(cell instanceof HTMLElement) || !(dockerHostUpdateCellObserver instanceof MutationObserver)) {
-                return;
-            }
-            if (dockerHostUpdateObservedCells && dockerHostUpdateObservedCells.has(cell)) {
-                return;
-            }
-            dockerHostUpdateCellObserver.observe(cell, {
-                childList: true,
-                subtree: true,
-                characterData: true
+        const ensureDockerHostRowUpdateObserver = () => {
+            if (disposed || typeof MutationObserver !== 'function' || !doc) return;
+            // Observe native list roots, including replacement rows and cells. Rebinding
+            // releases old bodies and no longer needs one subscription per update cell.
+            dockerHostUpdateCellObserver?.disconnect();
+            dockerHostUpdateCellObserver = new MutationObserver((mutations) => {
+                const cells = new Set();
+                for (const mutation of mutations) {
+                    const target = mutation.target instanceof Element ? mutation.target : mutation.target.parentElement;
+                    const cell = target?.closest('td.updatecolumn');
+                    if (cell) {
+                        cells.add(cell);
+                        continue;
+                    }
+                    if (mutation.type !== 'childList' || !target?.matches('tbody#docker_list, tbody#docker_view, tr[id^="ct-"], .folder-storage')) continue;
+                    for (const node of mutation.addedNodes) {
+                        if (!(node instanceof Element)) continue;
+                        if (node.matches('td.updatecolumn')) cells.add(node);
+                        else if (node.matches('tr[id^="ct-"]')) {
+                            const added = node.querySelector('td.updatecolumn');
+                            if (added) cells.add(added);
+                        }
+                    }
+                }
+                const names = Array.from(cells, getDockerHostRowContainerName).filter(Boolean);
+                if (names.length) queueDockerHostRowUpdateStateSync(names);
             });
-            if (dockerHostUpdateObservedCells) {
-                dockerHostUpdateObservedCells.add(cell);
+            for (const body of doc.querySelectorAll('tbody#docker_list, tbody#docker_view')) {
+                dockerHostUpdateCellObserver.observe(body, { childList: true, subtree: true, characterData: true });
             }
         };
-
-        const ensureDockerHostRowUpdateObserver = () => {
-            if (typeof MutationObserver !== 'function' || !doc) {
-                return;
+        const dispose = () => {
+            disposed = true;
+            dockerHostUpdateCellObserver?.disconnect();
+            dockerHostUpdateCellObserver = null;
+            if (dockerHostUpdateSyncTimer !== null) {
+                if (win?.clearTimeout) win.clearTimeout(dockerHostUpdateSyncTimer);
+                else clearTimeout(dockerHostUpdateSyncTimer);
             }
-            if (!(dockerHostUpdateCellObserver instanceof MutationObserver)) {
-                dockerHostUpdateCellObserver = new MutationObserver((mutations) => {
-                    const changedNames = new Set();
-                    (mutations || []).forEach((mutation) => {
-                        const name = getDockerHostRowContainerName(mutation?.target || null);
-                        if (name) {
-                            changedNames.add(name);
-                        }
-                    });
-                    queueDockerHostRowUpdateStateSync(Array.from(changedNames));
-                });
-            }
-            doc.querySelectorAll('#docker_list tr[id^="ct-"] td.updatecolumn, #docker_view tr[id^="ct-"] td.updatecolumn').forEach((cell) => {
-                bindDockerHostUpdateCellObserver(cell);
-            });
-            const nextRoot = doc.querySelector('tbody#docker_list') || doc.querySelector('tbody#docker_view');
-            if (dockerHostUpdateRowObserverRoot !== nextRoot && dockerHostUpdateRowObserver instanceof MutationObserver) {
-                dockerHostUpdateRowObserver.disconnect();
-                dockerHostUpdateRowObserverRoot = null;
-            }
-            if (!(dockerHostUpdateRowObserver instanceof MutationObserver)) {
-                dockerHostUpdateRowObserver = new MutationObserver((mutations) => {
-                    const changedNames = new Set();
-                    (mutations || []).forEach((mutation) => {
-                        if (mutation?.type !== 'childList') {
-                            return;
-                        }
-                        if (mutation.target instanceof Element && mutation.target.matches('td.updatecolumn')) {
-                            const directName = getDockerHostRowContainerName(mutation.target);
-                            if (directName) {
-                                changedNames.add(directName);
-                            }
-                        }
-                        Array.from(mutation.addedNodes || []).forEach((node) => {
-                            const name = getDockerHostRowContainerName(node);
-                            if (name) {
-                                changedNames.add(name);
-                            }
-                            if (node instanceof Element) {
-                                if (node.matches?.('td.updatecolumn') && getDockerHostRowContainerName(node)) {
-                                    bindDockerHostUpdateCellObserver(node);
-                                }
-                                node.querySelectorAll?.('tr[id^="ct-"] td.updatecolumn').forEach((cell) => {
-                                    bindDockerHostUpdateCellObserver(cell);
-                                });
-                            }
-                        });
-                    });
-                    doc.querySelectorAll('#docker_list tr[id^="ct-"] td.updatecolumn, #docker_view tr[id^="ct-"] td.updatecolumn').forEach((cell) => {
-                        bindDockerHostUpdateCellObserver(cell);
-                    });
-                    queueDockerHostRowUpdateStateSync(Array.from(changedNames));
-                });
-            }
-            if (nextRoot && dockerHostUpdateRowObserverRoot !== nextRoot) {
-                dockerHostUpdateRowObserver.observe(nextRoot, {
-                    childList: true,
-                    subtree: true
-                });
-                dockerHostUpdateRowObserverRoot = nextRoot;
-            }
+            dockerHostUpdateSyncTimer = null;
+            dockerHostUpdatePendingNames.clear();
+            nativeRowsMap = nativeRowsIndex = hostIdentityMap = hostIdentityIndex = null;
+            membershipSnapshot = lastScopedRuntime = null;
+            scopedFacts.clear();
+            scopedPrefixes.clear();
         };
 
         const buildDockerRuntimeInfoRenderEntry = (name, entry = {}, previousEntry = null, inventory, prefixCounts) => {
@@ -732,7 +707,7 @@
             applyDockerRuntimeEntryUpdatedState,
             syncDockerHostRowUpdateStatesFromDom,
             queueDockerHostRowUpdateStateSync,
-            ensureDockerHostRowUpdateObserver,
+            ensureDockerHostRowUpdateObserver, dispose,
             buildDockerRuntimeInfoRenderEntry,
             normalizeDockerRuntimeInfoMap,
             mergeDockerRuntimeDetailInfoMap,

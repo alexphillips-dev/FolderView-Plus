@@ -251,8 +251,7 @@
     const normalizeImportPathSegment = (value) => String(value || '')
         .trim()
         .toLowerCase()
-        .replace(/\s+/g, ' ')
-        .replace(/[\\/]+/g, '/');
+        .replace(/\s+/g, ' ');
 
     const buildImportPathData = (foldersMap) => {
         const folders = normalizeFolderMap(foldersMap);
@@ -263,44 +262,44 @@
             const rawParent = String(folders[id]?.parentId || '').trim();
             parentById[id] = rawParent && rawParent !== id && idSet.has(rawParent) ? rawParent : '';
         }
-        const pathById = {};
+        const segmentsById = {};
         const building = new Set();
         const buildPath = (id) => {
             const safeId = String(id || '').trim();
             if (!safeId || !Object.prototype.hasOwnProperty.call(folders, safeId)) {
-                return '';
+                return null;
             }
-            if (Object.prototype.hasOwnProperty.call(pathById, safeId)) {
-                return pathById[safeId];
+            if (Object.prototype.hasOwnProperty.call(segmentsById, safeId)) {
+                return segmentsById[safeId];
             }
             if (building.has(safeId)) {
-                pathById[safeId] = `__cycle__/${normalizeImportPathSegment(folders[safeId]?.name || safeId)}`;
-                return pathById[safeId];
+                // Cyclic ancestry has no usable path for identity inference.
+                return null;
             }
             building.add(safeId);
             const parentId = parentById[safeId];
-            const parentPath = parentId ? buildPath(parentId) : '';
+            const parentPath = parentId ? buildPath(parentId) : [];
             const namePart = normalizeImportPathSegment(folders[safeId]?.name || safeId) || safeId.toLowerCase();
-            const ownPath = parentPath ? `${parentPath}/${namePart}` : namePart;
-            pathById[safeId] = ownPath;
+            const ownPath = parentPath && [...parentPath, namePart];
+            segmentsById[safeId] = ownPath;
             building.delete(safeId);
             return ownPath;
         };
         for (const id of ids) {
             buildPath(id);
         }
+        const pathById = {};
+        const keyById = {};
         const indexByPath = {};
-        for (const [id, path] of Object.entries(pathById)) {
-            const key = String(path || '').trim();
-            if (!key) {
-                continue;
-            }
-            if (!Array.isArray(indexByPath[key])) {
-                indexByPath[key] = [];
-            }
-            indexByPath[key].push(id);
+        for (const [id, segments] of Object.entries(segmentsById)) {
+            if (!segments) continue;
+            // Slashes are legal in names. Only the display string joins path segments.
+            pathById[id] = segments.join('/');
+            const key = JSON.stringify(segments);
+            keyById[id] = key;
+            (indexByPath[key] ??= []).push(id);
         }
-        return { folders, parentById, pathById, indexByPath };
+        return { folders, parentById, pathById, keyById, indexByPath };
     };
 
     const resolveImportPathCollisions = (currentFolders, incomingFolders) => {
@@ -317,21 +316,22 @@
         for (const incomingId of incomingIds) {
             let targetId = incomingId;
             const incomingPath = String(incoming.pathById[incomingId] || '').trim();
+            const key = incoming.keyById[incomingId];
+            const matches = current.indexByPath[key] || [];
             if (currentIds.has(incomingId)) {
                 targetId = incomingId;
-            } else if (incomingPath && Array.isArray(current.indexByPath[incomingPath]) && current.indexByPath[incomingPath].length === 1) {
-                targetId = current.indexByPath[incomingPath][0];
-
-            } else if (incomingPath && Array.isArray(current.indexByPath[incomingPath]) && current.indexByPath[incomingPath].length > 1) {
+            } else if (matches.length === 1) {
+                targetId = matches[0];
+            } else if (matches.length > 1) {
                 conflicts.push({
                     sourceId: incomingId,
                     path: incomingPath,
-                    reason: `Ambiguous path matches ${current.indexByPath[incomingPath].length} existing folders`
+                    reason: `Ambiguous path matches ${matches.length} existing folders`
                 });
             }
 
             if (targetId !== incomingId && (usedTargetIds.has(targetId)
-                || (incoming.indexByPath[incomingPath] || []).length > 1)) {
+                || (incoming.indexByPath[key] || []).length > 1)) {
                 conflicts.push({
                     sourceId: incomingId,
                     path: incomingPath,
@@ -614,8 +614,16 @@
         };
     };
 
+    const cloneStoredFolder = (source, name) => {
+        if (!source?.name || !Array.isArray(source.containers)) throw new Error('Folder definitions are unavailable.');
+        const copy = cloneJson(source);
+        for (const key of ['id', 'createdAt', 'updatedAt', 'status', 'runtimeContainers']) delete copy[key];
+        copy.name = name;
+        return copy;
+    };
+
     return Object.freeze({
-        buildImportPlan,
+        cloneStoredFolder, buildImportPlan,
         buildFullExportPayload,
         buildSingleExportPayload,
         buildImportTrustMeta,

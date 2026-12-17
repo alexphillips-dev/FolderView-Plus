@@ -208,3 +208,123 @@ fvplus::archive_file() {
   archive_dir="$(fvplus::archive_dir "${root_dir}")"
   echo "${archive_dir}/folderview.plus-${version}.txz"
 }
+
+fvplus::should_package_file() {
+    local icon_ext_regex='^(png|jpg|jpeg|gif|webp|svg|bmp|ico|avif)$'
+    local file_path="${1:-}"
+    local basename="${file_path##*/}"
+    case "${basename,,}" in
+        pkg_build.sh|sftp-config.json) return 1 ;;
+    esac
+    case "$file_path" in
+        ./usr/local/emhttp/plugins/folderview.plus/images/third-party-icons/*)
+            return 1
+            ;;
+        ./usr/local/emhttp/plugins/folderview.plus/images/custom/*)
+            local ext="${file_path##*.}"
+            ext="${ext,,}"
+            if [[ "$ext" =~ $icon_ext_regex ]]; then
+                return 0
+            fi
+            return 1
+            ;;
+    esac
+    return 0
+}
+
+fvplus::prepare_package_tree() (
+    set -euo pipefail
+    export LC_ALL=C
+    local tree_repository="$1" tree_package_dir="$2" tree_branch="$3" tree_version="$4" tree_plgfile="$5" tree_node_bin
+    tree_node_bin="$(fvplus::resolve_platform_command node)"
+    fvplus::copy_indexed_package_source "$tree_repository" "$tree_package_dir" fvplus::should_package_file
+
+    plugin_package_root="$tree_package_dir/usr/local/emhttp/plugins/folderview.plus"
+    "${tree_node_bin}" "$(fvplus::path_for_command "${tree_node_bin}" "$tree_repository/scripts/package_page_format.mjs")" \
+        --normalize "$(fvplus::path_for_command "${tree_node_bin}" "$plugin_package_root")"
+    if [[ "$tree_branch" == dev ]]; then
+        "${tree_node_bin}" "$(fvplus::path_for_command "${tree_node_bin}" "$tree_repository/scripts/package_channel_messages.mjs")" \
+            "$(fvplus::path_for_command "${tree_node_bin}" "$plugin_package_root")" "$tree_branch"
+    fi
+
+    build_metadata_path="$plugin_package_root/build-metadata.json"
+    build_source_content_sha256="$(
+        cd "$tree_package_dir"
+        find . -type f -print0 | sort -z | while IFS= read -r -d '' source_file; do
+            sha256sum --text "$source_file"
+        done | sha256sum | awk '{print $1}'
+    )"
+    # The archive must remain reproducible from the commit that stores it. A Git
+    # commit cannot be embedded in an archive committed by that same commit without
+    # creating a self-reference, so packaged identity is content-addressed instead.
+    build_git_head_commit_sha=""
+    build_git_snapshot_mode="content"
+    build_git_tree_sha=""
+    build_git_source_commit_sha=""
+    build_git_commit_exact=false
+    build_manifest_url="https://raw.githubusercontent.com/alexphillips-dev/FolderView-Plus/${tree_branch}/folderview.plus.plg"
+    build_archive_url="https://raw.githubusercontent.com/alexphillips-dev/FolderView-Plus/${tree_branch}/archive/folderview.plus-${tree_version}.txz"
+    build_icon_pack_version="$(sed -n 's/^<!ENTITY iconPackVersion "\([^"]*\)".*/\1/p' "$tree_plgfile" | head -n 1)"
+    build_icon_pack_sha256="$(sed -n 's/^<!ENTITY iconPackSha256 "\([^"]*\)".*/\1/p' "$tree_plgfile" | head -n 1)"
+    build_icon_pack_url="https://raw.githubusercontent.com/alexphillips-dev/FolderView-Plus/${tree_branch}/asset-packs/folderview.plus-icons-${build_icon_pack_version}.txz"
+    cat > "$build_metadata_path" <<EOF
+{
+  "sourceCommitSha": "${build_git_source_commit_sha}",
+  "headCommitSha": "${build_git_head_commit_sha}",
+  "sourceTreeSha": "${build_git_tree_sha}",
+  "sourceContentSha256": "${build_source_content_sha256}",
+  "sourceSnapshotMode": "${build_git_snapshot_mode}",
+  "sourceCommitExact": ${build_git_commit_exact},
+  "sourceBranch": "${tree_branch}",
+  "manifestUrl": "${build_manifest_url}",
+  "archiveUrl": "${build_archive_url}",
+  "packageVersion": "${tree_version}",
+  "iconAssetPackVersion": "${build_icon_pack_version}",
+  "iconAssetPackSha256": "${build_icon_pack_sha256}",
+  "iconAssetPackUrl": "${build_icon_pack_url}"
+}
+EOF
+
+    "${tree_node_bin}" \
+        "$(fvplus::path_for_command "${tree_node_bin}" "$tree_repository/scripts/generate_runtime_integrity_manifest.mjs")" \
+        --root "$(fvplus::path_for_command "${tree_node_bin}" "$plugin_package_root")" \
+        --output "$(fvplus::path_for_command "${tree_node_bin}" "$plugin_package_root/runtime-integrity.json")"
+)
+
+# Independently reconstruct every source-derived byte before using the extracted package.
+fvplus::verify_package_tree() (
+  set -euo pipefail
+  local tree_repository="$1" archive="$2" manifest="$3" scratch="$4" tree_branch tree_version
+  local expected="${scratch}/expected" actual="${scratch}/package"
+  fvplus::require_commands git diff realpath node sha256sum sort find tar awk sed
+  tree_version="$(fvplus::read_plg_version "${manifest}")"
+  tree_branch="$(fvplus::parse_plg_entity pluginURL "${manifest}")"
+  tree_branch="${tree_branch%/*}"
+  tree_branch="${tree_branch##*/}"
+  [[ "${tree_branch}" == dev || "${tree_branch}" == main ]] || fvplus::fail 'Invalid manifest channel.'
+  mkdir -- "${expected}" "${actual}"
+  fvplus::prepare_package_tree "${tree_repository}" "${expected}" "${tree_branch}" "${tree_version}" "${manifest}"
+
+  # Host and installer entry points must exist even if removed from both trees.
+  local plugin="${expected}/usr/local/emhttp/plugins/folderview.plus" required
+  for required in "${expected}/install/slack-desc" \
+      "${plugin}"/{Folder,FolderViewPlus,folderview.plus.Dashboard,folderview.plus.Docker,folderview.plus.VMs}.page \
+      "${plugin}"/scripts/{archive_preflight,complete_native_registration,install_icon_asset_pack,install_report}.sh \
+      "${plugin}/scripts/scheduled_backup.php"; do
+    [[ -s "${required}" ]] || fvplus::fail "Missing or empty package entry point: ${required#"${expected}/"}"
+  done
+
+  # Compare directories and duplicate entries as well as regular files before extraction.
+  (cd "${expected}" && find . -mindepth 1 \( -type d -printf '%p/\n' -o -type f -print \)) |
+    LC_ALL=C sort > "${scratch}/expected.paths"
+  LC_ALL=C tar --list --xz --quoting-style=escape --file "${archive}" | LC_ALL=C sort > "${scratch}/actual.paths"
+  diff -u "${scratch}/expected.paths" "${scratch}/actual.paths" ||
+    fvplus::fail 'Archive inventory differs from the indexed package source.'
+  tar --list --verbose --numeric-owner --xz --file "${archive}" |
+    awk '$1 !~ /^[-d]rwxr-xr-x$/ || $2 != "0/0" { invalid = 1 } END { exit invalid }' ||
+    fvplus::fail 'Unexpected package file type, mode or ownership.'
+  tar --extract --xz --file "${archive}" --directory "${actual}" --no-same-owner --no-same-permissions
+  diff --brief --recursive "${expected}" "${actual}" ||
+    fvplus::fail 'Packaged files differ from the indexed source and generated metadata. Rebuild the package.'
+  echo 'Complete indexed package inventory and contents verified.'
+)

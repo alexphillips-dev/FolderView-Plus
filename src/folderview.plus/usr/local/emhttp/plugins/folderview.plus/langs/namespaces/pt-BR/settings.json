@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "pt-BR",
         "namespace": "settings",
-        "content-revision": "98be4acbd45a33b1526f7d34c90fc773906b24677396bde79d5d7cc64cb5e4fb"
+        "content-revision": "d8067328cf71599f3ba1780b92919fc5d62442ea4afb40b0919573153102c96e"
     },
     "settings.visibility.group-unassigned-items": "Agrupar itens não atribuídos",
     "settings.visibility.group-unassigned-items-help": "Também se aplica ao cartão correspondente no painel.",
@@ -292,5 +292,6 @@
     "settings.operations.item-unavailable": "O item não está no inventário de execução atual.",
     "settings.configuration.unavailable": "A configuração salva não está disponível. Abra Recuperação para revisar backups ou diagnósticos para obter detalhes.",
     "settings.order.saved-sync-queued": "Ordem das pastas salva. A sincronização da ordem de início do Docker está na fila.",
-    "settings.order.saved-sync-failed": "Ordem das pastas salva. Falha na sincronização da ordem de início do Docker."
+    "settings.order.saved-sync-failed": "Ordem das pastas salva. Falha na sincronização da ordem de início do Docker.",
+    "settings.groups.name-length": "Os nomes de grupos podem usar até $1 bytes em UTF-8 e os de pastas até $2."
 }

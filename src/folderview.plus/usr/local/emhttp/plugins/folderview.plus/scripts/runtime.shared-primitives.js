@@ -346,90 +346,85 @@
         });
     };
 
-    /**
-     * Defers already-built preview content until its owning row/card approaches the viewport.
-     * Folder settings remain immutable; the detached fragment is restored on visibility or interaction.
-     */
-    const createDeferredPreviewController = (options = {}) => {
+    // Defer builders until visibility or interaction. Older callers supply prebuilt children.
+    const createDeferredPreviewController = ({ rootMargin = '480px 0px', layoutObserver } = {}) => {
         const pending = new Map();
-        const rootMargin = String(options.rootMargin || '480px 0px');
+        const events = ['pointerenter', 'focusin', 'click'];
         let active = true;
-        const removeInteractionListeners = (entry) => {
-            if (!entry?.interactionTarget || !entry.hydrateOnInteraction) return;
-            entry.interactionTarget.removeEventListener('pointerenter', entry.hydrateOnInteraction);
-            entry.interactionTarget.removeEventListener('focusin', entry.hydrateOnInteraction);
-            entry.interactionTarget.removeEventListener('click', entry.hydrateOnInteraction);
-        };
-        const hydrate = (target) => {
+        const cancel = target => {
+            layoutObserver?.remove(target);
             const entry = pending.get(target);
-            if (!entry) return false;
+            if (!entry) return;
             pending.delete(target);
             observer?.unobserve(target);
-            removeInteractionListeners(entry);
-            entry.placeholder?.remove();
-            target.appendChild(entry.fragment);
+            for (const type of events) entry.row.removeEventListener(type, entry.hydrate);
+            entry.placeholder.remove();
             target.classList.remove('fv-preview-deferred');
-            target.setAttribute('data-fv-preview-hydrated', '1');
-            if (typeof entry.onHydrated === 'function') entry.onHydrated(target);
-            return true;
+            target.removeAttribute?.('data-fv-preview-hydrated');
         };
         const observer = typeof window.IntersectionObserver === 'function'
-            ? new window.IntersectionObserver((entries) => {
-                entries.forEach((entry) => {
-                    if (entry.isIntersecting || entry.intersectionRatio > 0) hydrate(entry.target);
-                });
-            }, { root: null, rootMargin, threshold: 0 })
-            : null;
+            ? new window.IntersectionObserver(entries => {
+                for (const entry of entries) {
+                    if (entry.isIntersecting || entry.intersectionRatio > 0) pending.get(entry.target)?.hydrate();
+                }
+            }, { root: null, rootMargin, threshold: 0 }) : null;
         const defer = (target, metadata = {}) => {
-            if (!active || !(target instanceof Element) || pending.has(target) || target.childNodes.length === 0) return false;
-            const interactionTarget = metadata.interactionTarget instanceof Element ? metadata.interactionTarget : target;
-            if (typeof interactionTarget.getBoundingClientRect === 'function') {
-                const rect = interactionTarget.getBoundingClientRect();
-                const viewportHeight = Math.max(0, Number(window.innerHeight || document.documentElement?.clientHeight || 0));
-                if (viewportHeight > 0 && rect.bottom >= -480 && rect.top <= viewportHeight + 480) return false;
-            }
-            const fragment = document.createDocumentFragment();
-            while (target.firstChild) fragment.appendChild(target.firstChild);
+            const build = typeof metadata.build === 'function' ? metadata.build : null;
+            if (!active || !(target instanceof Element) || pending.has(target) || (!build && !target.childNodes.length)) return false;
+            const row = metadata.interactionTarget instanceof Element ? metadata.interactionTarget : target;
+            const rect = row.getBoundingClientRect?.();
+            const height = window.innerHeight || document.documentElement?.clientHeight || 0;
+            if (rect && height > 0 && rect.bottom >= -480 && rect.top <= height + 480) return false;
+            const fragment = build ? null : document.createDocumentFragment();
+            if (fragment) while (target.firstChild) fragment.appendChild(target.firstChild);
             const placeholder = document.createElement('span');
             placeholder.className = 'fv-preview-deferred-placeholder';
             placeholder.textContent = String(metadata.placeholder || 'Preview loads when visible');
             target.appendChild(placeholder);
             target.classList.add('fv-preview-deferred');
             target.setAttribute('data-fv-preview-hydrated', '0');
-            const hydrateOnInteraction = () => hydrate(target);
-            pending.set(target, {
-                fragment,
-                placeholder,
-                onHydrated: metadata.onHydrated,
-                interactionTarget,
-                hydrateOnInteraction
-            });
-            interactionTarget.addEventListener('pointerenter', hydrateOnInteraction, { once: true, passive: true });
-            interactionTarget.addEventListener('focusin', hydrateOnInteraction, { once: true });
-            interactionTarget.addEventListener('click', hydrateOnInteraction, { once: true });
+            const hydrate = () => {
+                if (pending.get(target)?.placeholder !== placeholder) return;
+                const stale = target.isConnected === false || placeholder.parentNode !== target;
+                cancel(target);
+                if (fragment) target.appendChild(fragment);
+                else if (stale) return;
+                else {
+                    try { build(target); }
+                    catch {
+                        target.setAttribute('data-fv-preview-hydrated', '0');
+                        console.warn('folderview.plus: deferred preview could not be displayed.');
+                        return;
+                    }
+                }
+                target.setAttribute('data-fv-preview-hydrated', '1');
+                metadata.onHydrated?.(target);
+            };
+            pending.set(target, { row, placeholder, hydrate, fragment });
+            for (const type of events) row.addEventListener(type, hydrate, { once: true, passive: true });
             if (observer) observer.observe(target);
-            else window.setTimeout(() => hydrate(target), 0);
+            else window.setTimeout(hydrate, 0);
             return true;
         };
-        const discardDisconnected = () => pending.forEach((entry, target) => {
-            if (target.isConnected) return;
-            pending.delete(target);
-            observer?.unobserve(target);
-            removeInteractionListeners(entry);
-        });
-        const flush = () => Array.from(pending.keys()).forEach((target) => hydrate(target));
-        const start = () => {
-            active = true;
-            return api;
+        const discardDisconnected = () => {
+            for (const target of pending.keys()) if (!target.isConnected) cancel(target);
+            layoutObserver?.discardDisconnected();
         };
-        const refresh = () => flush();
+        const cancelPending = () => {
+            for (const target of pending.keys()) cancel(target);
+            layoutObserver?.clear();
+        };
+        const flush = () => Array.from(pending.values()).forEach(entry => entry.hydrate());
+        const start = () => { active = true; return api; };
         const destroy = () => {
-            flush();
-            observer?.disconnect();
             active = false;
+            for (const entry of pending.values()) if (entry.fragment) entry.hydrate();
+            cancelPending();
+            observer?.disconnect();
         };
         const snapshot = () => Object.freeze({ active, pending: pending.size, rootMargin });
-        const api = Object.freeze({ start, defer, refresh, flush, destroy, snapshot, discardDisconnected });
+        const api = Object.freeze({ start, defer, refresh: flush, flush, destroy, snapshot, discardDisconnected,
+            cancel, cancelPending, observeLayout: layoutObserver?.observe, isPending: target => pending.has(target) });
         return api;
     };
     /**
@@ -438,6 +433,7 @@
         const inFlight = new Set();
         const queued = new Map();
         const intentGenerations = new Map();
+        let nextGeneration = 0;
         const onError = typeof options.onError === 'function'
             ? options.onError
             : (error, actionKey) => console.error(`folderview.plus: safe ui action failed (${actionKey})`, error);
@@ -458,7 +454,7 @@
                 if (pending) {
                     queued.delete(key);
                     void execute(key, pending.action, pending.intent).then(pending.resolve);
-                }
+                } else intentGenerations.delete(key);
             }
             return result;
         };
@@ -476,14 +472,19 @@
                     }
                     return { ok: false, skipped: true, reason: 'in-flight' };
                 }
-                const generation = Number(intentGenerations.get(key) || 0) + 1;
+                const generation = ++nextGeneration;
+                const previous = intentGenerations.get(key);
                 intentGenerations.set(key, generation);
                 const intent = Object.freeze({
                     generation,
                     isLatest: () => Number(intentGenerations.get(key) || 0) === generation
                 });
-                if (typeof settings.onIntent === 'function') {
-                    settings.onIntent(intent);
+                try {
+                    if (typeof settings.onIntent === 'function') settings.onIntent(intent);
+                } catch (error) {
+                    if (previous === undefined) intentGenerations.delete(key);
+                    else intentGenerations.set(key, previous);
+                    throw error;
                 }
                 if (inFlight.has(key)) {
                     const pending = queued.get(key);
@@ -508,7 +509,6 @@
             }
         };
     };
-
 
     return Object.freeze({
         createRuntimeStateStore,

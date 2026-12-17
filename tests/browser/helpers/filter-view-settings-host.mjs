@@ -83,6 +83,8 @@ export const mountFilterViewVmHost = async (page, host, { nativeDetails = false,
             ...['common', 'legacy-surface', 'diagnostics'].map(namespace => ({ locale: language, namespace, url: prefix + `langs/namespaces/${language}/${namespace}.json` }))
         ]) };
     const html = '<!doctype html><html><head><meta charset="utf-8"><meta name="fv-request-token" content="fixture-request-token-1234567890">'
+        // Match Unraid default-base.css so the full-size icon cannot cover the adjacent preview on phones.
+        + '<style>img.img, i.img {width:32px;height:32px;margin-right:10px}</style>'
         + `<meta name="fvplus-i18n-config" content='${JSON.stringify(config)}'><meta name="fvplus-page-i18n" content='{"mode":"vms"}'>`
         + '</head><body>' + native + script('/vendor/jquery.js') + script('/fixture-host.js') + langScripts
         + ['runtime.image-fallbacks', 'folderviewplus.csp-events', 'folderviewplus.safe-dom'].map(file => script(prefix + 'scripts/' + file + '.js')).join('') + body + '</body></html>';

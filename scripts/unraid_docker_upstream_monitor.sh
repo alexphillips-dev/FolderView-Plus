@@ -133,16 +133,21 @@ if [[ -z "${SOURCE_FILE}" ]]; then
   TEMP_DIR="$(mktemp -d)"
   SOURCE_FILE="${TEMP_DIR}/docker-containers-page.modification.ts"
   if ! curl -fsSL --connect-timeout 20 --max-time 60 "${SOURCE_URL}" -o "${SOURCE_FILE}"; then
+    rm -f -- "${SOURCE_FILE}"
     STATUS="unknown"
     REASON="upstream-source-unavailable"
   fi
-  SCHEMA_FILE="${TEMP_DIR}/generated-schema.graphql"
-  if ! curl -fsSL --connect-timeout 20 --max-time 60 "${SCHEMA_URL}" -o "${SCHEMA_FILE}"; then
-    rm -f -- "${SCHEMA_FILE}"
+  if [[ -z "${SCHEMA_FILE}" ]]; then
+    SCHEMA_FILE="${TEMP_DIR}/generated-schema.graphql"
+    if ! curl -fsSL --connect-timeout 20 --max-time 60 "${SCHEMA_URL}" -o "${SCHEMA_FILE}"; then
+      rm -f -- "${SCHEMA_FILE}"
+    fi
   fi
-  API_RELEASE_FILE="${TEMP_DIR}/api-latest-release.json"
-  if ! curl -fsSL --connect-timeout 20 --max-time 60 "${API_RELEASE_URL}" -o "${API_RELEASE_FILE}"; then
-    rm -f -- "${API_RELEASE_FILE}"
+  if [[ -z "${API_RELEASE_FILE}" ]]; then
+    API_RELEASE_FILE="${TEMP_DIR}/api-latest-release.json"
+    if ! curl -fsSL --connect-timeout 20 --max-time 60 "${API_RELEASE_URL}" -o "${API_RELEASE_FILE}"; then
+      rm -f -- "${API_RELEASE_FILE}"
+    fi
   fi
 fi
 
@@ -194,42 +199,59 @@ json_field() {
   ' "${field}"
 }
 
-if [[ -n "${SCHEMA_FILE}" ]]; then
+if [[ -n "${SCHEMA_FILE}" || -n "${API_RELEASE_FILE}" ]]; then
   fvplus::require_commands node
   NODE_BIN="${NODE_BIN:-$(fvplus::resolve_platform_command node)}"
-  if [[ ! -f "${SCHEMA_FILE}" || ! -f "${BASELINE_FILE}" ]]; then
-    SCHEMA_STATUS="unavailable"
-  else
-    SCHEMA_RESULT="$(
-      "${NODE_BIN}" \
-        "$(fvplus::path_for_command "${NODE_BIN}" "${ROOT_DIR}/scripts/unraid_docker_schema_signature.mjs")" \
-        "$(fvplus::path_for_command "${NODE_BIN}" "${SCHEMA_FILE}")" \
-        "$(fvplus::path_for_command "${NODE_BIN}" "${BASELINE_FILE}")" \
-        "$(fvplus::path_for_command "${NODE_BIN}" "${API_RELEASE_FILE}")"
-    )"
-    SCHEMA_STATUS="$(json_field "${SCHEMA_RESULT}" schemaStatus)"
-    SCHEMA_SIGNATURE="$(json_field "${SCHEMA_RESULT}" schemaSignature)"
-    LATEST_API_RELEASE="$(json_field "${SCHEMA_RESULT}" latestApiRelease)"
-    API_RELEASE_STATUS="$(json_field "${SCHEMA_RESULT}" releaseStatus)"
-    if [[ -n "${API_RELEASE_FILE}" && ! -f "${API_RELEASE_FILE}" ]]; then
+  # Source fixtures remain offline. Either comparison can be requested independently.
+  schema_arg="-"
+  release_arg=""
+  if [[ -n "${SCHEMA_FILE}" ]]; then
+    if [[ -f "${SCHEMA_FILE}" && -f "${BASELINE_FILE}" ]]; then
+      schema_arg="$(fvplus::path_for_command "${NODE_BIN}" "${SCHEMA_FILE}")"
+    else
+      SCHEMA_STATUS="unavailable"
+    fi
+  fi
+  if [[ -n "${API_RELEASE_FILE}" ]]; then
+    if [[ -f "${API_RELEASE_FILE}" && -f "${BASELINE_FILE}" ]]; then
+      release_arg="$(fvplus::path_for_command "${NODE_BIN}" "${API_RELEASE_FILE}")"
+    else
       LATEST_API_RELEASE="unavailable"
       API_RELEASE_STATUS="unavailable"
     fi
-    if [[ "${STATUS}" == "dormant" && "${SCHEMA_STATUS}" != "matched" ]]; then
-      STATUS="review"
-      REASON="docker-schema-${SCHEMA_STATUS}"
-    elif [[ "${STATUS}" == "dormant" && "${API_RELEASE_STATUS}" == "changed" ]]; then
-      STATUS="review"
-      REASON="new-unraid-api-release"
-    elif [[ "${STATUS}" == "dormant" && "${API_RELEASE_STATUS}" == "unavailable" ]]; then
-      STATUS="unknown"
-      REASON="unraid-api-release-unavailable"
+  fi
+  if [[ "${schema_arg}" != - || -n "${release_arg}" ]]; then
+    SCHEMA_RESULT="$(
+      "${NODE_BIN}" \
+        "$(fvplus::path_for_command "${NODE_BIN}" "${ROOT_DIR}/scripts/unraid_docker_schema_signature.mjs")" \
+        "${schema_arg}" \
+        "$(fvplus::path_for_command "${NODE_BIN}" "${BASELINE_FILE}")" \
+        "${release_arg}" < /dev/null
+    )"
+    if [[ "${schema_arg}" != - ]]; then
+      SCHEMA_STATUS="$(json_field "${SCHEMA_RESULT}" schemaStatus)"
+      SCHEMA_SIGNATURE="$(json_field "${SCHEMA_RESULT}" schemaSignature)"
+    fi
+    if [[ -n "${release_arg}" ]]; then
+      LATEST_API_RELEASE="$(json_field "${SCHEMA_RESULT}" latestApiRelease)"
+      API_RELEASE_STATUS="$(json_field "${SCHEMA_RESULT}" releaseStatus)"
     fi
   fi
 fi
-if [[ "${STATUS}" == "dormant" && "${SCHEMA_STATUS}" == "unavailable" ]]; then
-  STATUS="unknown"
-  REASON="docker-schema-unavailable"
+if [[ "${STATUS}" == "dormant" ]]; then
+  if [[ "${SCHEMA_STATUS}" == unavailable ]]; then
+    STATUS="unknown"
+    REASON="docker-schema-unavailable"
+  elif [[ "${SCHEMA_STATUS}" != matched && "${SCHEMA_STATUS}" != not-scanned ]]; then
+    STATUS="review"
+    REASON="docker-schema-${SCHEMA_STATUS}"
+  elif [[ "${API_RELEASE_STATUS}" == changed ]]; then
+    STATUS="review"
+    REASON="new-unraid-api-release"
+  elif [[ "${API_RELEASE_STATUS}" == unavailable ]]; then
+    STATUS="unknown"
+    REASON="unraid-api-release-unavailable"
+  fi
 fi
 
 if [[ -n "${RELEASE_NOTES_DIR}" ]]; then

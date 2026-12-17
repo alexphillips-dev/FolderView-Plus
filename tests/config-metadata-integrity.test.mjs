@@ -133,6 +133,7 @@ const runHarness = () => {
     const runtimeDir = path.join(tempDir, 'runtime');
     const documentRoot = path.join(tempDir, 'document-root');
     fs.mkdirSync(runtimeDir, { recursive: true });
+    fs.mkdirSync(path.join(tempDir, 'config'));
     fs.mkdirSync(documentRoot, { recursive: true });
     fs.writeFileSync(harnessPath, buildHarness(), 'utf8');
     try {

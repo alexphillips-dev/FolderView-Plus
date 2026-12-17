@@ -193,13 +193,18 @@ test('comparison requires supported export envelopes and rejects malformed or co
 
 test('v3 comparison accepts empty server-side telemetry and requires current validation for populated browser data', () => {
     const serverOnly = v3Bundle();
-    const staleTelemetry = { requestActivity: { failures: 1 } };
+    const staleTelemetry = { requestActivity: { failures: 1, count: 8, retries: 2 } };
     const browserCapture = { server: { status: 'captured' }, browser: { status: 'captured' } };
     const browserArtifact = v3Bundle({
         uiTelemetry: staleTelemetry, captureStatus: browserCapture, redactionManifest: capturedBrowserManifest
     });
     const report = compareSanitizedSupportBundles(serverOnly, browserArtifact);
     assert.ok(report.differences.some((row) => row.path === 'uiTelemetry.requestActivity.failures' && row.right === 1));
+    assert.ok(report.differences.some((row) => row.path === 'uiTelemetry.requestActivity.count' && row.right === 8));
+    assert.ok(report.differences.some((row) => row.path === 'uiTelemetry.requestActivity.retries' && row.right === 2));
+    const legacy = structuredClone(browserArtifact);
+    legacy.uiTelemetry.requestActivity = { requests: 8, failures: 1, retries: 2 };
+    assert.deepEqual(compareSanitizedSupportBundles(legacy, browserArtifact).differences, []);
 
     const unavailable = { ...browserCapture, browser: { status: 'unavailable' } };
     assert.doesNotThrow(() => compareSanitizedSupportBundles(serverOnly, v3Bundle({ captureStatus: unavailable })));

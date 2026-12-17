@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ja",
         "namespace": "settings",
-        "content-revision": "5c1122fa6d39881e774de40d2310e5fbeb2215b682856316369d354f808bc870"
+        "content-revision": "e3cc90834872ad23886772878fb8a6f225cc56b9f076a13afe533600bc73513c"
     },
     "settings.visibility.group-unassigned-items": "未割り当ての項目をまとめる",
     "settings.visibility.group-unassigned-items-help": "ダッシュボードの対応するタイルにも適用されます。",
@@ -292,5 +292,6 @@
     "settings.operations.item-unavailable": "現在の実行時一覧に項目がありません。",
     "settings.configuration.unavailable": "保存された構成は使用できません。詳細については、「回復」を開いてバックアップまたは診断を確認してください。",
     "settings.order.saved-sync-queued": "フォルダーの順序が保存されました。 Docker の開始順序の同期がキューに入れられます。",
-    "settings.order.saved-sync-failed": "フォルダーの順序が保存されました。 Docker の開始順序の同期に失敗しました。"
+    "settings.order.saved-sync-failed": "フォルダーの順序が保存されました。 Docker の開始順序の同期に失敗しました。",
+    "settings.groups.name-length": "UTF-8 でグループ名は最大 $1 バイト、フォルダー名は最大 $2 バイトです。"
 }

@@ -31,6 +31,7 @@ const uploadPhp = [
 ].map((name) => fs.readFileSync(path.join(path.dirname(uploadEndpointPath), name), 'utf8')).join('\n');
 const libPhp = fs.readFileSync(libPath, 'utf8');
 const pkgBuild = fs.readFileSync(pkgBuildPath, 'utf8');
+const packageLib = fs.readFileSync(path.join(repoRoot, 'scripts/lib.sh'), 'utf8');
 
 test('inline PHP input preserves URL-safe bytes through 16 MiB and rejects larger files', () => {
     const server = path.dirname(uploadEndpointPath).replaceAll('\\', '/');
@@ -199,12 +200,13 @@ test('upload and third-party endpoints share the same icon extension allowlist',
 });
 
 test('pkg_build excludes the versioned third-party library and still filters custom icons', () => {
-    assert.match(pkgBuild, /should_package_file\(\)/);
-    assert.match(pkgBuild, /images\/third-party-icons\/\*\)\s*return 1/);
-    assert.match(pkgBuild, /images\/custom/);
-    assert.match(pkgBuild, /icon_ext_regex/);
-    assert.match(pkgBuild, /iconAssetPackVersion/);
-    assert.match(pkgBuild, /iconAssetPackSha256/);
+    assert.match(packageLib, /should_package_file\(\)/);
+    assert.match(pkgBuild, /fvplus::prepare_package_tree/);
+    assert.match(packageLib, /images\/third-party-icons\/\*\)\s*return 1/);
+    assert.match(packageLib, /images\/custom/);
+    assert.match(packageLib, /icon_ext_regex/);
+    assert.match(packageLib, /iconAssetPackVersion/);
+    assert.match(packageLib, /iconAssetPackSha256/);
 });
 
 test('third-party endpoint reports versioned asset-pack health', () => {

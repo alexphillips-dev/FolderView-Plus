@@ -56,6 +56,7 @@
         const setActiveOperationsWorkspaceTypeValue = typeof deps.setActiveOperationsWorkspaceTypeValue === 'function' ? deps.setActiveOperationsWorkspaceTypeValue : (() => {});
         const templatesByType = deps.templatesByType || { docker: [], vm: [] };
         const selectedOperationsTemplateIdByType = deps.selectedOperationsTemplateIdByType || { docker: '', vm: '' };
+        const templateTargetByType = { docker: '', vm: '' };
         const downloadFile = typeof deps.downloadFile === 'function' ? deps.downloadFile : (() => {});
         const toPrettyJson = typeof deps.toPrettyJson === 'function' ? deps.toPrettyJson : ((value) => JSON.stringify(value, null, 2));
         const showError = typeof deps.showError === 'function' ? deps.showError : (() => {});
@@ -246,6 +247,7 @@
                 if (importResult?.verified !== true) throw new Error(translate('diagnostics.migration.verification-failed', 'Configuration verification failed'));
                 dockerOrderSync = importResult.dockerOrderSync;
                 appliedSummary = importResult.summary || previewSummary || {};
+                void refreshCheckpoints();
                 const importedSummary = setRecoveryEnvironmentSummary(importResult.summary || previewSummary || {}, 'import');
                 setProgress(1, translate("common.audit.environment-applied", "Environment snapshot applied."));
 
@@ -398,12 +400,16 @@
             return list.find((backup) => (getRecoveryBackupFolderCount(backup) ?? 0) > 0) || null;
         };
 
-        const formatRecoveryBackupFolderCount = (backup) => {
+        const formatRecoveryBackupFolderCount = (backup, type) => {
             const count = getRecoveryBackupFolderCount(backup);
             if (count === null) {
                 return translate("settings.recovery.count-unavailable", "Folder count unavailable");
             }
-            return translate("settings.recovery.folder-count", "Folders: $1", count);
+            const folders = translate("settings.recovery.folder-count", "Folders: $1", count);
+            if (!Number.isSafeInteger(backup.templateCount)) return folders;
+            const label = type === 'docker' ? translate('legacy.surface.7dc3b883bd969129', 'Docker templates')
+                : translate('legacy.surface.dd0cd068e29a63da', 'VM templates');
+            return [folders, label, backup.templateCount].join(' · ');
         };
 
         const buildRecoveryOverviewHtml = (type) => {
@@ -476,7 +482,7 @@
                     <div class="fv-recovery-snapshot-row${activeClass}">
                         <button type="button" class="fv-recovery-snapshot-item" data-fv-onclick="selectActiveRecoveryBackup('${escapeHtml(escapeJsString(name))}')" aria-pressed="${isSelected}">
                             <strong>${escapeHtml(backupCreated)}</strong>
-                            <small>${escapeHtml(formatRecoveryReasonLabel(backup?.reason))} · ${escapeHtml(formatRecoveryBackupFolderCount(backup))}</small>
+                            <small>${escapeHtml(formatRecoveryReasonLabel(backup?.reason))} · ${escapeHtml(formatRecoveryBackupFolderCount(backup, resolvedType))}</small>
                             <span class="fv-recovery-snapshot-filename" title="${escapeHtml(name)}">${escapeHtml(name)}</span>
                         </button>
                         <span class="fv-recovery-history-badges">${index === 0 ? `<span class="fv-recovery-history-badge">${escapeHtml(translate("legacy.surface.8730d3c2022abf1f", "Latest"))}</span>` : ''}${isRecoveryBackupEmpty(backup) ? `<span class="fv-recovery-history-badge is-warning">${escapeHtml(translate("legacy.surface.c6c094bc0054f9cb", "Empty"))}</span>` : ''}</span>
@@ -583,7 +589,62 @@
             syncVisibleRecoveryCompareControls(resolvedType);
         };
 
+        let refreshCheckpoints = () => {};
+        const bindCheckpoints = (panel) => {
+            if (!panel || boundRecoveryDocuments.has(panel)) return;
+            boundRecoveryDocuments.add(panel);
+            const select = panel.querySelector('select');
+            const refresh = panel.querySelector('[data-checkpoint-refresh]');
+            const restore = panel.querySelector('[data-checkpoint-restore]');
+            const status = panel.querySelector('[data-checkpoint-status]');
+            let rows = [], pending = false, reload = false;
+            const load = async () => {
+                if (!panel.open) return;
+                if (pending) { reload = true; return; }
+                reload = false;
+                pending = refresh.disabled = select.disabled = restore.disabled = true;
+                rows = [];
+                select.replaceChildren();
+                status.textContent = translate('common.loading', 'Loading…');
+                try {
+                    rows = await deps.globalRollbackApi('rollback_list', { all: true });
+                    const add = (value, label) => {
+                        const option = documentRef.createElement('option');
+                        option.value = value;
+                        option.textContent = label;
+                        select.appendChild(option);
+                    };
+                    add('', translate('legacy.surface.111f2048fc357538', 'Rollback checkpoint'));
+                    rows.forEach(row => add(row.name, [row.reason === 'before-folderview3-migration' ? 'FolderView3' : '',
+                        formatTimestamp(row.createdAt), row.name].filter(Boolean).join(' · ')));
+                    select.disabled = !rows.length;
+                    status.textContent = rows.length ? '' : translate('common.server.no-rollback-snapshots-available-46ded6', 'No rollback snapshots available.');
+                } catch (error) {
+                    status.textContent = translate('legacy.surface.07d59065ece38c26', 'Recovery action failed');
+                } finally {
+                    pending = refresh.disabled = false;
+                    if (reload) void load();
+                }
+            };
+            refreshCheckpoints = load;
+            panel.addEventListener('toggle', load);
+            refresh.addEventListener('click', load);
+            select.addEventListener('change', () => { restore.disabled = pending || !select.value; });
+            restore.addEventListener('click', async () => {
+                const target = rows.find(row => row.name === select.value);
+                if (!target || pending) return;
+                pending = refresh.disabled = select.disabled = restore.disabled = true;
+                try { reload = await deps.rollbackLatestCheckpoint(target) === true || reload; }
+                finally {
+                    pending = refresh.disabled = select.disabled = restore.disabled = false;
+                    if (reload) void load();
+                }
+            });
+            if (panel.open) void load();
+        };
+
         const syncRecoveryWorkspaceUi = () => {
+            bindCheckpoints(documentRef?.getElementById?.('fv-recovery-checkpoints'));
             if (documentRef?.addEventListener && !boundRecoveryDocuments.has(documentRef)) {
                 documentRef.addEventListener('click', (event) => {
                     const button = event.target?.closest?.('[data-fv-recovery-disclosure], [data-fv-recovery-action]');
@@ -911,8 +972,12 @@
                 ? allTemplates.filter((template) => String(template?.name || '').toLocaleLowerCase().includes(query))
                 : allTemplates;
             const folders = getFolderMap(resolvedType);
+            const targetSelectId = `${resolvedType}-operations-template-target-folder`;
+            const previous = String($(`#${targetSelectId}`).val() ?? templateTargetByType[resolvedType]);
+            const target = Object.prototype.hasOwnProperty.call(folders, previous) ? previous : '';
+            templateTargetByType[resolvedType] = allTemplates.length ? target : '';
             const folderOptions = Object.entries(folders).map(([id, folder]) => (
-                `<option value="${escapeHtml(id)}">${escapeHtml(folder.name || id)}</option>`
+                `<option value="${escapeHtml(id)}"${target === id ? ' selected' : ''} data-fvplus-user-content>${escapeHtml(folder.name || id)}</option>`
             )).join('');
 
             if (!allTemplates.length) {
@@ -945,7 +1010,6 @@
                 const optionLabel = [templateName, updated].filter(Boolean).join(' - ');
                 return `<option value="${escapeHtml(templateId)}"${selectedAttr}>${escapeHtml(optionLabel)}</option>`;
             }).join('');
-            const targetSelectId = `${resolvedType}-operations-template-target-folder`;
             const templateUpdated = formatTimestamp(selectedTemplate?.updatedAt || selectedTemplate?.createdAt || '');
             const templateName = String(selectedTemplate?.name || resolvedTemplateId);
             const folderCount = Object.keys(folders).length;
@@ -966,7 +1030,7 @@
                     </div>
                     <div class="fv-operations-template-target-row">
                         <label for="${escapeHtml(targetSelectId)}">${escapeHtml(translate("legacy.surface.e3248784451162bb", "Apply to folder"))}</label>
-                        <select id="${escapeHtml(targetSelectId)}">${folderOptions}</select>
+                        <select id="${escapeHtml(targetSelectId)}"><option value="">${escapeHtml(translate('legacy.surface.c5d93c31d5193036', 'Select a target folder.'))}</option>${folderOptions}</select>
                     </div>
                     <div class="backup-actions fv-operations-template-actions">
                         <button type="button" data-fv-onclick="applyTemplateToFolder('${resolvedType}','${escapeHtml(resolvedTemplateId)}','${escapeHtml(targetSelectId)}')"><i class="fa fa-clone"></i> ${escapeHtml(translate("legacy.surface.e3248784451162bb", "Apply to folder"))}</button>
@@ -1001,6 +1065,7 @@
             exportEnvironmentSnapshot,
             importEnvironmentSnapshot,
             refreshAfterMigration: async () => {
+                void refreshCheckpoints();
                 const results = await Promise.all([refreshType('docker'), refreshType('vm'), refreshBackups('docker', { quiet: true }), refreshBackups('vm', { quiet: true }), refreshThemeWorkspace()]);
                 if (results.some((result) => result === false || result?.hasErrors === true)) throw new Error('Configuration was saved, but a view could not refresh. Reload Settings before continuing.');
             },

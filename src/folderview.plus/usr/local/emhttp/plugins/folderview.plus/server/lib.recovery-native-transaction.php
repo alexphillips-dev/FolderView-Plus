@@ -1,20 +1,21 @@
 <?php
 
 function fvplusRecoveryCaptureNativeFiles(array $options): array {
-    if (!isset($options['nativeAutostart'])) return [];
-    $targets = [
-        'autostart' => ['path' => fvplusEnvironmentDockerAutostartPath()] + $options['nativeAutostart'],
-        'batchWaits' => ['path' => dockerBatchWaitStatePath()]
-            + ($options['nativeBatchWaits'] ?? ['exists' => false, 'content' => '', 'mode' => null])
-    ];
-    if ($targets['autostart']['path'] === $targets['batchWaits']['path']) {
-        throw new RuntimeException('Native Docker autostart verification failed.');
-    }
+    $setup = $options['setupNativeUndo'] ?? null;
+    if (!isset($options['nativeAutostart']) && $setup === null) return [];
+    $paths = ['autostart' => fvplusEnvironmentDockerAutostartPath(), 'batchWaits' => dockerBatchWaitStatePath()];
+    if ($paths['autostart'] === $paths['batchWaits']) throw new RuntimeException('Native Docker autostart verification failed.');
     $files = [];
-    foreach ($targets as $kind => $target) {
-        $before = fvplusTransactionCaptureFile($target['path']);
+    foreach ($paths as $kind => $path) {
+        $before = fvplusTransactionCaptureFile($path);
+        $key = 'nativeDocker' . ucfirst($kind);
+        $target = $setup === null ? ($options['native' . ucfirst($kind)] ?? ['exists' => false]) : ($setup[$key] ?? $before);
+        if (isset($setup[$key]) && ($setup['expected'][$key] ?? null) !== hash('sha256', $path . fvplusConfigJournalFileStamp($before))) {
+            throw new FVPlusConfigConflictException('The preview changed. Run the preview again before applying.');
+        }
+        $target = ['path' => $path] + $target;
         $target = $target['exists'] ? $target + ['mode' => $before['mode']]
-            : ['path' => $target['path'], 'exists' => false, 'content' => '', 'mode' => null];
+            : ['path' => $path, 'exists' => false, 'content' => '', 'mode' => null];
         $files[$kind] = ['before' => $before, 'target' => $target];
     }
     return $files;
@@ -76,8 +77,8 @@ function fvplusEncodeGlobalRollbackFile(array $file): array {
     return ['exists' => $file['exists'], 'contentBase64' => base64_encode($file['content']), 'mode' => $file['mode']];
 }
 
-function fvplusDecodeGlobalRollbackNativeFiles(array $decoded): array {
-    if (!isset($decoded['nativeDockerAutostart']) && array_key_exists('nativeDockerBatchWaits', $decoded)) {
+function fvplusDecodeGlobalRollbackNativeFiles(array $decoded, bool $setup = false): array {
+    if (!$setup && !isset($decoded['nativeDockerAutostart']) && array_key_exists('nativeDockerBatchWaits', $decoded)) {
         throw new RuntimeException('Rollback snapshot format or schema version is unsupported.');
     }
     foreach (['nativeDockerAutostart', 'nativeDockerBatchWaits'] as $key) {

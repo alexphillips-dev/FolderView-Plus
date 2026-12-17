@@ -169,16 +169,23 @@
         };
     };
 
-    const getConflictReport = ({ type, folders, prefs, infoByName }) => {
-        const normalizedType = type === 'vm' ? 'vm' : 'docker';
-        const folderMap = normalizeFolderMap(folders);
-        const normalizedPrefs = normalizePrefs(prefs);
+    // All report inputs come from the same snapshot. Conflict reasons include
+    // every match, independent of the first owner chosen for display.
+    const getConflictReport = ({ type, folders, prefs, infoByName, membership }) => {
         const infos = isPlainObject(infoByName) ? infoByName : {};
-        const names = Object.keys(infos).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true }));
+        const snapshot = membership || buildMembershipSnapshot({
+            type: type === 'vm' ? 'vm' : 'docker',
+            folders: normalizeFolderMap(folders),
+            rules: normalizePrefs(prefs).autoRules,
+            infoByName: infos
+        });
+        const normalizedType = snapshot.type;
+        const folderMap = snapshot.configuration.folders;
+        const names = membership ? [...snapshot.names] : Object.keys(infos);
+        names.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true }));
 
         const rows = [];
         let conflictCount = 0;
-        const snapshot = buildMembershipSnapshot({ type: normalizedType, folders: folderMap, rules: normalizedPrefs.autoRules, infoByName: infos });
 
         for (const name of names) {
             const matchedFolders = [];

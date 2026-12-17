@@ -1,34 +1,34 @@
 <?php
-    function diagnosticsReadRuntimeReportInventory(array $types): array {
-        $detailsByType = [];
-        $templateDiscovery = [];
+    function diagnosticsReadRuntimeReportInventory(array $types, array $configPaths = []): array {
+        $runtime = diagnosticsReadRuntimeInventory($configPaths);
+        $detailsByType = $templateDiscovery = [];
         foreach ($types as $type) {
+            $detailsByType[$type] = [];
+            if (($runtime['states'][$type] ?? '') !== 'ready') continue;
             try {
-                $detailsByType[$type] = fvplusReadDockerHostValue(static function () use ($type, &$templateDiscovery): array {
+                $details = fvplusReadDockerHostValue(static function () use ($type, &$templateDiscovery): array {
                     return $type === 'docker' ? readInfo($type, $templateDiscovery) : readInfo($type);
-                }) ?? [];
+                }, true);
+                $expected = array_fill_keys($runtime['memberNames'][$type], true);
+                if (count($expected) !== count($details) || array_diff_key($expected, $details)) fvplusRuntimeInventoryFailure();
+                $detailsByType[$type] = $details;
             } catch (Throwable $error) {
-                // The host SDK can be missing or fail independently of saved configuration.
-                $detailsByType[$type] = [];
+                $runtime['states'][$type] = 'unavailable';
                 if ($type === 'docker') $templateDiscovery = [];
             }
         }
-        return diagnosticsReadRuntimeInventory() + ['detailsByType' => $detailsByType, 'templateDiscovery' => $templateDiscovery];
+        return $runtime + ['detailsByType' => $detailsByType, 'templateDiscovery' => $templateDiscovery];
     }
 
     function diagnosticsReadRuntimeInventory(array $configPaths = []): array {
-        $states = [];
-        $memberNames = [];
+        $states = $memberNames = [];
         foreach (['docker' => ['/boot/config/docker.cfg', 'DOCKER_ENABLED'], 'vm' => ['/boot/config/domain.cfg', 'SERVICE']] as $type => [$defaultPath, $key]) {
             $path = (string)($configPaths[$type] ?? $defaultPath);
             $config = @file_get_contents($path);
-            $setting = '';
-            if (is_string($config) && preg_match('/^\s*' . $key . '\s*=\s*["\']?([a-z]+)["\']?\s*$/mi', $config, $matches)) {
-                $setting = strtolower($matches[1]);
-            }
-            $disabled = $type === 'docker' ? $setting === 'no' : $setting === 'disable';
-            $enabled = $type === 'docker' ? $setting === 'yes' : $setting === 'enable';
-            if ($disabled) {
+            $setting = is_string($config) && preg_match('/^\s*' . $key . '\s*=\s*["\']?([a-z]+)["\']?\s*$/mi', $config, $matches)
+                ? strtolower($matches[1]) : '';
+            $enabled = $setting === ($type === 'docker' ? 'yes' : 'enable');
+            if ($setting === ($type === 'docker' ? 'no' : 'disable')) {
                 $states[$type] = 'disabled';
                 continue;
             }

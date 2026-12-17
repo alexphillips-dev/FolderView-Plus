@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "zh-Hans",
         "namespace": "settings",
-        "content-revision": "a430f680d7eccb2d3fcce4ccf8667974576333a79eb8f717c02603b03e3f9309"
+        "content-revision": "e31755ac5e06d71207ead2a85793086688b916851c2e6c846c261c79307a82e4"
     },
     "settings.visibility.group-unassigned-items": "归类未分组的项目",
     "settings.visibility.group-unassigned-items-help": "也适用于仪表板上对应的区块。",
@@ -292,5 +292,6 @@
     "settings.operations.item-unavailable": "当前运行时清单中没有此项目。",
     "settings.configuration.unavailable": "保存的配置不可用。打开恢复以查看备份或诊断以了解详细信息。",
     "settings.order.saved-sync-queued": "文件夹顺序已保存。 Docker 启动顺序同步已排队。",
-    "settings.order.saved-sync-failed": "文件夹顺序已保存。 Docker 启动顺序同步失败。"
+    "settings.order.saved-sync-failed": "文件夹顺序已保存。 Docker 启动顺序同步失败。",
+    "settings.groups.name-length": "使用 UTF-8 编码时，组名最多可占 $1 字节，文件夹名最多可占 $2 字节。"
 }

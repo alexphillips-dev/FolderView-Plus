@@ -132,6 +132,7 @@ test('settings-only clone starts empty, omits member references and actions, and
     const requests = [];
     const transfer = transferModule.createApi({ schema });
     const api = actionsModule.createApi({ window: { prompt: (_label, name) => name }, folderSettingsTransfer: transfer,
+        utils: require(root + '/scripts/folderviewplus.utils.js'),
         getGlobalFolders: () => ({ source: folder, copy: { name: 'Source fixture (Copy)' } }), ensureDockerFolderUnlocked: () => true,
         requestClient: { postJson: async (url, data) => { requests.push({ url, data }); } }, runDockerGuardedAction: async (_name, action) => action() });
     await api.cloneDockerFolderSettingsOnlyFromMenu('source');

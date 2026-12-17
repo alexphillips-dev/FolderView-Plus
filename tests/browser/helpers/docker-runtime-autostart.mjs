@@ -78,7 +78,14 @@ export async function exerciseDockerRuntimeAutostart({ page }) {
         await page.addStyleTag({ content: nativeSwitchCss });
         const parent = page.locator('.folder-id-parent');
         const parentSwitch = parent.locator('.folder-autostart .switch-button-background');
+        const expansionSaved = page.waitForResponse(response => response.url().includes('/server/prefs.php')
+            && response.request().method() === 'POST' && response.ok()
+            && response.request().postData()?.includes('expandedFolderState'));
         await parent.locator('.folder-dropdown').click();
+        // Reopen at the saved revision so the delayed expansion save cannot invalidate the autostart snapshot.
+        await expansionSaved;
+        await page.reload({ waitUntil: 'load' });
+        await page.addStyleTag({ content: nativeSwitchCss });
         await page.waitForFunction(() => document.querySelector('.folder-id-parent .folder-dropdown')?.getAttribute('aria-expanded') === 'true');
         assert.deepEqual(writes, []);
         assert.deepEqual(nativeWrites, []);
@@ -110,8 +117,7 @@ export async function exerciseDockerRuntimeAutostart({ page }) {
         });
         const recentVerification = await page.evaluate(() => JSON.parse(localStorage.getItem('fv.support.bundle.docker.bulkUpdateTrace.v1') || '{}')
             .entries?.filter(entry => entry.eventType === 'autostartUiVerification').slice(-2).map(entry => entry.details.outcome));
-        assert.ok(recentVerification?.length === 2 && recentVerification[0] === 'confirmed'
-            && ['confirmed', 'unavailable'].includes(recentVerification[1]));
+        assert.deepEqual(recentVerification, ['confirmed', 'confirmed']);
         await parentSwitch.click();
         await page.waitForFunction(() => window.fixtureAutostartError?.includes('Synthetic review conflict'));
         assert.deepEqual(writes[2], {

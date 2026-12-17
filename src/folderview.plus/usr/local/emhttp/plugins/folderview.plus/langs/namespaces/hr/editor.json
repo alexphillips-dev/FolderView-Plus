@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "hr",
         "namespace": "editor",
-        "content-revision": "5191e407138710f94d6e629766087eec642fb9319fb96d8e20d0f6f9a6709980"
+        "content-revision": "d6d21313bf4a6f6365b37dc585ce6bc25e4dcafa926146b32f7cdeb174df9c8f"
     },
     "editor.settings.information-about": "Informacije o $1",
     "editor.actions.add-custom": "Dodajte prilagođenu radnju",
@@ -63,5 +63,6 @@
     "editor.members.assignment-match": "Odgovara $1 · $2",
     "editor.members.assignment-preview": "Pregled · $1",
     "editor.members.assignment-none": "Nema dodjele mape",
-    "editor.members.assignment-loading": "Učitavanje zadatka…"
+    "editor.members.assignment-loading": "Učitavanje zadatka…",
+    "editor.actions.limit": "Mapa može imati do $1 prilagođenih radnji."
 }

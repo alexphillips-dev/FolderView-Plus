@@ -6,9 +6,10 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "${ROOT_DIR}/scripts/lib.sh"
 cd "${ROOT_DIR}"
 
-fvplus::require_commands bash gh mktemp
+fvplus::require_commands bash gh mkdir mktemp
 
 REPO="${FVPLUS_GITHUB_REPO:-alexphillips-dev/FolderView-Plus}"
+mkdir -p -- "${ROOT_DIR}/tmp"
 TMP_DIR="$(mktemp -d "${ROOT_DIR}/tmp/branch-protection.XXXXXX")"
 trap 'rm -rf "${TMP_DIR}"' EXIT
 

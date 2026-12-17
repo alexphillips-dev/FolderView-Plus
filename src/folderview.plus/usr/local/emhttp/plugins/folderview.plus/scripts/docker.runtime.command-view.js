@@ -362,7 +362,8 @@
                 && !Object.hasOwn(runtimeInfoByName, entry);
             const baseOrder = reorderFolderSlotsInBaseOrder(unraidOrder, folderMap, prefs, runtimeInfoByName);
             const order = Array.isArray(hostOrder) && hostOrder.length ? hostOrder.slice() : baseOrder.slice();
-            const newOnes = order.filter((entry) => !baseOrder.includes(entry));
+            const savedEntries = new Set(baseOrder);
+            const newOnes = order.filter((entry) => !savedEntries.has(entry));
             for (let index = 0; index < baseOrder.length; index += 1) {
                 const entry = baseOrder[index];
                 if (!isFolderToken(entry)) {
@@ -702,7 +703,8 @@
                         ? requestBundle.fullInfo()
                         : requestBundle.fullInfo;
                     const runtimeFull = parseJsonPayloadSafe(await fullInfoRequest);
-                    runtimeInfoByName = normalizeRuntimeInfoMap(runtimeFull, runtimeInfoByName);
+                    runtimeInfoByName = deps.mergeDockerRuntimeDetailInfoMap?.(runtimeFull, runtimeInfoByName)?.runtimeMap
+                        ?? runtimeInfoByName;
                 } catch (_error) {
                     // The staged full-info hydration is optional for the experimental surface.
                 }

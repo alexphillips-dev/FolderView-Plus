@@ -257,7 +257,8 @@
             state.externalPatch = externalPatch(state);
         };
 
-        const guardedCollections = ['autoRules', 'folderGroups'];
+        const guardedCollections = ['autoRules', 'folderGroups', 'pinnedFolderIds', 'importPresets.custom'];
+        const collection = (prefs, key) => key === 'importPresets.custom' ? prefs?.importPresets?.custom : prefs?.[key];
         const pendingOperation = state => ({
             patch: state.pendingPatch,
             ...Object.fromEntries(guardedCollections
@@ -271,7 +272,7 @@
 
         const collectionChangedSinceEdit = (batch, state) => guardedCollections.some(key => {
             const baseline = batch[`${key}Base`];
-            return Array.isArray(baseline) && JSON.stringify(baseline) !== JSON.stringify(state.confirmedPrefs?.[key] || []);
+            return Array.isArray(baseline) && JSON.stringify(baseline) !== JSON.stringify(collection(state.confirmedPrefs, key) || []);
         });
         const collectionConflictBeforeWrite = (batch, state, alreadySubmitted) =>
             // A previously submitted operation can have committed despite a missing response.
@@ -282,8 +283,8 @@
         const queuePatch = (state, patch, baseline) => {
             if (patchIsEmpty(state.pendingPatch)) state.pendingRecoveryRevision = readRecoveryRevision(state.confirmedPrefs);
             for (const key of guardedCollections) {
-                if (baseline && Object.hasOwn(patch, key) && !Object.hasOwn(state.pendingPatch, key)) {
-                    state.pendingCollectionBases[key] = cloneValue(baseline[key] || []);
+                if (baseline && collection(patch, key) !== undefined && collection(state.pendingPatch, key) === undefined) {
+                    state.pendingCollectionBases[key] = cloneValue(collection(baseline, key) || []);
                 }
             }
             state.pendingPatch = mergePatch(state.pendingPatch, patch);
@@ -293,7 +294,7 @@
             if (patchIsEmpty(state.pendingPatch)) state.pendingRecoveryRevision = batch.expectedRecoveryRevision;
             state.pendingPatch = mergePatch(batch.patch, state.pendingPatch);
             for (const key of guardedCollections) {
-                if (!Object.hasOwn(batch.patch, key)) continue;
+                if (collection(batch.patch, key) === undefined) continue;
                 const baseline = batch[`${key}Base`];
                 if (Array.isArray(baseline)) state.pendingCollectionBases[key] = baseline;
                 else delete state.pendingCollectionBases[key];
@@ -346,27 +347,24 @@
             return true;
         };
 
-        const keepPostRecoveryEdit = (entry, state) => {
+        const keepPendingEdit = (entry, state, recoveryConflict) => {
             const pending = entry?.record.pending;
-            const recoveryRevision = readRecoveryRevision(state.confirmedPrefs);
-            if (!entry || entry.next || recoveryRevision === null || patchIsEmpty(pending?.patch)
+            if (!entry || entry.next || patchIsEmpty(pending?.patch)) return false;
+            // A rejected write never advances its successor's revision. Replay only
+            // the successor's own patch, identity and original concurrency guards.
+            const current = readRecoveryRevision(state.confirmedPrefs);
+            if (recoveryConflict && (current === null
                 || pending.expectedRevision !== readRevision(state.confirmedPrefs)
-                || pending.expectedRecoveryRevision !== recoveryRevision) return false;
+                || pending.expectedRecoveryRevision !== current)) return false;
             entry.next = pending;
             advance(entry, pending);
             return true;
         };
 
-        const keepPendingStartupEdit = (entry, revision, expectedRevision) => {
-            const patch = entry?.record.pending?.patch;
-            return Object.keys(patch || {}).length === 1 && Boolean(patch.dockerStartOrder)
-                && advanceAfterCommit(entry, revision, expectedRevision);
-        };
-
         return Object.freeze({
-            key, isCurrent, recoverOperation, queuedPatches, externalPatch, restore, finish, persist, prepare, advanceAfterCommit, keepPendingStartupEdit,
+            key, isCurrent, recoverOperation, queuedPatches, externalPatch, restore, finish, persist, prepare, advanceAfterCommit, keepPendingEdit,
             queuePatch, requeue, collectionChangedSinceEdit, collectionConflictBeforeWrite, beginRebase, completeRebase,
-            recoveryChangedSinceEdit, pendingRecoveryConflict, viewRecoveryConflict, keepPostRecoveryEdit
+            recoveryChangedSinceEdit, pendingRecoveryConflict, viewRecoveryConflict
         });
     };
 

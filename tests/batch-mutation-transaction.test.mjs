@@ -273,6 +273,7 @@ const runHarness = () => {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fvplus-batch-transaction-'));
     const harnessPath = path.join(tempDir, 'batch.php');
     const documentRoot = path.join(tempDir, 'document-root');
+    fs.mkdirSync(path.join(tempDir, 'config'));
     fs.mkdirSync(documentRoot, { recursive: true });
     fs.writeFileSync(harnessPath, buildHarness(), 'utf8');
     try {

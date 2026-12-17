@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { runInventoryRepair } from './helpers/runtime-inventory-fixture.mjs';
 const require = createRequire(import.meta.url);
+const utils = require('../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folderviewplus.utils.js');
 const { createApi } = require('../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/docker.runtime.actions.js');
 const transferModule = require('../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folder.settings-transfer.js');
 const transferSchema = require('../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/schemas/folder-settings-transfer.schema.json');
@@ -26,6 +27,7 @@ function fixture({ failRead = false, lockedChild = false, collision = false, rea
     const writes = [], errors = [], reads = [], results = [];
     let nextId = 0;
     const api = createApi({
+        utils,
         window: { prompt: () => 'Copied root' },
         $: () => ({ show() {}, hide() {} }),
         swal() {}, getGlobalFolders: () => live,

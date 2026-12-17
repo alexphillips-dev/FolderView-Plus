@@ -51,34 +51,36 @@
         }
     };
 
-    const buildAttemptUrl = (url, retry) => {
+    const buildAttemptUrl = (url, retry, attempt = state.retryCount) => {
         if (!retry) {
             return String(url || '');
         }
         try {
             const parsed = new URL(String(url || ''), win.location?.href || 'http://localhost/');
-            parsed.searchParams.set('fv_retry', String(state.retryCount));
+            parsed.searchParams.set('fv_retry', String(attempt));
             if (parsed.origin === win.location?.origin) {
                 return `${parsed.pathname}${parsed.search}${parsed.hash}`;
             }
             return parsed.href;
         } catch (_error) {
             const separator = String(url || '').includes('?') ? '&' : '?';
-            return `${String(url || '')}${separator}fv_retry=${state.retryCount}`;
+            return `${String(url || '')}${separator}fv_retry=${attempt}`;
         }
     };
 
-    const preloadStageScripts = (stage, retry) => {
+    const optionalAssets = new WeakSet();
+    const preloadStageScripts = (stage, retry, entries = queue, progress = state) => {
         const links = [];
         try {
             if (!doc.head?.append) return links;
-            for (let index = state.index; index < queue.length && queue[index].stage === stage; index += 1) {
+            for (let index = progress.index; index < entries.length && entries[index].stage === stage; index += 1) {
                 const link = doc.createElement('link');
                 if (link.relList?.supports?.('preload') !== true) break;
                 link.rel = 'preload';
                 link.as = 'script';
-                link.href = buildAttemptUrl(queue[index].url, retry && index === state.index);
+                link.href = buildAttemptUrl(entries[index].url, retry && index === progress.index, progress.retryCount);
                 link.dataset.fvplusSettingsPreload = stage;
+                if (progress !== state) optionalAssets.add(link);
                 links.push(link);
                 doc.head.append(link);
             }
@@ -101,17 +103,20 @@
         }
     };
 
-    const loadScript = (entry, { retry = false } = {}) => new Promise((resolve, reject) => {
+    const loadScript = (entry, { retry = false, progress = state } = {}) => new Promise((resolve, reject) => {
         const startedAt = new Date().toISOString();
         const startedMs = Date.now();
-        const requestedUrl = buildAttemptUrl(entry.url, retry);
+        const requestedUrl = buildAttemptUrl(entry.url, retry, progress.retryCount);
         const name = assetName(entry.url);
         const script = doc.createElement('script');
+        if (progress !== state) optionalAssets.add(script);
         let settled = false;
         let timer = null;
-        state.currentModule = name;
+        progress.currentModule = name;
         script.src = requestedUrl;
-        script.async = false;
+        // Optional groups serialize their own dependencies. A stalled feature
+        // must not prevent another group or the bootstrap queue from executing.
+        script.async = progress !== state;
         script.dataset.fvplusSettingsStage = entry.stage;
         script.dataset.fvplusSettingsModule = name;
         script.dataset.fvplusSettingsAttempt = retry ? 'retry' : 'initial';
@@ -145,8 +150,8 @@
                 detail: timing
             });
             if (outcome === 'loaded') {
-                state.loaded.push(script.src || requestedUrl);
-                state.currentModule = '';
+                progress.loaded.push(script.src || requestedUrl);
+                progress.currentModule = '';
                 resolve();
                 return;
             }
@@ -161,13 +166,91 @@
         timer = win.setTimeout(() => {
             if (settled) return;
             // Removing a classic script does not guarantee cancellation of its execution.
-            state.reloadRequired = true;
-            fatal?.unregisterRecoveryHandler?.('retry');
+            progress.reloadRequired = true;
+            if (progress === state) fatal?.unregisterRecoveryHandler?.('retry');
             finish('timed-out', new Error(`Settings module timed out after ${moduleTimeoutMs} ms: ${name}`));
         }, moduleTimeoutMs);
         timer?.unref?.();
         doc.head.append(script);
     });
+
+    let disposed = false;
+    const featureProgress = new Map();
+    const hasFeature = name => Array.isArray(manifest.features?.[name]) && manifest.features[name].length > 0;
+    const loadFeature = (name) => {
+        if (disposed || !hasFeature(name)) return Promise.resolve();
+        if (!featureProgress.has(name)) {
+            featureProgress.set(name, { index: 0, loaded: [], retryCount: 0, reloadRequired: false });
+        }
+        const progress = featureProgress.get(name);
+        if (progress.pending) return progress.pending;
+        if (progress.reloadRequired) {
+            return Promise.reject(Object.assign(new Error('Reload the page to try loading Settings again.'), { reloadRequired: true }));
+        }
+        const entries = manifest.features[name].map(url => ({ url, stage: name }));
+        // Resume at a failed network request. Never replay an executed classic
+        // script or allow an optional failure to take over bootstrap recovery.
+        progress.pending = Promise.resolve().then(async () => {
+            let retry = progress.retryCount > 0;
+            const hints = preloadStageScripts(name, retry, entries, progress);
+            try {
+                while (!disposed && progress.index < entries.length) {
+                    await loadScript(entries[progress.index], { retry, progress });
+                    progress.index += 1;
+                    retry = false;
+                }
+            } catch (error) {
+                progress.pending = null;
+                progress.retryCount += 1;
+                if (progress.reloadRequired) error.reloadRequired = true;
+                throw error;
+            } finally {
+                hints.forEach(link => link.remove?.());
+            }
+        });
+        return progress.pending;
+    };
+
+    const verifyFeatureModule = (name, missing, missingDetail, readyDetail) => {
+        fatal?.setModuleStatus?.(name, missing ? 'missing' : 'ok', missing ? missingDetail : readyDetail);
+        if (missing) throw Object.assign(new Error('Reload the page to try loading Settings again.'), { reloadRequired: true });
+    };
+
+    const activeWorkspaces = new WeakMap();
+    const activateWorkspace = (options) => {
+        const { host, heading, surfaceT, load, render } = options;
+        if (!host || disposed) return;
+        if (activeWorkspaces.has(host)) return activeWorkspaces.get(host);
+        host.inert = true;
+        host.setAttribute('aria-busy', 'true');
+        const status = doc.createElement('div');
+        status.setAttribute('role', 'status');
+        status.textContent = surfaceT('common.loading', 'Loading…');
+        heading?.append(status);
+        const request = load().then(() => {
+            if (disposed || !host.isConnected) return;
+            render();
+            host.inert = false;
+            status.remove();
+        }).catch(error => {
+            if (disposed || !host.isConnected) return;
+            const retry = doc.createElement('button');
+            retry.type = 'button';
+            retry.textContent = error.reloadRequired ? surfaceT('diagnostics.bootstrap.reload', 'Reload page') : surfaceT('diagnostics.actions.retry', 'Retry');
+            retry.addEventListener('click', () => {
+                if (disposed) return;
+                if (error.reloadRequired) return win.location.reload();
+                status.remove();
+                activeWorkspaces.delete(host);
+                void activateWorkspace(options);
+            }, { once: true });
+            status.replaceChildren(surfaceT('diagnostics.cards.runtime-unavailable', 'Connection failed') + ' ', retry);
+        }).finally(() => {
+            if (!disposed && host.isConnected) host.removeAttribute('aria-busy');
+        });
+        activeWorkspaces.set(host, request);
+        return request;
+    };
 
     const waitForWorkspaceOpportunity = () => new Promise((resolve) => {
         if (state.workspaceOpportunityWaited) {
@@ -291,6 +374,13 @@
     win.FolderViewPlusSettingsLoader = Object.freeze({
         ready,
         retry,
+        hasFeature,
+        loadFeature,
+        activateWorkspace,
+        verifyFeatureModule,
+        dispose: () => { disposed = true; },
+        get disposed() { return disposed; },
+        ownsOptionalAsset: target => optionalAssets.has(target),
         snapshot: () => Object.freeze({
             phase: state.phase,
             loadedCount: state.loaded.length,

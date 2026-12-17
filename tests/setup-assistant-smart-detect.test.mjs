@@ -167,8 +167,8 @@ test('smart detect thresholds and aliases are centralized in the shared config m
     assert.match(wizardJs, /window\.FolderViewPlusWizardSmartDetect \|\| null/);
     assert.match(wizardJs, /const getWizardSmartDetectApi = \(\(\) =>/);
     assert.match(wizardJs, /cachedApi = wizardSmartDetectModule\.createApi\(/);
-    assert.match(wizardJs, /const SETUP_ASSISTANT_TEMPLATE_FALLBACK_BY_TYPE = Object\.freeze\(/);
-    assert.match(wizardJs, /window\.FolderViewPlusSmartDetectConfig \|\| \{\}/);
+    assert.match(wizardSmartDetectModuleJs, /const SETUP_ASSISTANT_TEMPLATE_FALLBACK_BY_TYPE = Object\.freeze\(/);
+    assert.doesNotMatch(wizardJs, /SETUP_ASSISTANT_TEMPLATE_FALLBACK_BY_TYPE/);
     assert.match(settingsJs, /window\.FolderViewPlusSmartDetectConfig \|\| \{\}/);
 });
 
@@ -288,7 +288,7 @@ test('wizard smart detect covers mixed real-world docker families without misses
     assert.deepEqual(Array.from(preview.assignedByTemplate.Notifications || []), ['Notify']);
 });
 
-test('wizard low-confidence matches stay flagged for review even when suggested into fallback assignment', () => {
+test('wizard fallback suggestions stay in review and never enter the assignment list', () => {
     const infoByType = {
         docker: {
             mysteryapp: {
@@ -307,8 +307,9 @@ test('wizard low-confidence matches stay flagged for review even when suggested 
     assert.equal(preview.matched, 0);
     assert.equal(preview.unmatched, 0);
     assert.equal((preview.reviewItems || []).length, 1);
-    assert.deepEqual(Array.from(preview.assignedByTemplate.Utilities || []), ['mysteryapp']);
-    assert.equal(preview.reviewItems[0], 'mysteryapp');
+    assert.equal(preview.reviewNeededCount, 1);
+    assert.deepEqual(Array.from(preview.assignedByTemplate.Utilities), []);
+    assert.equal(preview.reviewItems[0].itemName, 'mysteryapp');
     const detail = (preview.itemDetails || []).find((entry) => entry.itemName === 'mysteryapp');
     assert.equal(detail?.templateName, 'Utilities');
     assert.match(String(detail?.reason || ''), /fallback/i);

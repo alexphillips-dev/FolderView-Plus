@@ -36,17 +36,18 @@ function dockerBatchWaitUnderlyingLine(string $line, $owned): string {
 }
 
 function writeTrackedDockerOrderFile(string $path, string $content, ?callable $onWrite, int $mode = 0644, ?string $expected = null, ?bool $expectedExists = null): void {
-    $before = $onWrite !== null || $expected !== null || isset($GLOBALS['fvplus_config_journal'])
-        ? fvplusTransactionCaptureFile($path) : null;
+    $before = $onWrite !== null || $expected !== null || isset($GLOBALS['fvplus_config_journal']) ? fvplusTransactionCaptureFile($path) : null;
     if ($expected !== null && ($before['content'] !== $expected || ($expectedExists !== null && $before['exists'] !== $expectedExists))) {
         throw new FVPlusConfigConflictException('Docker start order sync failed');
     }
-    $after = ['path' => $path, 'exists' => true, 'content' => $content, 'mode' => ($before['mode'] ?? null) ?: $mode];
-    if ($before !== null) fvplusRecordConfigJournalNativeWrite($before, $after, atomicRename: true);
-    writeDurableFileAtomic($path, $content, ['mode' => $mode]);
-    if ($onWrite !== null) {
-        $onWrite($before, $after);
-    }
+    // Fixed-mode volumes can ignore chmod. Journal the actual staged mode for both pending and active records.
+    $beforeRename = $before === null ? null : static function (int $stagedMode) use ($path, $content, $before, &$after): void {
+        $after = ['path' => $path, 'exists' => true, 'content' => $content, 'mode' => $stagedMode];
+        if (isset($GLOBALS['fvplus_config_journal'])) fvplusRecordConfigJournalNativeWrite($before, $after);
+        elseif (fvplusTransactionCaptureFile($path) !== $before) throw new FVPlusConfigConflictException('Docker start order sync failed');
+    };
+    writeDurableFileAtomic($path, $content, ['mode' => $mode, 'beforeRename' => $beforeRename]);
+    if ($onWrite !== null) $onWrite($before, $after);
 }
 
 function writeDockerStartOrderChanges(array $context, string $next, array $ownership, ?callable $onWrite = null): ?string {
@@ -100,11 +101,10 @@ function applyDockerStartOrderSequenceWaits(array $lines, array $sequence, array
         $current = rtrim($line, "\r\n");
         $underlying = dockerBatchWaitUnderlyingLine($current, $ownership[$name] ?? null);
         $entry = $entries[$name];
+        unset($entries[$name]); // Only the first native record owns the wait, matching the startup preview.
         $source = $entry['waitSource'];
         $next = $underlying;
-        if ($source === 'batch' || $source === 'container') {
-            $next = fvplus_set_autostart_line_delay($current, $entry['wait']);
-        }
+        if ($source === 'batch' || $source === 'container') $next = fvplus_set_autostart_line_delay($current, $entry['wait']);
         if ($source === 'batch' && $next !== $underlying) {
             $nextOwnership[$name] = ['applied' => $next, 'original' => $underlying];
         }

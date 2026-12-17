@@ -133,6 +133,165 @@ const SETTINGS_SEARCH_ALIASES_BY_SECTION = Object.freeze({
     ])
 });
 
+const createAdvancedCoordinator = ({ settingsUiState, normalizeAdvancedGroup, loaders,
+    setAdvancedModuleStatus, renderActiveAdvancedSecondarySurfaces }) => {
+    let pendingActiveAdvancedSurfaceFrame = null;
+    const modules = new Map(ADVANCED_MODULE_KEYS.map(key => [key, {
+        loaded: false, pending: null, lastLoadedAt: 0, lastErrorAt: 0, lastErrorMessage: ''
+    }]));
+    const getAdvancedModuleLoadEntry = key => modules.get(key);
+
+    const normalizeAdvancedModuleKeys = (modulesInput = null) => {
+        if (!Array.isArray(modulesInput)) {
+            return [];
+        }
+        const deduped = new Set();
+        for (const key of modulesInput) {
+            const normalized = String(key || '').trim().toLowerCase();
+            if (!normalized || !ADVANCED_MODULE_KEYS.includes(normalized)) {
+                continue;
+            }
+            deduped.add(normalized);
+        }
+        return Array.from(deduped);
+    };
+
+    const getAdvancedModulesForTab = (tab, includeSearchAll = false) => {
+        if (includeSearchAll) {
+            return [...ADVANCED_MODULE_KEYS];
+        }
+        const group = normalizeAdvancedGroup(tab);
+        return [...(ADVANCED_MODULE_KEYS_BY_TAB[group] || [])];
+    };
+
+    const getRequestedAdvancedModuleKeys = ({
+        force = false,
+        explicitModules = null,
+        tab = null,
+        includeSearchAll = false
+    } = {}) => {
+        const normalizedExplicit = normalizeAdvancedModuleKeys(explicitModules);
+        if (normalizedExplicit.length > 0) {
+            return normalizedExplicit;
+        }
+        if (force === true) {
+            return [...ADVANCED_MODULE_KEYS];
+        }
+        if (settingsUiState.mode !== 'advanced') {
+            return [];
+        }
+        const targetTab = tab === null ? settingsUiState.advancedTab : tab;
+        return getAdvancedModulesForTab(targetTab, includeSearchAll);
+    };
+
+    const markAdvancedModuleLoadSuccess = (moduleKey) => {
+        const state = getAdvancedModuleLoadEntry(moduleKey);
+        if (!state) {
+            return;
+        }
+        state.loaded = true;
+        state.lastLoadedAt = Date.now();
+        state.lastErrorAt = 0;
+        state.lastErrorMessage = '';
+        setAdvancedModuleStatus(moduleKey, 'idle', '');
+    };
+
+    const markAdvancedModuleLoadError = (moduleKey, error) => {
+        const state = getAdvancedModuleLoadEntry(moduleKey);
+        if (!state) {
+            return;
+        }
+        const message = error?.message || String(error || 'Unknown error');
+        state.loaded = false;
+        state.lastErrorAt = Date.now();
+        state.lastErrorMessage = message;
+        setAdvancedModuleStatus(moduleKey, 'error', message);
+    };
+
+    const isAdvancedModuleStale = (moduleKey, force = false) => {
+        if (force === true) {
+            return true;
+        }
+        const state = getAdvancedModuleLoadEntry(moduleKey);
+        if (!state || state.loaded !== true) {
+            return true;
+        }
+        const age = Date.now() - Number(state.lastLoadedAt || 0);
+        return !Number.isFinite(age) || age >= ADVANCED_MODULE_STALE_MS;
+    };
+
+    const scheduleActiveAdvancedSecondarySurfaces = ({ immediate = false } = {}) => {
+        if (immediate) {
+            if (pendingActiveAdvancedSurfaceFrame !== null) {
+                window.cancelAnimationFrame(pendingActiveAdvancedSurfaceFrame);
+                pendingActiveAdvancedSurfaceFrame = null;
+            }
+            renderActiveAdvancedSecondarySurfaces();
+            return;
+        }
+        if (pendingActiveAdvancedSurfaceFrame !== null) {
+            return;
+        }
+        pendingActiveAdvancedSurfaceFrame = window.requestAnimationFrame(() => {
+            pendingActiveAdvancedSurfaceFrame = null;
+            renderActiveAdvancedSecondarySurfaces();
+        });
+    };
+
+    const ensureAdvancedDataLoaded = async (options = {}) => {
+        const resolvedOptions = options && typeof options === 'object' ? options : {};
+        const force = resolvedOptions.force === true;
+        const requestedModules = getRequestedAdvancedModuleKeys({
+            force,
+            explicitModules: resolvedOptions.modules,
+            tab: resolvedOptions.tab ?? null,
+            includeSearchAll: resolvedOptions.includeSearchAll === true
+                || (settingsUiState.searchAllAdvanced === true && Boolean(settingsUiState.query))
+        });
+        if (requestedModules.length <= 0) {
+            return [];
+        }
+        const quiet = resolvedOptions.quiet !== false;
+
+        let refreshed = false;
+        const runModuleRefresh = async (moduleKey) => {
+            const state = getAdvancedModuleLoadEntry(moduleKey);
+            if (!state) {
+                return;
+            }
+            if (state.pending && !force) return state.pending;
+            if (!isAdvancedModuleStale(moduleKey, force === true)) return;
+            refreshed = true;
+            // A pre-restore read cannot satisfy a forced post-commit refresh.
+            // Serialize it with the old request even if that request failed.
+            const load = () => loaders[moduleKey]({ quiet });
+            const request = Promise.resolve(state.pending).then(load, load);
+            state.pending = request;
+            try {
+                return await request;
+            } finally {
+                if (state.pending === request) state.pending = null;
+            }
+        };
+
+        const results = await Promise.allSettled(requestedModules.map((moduleKey) => runModuleRefresh(moduleKey)));
+        if (refreshed) scheduleActiveAdvancedSecondarySurfaces({ immediate: settingsUiState.initialized !== true });
+        return results.flatMap((result, index) => {
+            const moduleKey = requestedModules[index];
+            if (result.status === 'rejected') {
+                return [`${moduleKey} failed to load`];
+            }
+            if (result.value === false) {
+                return [`${moduleKey} returned an incomplete result`];
+            }
+            return [];
+        });
+    };
+
+    return { ensureAdvancedDataLoaded, scheduleActiveAdvancedSecondarySurfaces,
+        markAdvancedModuleLoadSuccess, markAdvancedModuleLoadError };
+};
+
 Object.assign(window, {
     ADVANCED_TAB_STORAGE_KEY,
     ADVANCED_SECTION_STORAGE_KEY,
@@ -150,6 +309,7 @@ Object.assign(window, {
 });
 
 window.FolderViewPlusSettingsSections = Object.freeze({
+    createAdvancedCoordinator,
     ADVANCED_TAB_STORAGE_KEY,
     ADVANCED_SECTION_STORAGE_KEY,
     SEARCH_ALL_ADVANCED_STORAGE_KEY,

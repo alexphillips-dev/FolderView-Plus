@@ -125,7 +125,7 @@ export const registerDashboardDensityFixtureCases = ({ test, baseUrl }) => {
             await page.locator('.fv-dashboard-view-popover-shell').waitFor();
             assert.equal(await page.locator('[data-fv-layout-select]').isVisible(), true);
         });
-        test(`${type} Dashboard packs folders and members using the available widget width`, async ({ page }) => {
+        test(`${type} Dashboard packs folders and aligns member rows using the available widget width`, async ({ page }) => {
             await page.goto(`${baseUrl}/dashboard-layout`, { waitUntil: 'load' });
             await page.emulateMedia({ reducedMotion: 'reduce' });
             await page.addStyleTag({ content: 'span.outer { width:180px; }' });
@@ -136,7 +136,8 @@ export const registerDashboardDensityFixtureCases = ({ test, baseUrl }) => {
                 const first = host.querySelector(':scope > .folder-showcase-outer');
                 const member = first.querySelector('.folder-showcase > span.outer');
                 const panel = first.querySelector('.folder-showcase');
-                panel.replaceChildren(...Array.from({ length: 8 }, () => member.cloneNode(true)));
+                panel.replaceChildren(...Array.from({ length: 7 }, () => member.cloneNode(true)));
+                host.querySelector('#fixture-stopped-folder > .folder-showcase').replaceChildren(member.cloneNode(true), member.cloneNode(true));
                 host.append(first.cloneNode(true));
                 [...host.querySelectorAll(':scope > .folder-showcase-outer')].forEach((card, index) => {
                     card.dataset.fvFolderId = `density-${index}`;
@@ -149,10 +150,10 @@ export const registerDashboardDensityFixtureCases = ({ test, baseUrl }) => {
                 host.querySelectorAll('[id]:not(#density-native)').forEach((node) => node.removeAttribute('id'));
                 if (type === 'vm') {
                     document.querySelector('#docker_view').id = 'vm_view';
-                    host.innerHTML = host.innerHTML.replaceAll('folder-docker', 'folder-vm').replaceAll('folder-inner-docker', 'folder-inner-vm').replaceAll('folder-appname-docker', 'folder-appname-vm').replaceAll(' apps', ' vms');
+                    host.innerHTML = host.innerHTML.replaceAll('folder-docker', 'folder-vm').replaceAll('folder-inner-docker', 'folder-inner-vm').replaceAll('folder-appname-docker', 'folder-appname-vm').replaceAll('folder-element-docker', 'folder-element-vm').replaceAll(' apps', ' vms');
                 }
             }, type);
-            for (const width of [390, 570, 900, 1180]) {
+            for (const width of [390, 560, 570, 900, 1180]) {
                 await page.setViewportSize({ width: width === 390 ? 414 : 1400, height: 900 });
                 for (const layout of ['classic', 'fullwidth', 'inset', 'embossed', 'accordion', 'compactmatrix']) {
                     const geometry = await page.evaluate(({ type, layout, width }) => {
@@ -167,9 +168,13 @@ export const registerDashboardDensityFixtureCases = ({ test, baseUrl }) => {
                         const collapsed = cards.map(rect);
                         const order = [...host.children].map((node) => node.dataset.fvFolderId || node.id);
                         cards[0].setAttribute('expanded', 'true');
+                        const showPair = width === 560 && !['compactmatrix', 'accordion'].includes(layout);
+                        if (showPair) cards[1].setAttribute('expanded', 'true');
                         fixture.controller.applyDashboardLayoutStateForType(type);
                         const panel = cards[0].querySelector(':scope > .folder-showcase');
                         const members = [...panel.children].map(rect);
+                        const pair = showPair ? [...cards[1].querySelector('.folder-showcase').children].map(rect) : [];
+                        const memberGrid = width === 560 ? fixture.visualController.capture(type).layout.memberGrid : null;
                         const expanded = cards.map(rect);
                         const nested = cards[4].querySelector('.folder-showcase-outer');
                         cards[4].setAttribute('expanded', 'true');
@@ -179,7 +184,7 @@ export const registerDashboardDensityFixtureCases = ({ test, baseUrl }) => {
                         tbody.classList.add('fv-dashboard-hide-folder-label');
                         const labelsHidden = [...host.querySelectorAll('.folder-appname-docker, .folder-appname-vm')].every((node) => getComputedStyle(node).display === 'none');
                         tbody.classList.remove('fv-dashboard-hide-folder-label');
-                        return { collapsed, expanded, members, panel: rect(panel), host: rect(host), nestedClosed, labelsHidden,
+                        return { collapsed, expanded, members, pair, memberGrid, panel: rect(panel), host: rect(host), nestedClosed, labelsHidden,
                             order, afterOrder: [...host.children].map((node) => node.dataset.fvFolderId || node.id),
                             overflow: document.documentElement.scrollWidth > innerWidth,
                             memberOverflow: [...panel.children].some((node) => node.scrollWidth > node.clientWidth + 1),
@@ -194,13 +199,23 @@ export const registerDashboardDensityFixtureCases = ({ test, baseUrl }) => {
                     assert.equal(geometry.labelsHidden, true, `${label}: hide folder labels setting`);
                     assert.deepEqual(geometry.afterOrder, geometry.order, `${label}: saved order stays intact`);
                     if (['classic', 'fullwidth', 'inset', 'embossed'].includes(layout)) {
-                        assert.ok(columns >= ({ 390: 2, 570: 3, 900: 4, 1180: 6 })[width], `${label}: ${columns} collapsed columns`);
+                        assert.ok(columns >= ({ 390: 2, 560: 3, 570: 3, 900: 4, 1180: 6 })[width], `${label}: ${columns} collapsed columns`);
                         assert.ok(geometry.panel.width >= geometry.host.width - 40, `${label}: expanded contents span widget`);
+                        if (width === 560) {
+                            const { members, pair } = geometry;
+                            assert.equal(members.filter(tile => tile.y === members[0].y).length, 3, `${label}: three members fit per row`);
+                            assert.ok(members[6].y > members[3].y && members[6].x === members[0].x, `${label}: seventh member starts the third row`);
+                            assert.deepEqual(pair.map(tile => tile.x), members.slice(0, 2).map(tile => tile.x), `${label}: two members occupy the first two slots`);
+                        }
                     }
                     if (layout === 'accordion') assert.equal(columns, 1, label);
+                    if (width === 560) {
+                        assert.equal(geometry.memberGrid.minimumReadableWidthPx, layout === 'compactmatrix' ? 220 : 160, label);
+                        assert.equal(geometry.memberGrid.belowMinimumWidthCount, 0, `${label}: valid members meet the layout minimum`);
+                    }
                     if (layout !== 'compactmatrix') {
                         const memberColumns = new Set(geometry.members.map((r) => Math.round(r.x))).size;
-                        assert.ok(memberColumns >= ({ 390: 1, 570: 2, 900: 4, 1180: 5 })[width], `${label}: ${memberColumns} member columns`);
+                        assert.ok(memberColumns >= ({ 390: 1, 560: 3, 570: 3, 900: 4, 1180: 5 })[width], `${label}: ${memberColumns} member columns`);
                         const right = Math.max(...geometry.members.map((r) => r.x + r.width));
                         assert.ok(geometry.panel.x + geometry.panel.width - right <= 12, `${label}: members fill panel`);
                     } else if (width >= 900) {

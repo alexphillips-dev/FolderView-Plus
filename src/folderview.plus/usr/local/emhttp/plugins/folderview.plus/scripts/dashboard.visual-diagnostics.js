@@ -560,9 +560,10 @@
             const overlapCount = showcases.reduce((count, showcase) => (
                 count + countOverlaps(Array.from(showcase.children || []).filter((node) => isVisible(node, win)))
             ), 0);
-            const minimumMemberWidthPx = nonNegativeInteger(
-                captureOptions.minimumMemberWidthPx ?? options.minimumMemberWidthPx,
-                220
+            const configuredMinimum = nonNegativeInteger(captureOptions.minimumMemberWidthPx ?? options.minimumMemberWidthPx, 220);
+            const minimumMemberWidthPx = layout === 'compactmatrix' ? configuredMinimum : nonNegativeInteger(
+                Number.parseFloat(readCssVariable(hostStyle, '--fvplus-dashboard-member-min-width')),
+                configuredMinimum
             );
             const belowMinimumMemberWidthCount = tileWidths.filter((width) => width + 1 < minimumMemberWidthPx).length;
             const unexpectedClipCount = memberLabelDiagnostics.unexpectedClipCount + folderLabelDiagnostics.unexpectedClipCount;

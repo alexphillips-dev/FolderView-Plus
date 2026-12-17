@@ -31,6 +31,7 @@
     --fvplus-dashboard-stopped-bg: rgba(255, 77, 77, 0.1);
     --fvplus-dashboard-quick-rail-top: 0px;
     --fvplus-dashboard-quick-rail-gutter: 36px;
+    --fvplus-dashboard-member-min-width: 160px;
     --fvplus-status-started: var(--fvplus-runtime-status-started, var(--fvplus-theme-foreground));
     --fvplus-status-paused: var(--fvplus-runtime-status-paused, #b8860b);
     --fvplus-status-stopped: var(--fvplus-runtime-status-stopped, #ff4d4d);
@@ -74,7 +75,8 @@ body[data-fv-theme-class="light"] {
 
 .folder-showcase-outer[expanded="true"] > .folder-showcase {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+    /* Keep short rows in the same columns as fully populated folders. */
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--fvplus-dashboard-member-min-width)), 1fr));
     gap: 8px 10px;
     align-items: flex-start;
 }

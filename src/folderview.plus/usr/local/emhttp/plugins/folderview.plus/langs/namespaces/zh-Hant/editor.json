@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "zh-Hant",
         "namespace": "editor",
-        "content-revision": "48786ef1e4857527fb3132c8da8fab4588218df8a96c4f3b0738d7680da40564"
+        "content-revision": "33d9a992e0d73a09572cd1ccea9689b14782364bc30a21510d033532a242686a"
     },
     "editor.settings.information-about": "有關 $1 的資訊",
     "editor.actions.add-custom": "新增自訂操作",
@@ -63,5 +63,6 @@
     "editor.members.assignment-match": "匹配 $1 · $2",
     "editor.members.assignment-preview": "預覽 · $1",
     "editor.members.assignment-none": "沒有資料夾分配",
-    "editor.members.assignment-loading": "正在載入作業..."
+    "editor.members.assignment-loading": "正在載入作業...",
+    "editor.actions.limit": "每個資料夾最多可設定 $1 個自訂動作。"
 }

@@ -121,6 +121,26 @@ test('wizard persistence owns draft, preset dedupe, and completion storage', () 
     assert.equal(storage.getItem('draft'), null);
 });
 
+test('drafts retain the staged behavior from before environment defaults, while presets keep the receiving draft baseline', () => {
+    const storage = new MemoryStorage();
+    const state = createWizardState();
+    const staged = { docker: { statusWarnStoppedPercent: 0 }, vm: { sortMode: 'alpha' } };
+    const preset = { docker: { statusWarnStoppedPercent: 40 }, vm: { sortMode: 'manual' } };
+    state.behaviorBeforeEnvironment = staged;
+    state.behavior = preset;
+    const api = createPersistenceApi(state, storage);
+    api.persistDraft();
+    const next = createWizardState();
+    assert.ok(createPersistenceApi(next, storage).restoreDraft());
+    assert.deepEqual(next.behaviorBeforeEnvironment, staged);
+    assert.deepEqual(next.behavior, preset);
+    const receiving = createWizardState();
+    receiving.behavior.docker.hideEmptyFolders = true;
+    createPersistenceApi(receiving, storage).applyPresetPayload(api.buildPresetPayload());
+    assert.equal(receiving.behaviorBeforeEnvironment.docker.hideEmptyFolders, true);
+    assert.deepEqual(receiving.behavior, preset);
+});
+
 test('wizard persistence remains usable when browser storage access is blocked', () => {
     const state = createWizardState();
     const api = wizardPersistence.createApi({

@@ -84,13 +84,50 @@ test('format checker validates exact archive-member stdin bytes without newline 
 
 test('packaging normalizes page bytes before channel messaging and source identity while release validation checks archive bytes', () => {
     const build = fs.readFileSync('pkg_build.sh', 'utf8');
-    const normalization = build.indexOf('--normalize');
+    const lib = fs.readFileSync('scripts/lib.sh', 'utf8');
+    assert.match(build, /fvplus::prepare_package_tree/);
+    const normalization = lib.indexOf('--normalize');
     assert.ok(normalization > 0);
-    assert.ok(normalization < build.indexOf('apply_branch_channel_messaging "$package_dir" "$branch"'));
-    assert.ok(normalization < build.indexOf('build_source_content_sha256='));
+    assert.ok(normalization < lib.indexOf('package_channel_messages.mjs'));
+    assert.ok(normalization < lib.indexOf('build_source_content_sha256='));
     const guard = fs.readFileSync('scripts/release_guard.sh', 'utf8');
     assert.match(guard, /package_page_format\.mjs/);
     assert.match(guard, /--check-stdin/);
+});
+
+test('package verification rejects missing, additional and changed files outside legacy lists', { skip: process.platform !== 'linux' }, () => {
+    const check = mode => withRoot(scratch => spawnSync('bash', ['-c', `
+        set -euo pipefail
+        source scripts/lib.sh
+        manifest="$PWD/folderview.plus.plg"
+        archive="$PWD/archive/folderview.plus-$(fvplus::read_plg_version "$manifest").txz"
+        # Start from a known matching inventory without building or modifying a package.
+        fvplus::prepare_package_tree() {
+            tar -xf "$archive" -C "$2"
+            local plugin="$2/usr/local/emhttp/plugins/folderview.plus"
+            case "$MODE" in
+                missing) echo fixture > "$plugin/scripts/new-fixture.js" ;;
+                extra) rm "$plugin/scripts/docker.js" ;;
+                changed) echo fixture >> "$plugin/scripts/docker.js" ;;
+                generated) echo fixture >> "$plugin/runtime-integrity.json" ;;
+                page) rm "$plugin/Folder.page" ;;
+                installer) : > "$plugin/scripts/install_report.sh" ;;
+            esac
+        }
+        fvplus::verify_package_tree "$PWD" "$archive" "$manifest" "$1"
+    `, 'fixture', scratch], { encoding: 'utf8', env: { ...process.env, MODE: mode } }));
+    const valid = check('match');
+    assert.equal(valid.status, 0, valid.stderr);
+    for (const mode of ['missing', 'extra', 'changed', 'generated']) {
+        const result = check(mode);
+        assert.equal(result.status, 1, mode);
+        assert.match(result.stderr, /inventory differs|Packaged files differ/, mode);
+    }
+    for (const mode of ['page', 'installer']) {
+        const result = check(mode);
+        assert.equal(result.status, 1, mode);
+        assert.match(result.stderr, /Missing or empty package entry point/, mode);
+    }
 });
 
 test('retained .08 archive characterizes the reported CRLF editor regression', context => {

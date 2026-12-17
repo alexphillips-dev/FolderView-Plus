@@ -125,7 +125,8 @@
     { "file": "tests/browser/helpers/folder-editor-headings.mjs", "limit": 80, "owner": "Folder editor panel heading deduplication, help association and rerender lifecycle" },
     { "file": "tests/browser/helpers/folder-editor-help-touch.mjs", "limit": 45, "owner": "Native touch, RTL and localized folder help interactions", "requiredImports": ["./folder-editor-settings-host.mjs"] },
     { "file": "tests/browser/cases/folder-editor-help.mjs", "limit": 110, "owner": "Folder editor SVG help, disabled fields and dynamic content", "requiredImports": ["../helpers/folder-editor-settings-host.mjs"] },
-    { "file": "tests/browser/cases/folder-editor-settings.mjs", "limit": 80, "owner": "Folder settings dependency visibility and stored value regressions", "requiredImports": ["../helpers/folder-editor-settings-host.mjs"] },
+    { "file": "tests/browser/cases/folder-editor-settings.mjs", "limit": 80, "owner": "Folder settings dependency visibility and stored value regressions", "requiredImports": ["../helpers/folder-editor-settings-host.mjs", "../helpers/folder-editor-template-review.mjs"] },
+    { "file": "tests/browser/helpers/folder-editor-template-review.mjs", "limit": 40, "owner": "Template action and membership preservation" },
     { "file": "tests/browser/cases/folder-editor-diagnostics.mjs", "limit": 110, "owner": "Editor capture lifecycle, Settings bundle persistence, layout evidence and privacy", "requiredImports": ["../helpers/icon-browser-host.mjs", "../helpers/folder-editor-settings-host.mjs"] },
     { "file": "tests/browser/helpers/folder-editor-settings-host.mjs", "limit": 70, "owner": "Production folder markup and section lifecycle fixture" },
     { "file": "tests/browser/helpers/folder-editor-dependencies.mjs", "limit": 165, "owner": "Production form event dependency updates, native switch usability and Cancel versus Submit persistence" },
@@ -389,6 +390,7 @@
         "tests/browser/helpers/folder-badges-host.mjs",
         "tests/browser/helpers/icon-card-layout.mjs",
         "tests/browser/helpers/folder-editor-headings.mjs",
+        "tests/browser/helpers/folder-editor-template-review.mjs",
         "tests/browser/helpers/folder-editor-help-touch.mjs",
         "tests/browser/helpers/folder-editor-settings-host.mjs",
         "tests/browser/helpers/folder-editor-dependencies.mjs",
@@ -432,8 +434,8 @@
         "tests/browser/helpers/host-theme.mjs"
       ],
       "testCount": 264,
-      "assertionCount": 2824,
-      "pageEvaluateCount": 1002,
+      "assertionCount": 2835,
+      "pageEvaluateCount": 1005,
       "orderedTitleSha256": "f03affb06337bc8fa9066e671debb3203aac9c19ea9e4a50e4a8c4eb2a9b80c0"
     }
   }

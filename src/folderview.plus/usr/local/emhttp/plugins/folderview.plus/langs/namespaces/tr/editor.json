@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "tr",
         "namespace": "editor",
-        "content-revision": "e5ae0a3c034313c4e700740c0b079d222934a8d23fa445cfd5e7a622b4fc3bb2"
+        "content-revision": "fec458b08ae18023b8e1bda9f90ef5544d6ec4a94a3aa77f966197eea0794e91"
     },
     "editor.settings.information-about": "$1 hakkında bilgi",
     "editor.actions.add-custom": "Özel bir eylem ekle",
@@ -63,5 +63,6 @@
     "editor.members.assignment-match": "$1 · $2 ile eşleşir",
     "editor.members.assignment-preview": "Önizleme · $1",
     "editor.members.assignment-none": "Klasör ataması yok",
-    "editor.members.assignment-loading": "Ödev yükleniyor…"
+    "editor.members.assignment-loading": "Ödev yükleniyor…",
+    "editor.actions.limit": "Bir klasörde en fazla $1 özel eylem olabilir."
 }

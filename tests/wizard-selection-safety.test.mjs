@@ -17,6 +17,33 @@ const extract = name => {
 const load = (names, dependencies, prelude = '') => vm.runInNewContext(`${prelude}\n${names.map(extract).join('\n')}\n({${names.join(',')}})`, dependencies);
 const window = { FolderViewPlusFoundationModules: { importSelection } };
 
+test('opting out after switching environment presets restores staged settings and keeps explicit behavior edits', () => {
+    const staged = { docker: { sortMode: 'manual', statusWarnStoppedPercent: 0 }, vm: { sortMode: 'alpha' } };
+    const state = { behavior: structuredClone(staged), applyEnvironmentDefaults: true, environmentPreset: 'home_lab' };
+    const bindings = {};
+    const deps = {
+        setupAssistantState: state, normalizeSetupAssistantBehaviorFromValue: (_type, value) => ({ ...value }),
+        SETUP_ASSISTANT_ENV_PRESETS: { home_lab: { behavior: { docker: { sortMode: 'created' } } },
+            production: { behavior: { docker: { statusWarnStoppedPercent: 75 }, vm: { sortMode: 'created' } } } },
+        normalizeManagedType: value => value, $: input => input, rerender() {},
+        root: { find(key) { return { off() { return this; }, on(_, fn) { bindings[key] = fn; } }; } }
+    };
+    const { applySetupAssistantEnvironmentPresetToState: apply } = load(
+        ['normalizeSetupAssistantEnvironmentPreset', 'applySetupAssistantEnvironmentPresetToState'], deps);
+    apply();
+    state.environmentPreset = 'production';
+    apply();
+    assert.equal(state.behavior.docker.statusWarnStoppedPercent, 75);
+    vm.runInNewContext(source.slice(source.indexOf('    const bindBehavior ='), source.indexOf("    $('#fv-setup-assistant-overlay').off('click.fvsetup')")), deps);
+    bindings['[data-fv-setup-behavior-hide-empty]']({ currentTarget: { attr: () => 'vm', prop: () => true } });
+    const start = source.indexOf("    root.find('#fv-setup-apply-environment')");
+    vm.runInNewContext(source.slice(start, source.indexOf("    root.find('#fv-setup-dry-run')", start)),
+        { ...deps, applySetupAssistantEnvironmentPresetToState: apply });
+    bindings['#fv-setup-apply-environment']({ currentTarget: { prop: () => false } });
+    assert.deepEqual(state.behavior, { docker: staged.docker, vm: { ...staged.vm, hideEmptyFolders: true } });
+    assert.equal(state.behaviorBeforeEnvironment, null);
+});
+
 test('cleared and deselected templates stay empty across render and restored selection refreshes', () => {
     const bootstrap = { category: 'smart', selectedTemplateNames: [] };
     const { refreshSetupAssistantTemplateSelection: refresh } = load(['refreshSetupAssistantTemplateSelection'], {

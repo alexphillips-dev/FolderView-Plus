@@ -7,6 +7,7 @@ parameters:
     scanFiles:
         - src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/langs/registry.php
         - src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/server/lib.php
+        - src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/server/lib.prefs.php
         - src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/server/lib.environment-snapshot.php
         - src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/server/lib.input-security.php
     fileExtensions:

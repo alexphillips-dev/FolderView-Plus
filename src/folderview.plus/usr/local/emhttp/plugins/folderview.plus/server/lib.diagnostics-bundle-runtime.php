@@ -72,10 +72,10 @@ function diagnosticsBuildSupportBundleRuntimeEntityDetails(string $type, array $
 }
 
 function diagnosticsBuildSupportBundleRuntimeTypeSection(string $type, array $typeData, array &$redactor): array {
-    if (($typeData['configurationAvailable'] ?? true) === false) {
-        return ['configurationAvailable' => false, 'runtimeSnapshotAvailable' => false, 'snapshotSource' => 'serverDiagnostics'];
-    }
     $stateSnapshot = is_array($typeData['stateSnapshot'] ?? null) ? $typeData['stateSnapshot'] : [];
+    if (empty($stateSnapshot) || ($stateSnapshot['available'] ?? true) === false || ($typeData['configurationAvailable'] ?? true) === false) {
+        return ['configurationAvailable' => $typeData['configurationAvailable'] ?? true, 'runtimeSnapshotAvailable' => false, 'snapshotSource' => 'serverDiagnostics'];
+    }
     $folders = [];
     foreach (array_values(is_array($stateSnapshot['folders'] ?? null) ? $stateSnapshot['folders'] : []) as $index => $folder) {
         if (!is_array($folder)) {
@@ -139,7 +139,7 @@ function diagnosticsBuildSupportBundleRuntimeTypeSection(string $type, array $ty
     $prefsPath = (string)($typeData['prefsPath'] ?? '');
 
     return [
-        'runtimeSnapshotAvailable' => !empty($stateSnapshot),
+        'runtimeSnapshotAvailable' => true,
         'snapshotSource' => 'serverDiagnostics',
         'entitySummary' => [
             'total' => (int)($stateSnapshot['totalItems'] ?? 0),

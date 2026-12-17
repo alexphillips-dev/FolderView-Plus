@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/lib.backup-lifecycle.php';
 class FVPlusStorageException extends RuntimeException {}
 class FVPlusTransactionCaptureException extends FVPlusStorageException {}
 final class FVPlusConfigUnavailableException extends FVPlusStorageException {}
@@ -13,33 +14,25 @@ function readJsonObjectFile(string $path): ?array {
 
     function getConfigMutationLockPath(): string {
         global $configDir;
-        if (!is_dir($configDir)) {
-            @mkdir($configDir, 0770, true);
-        }
         return "$configDir/.config-mutation.lock";
     }
 
     function acquireConfigMutationLock(): void {
-        if (is_resource($GLOBALS['fvplus_config_mutation_lock_handle'] ?? null)) {
-            return;
-        }
+        if (is_resource($GLOBALS['fvplus_config_mutation_lock_handle'] ?? null)) return;
+        $lifecycle = fvplusAcquireBackupLifecycleLock(true);
+        if (!$lifecycle) throw new FVPlusStorageException('FolderView Plus configuration is busy. Please retry the action.');
         $handle = @fopen(getConfigMutationLockPath(), 'c+');
         if (!is_resource($handle)) {
             throw new FVPlusStorageException('Unable to open the configuration mutation lock.');
         }
-        $startedAt = microtime(true);
-        $locked = false;
-        while ((microtime(true) - $startedAt) <= FVPLUS_CONFIG_MUTATION_LOCK_TIMEOUT_SECONDS) {
-            if (@flock($handle, LOCK_EX | LOCK_NB)) {
-                $locked = true;
-                break;
+        $deadline = microtime(true) + FVPLUS_CONFIG_MUTATION_LOCK_TIMEOUT_SECONDS;
+        while (!@flock($handle, LOCK_EX | LOCK_NB)) {
+            if (microtime(true) >= $deadline) {
+                throw new FVPlusStorageException('FolderView Plus configuration is busy. Please retry the action.');
             }
             usleep(25000);
         }
-        if (!$locked) {
-            @fclose($handle);
-            throw new FVPlusStorageException('FolderView Plus configuration is busy. Please retry the action.');
-        }
+        $GLOBALS['fvplus_config_lifecycle_lock_handle'] = $lifecycle;
         $GLOBALS['fvplus_config_mutation_lock_handle'] = $handle;
         try {
             fvplusRecoverInterruptedConfigWrite();
@@ -58,6 +51,7 @@ function readJsonObjectFile(string $path): ?array {
         @flock($handle, LOCK_UN);
         @fclose($handle);
         $GLOBALS['fvplus_config_mutation_lock_handle'] = null;
+        $GLOBALS['fvplus_config_lifecycle_lock_handle'] = null;
     }
 
     function withConfigMutationLock(callable $callback) {

@@ -78,6 +78,8 @@ test('theme bootstrap contains a blocked cleanup and repairs only changed assets
 
 test('template mutations preserve dates on reads and report native sync outcomes after folder save', () => {
     const result = run('templates');
+    assert.equal(result.stable, true);
+    assert.equal(result.persisted, true);
     assert.deepEqual(result.outcomes, ['failed', 'queued', 'synced', 'unmanaged', 'failed']);
     assert.equal(result.created, '2022-01-01T00:00:00+00:00');
     assert.equal(result.templateUpdated, '2023-01-01T00:00:00+00:00');

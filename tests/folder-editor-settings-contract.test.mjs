@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { createRequire } from 'node:module';
 
 const repoRoot = path.resolve(process.cwd());
 const schemaPath = path.join(
@@ -44,28 +45,66 @@ const buildFolderPayloadBlock = folderJs.match(/const buildFolderPayloadFromForm
 
 const escapeRegex = (value) => String(value || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-test('the shell and hydrated editor share one defaults click and wait for confirmation', () => {
+test('the hydrated editor owns top buttons and confirms defaults exactly once', () => {
     const chrome = fs.readFileSync(path.join(path.dirname(folderJsPath), 'folder.editor.chrome.js'), 'utf8');
-    const shell = chrome.slice(chrome.indexOf('const bindTopButtons ='), chrome.indexOf('const bindSectionControls ='));
-    const runtime = folderJs.slice(folderJs.indexOf("$('#fvApplyPluginDefaults').off"), folderJs.indexOf("$('.fv-section-collapse').off"));
-    const events = [], handlers = [];
+    assert.doesNotMatch(chrome, /resetUnsavedChanges|suggestDefaultsFromMembers|applyEditorPluginDefaults/);
+    const runtime = folderJs.slice(folderJs.indexOf("$('#fvSuggestDefaults').off"), folderJs.indexOf("$('.fv-section-collapse').off"));
+    const events = [], handlers = new Map();
     let approved = false;
-    const button = { addEventListener: (_event, listener) => handlers.push(listener) };
-    const applyEditorPluginDefaults = () => events.push('apply');
-    vm.runInNewContext(shell + '\nbindTopButtons(form);', {
-        root: { applyEditorPluginDefaults },
-        form: { querySelector: selector => selector === '#fvApplyPluginDefaults' ? button : null }
-    });
-    vm.runInNewContext(runtime, {
-        $: () => ({ off: () => ({ on: button.addEventListener }) }),
-        applyEditorPluginDefaults, surfaceT: (_key, text) => text,
+    const bind = () => vm.runInNewContext(runtime, {
+        $: selector => ({ off: () => ({ on: (_event, handler) => handlers.set(selector, handler) }) }),
+        applyEditorPluginDefaults: () => events.push('apply'), surfaceT: (_key, text) => text,
+        suggestDefaultsFromMembers: () => events.push('suggest'), resetUnsavedChanges: () => events.push('restore'),
         confirm: () => { events.push('confirm'); return approved; }
     });
-    handlers.forEach(click => click());
-    assert.deepEqual(events, ['confirm']);
+    bind(); bind();
+    handlers.get('#fvSuggestDefaults')();
+    handlers.get('#fvRestoreSavedValues')();
+    handlers.get('#fvApplyPluginDefaults')();
+    assert.deepEqual(events, ['suggest', 'restore', 'confirm']);
     approved = true;
-    handlers.forEach(click => click());
-    assert.deepEqual(events, ['confirm', 'confirm', 'apply']);
+    handlers.get('#fvApplyPluginDefaults')();
+    assert.deepEqual(events, ['suggest', 'restore', 'confirm', 'confirm', 'apply']);
+});
+
+test('opening a folder by name excludes its resolved key without suppressing genuine sibling conflicts', () => {
+    const folders = { original: { name: 'By name' }, sibling: { name: 'Taken' } };
+    const hierarchy = createRequire(import.meta.url)(path.join(path.dirname(folderJsPath), 'folder.editor.hierarchy.js'));
+    const form = { name: { value: 'By name' }, parent_folder_id: { value: '' } };
+    const errors = [];
+    const source = folderJs.slice(folderJs.indexOf('const decodeFolderQueryValue ='), folderJs.indexOf('const readEditorNavigationPrefill ='))
+        + 'const activeFolderEditorFolderId = resolveCurrentEditFolder(folders, folderId).id;\n'
+        + folderJs.slice(folderJs.indexOf('const validateNameField ='), folderJs.indexOf('const validateRegexField ='));
+    const validate = vm.runInNewContext(source + '\nvalidateNameField', {
+        ...hierarchy.createApi({ getAllFolders: () => folders }), folderId: 'By name', folders,
+        getForm: () => form, normalizeFolderRecordForEditor: value => value,
+        INVALID_FOLDER_NAME_CHAR_REGEX: /\x00/, setFieldError: (_key, message) => errors.push(message)
+    });
+    assert.equal(validate(), true);
+    form.name.value = 'TAKEN';
+    assert.equal(validate(), false);
+    assert.match(errors.at(-1), /TAKEN \(2\)/);
+});
+
+test('editor prevents adding action 201 and blocks oversized inherited lists until corrected', () => {
+    const normalization = createRequire(import.meta.url)(path.join(path.dirname(folderJsPath), 'folderviewplus.utils-normalization.js'));
+    const source = folderJs.slice(folderJs.indexOf('const validateForm ='), folderJs.indexOf('const getMemberStateKey ='));
+    const validators = Object.fromEntries([...source.matchAll(/\b(validate[A-Z]\w+)\(\)/g)].map(([, name]) => [name, () => true]));
+    let count, addDisabled;
+    const validate = vm.runInNewContext(source + '\nvalidateForm', {
+        ...validators, isFormInitialized: true, folderEditorMemberListApi: null, editingFolderDefaults: false,
+        window: { FolderViewPlusFoundationModules: { utilityNormalization: normalization } },
+        getFolderWebuiProfilesApi: () => null, surfaceT: (_key, fallback) => fallback, collectValidationWarnings: () => [],
+        $: selector => ({
+            length: selector.includes('custom_action') ? count : 0,
+            prop(_key, value) { if (selector === 'button.custom-action') addDisabled = value; return this; },
+            attr() {}
+        })
+    });
+    for (count of [199, 200, 201, 250, 199]) {
+        assert.equal(validate(), count <= 200);
+        assert.equal(addDisabled, count >= 200);
+    }
 });
 
 test('modern folder editor schema fields all exist in the page markup and metadata maps', () => {

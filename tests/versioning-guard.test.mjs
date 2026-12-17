@@ -169,8 +169,10 @@ test('pkg_build includes dependency preflight, safe temp cleanup, dry-run, and c
     assert.match(pkgBuild, /FVPLUS_ARCHIVE_DIR="\$staged_archive_dir" bash "\$release_guard_script"/);
     assert.match(pkgBuild, /bash "\$install_smoke_script"/);
     assert.match(pkgBuild, /sha256=\$\(sha256sum "\$staged_archive" \| awk '\{print \$1\}'\)/);
-    assert.match(pkgBuild, /"sourceContentSha256": "\$\{build_source_content_sha256\}"/);
-    assert.match(pkgBuild, /build_git_snapshot_mode="content"/);
+    assert.match(pkgBuild, /fvplus::prepare_package_tree/);
+    assert.match(sharedLib, /fvplus::prepare_package_tree\(\)[\s\S]*export LC_ALL=C[\s\S]*sort -z/);
+    assert.match(sharedLib, /"sourceContentSha256": "\$\{build_source_content_sha256\}"/);
+    assert.match(sharedLib, /build_git_snapshot_mode="content"/);
     assert.match(pkgBuild, /printf '%s  %s\\n' "\$sha256" "\$\(basename "\$staged_archive"\)" > "\$staged_sha256_file"/);
     assert.match(pkgBuild, /\^<!ENTITY pluginURL ".*">/);
     assert.match(pkgBuild, /<URL>https:\/\/raw\.githubusercontent\.com\/\.\*\?\/archive\/\.\*<\/URL>/);
@@ -509,7 +511,7 @@ test('release_guard enforces archive size, file-count, and extension policy', ()
     assert.match(releaseGuard, /contains files with unexpected extensions/);
     assert.match(releaseGuard, /grep -Fvx 'install\/slack-desc'/);
     assert.match(releaseGuard, /grep -Fvx 'usr\/local\/emhttp\/plugins\/folderview\.plus\/scripts\/complete_native_registration\.sh'/);
-    assert.match(releaseGuard, /"\.\/usr\/local\/emhttp\/plugins\/folderview\.plus\/scripts\/complete_native_registration\.sh"/);
+    assert.match(releaseGuard, /fvplus::verify_package_tree/);
     assert.match(releaseGuard, /scripts\/install_report\.sh/);
 });
 
@@ -518,7 +520,7 @@ test('release_guard checks debug flags and mutation endpoint guards', () => {
     assert.match(releaseGuard, /FOLDER_VIEW_DEBUG_MODE is enabled in docker\.js/);
     assert.match(releaseGuard, /VM_DEBUG_MODE is enabled in vm\.js/);
     assert.match(releaseGuard, /DASHBOARD_DEBUG_MODE is enabled in dashboard\.js/);
-    assert.match(releaseGuard, /FVPLUS_ALLOW_PACKAGED_SOURCE_DRIFT/);
+    assert.doesNotMatch(releaseGuard, /FVPLUS_ALLOW_PACKAGED_SOURCE_DRIFT/);
     assert.match(releaseGuard, /scripts\/api_contract_guard\.mjs/);
     assert.match(releaseGuard, /--server-dir "\$\{API_CONTRACT_SERVER_PATH\}"/);
 });
@@ -870,9 +872,9 @@ test('install smoke supports configurable archive directory override', () => {
     assert.match(installSmoke, /fvplus::require_commands php node tar sed grep find/);
     assert.match(installSmoke, /ARCHIVE_DIR="\$\{FVPLUS_ARCHIVE_DIR:-\$\{ROOT_DIR\}\/archive\}"/);
     assert.match(installSmoke, /ARCHIVE_FILE="\$\{ARCHIVE_DIR\}\/folderview\.plus-\$\{VERSION\}\.txz"/);
-    assert.match(installSmoke, /scripts\/folderviewplus\.dirty\.js/);
-    assert.match(installSmoke, /\.\/install\/slack-desc/);
-    assert.match(installSmoke, /scripts\/install_report\.sh/);
+    assert.match(installSmoke, /fvplus::verify_package_tree/);
+    assert.match(installSmoke, /package\/install\/slack-desc/);
+    assert.match(sharedLib, /fvplus::copy_indexed_package_source .*fvplus::should_package_file/);
     assert.match(installSmoke, /must contain exactly 11 folderview\.plus description lines/);
 });
 

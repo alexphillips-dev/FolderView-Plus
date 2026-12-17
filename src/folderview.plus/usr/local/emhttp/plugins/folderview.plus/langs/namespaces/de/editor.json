@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "de",
         "namespace": "editor",
-        "content-revision": "3eb79427eb284c4c17f1ce05b911a8ceeed2ca21fb502c2b5ed3e3c395e764c4"
+        "content-revision": "bcdda491b56f644c443e192f8368f80e4bef0798da1a5fdce71a6753a41d654d"
     },
     "editor.settings.information-about": "Informationen zu $1",
     "editor.actions.add-custom": "Fügen Sie eine benutzerdefinierte Aktion hinzu",
@@ -63,5 +63,6 @@
     "editor.members.assignment-match": "Entspricht $1 · $2",
     "editor.members.assignment-preview": "Vorschau · $1",
     "editor.members.assignment-none": "Keine Ordnerzuordnung",
-    "editor.members.assignment-loading": "Aufgabe wird geladen…"
+    "editor.members.assignment-loading": "Aufgabe wird geladen…",
+    "editor.actions.limit": "Ein Ordner kann bis zu $1 benutzerdefinierte Aktionen enthalten."
 }

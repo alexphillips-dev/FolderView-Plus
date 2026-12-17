@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "uk",
         "namespace": "editor",
-        "content-revision": "f4b658fa5766d897761c3e4455795a22604eadce4c0d16b0e0bb83ba5c75bb53"
+        "content-revision": "fed2d37e39334a6cca5a42dba68cbfe84d7ef8928bad623fd2780fd2d78ab2ae"
     },
     "editor.settings.information-about": "Інформація про $1",
     "editor.actions.add-custom": "Додати користувацьку дію",
@@ -63,5 +63,6 @@
     "editor.members.assignment-match": "Збігається з $1 · $2",
     "editor.members.assignment-preview": "Попередній перегляд · $1",
     "editor.members.assignment-none": "Немає призначення папок",
-    "editor.members.assignment-loading": "Завантаження завдання…"
+    "editor.members.assignment-loading": "Завантаження завдання…",
+    "editor.actions.limit": "Папка може містити до $1 власних дій."
 }

@@ -1014,7 +1014,7 @@
                 const label = win?.FolderViewPlusI18n?.t?.("docker.update.rebuild-ready", "Rebuild ready") || 'Rebuild ready';
                 return `<span class="orange-text folder-update-text"><i class="fa fa-recycle fa-fw"></i> ${escapeHtml(label)}</span>`;
             }
-            const memberUpdateData = `data-fvplus-update-member="${escapeHtml(String(entry?.name || '').trim())}"`;
+            const memberUpdateData = `data-fv-update-token="${state.actionToken}" data-fvplus-update-member="${escapeHtml(String(entry?.name || '').trim())}"`;
             const safeContainerName = escapeInlineJsSingleQuotedValue(String(entry?.name || '').trim());
             if (state.statusToken === 'updateReady') {
                 return `<span class="orange-text folder-update-text" data-fvplus-style="fv-u-6oi7h7"><i class="fa fa-flash fa-fw"></i>${escapeHtml(i18nLabel('update-ready', 'update-ready'))}</span><br><a class="exec" ${memberUpdateData} data-fv-onclick="hideAllTips(); updateContainer('${safeContainerName}');"><span data-fvplus-style="fv-u-6oi7h7"><i class="fa fa-cloud-download fa-fw"></i>${escapeHtml(i18nLabel('apply-update', 'apply-update'))}</span></a>`;
@@ -1026,7 +1026,7 @@
                 const label = win?.FolderViewPlusI18n?.t?.("docker.update.status-unavailable", "Update status unavailable") || 'Update status unavailable';
                 return `<span class="folder-update-text"><i class="fa fa-unlink fa-fw"></i> ${escapeHtml(label)}</span>${forceUpdateHtml}`;
             }
-            return `<span class="green-text folder-update-text"><i class="fa fa-check fa-fw"></i>${escapeHtml(i18nLabel('up-to-date', 'up-to-date'))}</span>${forceUpdateHtml}`;
+            return `<span class="green-text folder-update-text" data-fv-update-token="upToDate"><i class="fa fa-check fa-fw"></i>${escapeHtml(i18nLabel('up-to-date', 'up-to-date'))}</span>${forceUpdateHtml}`;
         };
 
         const getDockerPreviewStatusMeta = (entry = {}) => {

@@ -3,8 +3,7 @@
     const runtimeMemberModel = createRuntimeMemberModel();
     const legacyMembership = createLegacyMembership();
     if (typeof module === 'object' && module.exports) {
-        module.exports = Object.freeze({ runtimeMemberModel, legacyMembership });
-        return;
+        module.exports = Object.freeze({ runtimeMemberModel, legacyMembership }); return;
     }
     const modules = root.FolderViewPlusFoundationModules = root.FolderViewPlusFoundationModules || {};
     modules.runtimeMemberModel = runtimeMemberModel;
@@ -25,6 +24,10 @@
         if (key === 'paused') return { state: raw, key, icon: 'fa-pause', className: key, colorClass: 'orange-text', active: true, paused: true };
         if (key === 'stopped') return { state: raw, key, icon: 'fa-square', className: key, colorClass: 'red-text', active: false, paused: false };
         return { state: 'unknown', key, icon: 'fa-question-circle', className: key, colorClass: '', active: false, paused: false };
+    };
+    const aggregateFolderState = counts => {
+        const key = ['started', 'paused', 'unknown'].find(key => counts[key] > 0) || 'stopped';
+        return { ...vmRuntimeStateMeta({ state: key }), count: counts[key] };
     };
     const dockerIdentityId = (value) => {
         const id = String(value || '').trim().replace(/^sha256:/i, '').toLowerCase();
@@ -96,7 +99,7 @@
             templateFingerprint: String(identity.templateFingerprint || '')
         }]));
     return Object.freeze({ dockerIdentityId, matchesDockerIdentityId, matchesSavedMemberIdentity, memberIdentityPrefixCounts,
-        runtimeMemberIdentityFacts, buildManualMatcher, getLiveManualNames, normalizeSavedIdentityMap, vmRuntimeStateKind, vmRuntimeStateMeta });
+        runtimeMemberIdentityFacts, buildManualMatcher, getLiveManualNames, normalizeSavedIdentityMap, vmRuntimeStateKind, vmRuntimeStateMeta, aggregateFolderState });
 }, function() {
     const labelValue = (labels, keys) => {
         for (const key of keys) if (typeof labels[key] === 'string' && labels[key].trim() !== '') return labels[key].trim();

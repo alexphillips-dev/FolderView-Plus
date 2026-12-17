@@ -63,7 +63,8 @@ fvplus_json_try(function (): array {
     }
 
     if ($action === 'rollback_restore_named' || $action === 'rollback_restore_setup') {
-        $options = $action === 'rollback_restore_setup' ? ['setupFence' => $_POST['setupFence'] ?? null] : [];
+        $options = $action === 'rollback_restore_setup' ? ['setupFence' => $_POST['setupFence'] ?? null]
+            : ['reviewHash' => is_string($_POST['reviewHash'] ?? null) ? $_POST['reviewHash'] : ''];
         return [
             'restore' => restoreGlobalRollbackSnapshot((string)($_POST['name'] ?? ''), $options),
             'snapshots' => listGlobalRollbackSnapshots()
@@ -147,9 +148,13 @@ fvplus_json_try(function (): array {
         ];
     }
 
+    if ($action === 'preview_undo') return ['target' => restoreLatestUndoBackupSnapshot($type, preview: true)];
+
     if ($action === 'restore_latest_undo') {
         return [
-            'restore' => restoreLatestUndoBackupSnapshot($type)
+            'restore' => restoreLatestUndoBackupSnapshot($type, false,
+                is_string($_POST['expectedName'] ?? null) ? $_POST['expectedName'] : '',
+                is_string($_POST['reviewHash'] ?? null) ? $_POST['reviewHash'] : '')
         ];
     }
 

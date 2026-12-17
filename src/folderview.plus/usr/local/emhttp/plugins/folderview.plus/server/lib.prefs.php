@@ -161,26 +161,41 @@
         return 'merge';
     }
 
-    function normalizeTypeFolderGroups($value): array {
+    function normalizeTypeFolderGroups($value, bool $strict = false): array {
         $groups = [];
         $ids = [];
+        $titles = [];
+        $trim = static fn(string $value): string => preg_replace('/^[\p{Z}\x{FEFF}\x00\x09-\x0d]+|[\p{Z}\x{FEFF}\x00\x09-\x0d]+$/u', '', $value) ?? '';
+        $text = static function ($value, int $max) use ($trim, $strict): string {
+            $raw = is_string($value) ? $trim($value) : '';
+            $normalized = $trim(truncateUtf8String($raw, $max));
+            if ($strict && ($normalized === '' || $normalized !== $raw)) {
+                throw new RuntimeException('Invalid prefs payload: invalid folder group name or ID.');
+            }
+            return $normalized;
+        };
+        // Match the browser's Unicode case-insensitive comparison even without mbstring.
+        $matches = static fn(string $value, array $names): bool => (bool)preg_grep('/^' . preg_quote($value, '/') . '$/iuD', $names);
         foreach (is_array($value) ? $value : [] as $row) {
             if (!is_array($row)) continue;
-            $text = static function ($value, int $max): string {
-                return is_string($value) ? truncateUtf8String(trim($value), $max) : '';
-            };
             $id = $text($row['id'] ?? '', 96);
             $name = $text($row['name'] ?? '', 64);
-            if (!preg_match('/^custom:[a-zA-Z0-9._-]{1,80}$/', $id) || $name === '' || isset($ids[$id])) continue;
+            if (!preg_match('/^custom:[a-zA-Z0-9._-]{1,80}$/', $id) || $name === '' || isset($ids[$id])) {
+                if ($strict) throw new RuntimeException('Invalid prefs payload: invalid folder group name or ID.');
+                continue;
+            }
+            if ($strict && $matches($name, $titles)) throw new RuntimeException('A saved group already has this name. Choose another name.');
             $folders = [];
             $names = [];
             foreach (is_array($row['folders'] ?? null) ? $row['folders'] : [] as $folder) {
                 if (!is_array($folder)) continue;
                 $folderName = $text($folder['name'] ?? '', 160);
-                $key = function_exists('mb_strtolower') ? mb_strtolower($folderName, 'UTF-8') : strtolower($folderName);
-                if ($folderName === '' || isset($names[$key])) continue;
-                $names[$key] = true;
-                $icon = $text($folder['icon'] ?? '', 2048);
+                if ($folderName === '' || $matches($folderName, $names)) {
+                    if ($strict) throw new RuntimeException('Use a different name for each folder in the group.');
+                    continue;
+                }
+                $names[] = $folderName;
+                $icon = is_string($folder['icon'] ?? null) ? $trim(truncateUtf8String($trim($folder['icon']), 2048)) : '';
                 $url = parse_url($icon);
                 $local = substr($icon, 0, 1) === '/' && substr($icon, 0, 2) !== '//';
                 $remote = is_array($url) && in_array(strtolower($url['scheme'] ?? ''), ['https', 'http'], true)
@@ -190,7 +205,11 @@
                 $folders[] = ['name' => $folderName, 'icon' => $icon];
                 if (count($folders) >= 50) break;
             }
-            if (!$folders) continue;
+            if (!$folders) {
+                if ($strict) throw new RuntimeException('Enter a name for each required field.');
+                continue;
+            }
+            $titles[] = $name;
             $ids[$id] = true;
             $groups[] = ['id' => $id, 'name' => $name, 'folders' => $folders];
             if (count($groups) >= 30) break;

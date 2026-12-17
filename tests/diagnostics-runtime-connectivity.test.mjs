@@ -33,22 +33,27 @@ class Libvirt {
 }
 function libvirt_connect($uri, $readonly) { return !getenv('VM_FAIL'); }
 function libvirt_list_domains($connection) { return []; }
+function readInfo($type, &$discovery = null) {
+    if ($type === 'docker' && getenv('DETAILS_FAIL')) throw new RuntimeException('synthetic private detail');
+    return $type === 'vm' && getenv('DETAILS_FAIL') ? ['stale' => []] : [];
+}
 require_once ${phpQuote(path.join(server, 'lib.api-contract.php'))};
 require_once ${phpQuote(path.join(server, 'lib.docker-runtime.php'))};
 require_once ${phpQuote(path.join(server, 'lib.runtime-inventory.php'))};
 require_once ${phpQuote(path.join(server, 'lib.diagnostics.php'))};
-echo json_encode(diagnosticsReadRuntimeInventory(['docker' => $argv[1], 'vm' => $argv[2]])['states']);
+echo json_encode(diagnosticsReadRuntimeReportInventory(['docker', 'vm'], ['docker' => $argv[1], 'vm' => $argv[2]])['states']);
 `, 'utf8');
     const probe = (dockerSetting, vmSetting, failures = {}) => {
         fs.writeFileSync(dockerConfig, dockerSetting);
         fs.writeFileSync(vmConfig, vmSetting);
         return JSON.parse(execFileSync('php', [harness, dockerConfig, vmConfig], {
             encoding: 'utf8',
-            env: { ...process.env, DOCKER_FAIL: failures.docker ? '1' : '', VM_FAIL: failures.vm ? '1' : '' }
+            env: { ...process.env, DOCKER_FAIL: failures.docker ? '1' : '', VM_FAIL: failures.vm ? '1' : '', DETAILS_FAIL: failures.details ? '1' : '' }
         }));
     };
     try {
         assert.deepEqual(probe('DOCKER_ENABLED="yes"\n', 'SERVICE="enable"\n'), { docker: 'ready', vm: 'ready' });
+        assert.deepEqual(probe('DOCKER_ENABLED="yes"\n', 'SERVICE="enable"\n', { details: true }), { docker: 'unavailable', vm: 'unavailable' });
         assert.deepEqual(probe('DOCKER_ENABLED="no"\n', 'SERVICE="disable"\n', { docker: true, vm: true }), { docker: 'disabled', vm: 'disabled' });
         assert.deepEqual(probe('DOCKER_ENABLED="yes"\n', 'SERVICE="enable"\n', { docker: true, vm: true }), { docker: 'unavailable', vm: 'unavailable' });
         assert.deepEqual(probe('DOCKER_ENABLED="maybe"\n', 'SERVICE="unknown"\n', { docker: true, vm: true }), { docker: 'unknown', vm: 'unknown' });

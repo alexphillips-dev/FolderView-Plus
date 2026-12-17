@@ -8,6 +8,7 @@
 }(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this), function(utilityFoundation) {
     'use strict';
     const EXPORT_SCHEMA_VERSION = 1;
+    const MAX_FOLDER_ACTIONS = 200;
     const RULE_KINDS = [
         'name_regex',
         'label',
@@ -326,10 +327,9 @@
     };
 
     const normalizeFolderRecord = (value) => {
-        if (!isPlainObject(value)) {
+        if (!isPlainObject(value) || (Array.isArray(value.actions) && value.actions.length > MAX_FOLDER_ACTIONS)) {
             return null;
         }
-
         const name = typeof value.name === 'string' ? value.name.trim() : '';
         if (name === '') {
             return null;
@@ -345,7 +345,7 @@
         normalized.parentId = normalizeFolderId(rawParentId);
         normalized.containers = normalizeFolderMembers(value.containers);
         normalized.settings = isPlainObject(value.settings) ? { ...value.settings } : {};
-        normalized.actions = Array.isArray(value.actions) ? value.actions.slice(0, 200) : [];
+        normalized.actions = Array.isArray(value.actions) ? value.actions.slice() : [];
         if (typeof value.createdAt === 'string') {
             normalized.createdAt = value.createdAt;
         }
@@ -391,7 +391,7 @@
 
     return Object.freeze({
         ...utilityFoundation,
-        EXPORT_SCHEMA_VERSION,
+        EXPORT_SCHEMA_VERSION, MAX_FOLDER_ACTIONS,
         RULE_KINDS,
         RULE_EFFECTS,
         ruleBackreferencesArePortable,

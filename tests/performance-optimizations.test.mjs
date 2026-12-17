@@ -142,7 +142,8 @@ const runtimeSharedPrimitivesJs = fs.readFileSync(runtimeSharedPrimitivesJsPath,
 const runtimeSharedDiagnosticsJs = fs.readFileSync(runtimeSharedDiagnosticsJsPath, 'utf8');
 const runtimeSharedControlsJs = fs.readFileSync(runtimeSharedControlsJsPath, 'utf8');
 const utilsFoundationJs = fs.readFileSync(utilsFoundationJsPath, 'utf8');
-const settingsJs = fs.readFileSync(settingsJsPath, 'utf8');
+const settingsJs = fs.readFileSync(settingsJsPath, 'utf8') + '\n'
+    + fs.readFileSync(path.join(path.dirname(settingsJsPath), 'folderviewplus.settings-sections.js'), 'utf8');
 const diagnosticsJs = fs.readFileSync(diagnosticsJsPath, 'utf8');
 const folderEditorJs = fs.readFileSync(folderEditorJsPath, 'utf8');
 const folderEditorRegexSelectionJs = fs.readFileSync(folderEditorRegexSelectionJsPath, 'utf8');
@@ -611,7 +612,8 @@ test('settings bootstrap renders core surfaces together while later refreshes ca
     assert.match(settingsJs, /const refreshCoreData = async \(options = \{\}\) => \{[\s\S]*refreshType\('docker', \{ render: false, configOnly: true \}\),[\s\S]*refreshType\('vm', \{ render: false, configOnly: true \}\)[\s\S]*renderTable\('docker'\);\s*renderTable\('vm'\);/);
     assert.match(settingsJs, /const runtimeHydrationPromise = hydrateSettingsRuntime\(options\.initialBootstrap === true\);/);
     const renderTableBlock = settingsJs.match(/const renderTable = \(type\) => \{[\s\S]*?\n\};/)?.[0] || '';
-    const ensureAdvancedBlock = settingsJs.match(/const ensureAdvancedDataLoaded = async \(options = \{\}\) => \{[\s\S]*?\n\};/)?.[0] || '';
+    const ensureAdvancedBlock = settingsJs.match(/const ensureAdvancedDataLoaded = async \(options = \{\}\) => \{[\s\S]*?\n    \};/)?.[0] || '';
+    assert.ok(ensureAdvancedBlock);
     assert.doesNotMatch(renderTableBlock, /renderRulesTable\(type\)/);
     assert.doesNotMatch(renderTableBlock, /renderDockerStartOrderWorkspace\(\)/);
     assert.doesNotMatch(renderTableBlock, /renderOperationsWorkspace\(\)/);

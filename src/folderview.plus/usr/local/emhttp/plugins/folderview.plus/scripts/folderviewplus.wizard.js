@@ -324,8 +324,13 @@ const normalizeSetupAssistantBehaviorFromValue = (type, value = null) => {
 
 const applySetupAssistantEnvironmentPresetToState = () => {
     if (setupAssistantState.applyEnvironmentDefaults !== true) {
+        setupAssistantState.behavior = setupAssistantState.behaviorBeforeEnvironment || {
+            docker: createSetupAssistantBehavior('docker'), vm: createSetupAssistantBehavior('vm')
+        };
+        setupAssistantState.behaviorBeforeEnvironment = null;
         return;
     }
+    setupAssistantState.behaviorBeforeEnvironment ??= setupAssistantState.behavior;
     const presetKey = normalizeSetupAssistantEnvironmentPreset(setupAssistantState.environmentPreset);
     setupAssistantState.environmentPreset = presetKey;
     const preset = SETUP_ASSISTANT_ENV_PRESETS[presetKey] || SETUP_ASSISTANT_ENV_PRESETS.home_lab;
@@ -352,7 +357,6 @@ const applySetupAssistantQuickPresetToState = (presetId) => {
     const envKey = Object.prototype.hasOwnProperty.call(SETUP_ASSISTANT_ENV_PRESETS, preset.environment)
         ? preset.environment
         : 'home_lab';
-    const envBehavior = SETUP_ASSISTANT_ENV_PRESETS[envKey]?.behavior || {};
 
     setupAssistantState.quickPreset = key;
     setupAssistantState.presetDraftName = `${key}-profile`;
@@ -360,10 +364,7 @@ const applySetupAssistantQuickPresetToState = (presetId) => {
     setupAssistantState.environmentPreset = envKey;
     setupAssistantState.applyProfileDefaults = true;
     setupAssistantState.applyEnvironmentDefaults = true;
-    setupAssistantState.behavior = {
-        docker: normalizeSetupAssistantBehaviorFromValue('docker', envBehavior.docker || {}),
-        vm: normalizeSetupAssistantBehaviorFromValue('vm', envBehavior.vm || {})
-    };
+    applySetupAssistantEnvironmentPresetToState();
 
     for (const type of ['docker', 'vm']) {
         const overrides = preset?.overridesByType?.[type] || null;
@@ -695,9 +696,7 @@ const applyDetectedSetupAssistantDefaults = () => {
             refreshSetupAssistantTemplateSelection(type, { resetSelection: true, forceAllSelected: true });
         }
     }
-    if (setupAssistantState.applyEnvironmentDefaults) {
-        applySetupAssistantEnvironmentPresetToState();
-    }
+    applySetupAssistantEnvironmentPresetToState();
     summarizeSetupAssistantImportPlan('docker');
     summarizeSetupAssistantImportPlan('vm');
     refreshSetupAssistantRuleSuggestions();
@@ -791,6 +790,7 @@ const resetSetupAssistantState = (force = false) => {
             suggestions: []
         }
     };
+    setupAssistantState.behaviorBeforeEnvironment = null;
     setupAssistantState.behavior = {
         docker: createSetupAssistantBehavior('docker'),
         vm: createSetupAssistantBehavior('vm')
@@ -800,15 +800,7 @@ const resetSetupAssistantState = (force = false) => {
         setupAssistantState.applyProfileDefaults = route !== 'migrate';
         setupAssistantState.applyEnvironmentDefaults = route !== 'migrate';
     }
-    if (setupAssistantState.applyEnvironmentDefaults === true || route === 'new') {
-        applySetupAssistantEnvironmentPresetToState();
-    }
-    if (setupAssistantState.applyEnvironmentDefaults !== true && route !== 'new') {
-        setupAssistantState.behavior = {
-            docker: createSetupAssistantBehavior('docker'),
-            vm: createSetupAssistantBehavior('vm')
-        };
-    }
+    applySetupAssistantEnvironmentPresetToState();
     setupAssistantState.reviewNotes = [];
     setupAssistantState.impactBaseline = buildSetupAssistantImpactSummary();
     setupAssistantState.lastApplyReport = null;
@@ -3734,7 +3726,10 @@ const bindSetupAssistantEvents = () => {
         setupAssistantState.route = String($(event.currentTarget).val() || 'new');
         if (setupAssistantState.route === 'new') {
             setupAssistantState.applyProfileDefaults = true;
-            setupAssistantState.applyEnvironmentDefaults = true;
+            if (!setupAssistantState.applyEnvironmentDefaults) {
+                setupAssistantState.applyEnvironmentDefaults = true;
+                applySetupAssistantEnvironmentPresetToState();
+            }
         }
         for (const type of ['docker', 'vm']) {
             const bootstrap = getSetupAssistantTemplateBootstrap(type);
@@ -3795,9 +3790,7 @@ const bindSetupAssistantEvents = () => {
     });
     root.find('#fv-setup-apply-environment').off('change.fvsetup').on('change.fvsetup', (event) => {
         setupAssistantState.applyEnvironmentDefaults = $(event.currentTarget).prop('checked') === true;
-        if (setupAssistantState.applyEnvironmentDefaults) {
-            applySetupAssistantEnvironmentPresetToState();
-        }
+        applySetupAssistantEnvironmentPresetToState();
         setupAssistantState.quickPreset = 'custom';
         rerender();
     });
@@ -4023,45 +4016,29 @@ const bindSetupAssistantEvents = () => {
         }
         rerender();
     });
-    root.find('[data-fv-setup-behavior-sort]').off('change.fvsetup').on('change.fvsetup', (event) => {
-        const type = normalizeManagedType($(event.currentTarget).attr('data-fv-setup-behavior-sort'));
-        setupAssistantState.behavior[type].sortMode = String($(event.currentTarget).val() || 'created');
-        setupAssistantState.quickPreset = 'custom';
-        rerender();
+    const bindBehavior = (key, field, read = input => input.prop('checked') === true) => {
+        const attr = `data-fv-setup-behavior-${key}`;
+        root.find(`[${attr}]`).off('change.fvsetup').on('change.fvsetup', (event) => {
+            const input = $(event.currentTarget);
+            const type = normalizeManagedType(input.attr(attr));
+            const value = read(input);
+            setupAssistantState.behavior[type][field] = value;
+            // Explicit edits survive opting out of the preset that supplied the other fields.
+            const baseline = setupAssistantState.behaviorBeforeEnvironment?.[type];
+            if (baseline) baseline[field] = value;
+            setupAssistantState.quickPreset = 'custom';
+            rerender();
+        });
+    };
+    bindBehavior('sort', 'sortMode', input => String(input.val() || 'created'));
+    bindBehavior('status', 'statusMode', input => normalizeStatusMode(input.val()));
+    bindBehavior('status-warn', 'statusWarnStoppedPercent', input => {
+        const value = Number(input.val());
+        return Number.isFinite(value) ? Math.max(0, Math.min(100, Math.round(value))) : 60;
     });
-    root.find('[data-fv-setup-behavior-status]').off('change.fvsetup').on('change.fvsetup', (event) => {
-        const type = normalizeManagedType($(event.currentTarget).attr('data-fv-setup-behavior-status'));
-        setupAssistantState.behavior[type].statusMode = normalizeStatusMode($(event.currentTarget).val());
-        setupAssistantState.quickPreset = 'custom';
-        rerender();
-    });
-    root.find('[data-fv-setup-behavior-status-warn]').off('change.fvsetup').on('change.fvsetup', (event) => {
-        const type = normalizeManagedType($(event.currentTarget).attr('data-fv-setup-behavior-status-warn'));
-        const value = Number($(event.currentTarget).val());
-        setupAssistantState.behavior[type].statusWarnStoppedPercent = Number.isFinite(value)
-            ? Math.max(0, Math.min(100, Math.round(value)))
-            : 60;
-        setupAssistantState.quickPreset = 'custom';
-        rerender();
-    });
-    root.find('[data-fv-setup-behavior-hide-empty]').off('change.fvsetup').on('change.fvsetup', (event) => {
-        const type = normalizeManagedType($(event.currentTarget).attr('data-fv-setup-behavior-hide-empty'));
-        setupAssistantState.behavior[type].hideEmptyFolders = $(event.currentTarget).prop('checked') === true;
-        setupAssistantState.quickPreset = 'custom';
-        rerender();
-    });
-    root.find('[data-fv-setup-behavior-health-cards]').off('change.fvsetup').on('change.fvsetup', (event) => {
-        const type = normalizeManagedType($(event.currentTarget).attr('data-fv-setup-behavior-health-cards'));
-        setupAssistantState.behavior[type].healthCardsEnabled = $(event.currentTarget).prop('checked') === true;
-        setupAssistantState.quickPreset = 'custom';
-        rerender();
-    });
-    root.find('[data-fv-setup-behavior-runtime-badge]').off('change.fvsetup').on('change.fvsetup', (event) => {
-        const type = normalizeManagedType($(event.currentTarget).attr('data-fv-setup-behavior-runtime-badge'));
-        setupAssistantState.behavior[type].runtimeBadgeEnabled = $(event.currentTarget).prop('checked') === true;
-        setupAssistantState.quickPreset = 'custom';
-        rerender();
-    });
+    bindBehavior('hide-empty', 'hideEmptyFolders');
+    bindBehavior('health-cards', 'healthCardsEnabled');
+    bindBehavior('runtime-badge', 'runtimeBadgeEnabled');
     $('#fv-setup-assistant-overlay').off('click.fvsetup').on('click.fvsetup', () => {
         if (setupAssistantState.busy || setupAssistantState.applying) {
             return;

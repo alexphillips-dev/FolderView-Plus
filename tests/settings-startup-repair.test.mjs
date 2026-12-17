@@ -11,7 +11,7 @@ const settings = read('scripts/folderviewplus.js');
 const section = (source, start, end) => source.slice(source.indexOf(start), source.indexOf(end));
 const refreshSource = [
     section(settings, 'const settingsConfigAvailability =', 'const settingsConfigurationUnavailableMessage ='),
-    section(settings, 'const refreshType = async', 'const getAdvancedModuleLoadEntry')
+    section(settings, 'const refreshType = async', 'const backupRefreshSequence')
 ].join('\n');
 const diagnostics = read('scripts/folderviewplus.activity-diagnostics.js');
 const watchdog = read('scripts/folderviewplus.settings-watchdog.js');

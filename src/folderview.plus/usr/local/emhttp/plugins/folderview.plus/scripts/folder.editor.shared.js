@@ -155,7 +155,8 @@
                         ? deps.asArray(source.hiddenPreviewMembers || source.hidden_preview)
                         : (Array.isArray(source.hiddenPreviewMembers) ? source.hiddenPreviewMembers : []))
                         .map((entry) => String(entry || '').trim())
-                        .filter((entry) => entry && (Array.isArray(source.containers) ? source.containers : []).includes(entry))
+                        // Automatic and temporarily unavailable members need not be explicit assignments.
+                        .filter(Boolean)
                 )),
                 memberIdentities: source.memberIdentities && typeof source.memberIdentities === 'object'
                     ? { ...source.memberIdentities }

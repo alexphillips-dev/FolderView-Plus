@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "da",
         "namespace": "settings",
-        "content-revision": "a8e3ff975ebf2e2d4123484eaad24dc46d38f779f324353ac3d5a7e12b697934"
+        "content-revision": "f08fce25c13da7231c210ce1a9b8dccd647aba63492f2846b92ca59507ab25c4"
     },
     "settings.visibility.group-unassigned-items": "Gruppér ikke-tildelte elementer",
     "settings.visibility.group-unassigned-items-help": "Gælder også den tilhørende flise på dashboardet.",
@@ -292,5 +292,6 @@
     "settings.operations.item-unavailable": "Elementet findes ikke på den aktuelle driftsliste.",
     "settings.configuration.unavailable": "Gemt konfiguration er ikke tilgængelig. Åbn Gendannelse for at gennemgå sikkerhedskopier eller Diagnostik for detaljer.",
     "settings.order.saved-sync-queued": "Mapperækkefølgen er gemt. Docker startordresynkronisering er i kø.",
-    "settings.order.saved-sync-failed": "Mapperækkefølgen er gemt. Docker startordresynkronisering mislykkedes."
+    "settings.order.saved-sync-failed": "Mapperækkefølgen er gemt. Docker startordresynkronisering mislykkedes.",
+    "settings.groups.name-length": "Gruppenavne må fylde op til $1 byte i UTF-8 og mappenavne op til $2."
 }

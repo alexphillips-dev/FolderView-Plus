@@ -105,6 +105,6 @@ test('unchecked, failed, core error and advisory summaries all resolve through t
     assert.equal(modelApi.buildDiagnosticsViewModel({ t, errorMessage: 'Synthetic failure' }).overall.headline, catalog['diagnostics.overall.failed']);
     assert.equal(modelApi.buildDiagnosticsViewModel({ t, hasResults: true, coreCards: [{ key: 'docker', status: 'error' }] }).overall.headline,
         catalog['diagnostics.overall.error']);
-    assert.equal(modelApi.buildDiagnosticsViewModel({ t, hasResults: true, advisoryCards: [{ key: 'localization', status: 'warning' }] }).overall.detail,
+    assert.equal(modelApi.buildDiagnosticsViewModel({ t, hasResults: true, coreCards: [{ key: 'docker', status: 'healthy' }], advisoryCards: [{ key: 'localization', status: 'warning' }] }).overall.detail,
         catalog['diagnostics.overall.advisories-detail']);
 });

@@ -46,7 +46,7 @@ test('Phase 6 preserves the complete public endpoint manifest', () => {
     assert.equal(endpoints['rule_preview.php'].methodContracts.GET.defaultAction, 'preview');
     assert.equal(
         crypto.createHash('sha256').update(manifestSource).digest('hex'),
-        '6de24b9ee4cb84aaea955a522143db6a53d6a23a95e475c5a951b6b21a986d34'
+        'ba205c9b5aa23b39439913097a72d4bf792c7a07badb5187443d39b43d6e6fcb'
     );
 });
 
@@ -127,6 +127,8 @@ test('decomposition preserves every historical public PHP function name', () => 
         additions.add('writeFolderMapAndManualOrder');
         additions.add('fvplusRestoreSelectedGlobalRollbackSnapshot');
         additions.add('fvplusValidateGlobalRollbackPayload');
+        additions.add('normalizeFolderTemplateRows');
+        additions.add('fvplus_assert_folder_actions');
         additions.add('fvplusVerifyNativeAutostartTarget');
         for (const name of ['diagnosticsProjectBackupRecord', 'diagnosticsProjectHistoryEvents', 'diagnosticsProjectTimeline',
             'diagnosticsRedactIntegrityIdentifiers', 'diagnosticsRedactReportFolderReferences', 'diagnosticsSanitizeReport']) additions.add(name);

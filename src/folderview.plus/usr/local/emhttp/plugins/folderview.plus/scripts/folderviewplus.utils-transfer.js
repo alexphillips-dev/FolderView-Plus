@@ -614,8 +614,16 @@
         };
     };
 
+    const cloneStoredFolder = (source, name) => {
+        if (!source?.name || !Array.isArray(source.containers)) throw new Error('Folder definitions are unavailable.');
+        const copy = cloneJson(source);
+        for (const key of ['id', 'createdAt', 'updatedAt', 'status', 'runtimeContainers']) delete copy[key];
+        copy.name = name;
+        return copy;
+    };
+
     return Object.freeze({
-        buildImportPlan,
+        cloneStoredFolder, buildImportPlan,
         buildFullExportPayload,
         buildSingleExportPayload,
         buildImportTrustMeta,

@@ -6,7 +6,7 @@ import vm from 'node:vm';
 
 const modulePath = path.resolve('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folderviewplus.activity-diagnostics.js');
 const source = fs.readFileSync(modulePath, 'utf8');
-const snapshot = (privacyMode, marker) => ({ privacyMode, marker, recentTimeline: [] });
+const snapshot = (privacyMode, marker) => ({ privacyMode, marker, recentTimeline: [], summary: { cards: [{ key: 'docker', status: 'healthy' }] } });
 const createHarness = () => {
     const requests = [], errors = [], statuses = [];
     const document = {
@@ -53,6 +53,17 @@ test('a late history response cannot overwrite a completed health check', async 
     assert.equal(await history, true);
     assert.equal(api.getCachedDiagnostics(), checked);
     assert.deepEqual(errors, []);
+});
+
+test('an incomplete health response reports a failure without replacing the last successful results', async () => {
+    const { api, requests, errors } = createHarness();
+    const checked = snapshot('full', 'previous-health');
+    api.renderDiagnostics(checked);
+    const pending = api.runDiagnostics();
+    requests[0].resolve({ ok: true, diagnostics: { summary: { cards: [] } } });
+    await pending;
+    assert.equal(api.getCachedDiagnostics(), checked);
+    assert.equal(errors.length, 1);
 });
 
 test('history cannot populate the health cards while an explicit check is pending', async () => {

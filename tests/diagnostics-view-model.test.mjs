@@ -40,6 +40,14 @@ test('unchecked diagnostics never report a partial live check as healthy', () =>
     assert.equal(model.findings.length, 0);
 });
 
+test('empty, partial and pending diagnostics never announce a healthy result', () => {
+    for (const input of [{ coreCards: [] }, { coreCards: [{ status: 'pending' }] }, { coreCards: healthyCoreCards, running: true }]) {
+        const model = modelModule.buildDiagnosticsViewModel({ hasResults: true, ...input });
+        assert.notEqual(model.overall.status, 'healthy');
+        if (input.running) assert.equal(model.state, 'running');
+    }
+});
+
 test('healthy results count eight core checks and the informational notice separately', () => {
     const model = modelModule.buildDiagnosticsViewModel({
         hasResults: true,
@@ -104,6 +112,7 @@ test('failed refresh preserves prior results while exposing the failure state', 
     });
 
     assert.equal(model.state, 'error');
+    assert.equal(model.overall.status, 'error');
     assert.equal(model.errorMessage, 'Request timed out');
     assert.equal(model.metrics.coreTotal, 8);
 });

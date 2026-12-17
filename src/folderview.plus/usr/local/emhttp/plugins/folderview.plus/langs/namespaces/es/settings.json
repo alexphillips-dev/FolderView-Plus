@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "es",
         "namespace": "settings",
-        "content-revision": "f7eac19ff01f456d606c79cbb701ad183cbdf1e8670fbf396506d8247fcea413"
+        "content-revision": "3e3f12d3758222d07f80a0b705de5422a313d018e34fadef42eb4ec4ae652663"
     },
     "settings.visibility.group-unassigned-items": "Agrupar elementos sin asignar",
     "settings.visibility.group-unassigned-items-help": "También se aplica al panel correspondiente del tablero.",
@@ -292,5 +292,6 @@
     "settings.operations.item-unavailable": "El elemento no está en el inventario actual.",
     "settings.configuration.unavailable": "La configuración guardada no está disponible. Abra Recuperación para revisar las copias de seguridad o Diagnósticos para obtener más detalles.",
     "settings.order.saved-sync-queued": "Se guardó el orden de las carpetas. La sincronización del orden de inicio de Docker está en cola.",
-    "settings.order.saved-sync-failed": "Se guardó el orden de las carpetas. Error en la sincronización del orden de inicio de Docker."
+    "settings.order.saved-sync-failed": "Se guardó el orden de las carpetas. Error en la sincronización del orden de inicio de Docker.",
+    "settings.groups.name-length": "Los nombres de grupo pueden ocupar hasta $1 bytes en UTF-8 y los de carpeta hasta $2."
 }

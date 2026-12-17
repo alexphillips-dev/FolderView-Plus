@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "nl",
         "namespace": "settings",
-        "content-revision": "27023e9b630083b2df51d105e177fc2ec9683e79d3d5e02d139304ae8556294a"
+        "content-revision": "4353454516336d4f90eba9c304184cb70ed1658d4789aace31f120b644fe386a"
     },
     "settings.visibility.group-unassigned-items": "Niet-toegewezen items groeperen",
     "settings.visibility.group-unassigned-items-help": "Geldt ook voor de bijbehorende tegel op het dashboard.",
@@ -292,5 +292,6 @@
     "settings.operations.item-unavailable": "Het item ontbreekt in de huidige runtime-inventaris.",
     "settings.configuration.unavailable": "Opgeslagen configuratie is niet beschikbaar. Open Herstel om back-ups of Diagnostische gegevens te bekijken voor meer informatie.",
     "settings.order.saved-sync-queued": "Mapvolgorde opgeslagen. Docker-startordersynchronisatie staat in de wachtrij.",
-    "settings.order.saved-sync-failed": "Mapvolgorde opgeslagen. Synchronisatie van Docker-startvolgorde mislukt."
+    "settings.order.saved-sync-failed": "Mapvolgorde opgeslagen. Synchronisatie van Docker-startvolgorde mislukt.",
+    "settings.groups.name-length": "Groepsnamen mogen in UTF-8 maximaal $1 bytes lang zijn en mapnamen maximaal $2 bytes."
 }

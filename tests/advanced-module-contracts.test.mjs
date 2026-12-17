@@ -48,40 +48,116 @@ const settingsFunctions = names => names.map(name => {
 
 test('advanced tab renders settle and concurrent callers share incomplete results', async () => {
     const code = settingsFunctions(['setAdvancedTab', 'syncSectionJumpOptions', 'refreshSettingsUx',
-        'scheduleActiveAdvancedSecondarySurfaces', 'renderActiveAdvancedSecondarySurfaces',
-        'shouldRefreshSecondaryAdvancedGroup', 'ensureAdvancedDataLoaded', 'getAdvancedModuleLoadEntry', 'isAdvancedModuleStale']);
+        'renderActiveAdvancedSecondarySurfaces', 'shouldRefreshSecondaryAdvancedGroup']);
     for (const tab of ['operations', 'recovery', 'diagnostics', 'logs']) {
         const noop = () => {};
         const frames = [];
         const section = { key: 'selected', advanced: true, advancedGroup: tab };
-        const state = { loaded: true, lastLoadedAt: Date.now() };
         let requests = 0;
         const ctx = {
             window: { requestAnimationFrame: callback => frames.push(callback) },
-            pendingActiveAdvancedSurfaceFrame: null, ADVANCED_MODULE_KEYS: ['docker_backups'],
-            ADVANCED_MODULE_STALE_MS: 120000, advancedDataLoadState: { modules: { docker_backups: state } },
             settingsUiState: { advancedTab: tab, mode: 'advanced', initialized: true, sections: [section], activeSectionKey: section.key },
             $: () => ({ length: 0 }), normalizeAdvancedGroup: value => value, getVisibleSections: () => [section],
-            getRequestedAdvancedModuleKeys: () => ['docker_backups'], readActiveAdvancedSearchQuery: () => '',
-            dockerStartOrderPreviewActivation: { setActive: noop }, refreshBackups: async () => { requests++; return false; }
+            readActiveAdvancedSearchQuery: () => '',
+            dockerStartOrderPreviewActivation: { setActive: noop }, setAdvancedModuleStatus: noop
         };
         for (const key of ['hydrateActiveDiagnosticsPreview', 'persistActiveAdvancedSection', 'syncRecoveryWorkspaceUi',
             'renderTemplateRows', 'renderOperationsWorkspace', 'renderFirstRunQuickPathPanel', 'enforceNoHorizontalOverflow',
             'buildSettingsSections', 'invalidateSettingsSearchIndex', 'syncCompactMobileLayoutClass', 'refreshMobileTreeReorderModeClasses',
             'applySettingsSectionVisibility', 'refreshInputInvalidStyles', 'refreshSectionHealthBadges']) ctx[key] = noop;
-        const api = vm.runInNewContext(code + '\n({setAdvancedTab,ensureAdvancedDataLoaded})', ctx);
-        api.setAdvancedTab(tab, false);
+        vm.runInNewContext(settingsSectionsScript, ctx);
+        const registry = ctx.window.FolderViewPlusSettingsSections;
+        const keys = registry.ADVANCED_MODULE_KEYS_BY_TAB[tab];
+        const surfaces = vm.runInNewContext(code + '\n({setAdvancedTab,renderActiveAdvancedSecondarySurfaces})', ctx);
+        const api = registry.createAdvancedCoordinator({ ...ctx, ...surfaces,
+            loaders: { [keys[0]]: async () => { requests++; return false; } } });
+        Object.assign(ctx, api);
+        for (const key of keys) api.markAdvancedModuleLoadSuccess(key);
+        surfaces.setAdvancedTab(tab, false);
         await new Promise(resolve => setImmediate(resolve));
         assert.equal(frames.length, 0);
-        state.loaded = false;
+        api.markAdvancedModuleLoadError(keys[0], new Error('retry'));
         const results = await Promise.all([api.ensureAdvancedDataLoaded(), api.ensureAdvancedDataLoaded()]);
-        for (const errors of results) assert.deepEqual([...errors], ['docker_backups returned an incomplete result']);
+        for (const errors of results) assert.deepEqual([...errors], [keys[0] + ' returned an incomplete result']);
         assert.equal(requests, 1);
         assert.equal(frames.length, 1);
         frames.shift()();
         await new Promise(resolve => setImmediate(resolve));
         assert.deepEqual([requests, frames.length], [1, 0], tab);
     }
+});
+
+test('forced Recovery refresh waits for a new read after an in-flight tab load, even when that load fails', async () => {
+    for (const failFirst of [false, true]) {
+        const frames = [], reads = [];
+        const key = 'docker_templates';
+        const state = {
+            window: { requestAnimationFrame: fn => frames.push(fn) },
+            settingsUiState: { mode: 'advanced', advancedTab: 'operations', initialized: true },
+            normalizeAdvancedGroup: value => value, setAdvancedModuleStatus() {}, renderActiveAdvancedSecondarySurfaces() {},
+            refreshCoreData: async () => ({ runtimeHydrationPromise: Promise.resolve([]) }),
+            refreshSettingsUx() {}, perfNowMs: () => 0, recordPerformanceDiagnosticsSample() {}
+        };
+        vm.runInNewContext(settingsSectionsScript, state);
+        const registry = state.window.FolderViewPlusSettingsSections;
+        const loaders = Object.fromEntries(registry.ADVANCED_MODULE_KEYS.map(name => [name, async () => true]));
+        loaders[key] = () => new Promise((resolve, reject) => reads.push({ resolve, reject }));
+        const api = registry.createAdvancedCoordinator({ ...state, loaders });
+        const refreshAll = vm.runInNewContext(settingsFunctions(['refreshAll']) + '\nrefreshAll', { ...state, ...api });
+        const old = api.ensureAdvancedDataLoaded({ modules: [key] });
+        await new Promise(setImmediate);
+        const recovery = refreshAll();
+        await new Promise(setImmediate);
+        assert.equal(reads.length, 1);
+        if (failFirst) reads[0].reject(new Error('previous request failed'));
+        else reads[0].resolve(true);
+        await old;
+        await new Promise(setImmediate);
+        assert.equal(reads.length, 2);
+        const joined = api.ensureAdvancedDataLoaded({ modules: [key] });
+        reads[1].resolve(failFirst);
+        const expected = failFirst ? [] : [key + ' returned an incomplete result'];
+        assert.deepEqual([...(await recovery).degradedReasons], expected);
+        assert.deepEqual([...await joined], expected);
+        assert.equal(reads.length, 2);
+        assert.equal(frames.length, 1);
+        frames.shift()();
+        await new Promise(setImmediate);
+        assert.equal(frames.length, 0);
+    }
+});
+
+test('restored template lists and mutation receipts survive delayed reads and errors', async () => {
+    const requests = [], renders = [], errors = [];
+    const state = {
+        templateRefreshRequests: {}, templatesByType: {}, normalizeManagedType: value => value,
+        fetchTemplates: () => new Promise((resolve, reject) => requests.push({ resolve, reject })),
+        refreshType: async () => true, refreshBackups: async () => true, refreshChangeHistory: async () => true,
+        setAdvancedModuleStatus() {}, markAdvancedModuleLoadSuccess() {}, markAdvancedModuleLoadError: key => errors.push(key),
+        renderTemplateRows: type => renders.push(type), renderOperationsWorkspace() {}, refreshSettingsUx() {}
+    };
+    const api = vm.runInNewContext(settingsFunctions(['refreshTemplates', 'acceptTemplateMutation', 'refreshRestoredConfiguration'])
+        + '\n({refreshTemplates,acceptTemplateMutation,refreshRestoredConfiguration})', state);
+    for (const type of ['docker', 'vm']) {
+        const old = api.refreshTemplates(type);
+        const restored = api.refreshRestoredConfiguration(type, { templatesRestored: true }, true);
+        await new Promise(setImmediate);
+        requests[1].resolve([{ id: 'restored' }]);
+        assert.equal(await restored, true);
+        if (type === 'docker') requests[0].resolve([{ id: 'obsolete' }]);
+        else requests[0].reject(new Error('obsolete'));
+        assert.equal(await old, true);
+        assert.deepEqual(state.templatesByType[type], [{ id: 'restored' }]);
+        const delayed = api.refreshTemplates(type);
+        await new Promise(setImmediate);
+        api.acceptTemplateMutation(type, []);
+        requests[2].resolve([{ id: 'deleted' }]);
+        assert.equal(await delayed, true);
+        assert.deepEqual(state.templatesByType[type], []);
+        requests.length = 0;
+    }
+    assert.deepEqual(renders, ['docker', 'vm']);
+    assert.deepEqual(errors, []);
 });
 
 test('a delayed list cannot restore deleted rows or their review hash', async () => {
@@ -105,8 +181,8 @@ test('advanced module loader uses per-module stale state with scoped tab targeti
     assert.match(script, /const ADVANCED_MODULE_STALE_MS = 1000 \* 60 \* 2;/);
     assert.match(script, /const ADVANCED_MODULE_KEYS = Object\.freeze\(\[/);
     assert.match(script, /const ADVANCED_MODULE_KEYS_BY_TAB = Object\.freeze\(\{/);
-    assert.match(script, /const createAdvancedModuleLoadEntry = \(\) => \(\{/);
-    assert.match(script, /modules:\s*\{\s*docker_backups:/);
+    assert.match(settingsSectionsScript, /const modules = new Map\(ADVANCED_MODULE_KEYS\.map/);
+    assert.match(script, /window\.FolderViewPlusSettingsSections\.createAdvancedCoordinator\(\{/);
     assert.match(script, /const getRequestedAdvancedModuleKeys = \(\{/);
     assert.match(script, /const ensureAdvancedDataLoaded = async \(options = \{\}\) =>/);
     assert.match(script, /Promise\.allSettled\(requestedModules\.map\(\(moduleKey\) => runModuleRefresh\(moduleKey\)\)\)/);

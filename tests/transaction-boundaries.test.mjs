@@ -96,6 +96,70 @@ test('backup deletion rejects replacements and additional snapshots, including m
     } finally { harness.cleanup(); }
 });
 
+test('named global restore reviews the newest migration checkpoint and rejects same-name replacement', () => {
+    const harness = setup();
+    const call = (action, fields = {}, expected = 200) => {
+        const request = ['backup.php', action === 'rollback_list' ? 'GET' : 'POST', { action, ...fields }];
+        const [status, body] = harness.run('recovery-request', JSON.stringify(request));
+        assert.equal(status, expected, JSON.stringify(body));
+        return body;
+    };
+    try {
+        harness.run('seed-export');
+        const { name } = call('rollback_checkpoint', { reason: 'before-folderview3-migration' }).rollback;
+        const file = path.join(harness.root, 'config/rollback', name);
+        const checkpoint = JSON.parse(fs.readFileSync(file, 'utf8'));
+        checkpoint.nativeDockerAutostart = { exists: false, contentBase64: '', mode: null };
+        fs.writeFileSync(file, JSON.stringify(checkpoint));
+        const [row] = call('rollback_list').snapshots;
+        assert.equal(row.name, name);
+        assert.deepEqual([row.dockerCount, row.vmCount, row.dockerPrefs, row.vmPrefs, row.themeWorkspace, row.nativeDockerAutostart],
+            [1, 1, true, true, true, true]);
+        const native = path.join(harness.root, 'config/autostart');
+        fs.writeFileSync(native, 'after-migration 20\n');
+        fs.appendFileSync(file, '\n');
+        call('rollback_restore_named', { name }, 400);
+        call('rollback_restore_named', { name, reviewHash: row.reviewHash }, 409);
+        assert.equal(fs.readFileSync(native, 'utf8'), 'after-migration 20\n');
+        const [reviewed] = call('rollback_list').snapshots;
+        assert.equal(call('rollback_list').snapshots.length, 1);
+        const { restore } = call('rollback_restore_named', { name, reviewHash: reviewed.reviewHash });
+        assert.equal(restore.verified, true);
+        assert.equal(restore.name, name);
+        assert.ok(restore.undoSnapshot);
+        assert.equal(fs.existsSync(native), false);
+    } finally { harness.cleanup(); }
+});
+
+test('Undo preview discloses an empty template replacement and rejects changed checkpoint bytes', () => {
+    const harness = setup();
+    const call = (action, fields = {}, expected = 200) => {
+        const request = ['backup.php', ['list', 'preview_undo'].includes(action) ? 'GET' : 'POST', { type: 'vm', action, ...fields }];
+        const [status, body] = harness.run('recovery-request', JSON.stringify(request));
+        assert.equal(status, expected, JSON.stringify(body));
+        return body;
+    };
+    try {
+        harness.run('seed-export');
+        const { name } = call('create', { reason: 'before-restore-fixture' }).backup;
+        assert.equal(call('list').backups[0].templateCount, undefined);
+        const file = path.join(harness.root, 'config/backups', name);
+        const payload = JSON.parse(fs.readFileSync(file, 'utf8'));
+        payload.templates = [];
+        payload.folders.initial.name = 'Restored';
+        fs.writeFileSync(file, JSON.stringify(payload));
+        const { target } = call('preview_undo');
+        assert.equal(target.name, name);
+        assert.equal(target.templateCount, 0);
+        assert.equal(target.hasPrefs, true);
+        assert.equal(call('list').backups[0].reviewHash, target.reviewHash);
+        fs.appendFileSync(file, '\n');
+        call('restore_latest_undo', { expectedName: name, reviewHash: target.reviewHash }, 409);
+        const { reviewHash } = call('preview_undo').target;
+        assert.equal(call('restore_latest_undo', { expectedName: name, reviewHash }).restore.templatesRestored, true);
+    } finally { harness.cleanup(); }
+});
+
 test('automatic Setup Assistant rollback validates confirmed writes and protects all peer configuration', () => {
     const harness = setup();
     try {

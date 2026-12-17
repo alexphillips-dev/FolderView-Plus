@@ -105,3 +105,29 @@ test('upstream monitor raises a release-blocking signal for an activation announ
     assert.equal(output.reason, 'release-note-activation-announcement');
     assert.equal(output.releaseAnnouncement, 'detected');
 });
+
+test('a release fixture is checked without a schema fixture or network access', () => {
+    for (const [file, status, release] of [['api-release-new.json', 20, 'changed'], ['missing.json', 21, 'unavailable']]) {
+        const result = runMonitor('--source-file', `${fixtures}/docker-page-dormant.ts`,
+            '--api-release-file', `${fixtures}/${file}`, '--baseline-file', `${fixtures}/docker-schema-release-baseline.json`);
+        assert.equal(result.status, status, result.stderr);
+        const output = JSON.parse(result.stdout);
+        assert.equal(output.apiReleaseStatus, release);
+        assert.equal(output.schemaStatus, 'not-scanned');
+    }
+});
+
+test('the upstream source download never replaces explicit schema and release files', () => {
+    const result = spawnSync(bash, ['-c', `
+        curl() {
+            [[ "$6" == fixture-source && "$7" == -o ]] || { echo unexpected-download >&2; return 1; }
+            cp tests/fixtures/unraid-upstream/docker-page-dormant.ts "$8"
+        }
+        source "$@"
+    `, 'fixture', script, '--json', '--source-url', 'fixture-source', '--schema-file', `${fixtures}/docker-schema-changed.graphql`,
+    '--baseline-file', `${fixtures}/docker-schema-release-baseline.json`, '--api-release-file', `${fixtures}/api-release-new.json`],
+    { cwd: repoRoot, encoding: 'utf8' });
+    assert.equal(result.status, 20, result.stderr);
+    assert.doesNotMatch(result.stderr, /unexpected-download/);
+    assert.equal(JSON.parse(result.stdout).reason, 'new-unraid-api-release');
+});

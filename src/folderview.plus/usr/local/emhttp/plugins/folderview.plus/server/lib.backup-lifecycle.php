@@ -1,7 +1,7 @@
 <?php
 
-// Acquire the shared install lock before the common bootstrap can create config files.
-function fvplusAcquireBackupLifecycleLock() {
+// Lock order is lifecycle (shared), configuration (exclusive), then feature locks.
+function fvplusAcquireBackupLifecycleLock(bool $forConfigMutation = false) {
     $configDir = '/boot/config/plugins/folderview.plus';
     $lockPath = '/run/folderview.plus-install.lock';
     if (PHP_SAPI === 'cli') {
@@ -13,15 +13,11 @@ function fvplusAcquireBackupLifecycleLock() {
     }
     $lock = @fopen($lockPath, 'r') ?: @fopen($lockPath, 'a');
     if ($lock === false) return null;
-    if (!@flock($lock, LOCK_SH | LOCK_NB)) {
-        fclose($lock);
-        return null;
-    }
+    if (!@flock($lock, LOCK_SH | LOCK_NB)) return null;
+    // Isolated CLI storage fixtures can bootstrap without installing a package.
+    if ($forConfigMutation && ($testConfigDir ?? '') !== '') return $lock;
+    // A request still running after removal must not recreate the config directory.
     $versionPath = "$configDir/version";
     clearstatcache(true, $versionPath);
-    if (trim((string)@file_get_contents($versionPath)) === '') {
-        fclose($lock);
-        return null;
-    }
-    return $lock;
+    return trim((string)@file_get_contents($versionPath)) !== '' ? $lock : null;
 }

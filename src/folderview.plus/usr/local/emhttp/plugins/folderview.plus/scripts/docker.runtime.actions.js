@@ -712,8 +712,6 @@
             }, { userVisible: false });
         };
         const buildDockerFolderClonePayload = (source, overrides = {}) => {
-            const definition = JSON.parse(JSON.stringify(source || {}));
-            for (const key of ['id', 'createdAt', 'updatedAt', 'status', 'runtimeContainers']) delete definition[key];
             const sourceName = String(source?.name || '').trim() || 'Folder';
             const sourceParentId = normalizeFolderParentId(source?.parentId || source?.parent_id || '');
             const overrideName = overrides && Object.prototype.hasOwnProperty.call(overrides, 'name')
@@ -724,16 +722,13 @@
                 : undefined;
             const resolvedName = String(overrideName ?? sourceName).trim() || 'Folder';
             const resolvedParentId = normalizeFolderParentId(overrideParentId ?? sourceParentId);
-            return {
-                ...definition,
-                name: resolvedName,
-                icon: String(source?.icon || ''),
-                parentId: resolvedParentId,
-                settings: JSON.parse(JSON.stringify((source?.settings && typeof source.settings === 'object') ? source.settings : {})),
-                regex: String(source?.regex || ''),
-                containers: Array.isArray(source?.containers) ? [...source.containers] : [],
-                actions: Array.isArray(source?.actions) ? JSON.parse(JSON.stringify(source.actions)) : []
-            };
+            const definition = utils.cloneStoredFolder(source, resolvedName);
+            definition.parentId = resolvedParentId;
+            definition.icon = String(source.icon || '');
+            definition.regex = String(source.regex || '');
+            if (!definition.settings || typeof definition.settings !== 'object') definition.settings = {};
+            if (!Array.isArray(definition.actions)) definition.actions = [];
+            return definition;
         };
 
         let settingsMenuApi = null;
@@ -839,6 +834,7 @@
                     return;
                 }
                 const folders = definitions || (await readDockerFolderDefinitions()).folders;
+                if (!isPageCurrent() || !ensureDockerFolderUnlocked(id, 'Clone folder')) return;
                 const source = folders[id];
                 if (!source || typeof source !== 'object') {
                     return;
@@ -869,6 +865,7 @@
                     return;
                 }
                 const { folders, metadata } = await readDockerFolderDefinitions();
+                if (!isPageCurrent() || !ensureDockerFolderUnlocked(id, 'Clone branch')) return;
                 const folderRevision = metadata?.folderRevision;
                 const source = folders[id];
                 if (!source || typeof source !== 'object') {

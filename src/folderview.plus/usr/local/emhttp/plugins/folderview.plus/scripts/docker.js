@@ -2130,12 +2130,7 @@ dockerRuntimeStateStore.subscribe((nextState, _prevState, patch) => {
     }
 });
 const isDockerFolderLocked = (folderId) => dockerLockedFolderIdSet.has(String(folderId || '').trim());
-const normalizeDockerPinnedFolderIdList = (value) => {
-    if (!Array.isArray(value)) {
-        return [];
-    }
-    return Array.from(new Set(value.map((item) => String(item || '').trim()).filter((item) => item !== '')));
-};
+const normalizeDockerPinnedFolderIdList = utils.normalizeStringIdList;
 const isDockerFolderPinned = (folderId) => {
     const id = String(folderId || '').trim();
     if (!id) {
@@ -2507,36 +2502,24 @@ const queueDockerPinnedFolderServerReconcile = (reason = 'post-render', delayMs 
             });
     }, safeDelay);
 };
-const persistDockerPinnedFolderIds = async (nextPinnedIds) => {
+const persistDockerPinnedFolderIds = async (nextPinnedIds, currentPrefs) => {
     if (dockerPrefsCoordinator) {
         const prefs = await dockerPrefsCoordinator.save('docker', {
             pinnedFolderIds: nextPinnedIds
         }, {
-            currentPrefs: folderTypePrefs,
+            currentPrefs,
             immediate: true
         });
         return { ok: true, prefs };
     }
+    const expectedRevision = currentPrefs?._metadata?.prefsRevision;
+    if (!(expectedRevision > 0)) throw new Error('Failed to save Docker pinned folders.');
     const payload = {
-        type: 'docker',
+        type: 'docker', expectedRevision,
         prefs: JSON.stringify({ pinnedFolderIds: nextPinnedIds })
     };
-    const request = window.FolderViewPlusRequest;
-    let response = null;
-    if (request && typeof request.postJson === 'function') {
-        try {
-            response = await request.postJson('/plugins/folderview.plus/server/prefs.php', payload, {
-                retries: 0,
-                retryDelayMs: 260
-            });
-        } catch (_error) {
-            // Fall through to the legacy POST path so pinning still works if the
-            // runtime request wrapper is late, degraded, or temporarily broken.
-        }
-    }
-    if (!response) {
-        response = await pluginRequestClient.postJson('/plugins/folderview.plus/server/prefs.php', payload);
-    }
+    const request = window.FolderViewPlusRequest || pluginRequestClient;
+    const response = await request.postJson('/plugins/folderview.plus/server/prefs.php', payload, { retries: 0 });
     assertDockerPrefsSaveResponse(response, 'Failed to save Docker pinned folders.');
     const confirmedPrefs = await fetchDockerPinnedFolderPrefs();
     if (!dockerPinnedFolderIdListsMatch(confirmedPrefs.pinnedFolderIds, nextPinnedIds)) {
@@ -2576,7 +2559,7 @@ const toggleDockerFolderPin = async (folderId, requestedPinned = !isDockerFolder
             const currentPrefs = await fetchDockerPinnedFolderPrefs();
             const current = normalizeDockerPinnedFolderIdList(currentPrefs.pinnedFolderIds);
             const nextPinned = requestedPinned === true ? (current.includes(id) ? current : [...current, id]) : current.filter((entry) => entry !== id);
-            const response = await persistDockerPinnedFolderIds(nextPinned);
+            const response = await persistDockerPinnedFolderIds(nextPinned, currentPrefs);
             if (!intent.isLatest()) { return; }
             const confirmedPinned = normalizeDockerPinnedFolderIdList(response?.prefs?.pinnedFolderIds || nextPinned);
             applyDockerPinnedFolderIds(confirmedPinned);
@@ -2592,7 +2575,8 @@ const toggleDockerFolderPin = async (folderId, requestedPinned = !isDockerFolder
         });
         if (!result.ok && intent.isLatest()) {
             clearDockerPinnedFolderIdsOverride();
-            applyDockerPinnedFolderIds(previousPinned);
+            const confirmed = dockerPrefsCoordinator?.getConfirmedPrefs('docker');
+            applyDockerPinnedFolderIds(confirmed?.pinnedFolderIds || previousPinned);
             syncDockerPinnedFolderUi();
         }
     }, { queueIfBusy: true, onIntent: () => {

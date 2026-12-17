@@ -1,5 +1,25 @@
 <?php
 
+const FVPLUS_MAX_FOLDER_ACTIONS = 200;
+
+function fvplus_assert_folder_actions($actions, string $context): void {
+    $settings = $context === 'folder settings';
+    if (!is_array($actions)) {
+        throw new RuntimeException($settings ? 'Invalid folder settings payload: actions must be an array.'
+            : 'Invalid folder payload: actions must be an array.');
+    }
+    if (count($actions) > FVPLUS_MAX_FOLDER_ACTIONS) {
+        throw new RuntimeException($settings ? 'Invalid folder settings payload: actions exceed maximum item count.'
+            : 'Invalid folder payload: actions exceed maximum item count.');
+    }
+    foreach ($actions as $action) {
+        if (!is_array($action)) {
+            throw new RuntimeException($settings ? 'Invalid folder settings payload: each action must be an object.'
+                : 'Invalid folder payload: each action must be an object.');
+        }
+    }
+}
+
 if (!function_exists('fvplus_validation_is_scalarish')) {
     function fvplus_validation_is_scalarish($value): bool {
         return is_string($value) || is_int($value) || is_float($value) || is_bool($value) || $value === null;
@@ -69,6 +89,7 @@ function fvplusAssertSnapshotFolderMap(array $folders, string $invalidFolder, ?s
             throw new RuntimeException($invalidFolder);
         }
         $ids[$safeId] = true;
+        if (isset($folder['actions'])) fvplus_assert_folder_actions($folder['actions'], 'folder');
         if (fvplusDecodeLegacyMemberMaps($folder) === null) throw new RuntimeException($invalidMembership ?? $invalidFolder);
         foreach (['containers', 'hiddenPreviewMembers', 'hidden_preview'] as $key) {
             if (!isset($folder[$key])) continue;
@@ -134,19 +155,7 @@ if (!function_exists('fvplus_assert_folder_payload_shape')) {
             throw new RuntimeException('Invalid folder payload: settings must be an object.');
         }
         if (array_key_exists('actions', $payload)) {
-            if (!is_array($payload['actions'])) {
-                throw new RuntimeException('Invalid folder payload: actions must be an array.');
-            }
-            $actionCount = 0;
-            foreach ($payload['actions'] as $action) {
-                $actionCount += 1;
-                if ($actionCount > 250) {
-                    throw new RuntimeException('Invalid folder payload: actions exceed maximum item count.');
-                }
-                if (!is_array($action)) {
-                    throw new RuntimeException('Invalid folder payload: each action must be an object.');
-                }
-            }
+            fvplus_assert_folder_actions($payload['actions'], 'folder');
         }
     }
 }
@@ -166,19 +175,7 @@ if (!function_exists('fvplus_assert_folder_settings_payload_shape')) {
             throw new RuntimeException('Invalid folder settings payload: settings must be an object.');
         }
         if (array_key_exists('actions', $payload)) {
-            if (!is_array($payload['actions'])) {
-                throw new RuntimeException('Invalid folder settings payload: actions must be an array.');
-            }
-            $actionCount = 0;
-            foreach ($payload['actions'] as $action) {
-                $actionCount += 1;
-                if ($actionCount > 250) {
-                    throw new RuntimeException('Invalid folder settings payload: actions exceed maximum item count.');
-                }
-                if (!is_array($action)) {
-                    throw new RuntimeException('Invalid folder settings payload: each action must be an object.');
-                }
-            }
+            fvplus_assert_folder_actions($payload['actions'], 'folder settings');
         }
     }
 }
@@ -236,9 +233,13 @@ if (!function_exists('fvplus_assert_prefs_payload_shape')) {
                     if (!is_array($folder)) throw new RuntimeException('Invalid prefs payload: each group folder must be an object.');
                 }
             }
+            normalizeTypeFolderGroups($payload['folderGroups'], true);
         }
 
         $objectKeys = ['badges', 'dashboard', 'health', 'status', 'backupSchedule', 'dockerStartOrder', 'importPresets', 'pageTitle', 'settingsTable', 'folderDefaults'];
+        if (isset($payload['folderDefaults']['profile']['actions'])) {
+            fvplus_assert_folder_actions($payload['folderDefaults']['profile']['actions'], 'folder settings');
+        }
         foreach ($objectKeys as $key) {
             if (array_key_exists($key, $payload) && (!is_array($payload[$key])
                 || ($payload[$key] !== [] && array_is_list($payload[$key])))) {

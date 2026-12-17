@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ar",
         "namespace": "settings",
-        "content-revision": "ebd20d6f6c80c0609bde139a7e07d93040586980a19190f70d124a9095f0db0f"
+        "content-revision": "400e98ee804ecc8483cd79fdb33c9daf27459f944060f2ce4e384ba9f0b05b35"
     },
     "settings.visibility.group-unassigned-items": "تجميع العناصر غير المعيّنة",
     "settings.visibility.group-unassigned-items-help": "ينطبق أيضًا على القسم المقابل في لوحة المعلومات.",
@@ -292,5 +292,6 @@
     "settings.operations.item-unavailable": "العنصر غير موجود في قائمة التشغيل الحالية.",
     "settings.configuration.unavailable": "التكوين المحفوظ غير متوفر. افتح الاسترداد لمراجعة النسخ الاحتياطية أو التشخيص للحصول على التفاصيل.",
     "settings.order.saved-sync-queued": "تم حفظ ترتيب المجلد. تم وضع مزامنة أمر بدء Docker في قائمة الانتظار.",
-    "settings.order.saved-sync-failed": "تم حفظ ترتيب المجلد. فشلت مزامنة أمر بدء Docker."
+    "settings.order.saved-sync-failed": "تم حفظ ترتيب المجلد. فشلت مزامنة أمر بدء Docker.",
+    "settings.groups.name-length": "الحد الأقصى لأسماء المجموعات هو $1 بايت ولأسماء المجلدات $2 بايت بترميز UTF-8."
 }

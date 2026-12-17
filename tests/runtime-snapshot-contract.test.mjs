@@ -561,7 +561,7 @@ test('all runtime pages load the snapshot client before their main runtime', () 
     assertOrder(vmPage, '/plugins/folderview.plus/scripts/vm.js');
     assertOrder(dashboardPage, '/plugins/folderview.plus/scripts/dashboard.js');
     assertOrder(settingsPage, '/plugins/folderview.plus/scripts/folderviewplus.js');
-    assert.match(installSmoke, /server\/runtime_snapshot\.php/);
-    assert.match(installSmoke, /scripts\/folderviewplus\.runtime-snapshot\.js/);
-    assert.match(releaseGuard, /server\/runtime_snapshot\.php/);
+    assert.match(installSmoke, /fvplus::verify_package_tree/);
+    assert.match(releaseGuard, /fvplus::verify_package_tree/);
+    assert.ok(runtimeSnapshotEndpoint.length && runtimeSnapshotClient.length);
 });

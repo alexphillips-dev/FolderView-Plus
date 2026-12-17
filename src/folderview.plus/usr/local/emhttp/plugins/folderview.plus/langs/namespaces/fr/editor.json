@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "fr",
         "namespace": "editor",
-        "content-revision": "d775db78138aba0b43cffbed9de83d98d4b13178deb120669e3cf7a76008ffee"
+        "content-revision": "08b8fb8b6ff8bc4a86f1eebc5e6471c5c9a7b6aab989563e0b676c186fa14671"
     },
     "editor.settings.information-about": "Informations sur $1",
     "editor.actions.add-custom": "Ajouter une action personnalisée",
@@ -63,5 +63,6 @@
     "editor.members.assignment-match": "Correspond à $1 · $2",
     "editor.members.assignment-preview": "Aperçu · $1",
     "editor.members.assignment-none": "Aucune attribution de dossier",
-    "editor.members.assignment-loading": "Chargement de la mission…"
+    "editor.members.assignment-loading": "Chargement de la mission…",
+    "editor.actions.limit": "Un dossier peut contenir jusqu’à $1 actions personnalisées."
 }

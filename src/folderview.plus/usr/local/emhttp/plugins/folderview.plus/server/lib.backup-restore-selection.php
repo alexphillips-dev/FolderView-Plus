@@ -21,16 +21,14 @@ function isUndoBackupReason(string $reason): bool {
 
 function fvplusBackupUndoCurrentState(string $type): array {
     $metadata = readConfigMetadata($type, true, false);
-    return [
-        'folderRevision' => $metadata['folderRevision'], 'folderSha256' => $metadata['folderSha256'],
-        'prefsRevision' => $metadata['prefsRevision'], 'prefsSha256' => $metadata['prefsSha256'],
-        'templatesSha256' => hash('sha256', json_encode(readFolderTemplates($type, normalize: false), JSON_THROW_ON_ERROR))
-    ];
+    foreach (['folderRevision', 'folderSha256', 'prefsRevision', 'prefsSha256'] as $key) $state[$key] = $metadata[$key];
+    $state['templatesSha256'] = hash('sha256', json_encode(readFolderTemplates($type, normalize: false), JSON_THROW_ON_ERROR));
+    return $state;
 }
 
-function restoreLatestUndoBackupSnapshot(string $type): array {
+function restoreLatestUndoBackupSnapshot(string $type, bool $preview = false, ?string $expectedName = null, ?string $reviewHash = null): array {
     $type = ensureType($type);
-    return withConfigMutationLock(static function () use ($type): array {
+    return withConfigMutationLock(static function () use ($type, $preview, $expectedName, $reviewHash): array {
         $snapshots = listBackupSnapshots($type, true);
         $cursor = readJsonObjectFile(getBackupsDirPath() . "/.$type-undo.json");
         $consumed = isset($cursor['state']) && $cursor['state'] === fvplusBackupUndoCurrentState($type)
@@ -41,9 +39,11 @@ function restoreLatestUndoBackupSnapshot(string $type): array {
             if (!isset($snapshot['count']) || !isUndoBackupReason($snapshot['reason']) || isset($consumed[$name])) continue;
             $consumed[$name] = $snapshot['reviewHash'];
             if (fvplusRestoreSafetyBackupMatchesCurrent($type, readBackupSnapshot($type, $name, $snapshot['reviewHash']))) continue;
-            // A subsequent Undo continues past the consumed snapshots unless configuration changed again.
+            if ($preview) return $snapshot;
+            if ($expectedName !== null && ($expectedName !== $name || $snapshot['reviewHash'] !== $reviewHash)) break;
             return restoreBackupSnapshot($type, $name, ['undoBackups' => $consumed, 'reviewHash' => $snapshot['reviewHash']]);
         }
+        if ($expectedName !== null) throw new FVPlusConfigConflictException('The selected backup changed. Refresh and try again.');
         throw new RuntimeException('No undo-capable backups found.');
     });
 }

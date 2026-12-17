@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "it",
         "namespace": "settings",
-        "content-revision": "c1b46151f8a382518c21bb11e2e101b2ebb1be0663cefb7e1e90e9eb9cb01609"
+        "content-revision": "a0f5f0c2c74f0918057c338c0cfe428ef01fdd990d74168694945638cee85601"
     },
     "settings.visibility.group-unassigned-items": "Raggruppa gli elementi non assegnati",
     "settings.visibility.group-unassigned-items-help": "Si applica anche al riquadro corrispondente della dashboard.",
@@ -292,5 +292,6 @@
     "settings.operations.item-unavailable": "L’elemento non è presente nell’inventario di esecuzione.",
     "settings.configuration.unavailable": "La configurazione salvata non è disponibile. Apri Ripristino per esaminare i backup o la diagnostica per i dettagli.",
     "settings.order.saved-sync-queued": "Ordine delle cartelle salvato. La sincronizzazione dell'ordine di avvio Docker è in coda.",
-    "settings.order.saved-sync-failed": "Ordine delle cartelle salvato. La sincronizzazione dell'ordine di avvio di Docker non è riuscita."
+    "settings.order.saved-sync-failed": "Ordine delle cartelle salvato. La sincronizzazione dell'ordine di avvio di Docker non è riuscita.",
+    "settings.groups.name-length": "I nomi dei gruppi possono occupare fino a $1 byte in UTF-8 e quelli delle cartelle fino a $2."
 }

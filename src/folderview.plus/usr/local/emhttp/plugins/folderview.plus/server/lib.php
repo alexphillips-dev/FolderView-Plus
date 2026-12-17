@@ -764,20 +764,15 @@
             @chmod($path, 0600);
             return;
         }
-        $parent = dirname($path);
-        if (!is_dir($parent)) {
-            @mkdir($parent, 0770, true);
-        }
+        // Only the installer creates the configuration directory. A late page
+        // bootstrap must not restore it after removal or race another first read.
+        if (!is_dir(dirname($path))) return;
         try {
-            $token = bin2hex(random_bytes(24));
-        } catch (Throwable $error) {
-            return;
-        }
-        if ($token === '') {
-            return;
-        }
-        try {
-            writeDurableFileAtomic($path, $token, ['mode' => 0600]);
+            withConfigMutationLock(static function () use ($path): void {
+                clearstatcache(true, $path);
+                if (file_exists($path)) return;
+                writeDurableFileAtomic($path, bin2hex(random_bytes(24)), ['mode' => 0600]);
+            });
         } catch (Throwable $error) {
             // Read-only surfaces remain available; strict mutations fail closed below.
         }
@@ -1078,7 +1073,7 @@
 
     function folderNormalizationCollectionLimit(string $path): int {
         return preg_match('/^(?:containers|hidden_preview|hiddenPreviewMembers|memberIdentities|member_identities|containerIds|containerImages)$|^actions\.[0-9]+\.(?:containers|conatiners)$/', $path)
-            ? 5000 : ($path === 'actions' ? 200 : FVPLUS_MAX_FOLDER_ARRAY_ITEMS);
+            ? 5000 : ($path === 'actions' ? FVPLUS_MAX_FOLDER_ACTIONS : FVPLUS_MAX_FOLDER_ARRAY_ITEMS);
     }
 
     function folderNormalizationKeyLimit(string $path): int {
@@ -1096,6 +1091,7 @@
             foreach ($value as $key => $item) {
                 $count++;
                 if ($count > folderNormalizationCollectionLimit($path)) {
+                    if ($path === 'actions') throw new FVPlusConfigUnavailableException('Unable to refresh the current folder configuration.');
                     break;
                 }
                 $normalized = normalizeFolderNestedValue($item, $depth + 1, $path === '' ? (string)$key : $path . '.' . $key);
@@ -2189,6 +2185,29 @@
         return $decoded !== null && count(array_filter($decoded, 'is_array')) === count($decoded) ? $decoded : null;
     }
 
+    function normalizeFolderTemplateRows(array $templates): array {
+        $rows = [];
+        $used = [];
+        foreach ($templates as $row) {
+            if (is_array($row)) $used[trim((string)($row['id'] ?? ''))] = true;
+        }
+        foreach ($templates as $index => $row) {
+            if (!is_array($row)) continue;
+            // Legacy records need the same ID for list, apply and delete. Persist it on the next write.
+            if (trim((string)($row['id'] ?? '')) === '') {
+                $seed = json_encode([$index, $row], JSON_THROW_ON_ERROR);
+                $attempt = 0;
+                do {
+                    $row['id'] = substr(hash('sha256', $seed . ':' . $attempt++), 0, 12);
+                } while (isset($used[$row['id']]));
+                $used[$row['id']] = true;
+            }
+            $normalized = normalizeTemplateEntry($row);
+            if ($normalized) $rows[] = $normalized;
+        }
+        return $rows;
+    }
+
     function readFolderTemplates(string $type, bool $requireAvailable = false, bool $normalize = true): array {
         $path = getTemplatePath($type);
         $mirror = getLastGoodJsonPath($path);
@@ -2197,16 +2216,7 @@
             && (file_exists($path) || is_link($path) || file_exists($mirror) || is_link($mirror))) {
             throw new FVPlusStorageException('Unable to load saved templates.');
         }
-        if (!$normalize) return $decoded ?? [];
-        $rows = [];
-        foreach ($decoded ?? [] as $row) {
-            $normalized = normalizeTemplateEntry($row);
-            if (!$normalized) {
-                continue;
-            }
-            $rows[] = $normalized;
-        }
-        return $rows;
+        return $normalize ? normalizeFolderTemplateRows($decoded ?? []) : ($decoded ?? []);
     }
 
     function writeFolderTemplates(string $type, array $templates): array {
@@ -2216,19 +2226,9 @@
         if (!is_dir($parent)) {
             @mkdir($parent, 0770, true);
         }
-        $rows = [];
-        foreach ($templates as $row) {
-            if (!is_array($row)) {
-                continue;
-            }
-            $normalized = normalizeTemplateEntry($row);
-            if (!$normalized) {
-                continue;
-            }
-            $rows[] = $normalized;
-        }
-        writeJsonObjectWithLastGood($path, array_values($rows));
-        return array_values($rows);
+        $rows = normalizeFolderTemplateRows($templates);
+        writeJsonObjectWithLastGood($path, $rows);
+        return $rows;
     }
 
     function createFolderTemplateFromFolder(string $type, string $folderId, string $templateName): array {
@@ -2387,7 +2387,10 @@
                 'error' => 'Unable to fetch remote plugin manifest.'
             ];
         }
-        if (!preg_match('/<!ENTITY version "([^"]+)">/', (string)($response['content'] ?? ''), $match)) {
+        $count = preg_match_all('/<!ENTITY version "([^"]*)">/', (string)($response['content'] ?? ''), $matches);
+        $remoteVersion = $matches[1][0] ?? '';
+        if ($count !== 1 || !preg_match('/\A(\d{4})\.(\d{2})\.(\d{2})(?:\.\d+)?\z/', $remoteVersion, $date)
+            || !checkdate((int)$date[2], (int)$date[3], (int)$date[1])) {
             return [
                 'ok' => false,
                 'checkedAt' => $checkedAt,
@@ -2398,10 +2401,9 @@
                 'requestUrl' => $requestUrl,
                 'responseStatus' => $statusLine,
                 'durationMs' => $durationMs,
-                'error' => 'Remote manifest did not include a version entity.'
+                'error' => $count === 0 ? 'Remote manifest did not include a version entity.' : 'Invalid remote plugin version.'
             ];
         }
-        $remoteVersion = trim((string)$match[1]);
         $updateAvailable = version_compare($remoteVersion, $currentVersion, '>');
         return [
             'ok' => true,

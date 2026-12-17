@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "bn",
         "namespace": "settings",
-        "content-revision": "fa33681de0cd69f496706b93a0cd1cd21161d4931204cb029eba212e7977d18d"
+        "content-revision": "71d2640611e46bab748c84ff4e009a81e3fc483d62adb3bc5c7be7cb4297cb0f"
     },
     "settings.visibility.group-unassigned-items": "অনির্ধারিত আইটেম একত্র করুন",
     "settings.visibility.group-unassigned-items-help": "ড্যাশবোর্ডের সংশ্লিষ্ট টাইলেও প্রযোজ্য।",
@@ -292,5 +292,6 @@
     "settings.operations.item-unavailable": "বর্তমান রানটাইম তালিকায় আইটেমটি নেই।",
     "settings.configuration.unavailable": "সংরক্ষিত কনফিগারেশন অনুপলব্ধ. বিস্তারিত জানার জন্য ব্যাকআপ বা ডায়াগনস্টিক পর্যালোচনা করতে রিকভারি খুলুন।",
     "settings.order.saved-sync-queued": "ফোল্ডার অর্ডার সংরক্ষিত. ডকার স্টার্ট অর্ডার সিঙ্ক সারিবদ্ধ।",
-    "settings.order.saved-sync-failed": "ফোল্ডার অর্ডার সংরক্ষিত. ডকার স্টার্ট অর্ডার সিঙ্ক ব্যর্থ হয়েছে।"
+    "settings.order.saved-sync-failed": "ফোল্ডার অর্ডার সংরক্ষিত. ডকার স্টার্ট অর্ডার সিঙ্ক ব্যর্থ হয়েছে।",
+    "settings.groups.name-length": "UTF-8 এনকোডিংয়ে গ্রুপের নাম সর্বোচ্চ $1 বাইট এবং ফোল্ডারের নাম সর্বোচ্চ $2 বাইট হতে পারে।"
 }

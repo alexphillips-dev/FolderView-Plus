@@ -317,6 +317,7 @@ const FOLDER_HEALTH_ALL_STOPPED_MODE_VALUES = folderEditorSchema?.FOLDER_HEALTH_
 const INVALID_FOLDER_NAME_CHAR_REGEX = folderEditorSchema?.INVALID_FOLDER_NAME_CHAR_REGEX || /[\u0000-\u001f\u007f]/;
 const modernEditorSchema = typeof folderEditorSchema?.createModernSchema === 'function'
     ? folderEditorSchema.createModernSchema({
+        type,
         defaultBorderColor: DEFAULT_BORDER_COLOR,
         defaultPreviewBorderWidth: DEFAULT_PREVIEW_BORDER_WIDTH,
         defaultPreviewVerticalBarsWidth: DEFAULT_PREVIEW_VERTICAL_BARS_WIDTH,
@@ -1841,9 +1842,9 @@ const validateNameField = () => {
     }
 
     const parentId = normalizeParentFolderId(form.parent_folder_id?.value || '');
-    const collision = getSiblingNameCollision(value, parentId, folderId || '');
+    const collision = getSiblingNameCollision(value, parentId, activeFolderEditorFolderId);
     if (collision) {
-        const suggestion = suggestSiblingName(value, parentId, folderId || '');
+        const suggestion = suggestSiblingName(value, parentId, activeFolderEditorFolderId);
         const parentLabel = parentId ? 'this parent folder' : 'top level';
         setFieldError('name', `A sibling with this name already exists under ${parentLabel}. Try "${suggestion}".`);
         return false;
@@ -2176,7 +2177,7 @@ const validateParentFolderSelection = () => {
         setFieldError('parent_folder_id', '');
         return true;
     }
-    if (folderId && parentId === folderId) {
+    if (parentId === activeFolderEditorFolderId) {
         setFieldError('parent_folder_id', 'A folder cannot be its own parent.');
         return false;
     }
@@ -2248,7 +2249,12 @@ const validateForm = () => {
         $('.folder-btn-submit, .folder-btn-apply-settings, .folder-btn-copy').prop('disabled', true);
         return false;
     }
+    const actionCount = $('input[name*="custom_action"]').length;
+    const actionLimit = window.FolderViewPlusFoundationModules.utilityNormalization.MAX_FOLDER_ACTIONS;
+    const actionLimitMessage = surfaceT('editor.actions.limit', 'A folder can have up to $1 custom actions.', actionLimit);
+    $('button.custom-action').prop('disabled', actionCount >= actionLimit).attr('title', actionCount >= actionLimit ? actionLimitMessage : null);
     const checks = [
+        actionCount <= actionLimit,
         editingFolderDefaults || validateNameField(),
         validateParentFolderSelection(),
         validateRegexField(),
@@ -2285,7 +2291,7 @@ const validateForm = () => {
             details
                 .removeClass('warning info ready')
                 .addClass('invalid')
-                .text(surfaceT("legacy.surface.6737eda0fa90b3e7", "Resolve highlighted field errors, then try saving again."));
+                .text(actionCount > actionLimit ? actionLimitMessage : surfaceT("legacy.surface.6737eda0fa90b3e7", "Resolve highlighted field errors, then try saving again."));
         } else if (advisoryWarnings.length > 0) {
             const rendered = advisoryWarnings.slice(0, 3).map((line) => `- ${line}`).join('\n');
             details
@@ -3049,13 +3055,8 @@ const initEditorChrome = () => {
     }
 
     if (typeof window.FolderViewPlusRefreshModernEditorChromeLayout === 'function') {
-        window.FolderViewPlusRefreshModernEditorChromeLayout();
+        window.FolderViewPlusRefreshModernEditorChromeLayout({ section: activeEditorSection, onSectionChange: setActiveEditorSection });
     }
-    $('.fv-section-nav button')
-        .off('click.fvEditorSectionSync')
-        .on('click.fvEditorSectionSync', function onModernSectionClick() {
-            setActiveEditorSection($(this).data('target'));
-        });
 
     $('#fvMemberSearch').off('input').on('input', applyMemberFilters);
     $('#fvMemberFilter').off('change').on('change', applyMemberFilters);
@@ -4748,7 +4749,6 @@ window.applyFolderSettingsToFolders = applyFolderSettingsToFolders;
 window.cancelBtn = cancelBtn;
 window.resetUnsavedChanges = resetUnsavedChanges;
 window.applyEditorPluginDefaults = applyEditorPluginDefaults;
-window.suggestDefaultsFromMembers = suggestDefaultsFromMembers;
 window.setIconAsContainer = setIconAsContainer;
 window.customAction = customAction;
 window.rCcustomAction = rCcustomAction;

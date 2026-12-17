@@ -36,7 +36,7 @@ verifyInstallFixture(is_string($source), 'Could not read plugin manifest.');
 $priorSource = isset($argv[3]) ? file_get_contents($argv[3]) : $source;
 verifyInstallFixture(is_string($priorSource), 'Could not read the previous plugin manifest.');
 // A refused removal may run either the registered manifest or its pending successor.
-$removalBusyDiagnostic = '/Another FolderView Plus (?:installation or removal|installation, removal, or scheduled backup) is in progress\./';
+$removalBusyDiagnostic = '/Another FolderView Plus (?:installation or removal|installation, removal,(?: configuration save,)? or scheduled backup) is in progress\./';
 $candidate = '2026.01.01.02';
 $pluginName = 'folderview.plus';
 $scriptSource = __DIR__ . '/../../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts';
@@ -368,6 +368,20 @@ exec /bin/mv "$@"'
     $hooks = $xml->xpath('//FILE[INLINE and not(@Method)]');
     verifyInstallFixture(count($hooks) === 1, 'Expected a single installation activation hook.');
     $activateHook = ['/bin/bash', '-c', (string)$hooks[0]->INLINE];
+
+    if ($case === 'hook-success') {
+        $removeHook = ['/bin/bash', '-c', (string)$xml->xpath('//FILE[@Method="remove"]')[0]->INLINE];
+        // An in-flight request from a prior plugin version only owns the old lock.
+        $legacyLock = fopen("$config/.config-mutation.lock", 'c+');
+        verifyInstallFixture(flock($legacyLock, LOCK_EX | LOCK_NB), 'Could not reserve the legacy configuration lock.');
+        foreach ([$activateHook, $removeHook] as $operation) {
+            [$busy, $message] = $run($operation);
+            verifyInstallFixture($busy !== 0 && str_contains($message, 'configuration is busy')
+                && trim(file_get_contents("$config/version")) === $previous && is_file("$config/docker.json"),
+                "Installer changed a locked configuration: $message");
+        }
+        fclose($legacyLock);
+    }
 
     if (!$fresh) {
         [$oldIconStatus, $oldIconOutput] = $run(['/bin/bash', "$runtime/scripts/install_icon_asset_pack.sh", $previousIcon, hash_file('sha256', $iconArchives[$previousIcon])]);
@@ -1173,7 +1187,7 @@ exec /bin/mv "$@"'
         [$removeStatus, $removeOutput] = $run([PHP_BINARY, $cli, 'remove', "$pluginName.plg"]);
         touch("$dir/allow-version-failure");
         [$status, $output] = $finish($first);
-        verifyInstallFixture($secondStatus !== 0 && str_contains($secondOutput, 'installation, removal, or scheduled backup is in progress'),
+        verifyInstallFixture($secondStatus !== 0 && preg_match($removalBusyDiagnostic, $secondOutput) === 1,
             "$case let a second update take ownership: $secondOutput");
         verifyInstallFixture($removeStatus !== 0 && preg_match($removalBusyDiagnostic, $removeOutput) === 1,
             "$case let removal run alongside an update: $removeOutput");

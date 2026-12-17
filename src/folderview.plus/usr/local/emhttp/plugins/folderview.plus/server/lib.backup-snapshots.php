@@ -227,6 +227,8 @@ function getBackupSnapshotPath(string $type, string $name): string {
                 'size' => (int)@filesize($path),
                 'reason' => $reason,
                 'count' => $count,
+                'hasPrefs' => isset($decoded['prefs']),
+                ...($count !== null && isset($decoded['templates']) ? ['templateCount' => count($decoded['templates'])] : []),
                 'traceId' => $traceId,
                 'transactionId' => $transactionId,
                 ...($includeReviewHash && $count !== null ? ['reviewHash' => $hashes[$file]] : [])

@@ -124,7 +124,12 @@ const projectBundle = (bundle) => {
         add(`${dashboard}.latest.overflow.labels`, { numbers: ['totalOverflowCount', 'unexpectedClipCount'] });
     }
 
-    add('uiTelemetry.requestActivity', { numbers: ['requests', 'successes', 'failures'] });
+    add('uiTelemetry.requestActivity', { numbers: ['count', 'requests', 'successes', 'failures', 'retries'] });
+    const activity = 'uiTelemetry.requestActivity.';
+    if (output.has(activity + 'requests')) {
+        if (!output.has(activity + 'count')) output.set(activity + 'count', output.get(activity + 'requests'));
+        output.delete(activity + 'requests');
+    }
     add('uiTelemetry.requestErrors', { numbers: ['count'] });
     add('uiTelemetry.browserConsoleErrors', { numbers: ['count', 'currentSessionCount'] });
     add('uiTelemetry.browserCapabilities.viewport', { numbers: ['width', 'height', 'devicePixelRatio'] });

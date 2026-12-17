@@ -128,6 +128,7 @@ test('profile preview and save reject a changed scope without replacing the newe
     try {
         const host = path.join(sandbox, 'host');
         fs.mkdirSync(host);
+        fs.mkdirSync(path.join(sandbox, 'config'));
         const result = JSON.parse(execFileSync('php', ['-r', php], { encoding: 'utf8', env: {
             ...process.env, FVPLUS_TEST_CONFIG_DIR: path.join(sandbox, 'config'),
             FVPLUS_TEST_SOURCE_DIR: path.join(sandbox, 'source'), FVPLUS_TEST_DOCUMENT_ROOT: host

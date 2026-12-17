@@ -224,6 +224,13 @@ namespace {
         $start = strpos($functions, '    function getTemplatePath(');
         $end = strpos($functions, '    function checkRemotePluginUpdate(');
         eval('namespace Followup; use \RuntimeException; use \Throwable;' . substr($functions, $start, $end - $start));
+        $legacy = [['name' => 'Same'], ['name' => 'Same'], ['name' => 'Same', 'id' => 'existing']];
+        writeJsonObjectWithLastGood(getTemplatePath('docker'), $legacy);
+        $ids = array_column(readFolderTemplates('docker'), 'id');
+        $stable = $ids === array_column(readFolderTemplates('docker'), 'id') && count(array_unique($ids)) === 3
+            && readFolderTemplates('docker', true, false) === $legacy;
+        \Followup\deleteFolderTemplate('docker', $ids[0]);
+        $persisted = array_column(readFolderTemplates('docker', true, false), 'id') === [$ids[1], 'existing'];
         $created = '2022-01-01T00:00:00+00:00'; $updated = '2023-01-01T00:00:00+00:00';
         writeFolderTemplates('docker', [['id' => 'template', 'name' => 'Template', 'regex' => '^new', 'createdAt' => $created, 'updatedAt' => $updated]]);
         writeRawFolderMap('docker', ['folder' => ['name' => 'Folder', 'regex' => '^old', 'createdAt' => $created, 'updatedAt' => $updated]]);
@@ -237,7 +244,7 @@ namespace {
         $target = readRawFolderMap('docker')['folder'];
         writeRawFolderMap('docker', ['folder' => array_replace($target, ['updatedAt' => $updated])]);
         \Followup\applyFolderTemplateToFolder('docker', 'template', 'folder');
-        echo json_encode(['outcomes' => $outcomes, 'created' => $saved['createdAt'], 'templateUpdated' => $saved['updatedAt'],
+        echo json_encode(['stable' => $stable, 'persisted' => $persisted, 'outcomes' => $outcomes, 'created' => $saved['createdAt'], 'templateUpdated' => $saved['updatedAt'],
             'targetRegex' => $target['regex'], 'targetUpdated' => $target['updatedAt'],
             'unchangedTimestamp' => readRawFolderMap('docker')['folder']['updatedAt'] === $updated]);
     } elseif ($mode === 'runtime-lock') {

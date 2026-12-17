@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import { mountSettingsEditor } from '../helpers/folder-editor-settings-host.mjs';
 import { mountActionSettings } from '../helpers/folder-action-settings-host.mjs';
 import { verifyFolderEditorDependencies } from '../helpers/folder-editor-dependencies.mjs';
+import { verifyTemplateReview } from '../helpers/folder-editor-template-review.mjs';
 export const registerFolderEditorSettingsCases = ({ test, baseUrl }) => {
     test('Folder editor dependencies remain visible and preserve inactive values across tabs', async ({ page }) => {
         for (const type of ['docker', 'vm']) {
             await mountSettingsEditor(page, baseUrl, type);
+            assert.equal(await page.locator('.fv-section-nav > button[data-target="webuiProfiles"]').count(), type === 'docker' ? 1 : 0);
             if (type === 'docker') assert.deepEqual(await page.evaluate(() => Object.values(settingsFixture.schema.SECTION_FIELD_NAMES).flat().filter(name => !settingsFixture.form.elements.namedItem(name)?.closest('.fv-section-shell'))), []);
             await page.locator('.fv-section-nav > button[data-target="preview"]').click();
             for (const name of ['preview_overflow', 'preview_row_separator', 'preview_row_separator_color']) {
@@ -50,11 +52,9 @@ export const registerFolderEditorSettingsCases = ({ test, baseUrl }) => {
             assert.equal(await page.locator('[name="folder_accent_color"]').isVisible(), true);
             assert.equal(await page.locator('[name="folder_accent_color"]').isDisabled(), true);
             assert.equal(await page.locator('[name="folder_accent_enabled"]').isEnabled(), true);
-            await page.evaluate(() => {
-                const { form, refresh } = settingsFixture;
-                form.folder_accent_enabled.checked = true; refresh();
-            });
+            await page.evaluate(() => { settingsFixture.form.folder_accent_enabled.checked = true; settingsFixture.refresh(); });
             assert.equal(await page.locator('[name="folder_accent_color"]').isEnabled(), true);
+            await verifyTemplateReview(page, baseUrl);
         }
         await verifyFolderEditorDependencies(page, baseUrl);
         await mountActionSettings(page);

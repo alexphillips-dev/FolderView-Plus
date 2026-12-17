@@ -247,7 +247,8 @@ if (in_array($operation, ['setup-rollback-fence', 'setup-native-undo'], true)) {
         [$nextWriteStatus] = $prefs($checkpoint, $acknowledged['setupFence']);
         [$guardedStatus] = $restore($checkpoint, $acknowledged['setupFence']);
         $preserved = fvplusSetupAssistantFence($checkpoint['name']) === $current;
-        [$manualStatus, $manualResult] = $request('backup.php', ['action' => 'rollback_restore_named', 'name' => $checkpoint['name']]);
+        [$manualStatus, $manualResult] = $request('backup.php', ['action' => 'rollback_restore_named', 'name' => $checkpoint['name'],
+            'reviewHash' => hash_file('sha256', getGlobalRollbackSnapshotPath($checkpoint['name']))]);
         $rejections[$peer] = [$nextWriteStatus, $guardedStatus, $preserved, $manualStatus, $manualResult['restore']['verified'] ?? false];
     }
     echo json_encode(['normal' => $normal, 'native' => $native, 'rejections' => $rejections], JSON_THROW_ON_ERROR);

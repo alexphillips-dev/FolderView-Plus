@@ -2133,7 +2133,7 @@ const renderFolderVM = (folder, id, position, order, vmInfo, foldersDone, matchC
             
             // set the status of the folder
             const meta = getDashboardRuntimeStateMeta('vm', ct);
-            if (meta.active) started += 1;
+            if (meta.key === 'started') started += 1;
             if (meta.paused) paused += 1;
             if (ct.autostart === true) {
                 autostart += 1;
@@ -2564,10 +2564,10 @@ const updateDashboardFolderRuntimeSummary = (type, id, folder, runtimeMap) => {
     const managerTypes = new Set();
     entries.forEach((entry) => {
         const meta = getDashboardRuntimeStateMeta(resolvedType, entry);
-        if (meta.active) started += 1;
+        if (meta.paused) paused += 1;
+        else if (meta.active) started += 1;
         else if (meta.key === 'unknown') unknown += 1;
         else stopped += 1;
-        if (meta.paused) paused += 1;
         const stateNode = entry?.info?.State || {};
         const isAutostart = resolvedType === 'vm' ? entry.autostart === true : stateNode.Autostart === true;
         if (isAutostart) {
@@ -2586,11 +2586,10 @@ const updateDashboardFolderRuntimeSummary = (type, id, folder, runtimeMap) => {
     const $folderSurface = $outer.children('span.outer').first();
     const $statusIcon = $folderSurface.find(`i.folder-load-status-${resolvedType}`).first();
     const $statusText = $folderSurface.find(`span.folder-state-${resolvedType}`).first();
-    const allActivePaused = started > 0 && paused === started;
-    const aggregate = started > 0
-        ? (allActivePaused ? { count: started, key: 'paused', icon: 'fa-pause', className: 'paused' } : { count: started, key: 'started', icon: 'fa-play', className: 'started' })
-        : (unknown > 0 ? { count: unknown, key: 'unknown', icon: 'fa-question-circle', className: 'unknown' }
-            : { count: stopped, key: 'stopped', icon: 'fa-square', className: 'stopped' });
+    // Docker's started total includes paused containers. VM Running counts only executing guests.
+    const active = started + paused;
+    if (resolvedType === 'docker' && started > 0) started = active;
+    const aggregate = window.FolderViewPlusFoundationModules.runtimeMemberModel.aggregateFolderState({ started, paused, stopped, unknown });
     const statusColors = resolveDashboardFolderStatusColors(folder?.settings || {});
     const statusColor = statusColors[aggregate.className] || '';
     $folderSurface.removeClass('started paused stopped unknown').addClass(aggregate.className);
@@ -2614,7 +2613,7 @@ const updateDashboardFolderRuntimeSummary = (type, id, folder, runtimeMap) => {
         $folderSurface.find('.folder-appname-docker').toggleClass(folder?.settings?.preview_update ? 'orange-text' : 'blue-text', !upToDate);
     }
     const expanded = folder?.status?.expanded === true;
-    folder.status = { started, paused, stopped, unknown, autostart, autostartStarted, managed, upToDate, managerTypes: Array.from(managerTypes), expanded };
+    folder.status = { started: resolvedType === 'docker' ? active : started, active, paused, stopped, unknown, autostart, autostartStarted, managed, upToDate, managerTypes: Array.from(managerTypes), expanded };
 };
 
 const matchesDashboardNativeTile = (type, tile, name, entry) => {

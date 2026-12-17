@@ -118,3 +118,39 @@ test('VM clone cancels without writes and never falls back to runtime membership
     assert.deepEqual(f.events, []);
     assert.deepEqual(f.writes, []);
 });
+
+test('shared clones reject runtime projections and both pin lists retain legacy normalization', () => {
+    assert.throws(() => utils.cloneStoredFolder({ name: 'Live', containers: { derived: {} } }, 'Copy'), /unavailable/);
+    assert.deepEqual(utils.normalizeStringIdList(['  A ', 0, '0', false, null, 'A', 'a', 7, '']), ['A', '0', 'a', '7']);
+    assert.deepEqual(utils.normalizeStringIdList('not a list'), []);
+});
+
+test('VM and Dashboard agree on Running while paused guests stay active for autostart', () => {
+    const { runtimeMemberModel } = createRequire(import.meta.url)(scripts + 'folderviewplus.membership.js');
+    const dashboard = fs.readFileSync(new URL(scripts + 'dashboard.js', import.meta.url), 'utf8');
+    const entries = { one: { name: 'one', state: 'running', autostart: true }, two: { name: 'two', state: 'paused', autostart: true } };
+    const labels = [];
+    const nodes = { text(value) { labels.push(value); return this; } };
+    for (const method of ['first', 'children', 'find', 'removeClass', 'addClass', 'removeAttr', 'css', 'add']) nodes[method] = () => nodes;
+    const context = {
+        $: Object.assign(() => nodes, { i18n: key => key }), window: { FolderViewPlusFoundationModules: { runtimeMemberModel } },
+        vmMemberModel: runtimeMemberModel, vmRuntimeInfoByName: entries, getVmRuntimeStateMeta: runtimeMemberModel.vmRuntimeStateMeta,
+        getDashboardRuntimeStateMeta: (_, entry) => runtimeMemberModel.vmRuntimeStateMeta(entry),
+        DASHBOARD_RUNTIME_ICON_CLASSES: '', resolveDashboardFolderStatusColors: () => ({}), applyDashboardFolderStatusTextColor() {},
+        translateVmText: (_key, _fallback, count, total) => count + '/' + total, folderTypePrefs: {}, folderBadgeApi: { applyStatus() {} }, runtimeHostAdapters: {}
+    };
+    const fns = vm.runInNewContext(extract('updateVmFolderRuntimeSummary', 'syncVmRuntimeRows')
+        + dashboard.slice(dashboard.indexOf('const updateDashboardFolderRuntimeSummary ='), dashboard.indexOf('const matchesDashboardNativeTile ='))
+        + '\n({updateVmFolderRuntimeSummary,updateDashboardFolderRuntimeSummary})', context);
+    for (const state of ['running', 'paused', 'unknown']) {
+        entries.one.state = state;
+        const a = { containers: { one: {}, two: {} } }, b = structuredClone(a);
+        fns.updateVmFolderRuntimeSummary('a', a);
+        fns.updateDashboardFolderRuntimeSummary('vm', 'b', b, entries);
+        const expected = state === 'paused' ? '2/2' : '1/2';
+        assert.deepEqual(labels.splice(0).map(label => label.split(' ')[0]), [expected, expected]);
+        for (const key of ['started', 'paused', 'unknown', 'autostartStarted']) assert.equal(b.status[key], a.status[key]);
+        assert.equal(b.status.active, state === 'unknown' ? 1 : 2);
+        assert.equal(b.status.autostartStarted, b.status.active);
+    }
+});

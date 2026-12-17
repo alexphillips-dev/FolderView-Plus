@@ -76,6 +76,10 @@
                 'traceId' => $traceId,
                 'transactionId' => $transactionId,
                 'restorable' => $restorable,
+                'dockerPrefs' => isset($decoded['types']['docker']['prefs']),
+                'vmPrefs' => isset($decoded['types']['vm']['prefs']),
+                'themeWorkspace' => isset($decoded['themeWorkspace']),
+                'nativeDockerAutostart' => isset($decoded['nativeDockerAutostart']),
                 ...($includeReviewHash && $restorable ? ['reviewHash' => hash('sha256', $bytes)] : []),
                 'dockerCount' => $dockerCount,
                 'vmCount' => $vmCount

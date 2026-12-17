@@ -897,12 +897,7 @@ const applyVmPinnedFolderIds = (nextPinnedIds) => {
     vmRuntimeStateStore.set({ pinnedFolderIds: Array.isArray(nextPinnedIds) ? [...nextPinnedIds] : [] });
 };
 let vmPinnedFolderIdsOverride = null;
-const normalizeVmPinnedFolderIdList = (value) => {
-    if (!Array.isArray(value)) {
-        return [];
-    }
-    return Array.from(new Set(value.map((item) => String(item || '').trim()).filter((item) => item !== '')));
-};
+const normalizeVmPinnedFolderIdList = utils.normalizeStringIdList;
 const vmPinnedFolderIdListsMatch = (left, right) => {
     const normalizedLeft = normalizeVmPinnedFolderIdList(left);
     const normalizedRight = normalizeVmPinnedFolderIdList(right);
@@ -954,36 +949,24 @@ const fetchVmPinnedFolderPrefs = async () => {
     assertVmPrefsSaveResponse(response, 'Failed to confirm VM pinned folders.');
     return normalizeVmPrefsResponse(response);
 };
-const persistVmPinnedFolderIds = async (nextPinnedIds) => {
+const persistVmPinnedFolderIds = async (nextPinnedIds, currentPrefs) => {
     if (vmPrefsCoordinator) {
         const prefs = await vmPrefsCoordinator.save('vm', {
             pinnedFolderIds: nextPinnedIds
         }, {
-            currentPrefs: folderTypePrefs,
+            currentPrefs,
             immediate: true
         });
         return { ok: true, prefs };
     }
+    const expectedRevision = currentPrefs?._metadata?.prefsRevision;
+    if (!(expectedRevision > 0)) throw new Error('Failed to save VM pinned folders.');
     const payload = {
-        type: 'vm',
+        type: 'vm', expectedRevision,
         prefs: JSON.stringify({ pinnedFolderIds: nextPinnedIds })
     };
-    const request = window.FolderViewPlusRequest;
-    let response = null;
-    if (request && typeof request.postJson === 'function') {
-        try {
-            response = await request.postJson('/plugins/folderview.plus/server/prefs.php', payload, {
-                retries: 0,
-                retryDelayMs: 260
-            });
-        } catch (_error) {
-            // Fall through to the legacy POST path so pinning still works if the
-            // runtime request wrapper is late, degraded, or temporarily broken.
-        }
-    }
-    if (!response) {
-        response = await pluginRequestClient.postJson('/plugins/folderview.plus/server/prefs.php', payload);
-    }
+    const request = window.FolderViewPlusRequest || pluginRequestClient;
+    const response = await request.postJson('/plugins/folderview.plus/server/prefs.php', payload, { retries: 0 });
     assertVmPrefsSaveResponse(response, 'Failed to save VM pinned folders.');
     const confirmedPrefs = await fetchVmPinnedFolderPrefs();
     if (!vmPinnedFolderIdListsMatch(confirmedPrefs.pinnedFolderIds, nextPinnedIds)) {
@@ -999,13 +982,14 @@ const toggleVmFolderPin = async (folderId, requestedPinned = !isVmFolderPinned(f
     if (!id || !globalFolders[id]) {
         return;
     }
-    const current = Array.isArray(folderTypePrefs?.pinnedFolderIds) ? [...folderTypePrefs.pinnedFolderIds] : [];
+    const currentPrefs = folderTypePrefs;
+    const current = normalizeVmPinnedFolderIdList(currentPrefs?.pinnedFolderIds);
     const nextPinned = requestedPinned === true
         ? (current.includes(id) ? current : [...current, id])
         : current.filter((entry) => entry !== id);
     return vmSafeUiActionRunner.run(`vm-pin:${id}`, async (intent) => {
         const result = await runVmGuardedAction('toggle-folder-pin', async () => {
-            const response = await persistVmPinnedFolderIds(nextPinned);
+            const response = await persistVmPinnedFolderIds(nextPinned, currentPrefs);
             if (!intent.isLatest()) {
                 return;
             }
@@ -1017,7 +1001,8 @@ const toggleVmFolderPin = async (folderId, requestedPinned = !isVmFolderPinned(f
         });
         if (!result.ok && intent.isLatest()) {
             clearVmPinnedFolderIdsOverride();
-            applyVmPinnedFolderIds(current);
+            const confirmed = vmPrefsCoordinator?.getConfirmedPrefs('vm');
+            applyVmPinnedFolderIds(confirmed?.pinnedFolderIds || current);
             refreshVmFolderQuickActionStates();
         }
     }, { queueIfBusy: true, onIntent: () => {
@@ -2150,19 +2135,11 @@ const renderVmFolder = (folder, id, position, order, vmInfo, foldersDone, matchC
     const $folderIcon = $folderRow.find(`i[id="load-folder-${id}"]`);
     const $folderState = $folderRow.find('span.folder-state');
     $folderState.removeClass('fv-folder-state-started fv-folder-state-paused fv-folder-state-stopped fv-folder-state-unknown');
-    if (started > 0) {
-        $folderIcon.attr('class', 'fa fa-play started folder-load-status');
-        $folderState.text(`${started}/${total} ${$.i18n('started')}`).addClass('fv-folder-state-started');
-    } else if (paused > 0) {
-        $folderIcon.attr('class', 'fa fa-pause paused folder-load-status');
-        $folderState.text(`${paused}/${total} ${$.i18n('paused')}`).addClass('fv-folder-state-paused');
-    } else if (unknown > 0) {
-        $folderIcon.attr('class', 'fa fa-question-circle unknown folder-load-status');
-        $folderState.text(translateVmText("common.runtime.1-2-unknown", "$1/$2 unknown", unknown, total)).addClass('fv-folder-state-unknown');
-    } else {
-        $folderIcon.attr('class', 'fa fa-square stopped folder-load-status');
-        $folderState.text(`${stopped}/${total} ${$.i18n('stopped')}`).addClass('fv-folder-state-stopped');
-    }
+    const aggregate = vmMemberModel.aggregateFolderState({ started, paused, stopped, unknown });
+    $folderIcon.attr('class', 'fa ' + aggregate.icon + ' ' + aggregate.key + ' folder-load-status');
+    const label = aggregate.key === 'unknown' ? translateVmText("common.runtime.1-2-unknown", "$1/$2 unknown", unknown, total)
+        : aggregate.count + '/' + total + ' ' + $.i18n(aggregate.key);
+    $folderState.text(label).addClass('fv-folder-state-' + aggregate.key);
     const badgePrefs = folderTypePrefs?.badges || {};
     folderBadgeApi.applyStatus($folderIcon, badgePrefs);
 
@@ -2649,8 +2626,7 @@ const cloneVmFolderFromMenu = async (id) => {
         if (!nextName) {
             return;
         }
-        const clonePayload = { ...source, name: nextName };
-        for (const key of ['id', 'createdAt', 'updatedAt', 'status', 'runtimeContainers']) delete clonePayload[key];
+        const clonePayload = utils.cloneStoredFolder(source, nextName);
         $('div.spinner.fixed').show('slow');
         try {
             await pluginRequestClient.postJson('/plugins/folderview.plus/server/create.php', {
@@ -3311,15 +3287,8 @@ const updateVmFolderRuntimeSummary = (id, folder) => {
     const $folderRow = $(`tr[class~="folder-id-${id}"]`);
     const $folderIcon = $folderRow.find(`i[id="load-folder-${id}"]`);
     const $folderState = $folderRow.find('span.folder-state');
-    const aggregate = started > 0
-        ? { count: started, key: 'started', icon: 'fa-play', className: 'started' }
-        : (paused > 0
-            ? { count: paused, key: 'paused', icon: 'fa-pause', className: 'paused' }
-            : (unknown > 0 ? { count: unknown, key: 'unknown', icon: 'fa-question-circle', className: 'unknown' }
-                : { count: stopped, key: 'stopped', icon: 'fa-square', className: 'stopped' }));
-    const aggregateColorClass = aggregate.className === 'started'
-        ? 'green-text'
-        : (aggregate.className === 'paused' ? 'orange-text' : (aggregate.className === 'stopped' ? 'red-text' : ''));
+    const aggregate = vmMemberModel.aggregateFolderState({ started, paused, stopped, unknown });
+    const aggregateColorClass = aggregate.colorClass;
     $folderIcon.removeClass('fa-play fa-pause fa-square fa-question-circle fa-refresh fa-spin fa-spinner fa-circle-o-notch started paused stopped unknown green-text orange-text red-text')
         .addClass(`fa ${aggregate.icon} ${aggregate.className} ${aggregateColorClass} folder-load-status`)
         .removeAttr('aria-busy');

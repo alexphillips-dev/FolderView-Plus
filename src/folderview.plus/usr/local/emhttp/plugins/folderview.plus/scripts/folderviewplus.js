@@ -665,7 +665,7 @@ let pendingSecondarySurfaceFrameByType = {
     docker: null,
     vm: null
 };
-let pendingActiveAdvancedSurfaceFrame = null;
+
 let settingsSectionRegistrySignature = '';
 let trackedSettingsInputsCache = null;
 let rowLongPressByType = {
@@ -786,24 +786,6 @@ const settingsUiState = {
 const SETTINGS_SEARCH_ALIASES_BY_SECTION = window.FolderViewPlusSettingsSections?.SETTINGS_SEARCH_ALIASES_BY_SECTION
     || window.SETTINGS_SEARCH_ALIASES_BY_SECTION
     || {};
-const createAdvancedModuleLoadEntry = () => ({
-    loaded: false,
-    pending: null,
-    lastLoadedAt: 0,
-    lastErrorAt: 0,
-    lastErrorMessage: ''
-});
-const advancedDataLoadState = {
-    loaded: false,
-    pending: null,
-    modules: {
-        docker_backups: createAdvancedModuleLoadEntry(),
-        vm_backups: createAdvancedModuleLoadEntry(),
-        docker_templates: createAdvancedModuleLoadEntry(),
-        vm_templates: createAdvancedModuleLoadEntry(),
-        change_history: createAdvancedModuleLoadEntry()
-    }
-};
 const advancedModuleStatusByKey = {
     docker_backups: { state: 'idle', message: '' },
     vm_backups: { state: 'idle', message: '' },
@@ -1231,49 +1213,6 @@ const writeActiveAdvancedSearchQuery = (query) => {
     const map = normalizeAdvancedSearchMap(settingsUiState.advancedSearchByTab);
     map[tab] = normalizedFilter(query);
     settingsUiState.advancedSearchByTab = map;
-};
-
-const normalizeAdvancedModuleKeys = (modulesInput = null) => {
-    if (!Array.isArray(modulesInput)) {
-        return [];
-    }
-    const deduped = new Set();
-    for (const key of modulesInput) {
-        const normalized = String(key || '').trim().toLowerCase();
-        if (!normalized || !ADVANCED_MODULE_KEYS.includes(normalized)) {
-            continue;
-        }
-        deduped.add(normalized);
-    }
-    return Array.from(deduped);
-};
-
-const getAdvancedModulesForTab = (tab, includeSearchAll = false) => {
-    if (includeSearchAll) {
-        return [...ADVANCED_MODULE_KEYS];
-    }
-    const group = normalizeAdvancedGroup(tab);
-    return [...(ADVANCED_MODULE_KEYS_BY_TAB[group] || [])];
-};
-
-const getRequestedAdvancedModuleKeys = ({
-    force = false,
-    explicitModules = null,
-    tab = null,
-    includeSearchAll = false
-} = {}) => {
-    const normalizedExplicit = normalizeAdvancedModuleKeys(explicitModules);
-    if (normalizedExplicit.length > 0) {
-        return normalizedExplicit;
-    }
-    if (force === true) {
-        return [...ADVANCED_MODULE_KEYS];
-    }
-    if (settingsUiState.mode !== 'advanced') {
-        return [];
-    }
-    const targetTab = tab === null ? settingsUiState.advancedTab : tab;
-    return getAdvancedModulesForTab(targetTab, includeSearchAll);
 };
 
 const persistActiveAdvancedSection = (sectionKey) => {
@@ -3374,6 +3313,8 @@ const getSettingsWorkspacesApi = (() => {
             createManualBackup,
             restoreLatestBackup,
             restoreBackupEntry,
+            globalRollbackApi,
+            rollbackLatestCheckpoint,
             offerRecoveryDockerOrderRetry,
             flushRecoveryPreferenceSaves,
             downloadBackupEntry,
@@ -7561,7 +7502,7 @@ const getDockerStartOrderFolderOptionsCached = () => {
             options,
             byId: new Map(options.map((folder) => [String(folder.id), folder])),
             html: options.length
-                ? options.map((folder) => `<option value="${escapeHtml(folder.id)}">${escapeHtml(folder.name)}</option>`).join('')
+                ? options.map((folder) => `<option value="${escapeHtml(folder.id)}" data-fvplus-user-content>${escapeHtml(folder.name)}</option>`).join('')
                 : '<option value="">No folders available</option>'
         };
     }
@@ -7576,7 +7517,7 @@ const getDockerStartOrderContainerOptionsCached = () => {
             signature,
             names,
             html: names.length
-                ? names.map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('')
+                ? names.map((name) => `<option value="${escapeHtml(name)}" data-fvplus-user-content>${escapeHtml(name)}</option>`).join('')
                 : '<option value="">No containers available</option>'
         };
     }
@@ -8078,24 +8019,6 @@ const scheduleSettingsSecondarySurfaces = (type, { immediate = false } = {}) => 
     });
 };
 
-const scheduleActiveAdvancedSecondarySurfaces = ({ immediate = false } = {}) => {
-    if (immediate) {
-        if (pendingActiveAdvancedSurfaceFrame !== null) {
-            window.cancelAnimationFrame(pendingActiveAdvancedSurfaceFrame);
-            pendingActiveAdvancedSurfaceFrame = null;
-        }
-        renderActiveAdvancedSecondarySurfaces();
-        return;
-    }
-    if (pendingActiveAdvancedSurfaceFrame !== null) {
-        return;
-    }
-    pendingActiveAdvancedSurfaceFrame = window.requestAnimationFrame(() => {
-        pendingActiveAdvancedSurfaceFrame = null;
-        renderActiveAdvancedSecondarySurfaces();
-    });
-};
-
 const syncSettingsConfigurationAvailability = (type) => {
     const table = document.getElementById(tableIdByType[type])?.closest('.folder-table');
     if (!table) return;
@@ -8379,49 +8302,6 @@ const refreshType = async (type, options = {}) => {
     };
 };
 
-const getAdvancedModuleLoadEntry = (moduleKey) => {
-    if (!Object.prototype.hasOwnProperty.call(advancedDataLoadState.modules, moduleKey)) {
-        return null;
-    }
-    return advancedDataLoadState.modules[moduleKey];
-};
-
-const markAdvancedModuleLoadSuccess = (moduleKey) => {
-    const state = getAdvancedModuleLoadEntry(moduleKey);
-    if (!state) {
-        return;
-    }
-    state.loaded = true;
-    state.lastLoadedAt = Date.now();
-    state.lastErrorAt = 0;
-    state.lastErrorMessage = '';
-    setAdvancedModuleStatus(moduleKey, 'idle', '');
-};
-
-const markAdvancedModuleLoadError = (moduleKey, error) => {
-    const state = getAdvancedModuleLoadEntry(moduleKey);
-    if (!state) {
-        return;
-    }
-    const message = error?.message || String(error || 'Unknown error');
-    state.loaded = false;
-    state.lastErrorAt = Date.now();
-    state.lastErrorMessage = message;
-    setAdvancedModuleStatus(moduleKey, 'error', message);
-};
-
-const isAdvancedModuleStale = (moduleKey, force = false) => {
-    if (force === true) {
-        return true;
-    }
-    const state = getAdvancedModuleLoadEntry(moduleKey);
-    if (!state || state.loaded !== true) {
-        return true;
-    }
-    const age = Date.now() - Number(state.lastLoadedAt || 0);
-    return !Number.isFinite(age) || age >= ADVANCED_MODULE_STALE_MS;
-};
-
 const backupRefreshSequence = { docker: 0, vm: 0 };
 const backupRefreshRequests = { docker: null, vm: null };
 const acceptBackupDeletion = (type, response) => {
@@ -8464,102 +8344,51 @@ const refreshBackups = (type, { quiet = false } = {}) => {
     return request;
 };
 
-const refreshTemplates = async (type, { quiet = false } = {}) => {
+const templateRefreshRequests = { docker: null, vm: null };
+const acceptTemplateMutation = (type, templates) => {
+    templateRefreshRequests[type] = Promise.resolve(true);
+    templatesByType[type] = templates;
+    markAdvancedModuleLoadSuccess(`${type}_templates`);
+};
+const refreshTemplates = (type, { quiet = false } = {}) => {
     const resolvedType = normalizeManagedType(type);
     const moduleKey = `${resolvedType}_templates`;
     setAdvancedModuleStatus(moduleKey, 'loading');
-    try {
-        templatesByType[resolvedType] = await fetchTemplates(resolvedType);
-        markAdvancedModuleLoadSuccess(moduleKey);
-    } catch (error) {
-        templatesByType[resolvedType] = [];
-        markAdvancedModuleLoadError(moduleKey, error);
-        if (!quiet) {
-            showError(`Failed to load ${resolvedType.toUpperCase()} templates`, error);
+    const request = Promise.resolve().then(async () => {
+        let succeeded = true;
+        try {
+            const templates = await fetchTemplates(resolvedType);
+            if (request !== templateRefreshRequests[resolvedType]) return templateRefreshRequests[resolvedType];
+            templatesByType[resolvedType] = templates;
+            markAdvancedModuleLoadSuccess(moduleKey);
+        } catch (error) {
+            if (request !== templateRefreshRequests[resolvedType]) return templateRefreshRequests[resolvedType];
+            succeeded = false;
+            templatesByType[resolvedType] = [];
+            markAdvancedModuleLoadError(moduleKey, error);
+            if (!quiet) showError(`Failed to load ${resolvedType.toUpperCase()} templates`, error);
         }
         renderTemplateRows(resolvedType);
         renderOperationsWorkspace();
         refreshSettingsUx();
-        return false;
-    }
-    renderTemplateRows(resolvedType);
-    renderOperationsWorkspace();
-    refreshSettingsUx();
-    return true;
+        return succeeded;
+    });
+    templateRefreshRequests[resolvedType] = request;
+    return request;
 };
 
-const ensureAdvancedDataLoaded = async (options = {}) => {
-    const resolvedOptions = options && typeof options === 'object' ? options : {};
-    const force = resolvedOptions.force === true;
-    const requestedModules = getRequestedAdvancedModuleKeys({
-        force,
-        explicitModules: resolvedOptions.modules,
-        tab: resolvedOptions.tab ?? null,
-        includeSearchAll: resolvedOptions.includeSearchAll === true
-            || (settingsUiState.searchAllAdvanced === true && Boolean(settingsUiState.query))
-    });
-    if (requestedModules.length <= 0) {
-        advancedDataLoadState.loaded = ADVANCED_MODULE_KEYS.every((key) => advancedDataLoadState.modules[key]?.loaded === true);
-        return;
+const { ensureAdvancedDataLoaded, scheduleActiveAdvancedSecondarySurfaces,
+    markAdvancedModuleLoadSuccess, markAdvancedModuleLoadError } = window.FolderViewPlusSettingsSections.createAdvancedCoordinator({
+    settingsUiState, normalizeAdvancedGroup, renderActiveAdvancedSecondarySurfaces,
+    setAdvancedModuleStatus: (...args) => setAdvancedModuleStatus(...args),
+    loaders: {
+        docker_backups: options => refreshBackups('docker', options),
+        vm_backups: options => refreshBackups('vm', options),
+        docker_templates: options => refreshTemplates('docker', options),
+        vm_templates: options => refreshTemplates('vm', options),
+        change_history: options => refreshChangeHistory(options)
     }
-    const quiet = resolvedOptions.quiet !== false;
-
-    let refreshed = false;
-    const runModuleRefresh = async (moduleKey) => {
-        const state = getAdvancedModuleLoadEntry(moduleKey);
-        if (!state) {
-            return;
-        }
-        if (state.pending) return state.pending;
-        if (!isAdvancedModuleStale(moduleKey, force === true)) return;
-        refreshed = true;
-        state.pending = (async () => {
-            if (moduleKey === 'docker_backups') {
-                return refreshBackups('docker', { quiet });
-            }
-            if (moduleKey === 'vm_backups') {
-                return refreshBackups('vm', { quiet });
-            }
-            if (moduleKey === 'docker_templates') {
-                return refreshTemplates('docker', { quiet });
-            }
-            if (moduleKey === 'vm_templates') {
-                return refreshTemplates('vm', { quiet });
-            }
-            if (moduleKey === 'change_history') {
-                return refreshChangeHistory({ quiet });
-            }
-        })();
-        try {
-            return await state.pending;
-        } finally {
-            state.pending = null;
-        }
-    };
-
-    const pending = Promise.allSettled(requestedModules.map((moduleKey) => runModuleRefresh(moduleKey)));
-    advancedDataLoadState.pending = pending;
-    let results = [];
-    try {
-        results = await pending;
-    } finally {
-        if (advancedDataLoadState.pending === pending) {
-            advancedDataLoadState.pending = null;
-        }
-        advancedDataLoadState.loaded = ADVANCED_MODULE_KEYS.every((key) => advancedDataLoadState.modules[key]?.loaded === true);
-    }
-    if (refreshed) scheduleActiveAdvancedSecondarySurfaces({ immediate: settingsUiState.initialized !== true });
-    return results.flatMap((result, index) => {
-        const moduleKey = requestedModules[index];
-        if (result.status === 'rejected') {
-            return [`${moduleKey} failed to load`];
-        }
-        if (result.value === false) {
-            return [`${moduleKey} returned an incomplete result`];
-        }
-        return [];
-    });
-};
+});
 
 let releaseInitialSettingsHydration = null;
 const hydrateSettingsRuntime = async (initialBootstrap = false) => {
@@ -8647,7 +8476,7 @@ const refreshAll = async () => {
     const coreResult = await refreshCoreData();
     // Explicit refresh/recovery workflows retain their historical completion
     // semantics even though first paint no longer waits for host discovery.
-    await coreResult?.runtimeHydrationPromise;
+    const runtimeResults = await coreResult?.runtimeHydrationPromise;
     const advancedFailures = await ensureAdvancedDataLoaded({ force: true });
     refreshSettingsUx();
     recordPerformanceDiagnosticsSample('settings', 'manualRefresh', perfNowMs() - startedAt, {
@@ -8657,6 +8486,7 @@ const refreshAll = async () => {
     return {
         degradedReasons: [
             ...(Array.isArray(coreResult?.degradedReasons) ? coreResult.degradedReasons : []),
+            ...(runtimeResults || []).flatMap(result => result.status === 'rejected' ? ['runtime'] : result.value?.degradedReasons || []),
             ...(Array.isArray(advancedFailures) ? advancedFailures : [])
         ]
     };
@@ -9918,11 +9748,36 @@ const previewFolderRuntimeAction = (...args) => getSettingsRuntimeActionsApi().p
 const applyFolderRuntimeAction = (...args) => getSettingsRuntimeActionsApi().applyFolderRuntimeAction(...args);
 const invalidateFolderRuntimePreview = (...args) => getSettingsRuntimeActionsApi().invalidateFolderRuntimePreview(...args);
 
-const refreshRestoredConfiguration = (type, restore) => Promise.all([
-    refreshType(type),
-    refreshBackups(type),
-    ...(restore?.templatesRestored === true ? [refreshTemplates(type, { quiet: true })] : [])
-]);
+const describeBackupRestore = (type, target, undo = false) => {
+    const details = [(type === 'docker' ? 'Docker' : 'VM') + ' · ' + formatTimestamp(target.createdAt),
+        surfaceT('legacy.surface.c4d6bb200f4c058a', 'Folders') + ' · ' + target.count];
+    if (target.hasPrefs !== false) details.push(surfaceT('legacy.surface.66962f72a0888373', 'Preferences'));
+    if (Number.isSafeInteger(target.templateCount)) {
+        const label = type === 'docker' ? surfaceT('legacy.surface.7dc3b883bd969129', 'Docker templates')
+            : surfaceT('legacy.surface.dd0cd068e29a63da', 'VM templates');
+        details.push(surfaceT('legacy.surface.95e154398a4bc009', 'Replace') + ' · ' + label + ' · ' + target.templateCount);
+    }
+    if (!undo && !isSettingsConfigurationUnavailable(type) && target.hasPrefs !== false) {
+        details.push(surfaceT('legacy.surface.170796299d00e8f9', 'Restore this snapshot’s folders and saved preferences? A safety backup is created first.'));
+    }
+    return details.join('\n');
+};
+
+const refreshRestoredConfiguration = async (type, restore, undo = false) => {
+    const requests = [() => refreshType(type), () => refreshBackups(type, { quiet: true })];
+    if (restore?.templatesRestored === true) requests.push(() => refreshTemplates(type, { quiet: true }));
+    if (undo) requests.push(() => refreshChangeHistory({ quiet: true }));
+    const results = await Promise.allSettled(requests.map(async request => request()));
+    return results.every(({ status, value }) => status === 'fulfilled' && value !== false && !value?.hasErrors && !value?.degradedReasons?.length);
+};
+
+const showCommittedRestoreWarning = (restore) => {
+    const warning = surfaceT('settings.groups.refresh-needed', 'The folders were saved. Refresh the page to show the latest configuration.');
+    const notice = { title: surfaceT('common.repair.restore-complete-8f83d9', 'Restore complete.'), type: 'warning',
+        text: [warning, restore.backup?.name].filter(Boolean).join('\n') };
+    if (['queued', 'failed'].includes(restore.dockerOrderSync)) return offerRecoveryDockerOrderRetry(restore.dockerOrderSync, notice);
+    return window.FolderViewPlusUI.alert({ title: notice.title, message: notice.text, tone: notice.type });
+};
 
 const offerRecoveryDockerOrderRetry = async (status, { title, text } = {}) => {
     while (status === 'queued' || status === 'failed') {
@@ -9952,17 +9807,22 @@ const offerRecoveryDockerOrderRetry = async (status, { title, text } = {}) => {
     }
 };
 
-const undoLatestChange = (type) => {
-    let resolvedType;
+const undoLatestChange = async (type) => {
+    let resolvedType, target;
     try {
         resolvedType = normalizeManagedType(type);
+        const response = await apiGetJson('/plugins/folderview.plus/server/backup.php', {
+            data: { type: resolvedType, action: 'preview_undo' }, cache: false
+        });
+        target = { ...response?.target };
+        if (!response?.ok || !target?.name || !target?.reviewHash) throw new Error(response?.error || 'No undo-capable backups found.');
     } catch (error) {
         showError('Undo failed', error);
         return;
     }
     swal({
         title: 'Undo latest change?',
-        text: `Restore the latest undo-capable ${resolvedType.toUpperCase()} backup snapshot.`,
+        text: describeBackupRestore(resolvedType, target, true),
         type: 'warning',
         showCancelButton: true,
         confirmButtonText: 'Undo',
@@ -9973,10 +9833,10 @@ const undoLatestChange = (type) => {
             return;
         }
         await withAdvancedOperationLock(resolvedType, 'backups', `${resolvedType.toUpperCase()} undo restore`, async () => {
+            let restore;
             try {
-                const restore = await restoreLatestUndo(resolvedType);
-                await refreshRestoredConfiguration(resolvedType, restore);
-                await refreshChangeHistory();
+                restore = await restoreLatestUndo(resolvedType, target);
+                if (!await refreshRestoredConfiguration(resolvedType, restore, true)) return showCommittedRestoreWarning(restore);
                 await offerRecoveryDockerOrderRetry(restore.dockerOrderSync);
                 swal({
                     title: 'Undo complete',
@@ -9984,6 +9844,7 @@ const undoLatestChange = (type) => {
                     type: 'success'
                 });
             } catch (error) {
+                if (restore) return showCommittedRestoreWarning(restore);
                 showError('Undo failed', error);
             }
         });
@@ -10036,16 +9897,15 @@ const restoreBackupEntry = (type, name, reviewHash = '') => {
     if (!ensureRuntimeConflictActionAllowed(`Restore ${resolvedType === 'docker' ? 'Docker' : 'VM'} backup`)) {
         return;
     }
-    const reviewedHash = reviewHash || (backupsByType[resolvedType] || []).find((backup) => backup.name === name)?.reviewHash;
-    if (!reviewedHash) {
+    const target = (backupsByType[resolvedType] || []).find(backup => backup.name === name);
+    const reviewedHash = target?.reviewHash;
+    if (!reviewedHash || (reviewHash && reviewHash !== reviewedHash)) {
         showError('Restore failed', 'The selected backup changed. Refresh and try again.');
         return;
     }
     swal({
         title: 'Restore this backup?',
-        text: isSettingsConfigurationUnavailable(resolvedType)
-            ? formatTimestamp((backupsByType[resolvedType] || []).find(backup => backup.name === name)?.createdAt)
-            : surfaceT('legacy.surface.170796299d00e8f9', 'Restore this snapshot’s folders and saved preferences? A safety backup is created first.'),
+        text: describeBackupRestore(resolvedType, target),
         type: 'warning',
         showCancelButton: true,
         confirmButtonText: 'Restore',
@@ -10056,12 +9916,14 @@ const restoreBackupEntry = (type, name, reviewHash = '') => {
             return;
         }
         await withAdvancedOperationLock(resolvedType, 'backups', `${resolvedType.toUpperCase()} backup restore`, async () => {
+            let restore;
             try {
-                const restore = await restoreBackupByName(resolvedType, name, true, reviewedHash);
-                await refreshRestoredConfiguration(resolvedType, restore);
+                restore = await restoreBackupByName(resolvedType, name, true, reviewedHash);
+                if (!await refreshRestoredConfiguration(resolvedType, restore)) return showCommittedRestoreWarning(restore);
                 await offerRecoveryDockerOrderRetry(restore.dockerOrderSync);
                 await offerUndoAction(resolvedType, restore.backup, 'Backup restore');
             } catch (error) {
+                if (restore) return showCommittedRestoreWarning(restore);
                 showError('Restore failed', error);
             }
         });
@@ -10082,7 +9944,7 @@ const restoreLatestBackup = async (type) => {
     let target;
     try {
         const { backups } = await fetchBackups(resolvedType);
-        target = backups.find((backup) => Number.isSafeInteger(backup?.count) && backup.count > 0);
+        target = { ...backups.find((backup) => Number.isSafeInteger(backup?.count) && backup.count > 0) };
         if (!target?.name || !target.reviewHash) throw new Error('No non-empty backups available.');
     } catch (error) {
         showError('Restore failed', error);
@@ -10090,9 +9952,7 @@ const restoreLatestBackup = async (type) => {
     }
     swal({
         title: 'Restore latest backup?',
-        text: isSettingsConfigurationUnavailable(resolvedType)
-            ? formatTimestamp(target.createdAt)
-            : [surfaceT('legacy.surface.170796299d00e8f9', 'Restore this snapshot’s folders and saved preferences? A safety backup is created first.'), formatTimestamp(target.createdAt)].join('\n'),
+        text: describeBackupRestore(resolvedType, target),
         type: 'warning',
         showCancelButton: true,
         confirmButtonText: 'Restore',
@@ -10105,6 +9965,7 @@ const restoreLatestBackup = async (type) => {
         await withAdvancedOperationLock(resolvedType, 'backups', `${resolvedType.toUpperCase()} latest-backup restore`, async () => {
             const progressTotal = 4;
             let progressOpen = false;
+            let restore;
             const setProgress = (completed, label) => {
                 updateImportApplyProgressDialog({
                     completed: Math.max(0, Math.min(progressTotal, completed)),
@@ -10119,12 +9980,16 @@ const restoreLatestBackup = async (type) => {
                     setProgress(0, surfaceT("common.repair.creating-safety-backup-99eaaf", "Creating safety backup..."));
                 }
 
-                const restore = await restoreLatest(resolvedType, target.name, target.reviewHash), undoBackup = restore.backup;
+                restore = await restoreLatest(resolvedType, target.name, target.reviewHash);
+                const undoBackup = restore.backup;
                 if (undoBackup?.name) setProgress(1, `Safety backup created: ${undoBackup.name}`);
 
                 setProgress(2, 'Restored latest backup snapshot.');
 
-                await refreshRestoredConfiguration(resolvedType, restore);
+                if (!await refreshRestoredConfiguration(resolvedType, restore)) {
+                    closeImportApplyProgressDialog();
+                    return showCommittedRestoreWarning(restore);
+                }
                 setProgress(3, `Refreshed ${resolvedType === 'docker' ? 'Docker' : 'VM'} folders.`);
                 setProgress(progressTotal, surfaceT("common.repair.restore-complete-8f83d9", "Restore complete."));
                 await new Promise((resolve) => setTimeout(resolve, 180));
@@ -10137,6 +10002,7 @@ const restoreLatestBackup = async (type) => {
                 if (progressOpen) {
                     closeImportApplyProgressDialog();
                 }
+                if (restore) return showCommittedRestoreWarning(restore);
                 showError('Restore failed', error);
             }
         });
@@ -10316,8 +10182,7 @@ const createTemplateFromFolder = async (type) => {
     }
     await withAdvancedOperationLock(type, 'templates', `${type.toUpperCase()} template create`, async () => {
         try {
-            templatesByType[type] = await createTemplate(type, folderId, templateName);
-            markAdvancedModuleLoadSuccess(`${type}_templates`);
+            acceptTemplateMutation(type, await createTemplate(type, folderId, templateName));
             $(`#${type}-template-name`).val('');
             $(`#${type}-operations-template-search`).val('');
             selectedOperationsTemplateIdByType[type] = String(templatesByType[type][templatesByType[type].length - 1]?.id || '');
@@ -10398,8 +10263,7 @@ const deleteTemplateEntry = (type, templateId) => {
         }
         await withAdvancedOperationLock(type, 'templates', `${type.toUpperCase()} template delete`, async () => {
             try {
-                templatesByType[type] = await deleteTemplate(type, templateId);
-                markAdvancedModuleLoadSuccess(`${type}_templates`);
+                acceptTemplateMutation(type, await deleteTemplate(type, templateId));
                 renderTemplateRows(type);
                 renderOperationsWorkspace();
             } catch (error) {
@@ -10653,8 +10517,7 @@ const bulkTemplateAction = (type, action) => {
                 for (const template of selectedTemplates) {
                     nextTemplates = await deleteTemplate(type, String(template.id || ''));
                 }
-                templatesByType[type] = nextTemplates;
-                markAdvancedModuleLoadSuccess(`${type}_templates`);
+                acceptTemplateMutation(type, nextTemplates);
                 selectedTemplateIdsByType[type] = new Set();
                 renderTemplateRows(type);
             } catch (error) {
@@ -10702,13 +10565,13 @@ const settingsSupportActions = settingsActionSupportModule.createSupportActions(
     toPrettyJson,
     trackDiagnosticsEvent,
     apiGetJson,
-    apiGetText,
     setUpdateStatus,
     setRollbackStatus,
     showError,
     updateTools,
     globalRollbackApi,
     offerRecoveryDockerOrderRetry,
+    refreshThemeWorkspace: () => getThemeWorkspaceApi().readWorkspace(),
     refreshAll,
     downloadType,
     importType,
@@ -10718,7 +10581,6 @@ const {
     runScheduledBackupNow,
     runConflictInspector,
     checkForUpdatesNow,
-    showDevForceRefreshHelper,
     createRollbackCheckpoint,
     rollbackLatestCheckpoint,
     fileManager,
@@ -10817,7 +10679,6 @@ settingsActionSupportModule.registerActions(window, {
     exportSupportBundle,
     runConflictInspector,
     checkForUpdatesNow,
-    showDevForceRefreshHelper,
     moveFolderRow,
     moveFolderRowBesideSibling,
     moveFolderToRootQuick,

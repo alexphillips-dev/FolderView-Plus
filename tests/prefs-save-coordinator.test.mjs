@@ -333,16 +333,21 @@ test('preference coordinator rebases and retries a revision conflict without rol
     assert.equal(coordinator.getDiagnostics().types.docker.status, 'saved');
 });
 
-for (const collection of ['autoRules', 'folderGroups']) test(`concurrent ${collection} saves preserve the committed collection and still rebase over unrelated preferences`, async () => {
+for (const collection of ['autoRules', 'folderGroups', 'pinnedFolderIds', 'importPresets']) test(`concurrent ${collection} saves preserve the committed collection and still rebase over unrelated preferences`, async () => {
     const api = loadModule();
-    const incoming = [{ id: 'rule-from-this-tab' }];
-    const otherRule = [{ id: 'rule-from-another-tab' }];
+    const values = id => {
+        const items = id ? [{ id }] : [];
+        if (collection === 'importPresets') return { custom: items };
+        return collection === 'pinnedFolderIds' ? items.map(item => item.id) : items;
+    };
+    const incoming = values('this-tab');
+    const otherRule = values('another-tab');
     for (const sameField of [true, false]) {
         let releaseWrite;
         let resolveWriteStarted;
         const allowWrite = new Promise(resolve => { releaseWrite = resolve; });
         const writeStarted = new Promise(resolve => { resolveWriteStarted = resolve; });
-        let stored = normalizePrefs({ [collection]: [], _metadata: { prefsRevision: 1 } });
+        let stored = normalizePrefs({ [collection]: values(), _metadata: { prefsRevision: 1 } });
         const writes = [];
         const storage = createStorage();
         const writer = api.createPreferenceSaveCoordinator({
@@ -366,7 +371,7 @@ for (const collection of ['autoRules', 'folderGroups']) test(`concurrent ${colle
         const settlement = sameField ? assert.rejects(save, /Review and save your changes again/) : save;
         await writeStarted;
         stored = normalizePrefs({
-            [collection]: sameField ? otherRule : [], groupUnassignedItems: true,
+            [collection]: sameField ? otherRule : values(), groupUnassignedItems: true,
             _metadata: { prefsRevision: 2 }
         });
         releaseWrite();
@@ -377,6 +382,22 @@ for (const collection of ['autoRules', 'folderGroups']) test(`concurrent ${colle
         assert.equal(writer.getOptimisticPrefs('docker').groupUnassignedItems, true);
         assert.deepEqual(storage.snapshot(), {});
     }
+});
+
+test('a preset default change is independent from custom entries, but a queued stale list cannot use a broadcast revision', async () => {
+    const api = loadModule();
+    const old = normalizePrefs({ importPresets: { custom: [] }, _metadata: { prefsRevision: 1 } });
+    const peer = normalizePrefs({ importPresets: { custom: [{ id: 'peer' }] }, _metadata: { prefsRevision: 2 } });
+    const writes = [];
+    const coordinator = api.createPreferenceSaveCoordinator({ normalizePrefs, storage: createStorage(), debounceMs: 0,
+        writePrefs: (_type, patch) => { writes.push(patch); return api.mergePatch(peer, patch); } });
+    coordinator.reconcile('vm', old);
+    const saving = coordinator.save('vm', { importPresets: { custom: [{ id: 'local' }] } });
+    coordinator.reconcile('vm', peer);
+    await assert.rejects(saving, /Review and save/);
+    const saved = await coordinator.save('vm', { importPresets: { defaultId: 'builtin:skip' } }, { currentPrefs: old });
+    assert.deepEqual(writes, [{ importPresets: { defaultId: 'builtin:skip' } }]);
+    assert.deepEqual(saved.importPresets.custom, peer.importPresets.custom);
 });
 
 test('folder visibility mutations rebase across tabs and a whole-list reset supersedes earlier queued changes', async () => {
@@ -1154,6 +1175,44 @@ test('Startup mode, wait and batch edits are durable before the network debounce
     assert.deepEqual(JSON.parse(JSON.stringify(restored.dockerStartOrder)), {
         mode: 'custom-batches', batches: [batch], containerWaits: { peer: 11, selected: 0 }
     });
+    assert.deepEqual(storage.snapshot(), {});
+});
+
+for (const status of [400, 409]) test(`an independent queued edit survives a ${status} rejection and a second reload with its own revision`, async () => {
+    const api = loadModule();
+    const revision = status === 400 ? 1 : 2;
+    const original = normalizePrefs({ sortMode: 'manual', _metadata: { prefsRevision: revision, prefsRecoveryRevision: 0 } });
+    const first = { patch: { sortMode: 'invalid' }, mutationId: 'origin-1', expectedRevision: 1 };
+    const pending = { patch: { dashboard: { names: false }, pinnedFolderIds: ['local'] },
+        mutationId: 'origin-2', expectedRevision: revision, expectedRecoveryRevision: 0, pinnedFolderIdsBase: [] };
+    const storage = createStorage({ [api.STORAGE_PREFIX + 'vm.origin.1']: JSON.stringify({
+        schemaVersion: 2, sourceId: 'origin', patch: { ...first.patch, ...pending.patch }, operation: first, pending
+    }) });
+    const writes = [];
+    const options = { storage, normalizePrefs, debounceMs: 0, window: {}, fetchPrefs: async () => original };
+    const reopened = api.createPreferenceSaveCoordinator({ ...options, writePrefs: (_type, patch) => {
+        writes.push(patch);
+        if (writes.length === 1) throw Object.assign(new Error('Rejected'), { status });
+        return new Promise(() => {});
+    } });
+    await reopened.hydrateFromServer('vm', { replay: false });
+    await assert.rejects(reopened.flush('vm'), /Rejected/);
+    const record = JSON.parse(Object.values(storage.snapshot())[0]);
+    assert.deepEqual(record.operation, pending);
+    assert.equal(record.pending, null);
+    const replay = [];
+    const second = api.createPreferenceSaveCoordinator({ ...options, writePrefs: (_type, patch, context) => {
+        replay.push(structuredClone({ patch, context }));
+        return { prefs: api.mergePatch(original, patch), metadata: { prefsRevision: revision + 1, prefsRecoveryRevision: 0 } };
+    } });
+    await second.hydrateFromServer('vm');
+    const saved = await second.flush('vm');
+    assert.deepEqual(replay, [{ patch: pending.patch, context: {
+        expectedRevision: revision, expectedRecoveryRevision: 0, clientMutationId: pending.mutationId
+    } }]);
+    assert.equal(saved.sortMode, 'manual');
+    assert.equal(saved.dashboard.names, false);
+    assert.deepEqual(saved.pinnedFolderIds, ['local']);
     assert.deepEqual(storage.snapshot(), {});
 });
 

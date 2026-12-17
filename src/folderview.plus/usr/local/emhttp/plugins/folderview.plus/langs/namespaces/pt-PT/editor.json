@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "pt-PT",
         "namespace": "editor",
-        "content-revision": "fc154d0cdd01e16e61fbc6e47b9bd0a9d726d9c03b48e79dd9e9147dc58a6a81"
+        "content-revision": "b06ccc643cad6b42ee353b2ab64afc94605f3c87215c015db40d34f2b709f86d"
     },
     "editor.settings.information-about": "Informações sobre $1",
     "editor.actions.add-custom": "Adicionar uma ação personalizada",
@@ -63,5 +63,6 @@
     "editor.members.assignment-match": "Corresponde a $1 · $2",
     "editor.members.assignment-preview": "Visualização · $1",
     "editor.members.assignment-none": "Nenhuma atribuição de pasta",
-    "editor.members.assignment-loading": "Carregando tarefa…"
+    "editor.members.assignment-loading": "Carregando tarefa…",
+    "editor.actions.limit": "Uma pasta pode ter até $1 ações personalizadas."
 }

@@ -35,6 +35,12 @@ for (const type of ['docker', 'vm']) for (const kind of ['folder', 'defaults', '
         }
     });
 }
+test('upload rechecks the actual icon bytes after a same-size, same-timestamp replacement', () => {
+    assert.deepEqual(run({ action: 'replace-outside-plugin' }), {
+        first: ['new.png', false], second: ['new.png', true], oldUpdated: true,
+        originalAvailable: true, replacementIntact: true
+    });
+});
 test('rename refuses the current unsaved editor selection', () => {
     const result = run({ selectedIcon: aliases[0] });
     assert.match(result.error || '', /Remove or replace.*references.*renaming/i);

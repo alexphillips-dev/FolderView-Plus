@@ -567,7 +567,7 @@
       "owner": "server-durable-storage",
       "consumers": ["plugin-pages", "server-endpoints"],
       "stateModel": "request-scoped",
-      "dependsOn": [],
+      "dependsOn": ["server/lib.backup-lifecycle.php"],
       "compatibilityGlobals": [],
       "loadedBy": "server/lib.php",
       "functionInventory": { "count": 27, "sha256": "ef122df9088068e13413583c152b511f472d46ebd9097b0c2e2a68480f24b1e4" }
@@ -719,8 +719,8 @@
     },
     {
       "file": "server/lib.backup-lifecycle.php",
-      "owner": "scheduled-backup-install-lock",
-      "consumers": ["server-endpoints", "scheduled-backup-cli"],
+      "owner": "configuration-and-backup-install-lock",
+      "consumers": ["plugin-pages", "server-endpoints", "scheduled-backup-cli"],
       "stateModel": "request-scoped",
       "dependsOn": [],
       "compatibilityGlobals": [],
@@ -1434,7 +1434,7 @@
       "global": "FolderViewPlusFoundationModules",
       "globalMember": "utilityNormalization",
       "loader": "commonjs",
-      "exports": ["EXPORT_SCHEMA_VERSION", "RULE_KINDS", "RULE_EFFECTS", "LEGACY_FOLDER_LABEL_KEYS", "RUNTIME_PREFS_SCHEMA", "DEFAULT_FOLDER_STATUS_COLORS", "DEFAULT_HEALTH_PREFS", "DEFAULT_DASHBOARD_PREFS", "DASHBOARD_LAYOUT_OPTIONS", "DASHBOARD_LAYOUT_LABELS", "DASHBOARD_OVERFLOW_OPTIONS", "getFolderStatusColors", "normalizeFolderMembers", "normalizeFolderMap", "normalizeAppColumnWidth", "normalizeDashboardLayout", "normalizeDashboardOverflowMode", "normalizeRuntimePageViewMode", "resolvePreviewActionPrefs", "normalizeThemeCompatibilityMode", "normalizePerformanceProfile", "normalizePageTitle", "PAGE_TITLE_FONTS"]
+      "exports": ["EXPORT_SCHEMA_VERSION", "MAX_FOLDER_ACTIONS", "normalizeStringIdList", "RULE_KINDS", "RULE_EFFECTS", "LEGACY_FOLDER_LABEL_KEYS", "RUNTIME_PREFS_SCHEMA", "DEFAULT_FOLDER_STATUS_COLORS", "DEFAULT_HEALTH_PREFS", "DEFAULT_DASHBOARD_PREFS", "DASHBOARD_LAYOUT_OPTIONS", "DASHBOARD_LAYOUT_LABELS", "DASHBOARD_OVERFLOW_OPTIONS", "getFolderStatusColors", "normalizeFolderMembers", "normalizeFolderMap", "normalizeAppColumnWidth", "normalizeDashboardLayout", "normalizeDashboardOverflowMode", "normalizeRuntimePageViewMode", "resolvePreviewActionPrefs", "normalizeThemeCompatibilityMode", "normalizePerformanceProfile", "normalizePageTitle", "PAGE_TITLE_FONTS"]
     },
     {
       "file": "scripts/folderviewplus.utils-hierarchy.js",
@@ -1458,7 +1458,7 @@
       "global": "FolderViewPlusFoundationModules",
       "globalMember": "folderGroupsModel",
       "loader": "commonjs",
-      "exports": ["normalizeFolderGroups"]
+      "exports": ["normalizeFolderGroups", "normalizePreferenceText", "groupNamePattern"]
     },
     {
       "file": "scripts/folderviewplus.rules-workspace.js",
@@ -1489,7 +1489,7 @@
       "owner": "settings-folder-group-creation",
       "consumers": ["settings"],
       "stateModel": "factory-owned",
-      "dependsOn": ["scripts/folderviewplus.ui.js", "scripts/folderviewplus.utils.js"],
+      "dependsOn": ["scripts/folderviewplus.ui.js", "scripts/folderviewplus.utils.js", "scripts/folderviewplus.folder-groups-model.js"],
       "compatibilityGlobals": ["FolderViewPlusFoundationModules"],
       "global": "FolderViewPlusFoundationModules",
       "globalMember": "folderGroups",
@@ -1542,7 +1542,7 @@
       "global": "FolderViewPlusFoundationModules",
       "globalMember": "utilityTransfer",
       "loader": "commonjs",
-      "exports": ["buildFullExportPayload", "buildSingleExportPayload", "parseImportPayload", "buildImportPlan", "summarizeImport", "buildImportOperations", "buildImportDiffRows", "diffFolderFields"]
+      "exports": ["cloneStoredFolder", "buildFullExportPayload", "buildSingleExportPayload", "parseImportPayload", "buildImportPlan", "summarizeImport", "buildImportOperations", "buildImportDiffRows", "diffFolderFields"]
     },
     {
       "file": "scripts/folderviewplus.utils-rules.js",

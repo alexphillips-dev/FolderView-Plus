@@ -1,4 +1,5 @@
 import test from 'node:test';
+import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -306,7 +307,15 @@ test('docker update dialog callbacks replace host loadlist redraws with a bounde
 });
 
 test('docker support bundle snapshot reads only visible update-column text in basic view', () => {
-    assert.match(dockerRuntimeDiagnosticsJs, /const updateCellText = readVisibleUpdateCellText\(\$row\.find\('td\.updatecolumn'\)\.first\(\)\);/);
+    assert.equal((dockerRuntimeDiagnosticsJs.match(/resolveActionToken\(updateCellText, updateCell\)/g) || []).length, 2);
+    const source = dockerRuntimeDiagnosticsJs.slice(dockerRuntimeDiagnosticsJs.indexOf('const isNodeVisible ='), dockerRuntimeDiagnosticsJs.indexOf('const parseFolderId ='));
+    const resolve = vm.runInNewContext(source + '\nresolveActionToken', { win: {}, normalizeText: value => value.trim() });
+    const node = (token, hidden) => ({ nodeType: 1, hidden, getAttribute: key => key === 'data-fv-update-token' ? token : '' });
+    const cell = (...tokens) => ({ get: () => ({ querySelectorAll: () => tokens }) });
+    assert.equal(resolve('Mettre a jour', cell(node('applyUpdate'))), 'applyUpdate');
+    assert.equal(resolve('Aktuell', cell(node('upToDate'), node('forceUpdate', true))), 'upToDate');
+    assert.equal(resolve('Aktuell', cell(node('upToDate'), node('forceUpdate'))), 'forceUpdate');
+    assert.equal(resolve('Apply update', cell()), 'applyUpdate');
     assert.doesNotMatch(dockerRuntimeDiagnosticsJs, /const updateCellText = normalizeText\(\$row\.find\('td\.updatecolumn'\)\.first\(\)\.text\(\)\);/);
 });
 

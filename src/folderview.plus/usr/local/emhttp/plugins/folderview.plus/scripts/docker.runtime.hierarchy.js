@@ -328,17 +328,17 @@
                     jq(`<div class="advanced${state.showAdvanced ? ' fv-advanced-visible' : ''}"><span class="orange-text folder-update-text" data-fvplus-style="fv-u-6oi7h7"><i class="fa fa-flash fa-fw"></i> ${jq.i18n('update-ready')}</span></div>`)
                 );
                 $updateColumn.append(
-                    jq(`<a class="exec" data-fv-onclick="updateFolder('${id}');"><span data-fvplus-style="fv-u-6oi7h7"><i class="fa fa-cloud-download fa-fw"></i> ${jq.i18n('apply-update')}</span></a>`)
+                    jq(`<a class="exec" data-fv-update-token="applyUpdate" data-fv-onclick="updateFolder('${id}');"><span data-fvplus-style="fv-u-6oi7h7"><i class="fa fa-cloud-download fa-fw"></i> ${jq.i18n('apply-update')}</span></a>`)
                 );
                 return;
             }
 
             $updateColumn.append(
-                jq(`<span class="green-text folder-update-text"><i class="fa fa-check fa-fw"></i> ${jq.i18n('up-to-date')}</span>`)
+                jq(`<span class="green-text folder-update-text" data-fv-update-token="upToDate"><i class="fa fa-check fa-fw"></i> ${jq.i18n('up-to-date')}</span>`)
             );
             if (state.actionToken === 'forceUpdate') {
                 $updateColumn.append(
-                    jq(`<div class="advanced${state.showAdvanced ? ' fv-advanced-visible' : ''}"><a class="exec" data-fv-onclick="forceUpdateFolder('${id}');"><span data-fvplus-style="fv-u-6oi7h7"><i class="fa fa-cloud-download fa-fw"></i> ${jq.i18n('force-update')}</span></a></div>`)
+                    jq(`<div class="advanced${state.showAdvanced ? ' fv-advanced-visible' : ''}"><a class="exec" data-fv-update-token="forceUpdate" data-fv-onclick="forceUpdateFolder('${id}');"><span data-fvplus-style="fv-u-6oi7h7"><i class="fa fa-cloud-download fa-fw"></i> ${jq.i18n('force-update')}</span></a></div>`)
                 );
             }
         };

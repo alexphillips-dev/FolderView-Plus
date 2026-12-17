@@ -81,7 +81,7 @@ test('docker pin quick action updates visible folder order immediately', () => {
     assert.match(dockerScript, /if \(!intent\.isLatest\(\)\) \{\s*return;\s*\}/);
     assert.match(dockerScript, /const confirmedPinned = normalizeDockerPinnedFolderIdList\(response\?\.prefs\?\.pinnedFolderIds \|\| nextPinned\);[\s\S]*applyDockerPinnedFolderIds\(confirmedPinned\);\s*syncDockerPinnedFolderUi\(\);/s);
     assert.doesNotMatch(dockerScript, /applyDockerPinnedFolderIds\(confirmedPinned\);\s*syncDockerPinnedFolderUi\(\);\s*queueLoadlistRefresh\(/s);
-    assert.match(dockerScript, /applyDockerPinnedFolderIds\(previousPinned\);\s*syncDockerPinnedFolderUi\(\);/s);
+    assert.match(dockerScript, /applyDockerPinnedFolderIds\(confirmed\?\.pinnedFolderIds \|\| previousPinned\);\s*syncDockerPinnedFolderUi\(\);/s);
 });
 
 test('docker pin quick action verifies server persistence before keeping optimistic state', () => {
@@ -117,7 +117,7 @@ test('docker page listens for settings pin changes without a full reload', () =>
 });
 
 test('docker pin state resolves from normalized prefs and runtime store', () => {
-    assert.match(dockerScript, /const normalizeDockerPinnedFolderIdList = \(value\) => \{/);
+    assert.match(dockerScript, /const normalizeDockerPinnedFolderIdList = utils\.normalizeStringIdList;/);
     assert.match(dockerScript, /const isDockerFolderPinned = \(folderId\) => \{[\s\S]*const prefsPinned = normalizeDockerPinnedFolderIdList\(folderTypePrefs\?\.pinnedFolderIds\);[\s\S]*const runtimePinned = normalizeDockerPinnedFolderIdList\(dockerRuntimeStateStore\.get\('pinnedFolderIds', \[\]\)\);[\s\S]*return runtimePinned\.includes\(id\);[\s\S]*\};/);
     assert.match(dockerScript, /const normalizedPinnedIds = normalizeDockerPinnedFolderIdList\(nextPinnedIds\);[\s\S]*pinnedFolderIds:\s*normalizedPinnedIds[\s\S]*dockerRuntimeStateStore\.set\(\{\s*pinnedFolderIds:\s*normalizedPinnedIds\s*\}\);/);
 });

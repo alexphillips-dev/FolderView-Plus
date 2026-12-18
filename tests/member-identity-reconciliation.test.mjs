@@ -205,6 +205,161 @@ test('same-name Docker recreation requires the same trusted owner and provider a
     assert.deepEqual(utils.buildMembershipSnapshot({ type: 'docker', folders, infoByName: inventory }).byFolder.owner.liveMembers, []);
 });
 
+const legacyPrefix = 'a'.repeat(12);
+const templateFingerprint = 'd'.repeat(64);
+const projectLabels = { 'com.docker.compose.project': 'stack' };
+const serviceLabels = { ...projectLabels, 'com.docker.compose.service': 'web' };
+const projectOnly = { containerId: 'a'.repeat(64), composeProject: 'stack' };
+const legacyFolders = (saved = {}) => ({
+    owner: {
+        containers: ['app'], actions: [{ type: 0, containers: ['app'] }],
+        memberIdentities: { app: { kind: 'docker', containerId: legacyPrefix, image: 'registry.example:5000/team/app:1', ...saved } }
+    }
+});
+const runningApp = (fields) => ({
+    name: 'app', Id: 'b'.repeat(64), Image: 'registry.example:5000/team/app:2', state: 'running', ...fields
+});
+
+const assertDockerTargets = (folders, inventory, expected) => {
+    const options = { type: 'docker', folders, names: Object.keys(inventory), infoByName: inventory, rules: [] };
+    assert.deepEqual(utils.buildMembershipSnapshot(options).byFolder.owner.liveMembers, expected);
+    const plan = utils.planFolderRuntimeAction({ ...options, folderId: 'owner', folder: folders.owner, action: 'stop' });
+    assert.deepEqual(plan.eligible.map(({ name }) => name), expected);
+};
+
+for (const [scenario, saved, current, expectedOwner] of [
+    ['legacy dockerMan', {}, { templateFingerprint }, { templateFingerprint }],
+    ['project-only Compose', projectOnly, { Labels: projectLabels }, { composeProject: 'stack' }],
+    ['Compose with a new service label', projectOnly, { Labels: serviceLabels }, { composeProject: 'stack', composeService: 'web' }]
+]) {
+    test(`${scenario} membership survives repeated same-name Docker updates`, () => {
+        let folders = legacyFolders(saved);
+        for (const Id of ['b'.repeat(64), 'c'.repeat(64)]) {
+            const inventory = { app: runningApp({ Id, ...current }) };
+            assertDockerTargets(folders, inventory, ['app']);
+            const before = persistPatches({ type: 'docker', folders, inventory, patches: {} });
+            assert.deepEqual(before.membership.owner.liveMembers, ['app']);
+            const { patches } = identity.reconcileFolders('docker', folders, inventory);
+            const stored = persistPatches({ type: 'docker', folders, inventory, patches });
+            assert.equal(stored.result.identityCount, 1);
+            assert.deepEqual(stored.membership.owner.liveMembers, ['app']);
+            folders = stored.folders;
+            for (const [key, value] of Object.entries({ containerId: Id, image: inventory.app.Image, ...expectedOwner })) {
+                assert.equal(folders.owner.memberIdentities.app[key], value);
+            }
+            assert.deepEqual(identity.reconcileFolders('docker', folders, inventory).patches, {});
+        }
+    });
+}
+
+const persistLiveIdentity = (folders, inventory, overrides = {}) => {
+    const patches = { owner: {
+        previousIdentities: folders.owner.memberIdentities,
+        memberIdentities: { app: { ...identity.buildRuntimeIdentity('docker', inventory.app), ...overrides } }
+    } };
+    return persistPatches({ type: 'docker', folders, inventory, patches });
+};
+
+test('partial Docker inventories keep owner evidence and only restore full IDs for matching prefixes', () => {
+    const fullId = 'a'.repeat(64);
+    const newPrefix = 'b'.repeat(12);
+    for (const [owner, current, expectedId] of [
+        [{ templateFingerprint }, { Id: fullId }, fullId],
+        [{ composeProject: 'stack', composeService: 'web' }, { Id: legacyPrefix }, fullId],
+        [{ templateFingerprint }, { Id: newPrefix, templateFingerprint }, newPrefix]
+    ]) {
+        const inventory = { app: runningApp(current) };
+        const folders = legacyFolders({ containerId: fullId, ...owner });
+        const available = [{ Name: 'app', Identity: identity.buildRuntimeIdentity('docker', inventory.app) }];
+        const [editor] = identity.selectEditorMembers('docker', folders.owner, available);
+        assert.ok(!editor.Unavailable);
+        const next = identity.reconcileFolders('docker', folders, inventory);
+        const stored = persistLiveIdentity(folders, inventory, { image: 'other/client-value:1' });
+        assert.equal(stored.result.identityCount, 1);
+        for (const [key, value] of Object.entries({ containerId: expectedId, image: inventory.app.Image, ...owner })) {
+            assert.equal(editor.Identity[key], value, `editor lost ${key}`);
+            assert.equal(next.folders.owner.memberIdentities.app[key], value, `reconciliation lost ${key}`);
+            assert.equal(stored.folders.owner.memberIdentities.app[key], value, `storage lost ${key}`);
+        }
+    }
+});
+
+const assertReplacementRejected = (folders, inventory) => {
+    assertDockerTargets(folders, inventory, []);
+    const stored = persistLiveIdentity(folders, inventory, { image: folders.owner.memberIdentities.app.image });
+    assert.equal(stored.result.identityCount, 0);
+    assert.equal(stored.result.metadata.folderRevision, stored.before.folderRevision);
+    assert.deepEqual(stored.membership.owner.liveMembers, []);
+};
+
+const imageDigest = 'sha256:' + 'f'.repeat(64);
+for (const [scenario, saved, current, extra] of [
+    ['a different image repository', {}, { templateFingerprint, Image: 'registry.example:5000/other/app:2' }],
+    ['only a raw image ID', { image: imageDigest }, { templateFingerprint, Image: imageDigest }],
+    ['no saved image', { image: '' }, { templateFingerprint }],
+    ['no live image', {}, { templateFingerprint, Image: '' }],
+    ['no live template', {}, {}],
+    ['an invalid fingerprint', {}, { templateFingerprint: 'invalid' }],
+    ['a short live ID', {}, { templateFingerprint, Id: 'b'.repeat(12) }],
+    ['a short Compose ID', projectOnly, { Labels: projectLabels, Id: 'b'.repeat(12) }],
+    ['a different Compose image', projectOnly, { Labels: projectLabels, Image: 'registry.example:5001/team/app:2' }],
+    ['mixed dockerMan ownership', {}, { templateFingerprint, Labels: serviceLabels }],
+    ['mixed Compose ownership', projectOnly, { templateFingerprint, Labels: serviceLabels }],
+    ['an unowned full ID', { containerId: 'a'.repeat(64) }, { templateFingerprint }],
+    ['an ambiguous ID prefix', {}, { templateFingerprint, Id: legacyPrefix + 'b'.repeat(52) },
+        { other: runningApp({ name: 'other', Id: legacyPrefix + 'c'.repeat(52) }) }],
+    ['an ambiguous replacement prefix', {}, { templateFingerprint },
+        { other: runningApp({ name: 'other', Id: 'b'.repeat(12) + 'c'.repeat(52) }) }],
+    ['a different template', { templateFingerprint: 'e'.repeat(64) }, { templateFingerprint }],
+    ['a conflicting project despite a matching template', { templateFingerprint, composeProject: 'other' },
+        { templateFingerprint, Labels: serviceLabels }],
+    ['a conflicting template despite matching Compose labels', { templateFingerprint, composeProject: 'stack', composeService: 'web' },
+        { templateFingerprint: 'e'.repeat(64), Labels: serviceLabels }],
+    ['a conflicting manager without a fingerprint', projectOnly, { Labels: { ...projectLabels, 'net.unraid.docker.managed': 'dockerman' } }],
+    ['an inferred project without the explicit label', projectOnly, { composeProject: 'stack', Labels: { 'com.docker.compose.project.working_dir': '/fixture/stack' } }],
+    ['an incomplete inventory', {}, { templateFingerprint, incompleteInventory: true }],
+    ['an unidentified inventory row', {}, { templateFingerprint }, { other: runningApp({ name: 'other', info: { Id: 'a'.repeat(64) } }) }],
+    ['a different project', { composeProject: 'other' }, { Labels: serviceLabels }],
+    ['a different service', { ...projectOnly, composeService: 'worker' }, { Labels: serviceLabels }],
+    ['a missing service', { ...projectOnly, composeService: 'web' }, { Labels: projectLabels }]
+]) {
+    test(`Docker recovery rejects a same-name replacement with ${scenario}`, () => {
+        const folders = legacyFolders(saved);
+        const inventory = { app: runningApp(current), ...extra };
+        assert.deepEqual(identity.reconcileFolders('docker', folders, inventory).patches, {});
+        assertReplacementRejected(folders, inventory);
+    });
+}
+
+test('a transient image ID cannot erase the repository needed to recover a project-only member', () => {
+    const folders = legacyFolders(projectOnly);
+    const inventory = { app: runningApp({ Id: projectOnly.containerId, Labels: projectLabels, Image: imageDigest }) };
+    const next = identity.reconcileFolders('docker', folders, inventory);
+    const stored = persistLiveIdentity(folders, inventory);
+    const recreated = { app: runningApp({ Labels: projectLabels }) };
+    for (const result of [next, stored]) {
+        assert.equal(result.folders.owner.memberIdentities.app.image, folders.owner.memberIdentities.app.image);
+        assertDockerTargets(result.folders, recreated, ['app']);
+    }
+    const { patches } = identity.reconcileFolders('docker', stored.folders, recreated);
+    const saved = persistPatches({ type: 'docker', folders: stored.folders, inventory: recreated, patches });
+    assert.equal(saved.result.identityCount, 1);
+});
+
+test('Docker actions follow the renamed original when a templated replacement takes its name', () => {
+    const folders = legacyFolders();
+    const inventory = { app: runningApp({ templateFingerprint }), renamed: runningApp({ name: 'renamed', Id: 'a'.repeat(64) }) };
+    assertReplacementRejected(folders, inventory);
+    const result = identity.reconcileFolders('docker', folders, inventory);
+    const stored = persistPatches({ type: 'docker', folders, inventory, patches: result.patches });
+    assert.equal(stored.result.renameCount, 1);
+    assert.deepEqual(stored.membership.owner.liveMembers, ['renamed']);
+    for (const updated of [result.folders, stored.folders]) {
+        assert.deepEqual(updated.owner.actions[0].containers, ['renamed']);
+        assertDockerTargets(updated, inventory, ['renamed']);
+    }
+});
+
 test('automatic rule and label membership remain independent of an unresolved manual reference', () => {
     const folders = {
         owner: { name: 'Owner', containers: ['same'], memberIdentities: { same: { kind: 'docker', containerId: 'a'.repeat(64) } } },

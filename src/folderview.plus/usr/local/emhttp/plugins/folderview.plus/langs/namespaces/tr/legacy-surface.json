@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "tr",
         "namespace": "legacy-surface",
-        "content-revision": "c88ba9c72d378282c12d73853e50a02c5123779b0bc721cbc3a5992518f7cef5"
+        "content-revision": "dd7fed9d9d1737fe4c8c1d64484073839e2b640ec64791cc5c7eb77282171f47"
     },
     "legacy.surface.0008eb7acd3f7a56": "Toplu taşıma kullanılamıyor",
     "legacy.surface.0012950979762d8c": "Geri yüklemek, indirmek veya silmek için bir anlık görüntü seçin.",
@@ -792,6 +792,7 @@
     "legacy.surface.443707348d04f4f2": "Deneme birleştirme",
     "legacy.surface.447437e680362fe4": "\"$1\" yüklendi ve simge olarak ayarlandı.",
     "legacy.surface.4495cb650ccf4288": "(Önce bir klasör oluşturun)",
+    "legacy.surface.449c8ff31075b106": "Varsayılan, Kontrol Paneli düzenini kullanır. Genişletme satırı tüm üyeleri gösterir. Kaydırılabilir panel yüksekliği sınırlar ve üyeler arasında gezinmenize olanak tanır.",
     "legacy.surface.44a354ae439778bb": "Satır ayırıcı rengi",
     "legacy.surface.44b67bb3678a9db8": "Yakın zamanda etkinlik yok.",
     "legacy.surface.44c0ae58f2f66899": "Tüm gruplarda",
@@ -2471,7 +2472,6 @@
     "legacy.surface.d5cfce43d51f19ae": "Politika: $1 | güncellemeler $2 | tamamen durduruldu $3.",
     "legacy.surface.d5da154d9f00ca14": "Deneme sürüşü",
     "legacy.surface.d60767baeafac641": "Klasör düzenleme yazıcısı sağlanmadı.",
-    "legacy.surface.d60ad5eccfabc78e": "Genişletilmiş üyelerin Kontrol Panelinde nasıl görüneceğini seçin: Varsayılan, genel taşma ayarını izler, Genişletme satırı tüm üyeleri gösterir ve Kaydırılabilir panel, bunları dahili kaydırma özelliğine sahip bir panelde tutar.",
     "legacy.surface.d60eddd12769062a": "Docker klasörü oluştur",
     "legacy.surface.d64012ad24cf9259": "$1'ye taşımak istediğiniz kapsayıcıları seçin.",
     "legacy.surface.d640c7421da06661": "Devam et",

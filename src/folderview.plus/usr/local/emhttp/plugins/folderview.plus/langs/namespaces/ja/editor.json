@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ja",
         "namespace": "editor",
-        "content-revision": "af073ee3b2b673c46a30bc6a838cca38d684c3d6b6310bc610ebf171d95d3364"
+        "content-revision": "3c6df4a1faa6582d5f7fbef8d06d5d91a48b91928a9756c31d1de7c283ecaa0c"
     },
     "editor.settings.information-about": "$1 に関する情報",
     "editor.actions.add-custom": "カスタムアクションを追加",
@@ -11,6 +11,12 @@
     "editor.actions.user-script": "ユーザースクリプト",
     "editor.actions.control-members": "選択したフォルダメンバーを制御します。",
     "editor.actions.run-user-script": "User Scriptsプラグインからタスクを実行します。",
+    "editor.hover-animation.slide": "横スライド",
+    "editor.hover-animation.swing": "振り子",
+    "editor.hover-animation.jelly": "ぷるぷる",
+    "editor.hover-animation.orbit": "円運動",
+    "editor.hover-animation.heartbeat": "鼓動",
+    "editor.hover-animation.nod": "うなずき",
     "editor.members.toggle-preview-help": "このメンバーをフォルダ内に保持しますが、折りたたまれたプレビューからは非表示にします",
     "editor.members.visible": "表示",
     "editor.members.auto-included": "regexまたはラベルによって自動的に含まれる",

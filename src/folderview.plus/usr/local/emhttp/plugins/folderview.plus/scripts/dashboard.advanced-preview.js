@@ -18,6 +18,7 @@
         .replace(/'/g, '&#39;');
 
     const { parseImageReference, clampGraphMode, clampGraphTimeMs, resolveGraphColors, createGraphHistory } = previewData;
+    const graphsByMode = [[], ['comb'], ['cpu', 'mem'], ['cpu'], ['mem']];
 
     const memToBytes = (value) => {
         const raw = String(value ?? '').trim();
@@ -126,7 +127,7 @@
             return rows.slice(0, 16).map((entry) => {
                 const destination = escapeHtml(entry?.Destination || '');
                 const source = escapeHtml(entry?.Source || '');
-                return `<span class="fv-dashboard-advanced-preview-mono">${destination || '-'} <i class="fa fa-arrows-h"></i> ${source || '-'}</span>`;
+                return `<span class="fv-dashboard-advanced-preview-mono fv-dashboard-preview-volume">${destination || '-'} <i class="fa fa-arrows-h"></i> ${source || '-'}</span>`;
             }).join('<br>');
         };
 
@@ -161,7 +162,7 @@
                         <div class="fv-dashboard-advanced-preview-field">
                             <div class="fv-dashboard-advanced-preview-label">${escapeHtml(i18n('version', 'Version'))}</div>
                             <div class="fv-dashboard-advanced-preview-value">${escapeHtml(image.version)}</div>
-                            <div class="fv-dashboard-advanced-preview-muted">${escapeHtml(image.repository)}</div>
+                            <div class="fv-dashboard-advanced-preview-muted fv-dashboard-preview-repository">${escapeHtml(image.repository)}</div>
                         </div>
                         <div class="fv-dashboard-advanced-preview-field">
                             <div class="fv-dashboard-advanced-preview-label">CPU/MEM</div>
@@ -172,9 +173,9 @@
                     </div>
                     <div class="fv-dashboard-advanced-preview-actions"></div>
                     <div class="fv-dashboard-advanced-preview-graphs${graphHidden}">
-                        <div class="comb-grapth-${shortId} comb-stat-grapth"><canvas></canvas></div>
-                        <div class="cpu-grapth-${shortId} cpu-stat-grapth"><canvas></canvas></div>
-                        <div class="mem-grapth-${shortId} mem-stat-grapth"><canvas></canvas></div>
+                        ${graphsByMode[graphMode].map(kind =>
+                            `<div class="${kind}-grapth-${shortId} ${kind}-stat-grapth"><canvas></canvas></div>`
+                        ).join('')}
                     </div>
                     <details class="fv-dashboard-advanced-preview-details">
                         <summary>${escapeHtml(i18n('port-mappings', 'Port mappings'))}</summary>
@@ -330,29 +331,10 @@
                     return null;
                 }
             };
-            const charts = [];
-            if (graphMode === 1) {
-                charts.push(makeChart(`.comb-grapth-${shortId}`, [
-                    { label: 'CPU', data: CPU, borderColor: colorCpu, backgroundColor: colorCpu, tension: 0.4, pointRadius: 0, borderWidth: 1 },
-                    { label: 'MEM', data: MEM, borderColor: colorMem, backgroundColor: colorMem, tension: 0.4, pointRadius: 0, borderWidth: 1 }
-                ]));
-            } else if (graphMode === 2) {
-                charts.push(makeChart(`.cpu-grapth-${shortId}`, [
-                    { label: 'CPU', data: CPU, borderColor: colorCpu, backgroundColor: colorCpu, tension: 0.4, pointRadius: 0, borderWidth: 1 }
-                ]));
-                charts.push(makeChart(`.mem-grapth-${shortId}`, [
-                    { label: 'MEM', data: MEM, borderColor: colorMem, backgroundColor: colorMem, tension: 0.4, pointRadius: 0, borderWidth: 1 }
-                ]));
-            } else if (graphMode === 3) {
-                charts.push(makeChart(`.cpu-grapth-${shortId}`, [
-                    { label: 'CPU', data: CPU, borderColor: colorCpu, backgroundColor: colorCpu, tension: 0.4, pointRadius: 0, borderWidth: 1 }
-                ]));
-            } else if (graphMode === 4) {
-                charts.push(makeChart(`.mem-grapth-${shortId}`, [
-                    { label: 'MEM', data: MEM, borderColor: colorMem, backgroundColor: colorMem, tension: 0.4, pointRadius: 0, borderWidth: 1 }
-                ]));
-            }
-            return charts.filter(Boolean);
+            const cpu = { label: 'CPU', data: CPU, borderColor: colorCpu, backgroundColor: colorCpu, tension: 0.4, pointRadius: 0, borderWidth: 1 };
+            const mem = { label: 'MEM', data: MEM, borderColor: colorMem, backgroundColor: colorMem, tension: 0.4, pointRadius: 0, borderWidth: 1 };
+            const datasets = { comb: [cpu, mem], cpu: [cpu], mem: [mem] };
+            return graphsByMode[graphMode].map(kind => makeChart(`.${kind}-grapth-${shortId}`, datasets[kind])).filter(Boolean);
         };
 
         const parseStatsMessage = (event, ct, cpus = 1) => {
@@ -429,9 +411,13 @@
                 if (!attachedPreviews.delete(trigger)) return;
                 try {
                     disposePreview();
+                } catch (_error) {
+                    // Always restore native controls.
                 } finally {
                     try {
                         tooltipInstance?.destroy();
+                    } catch (_error) {
+                        // The host may destroy it first.
                     } finally {
                         if (!trigger.hasAttribute?.('onclick') && !trigger.onclick) {
                             if (originalInlineHandler != null) trigger.setAttribute('onclick', originalInlineHandler);
@@ -440,11 +426,7 @@
                     }
                 }
             };
-            attachedPreviews.set(trigger, { detach, refresh: () => activePreview?.refresh() });
-            win?.FolderViewPlusFoundationModules?.folderRenderRecovery?.registerCleanup(detach);
-            $trigger.removeAttr('onclick');
-            if (originalClickHandler) trigger.onclick = null;
-            $trigger.tooltipster({
+            const tooltipOptions = {
                 interactive: true,
                 theme: ['tooltipster-docker-folder'],
                 trigger: triggerMode,
@@ -476,7 +458,7 @@
                     let graphqlStatsTimer = null;
                     let acceptGraphqlStats = true;
                     let statsSubscription = null;
-                    let tooltipObserver = null;
+                    let statsEnabled = entry.info?.State?.Running !== false;
                     const shortId = String(entry.shortId || entry.info?.Id || entry.info?.Name || 'docker');
                     const getActionState = (item) => {
                         const state = item.info?.State || {};
@@ -495,6 +477,19 @@
                             const next = JSON.stringify(getActionState(current));
                             if (next === actionState) return;
                             actionState = next;
+                            const wasEnabled = statsEnabled;
+                            statsEnabled = current.info?.State?.Running !== false;
+                            if (!statsEnabled) {
+                                clearGraphqlTimer();
+                                stopLegacyStats();
+                                history.clear();
+                                updateCharts(charts);
+                                tooltipDom.find(`.cpu-${shortId}`).text('0%');
+                                tooltipDom.find(`span#cpu-${shortId}`).css('width', '0%');
+                                tooltipDom.find(`.mem-${shortId}`).text('0 / 0');
+                            } else if (!wasEnabled) {
+                                useLegacyStats();
+                            }
                             const active = doc?.activeElement;
                             const focusedAction = tooltipDom.get(0)?.contains?.(active)
                                 && active.matches('.fv-dashboard-advanced-preview-action');
@@ -510,7 +505,6 @@
                             disposeRuntimeSummary?.();
                             clearGraphqlTimer();
                             stopLegacyStats();
-                            tooltipObserver?.disconnect();
                             for (const chart of charts) {
                                 try {
                                     chart.destroy();
@@ -528,7 +522,7 @@
                         graphqlStatsTimer = null;
                     };
                     const renderStats = (next) => {
-                        if (!next || !isCurrent()) return;
+                        if (!next || !isCurrent() || !statsEnabled) return;
                         if (recordHistory) history.record(next);
                         updateCharts(charts);
                         const cpu = Math.max(0, next.cpu);
@@ -547,7 +541,7 @@
                         }
                     };
                     const bindLegacyStats = () => {
-                        if (!isCurrent() || graphqlStatsTimer !== null) return;
+                        if (!isCurrent() || !statsEnabled || graphqlStatsTimer !== null) return;
                         const target = win?.dockerload || null;
                         if (target === legacyStatsTarget) return;
                         unbindLegacyStats?.();
@@ -577,7 +571,7 @@
                         legacyStatsTarget = null;
                     };
                     const useLegacyStats = () => {
-                        if (!isCurrent()) return;
+                        if (!isCurrent() || !statsEnabled) return;
                         clearGraphqlTimer();
                         bindLegacyStats();
                         if (legacyStatsTimer === null) {
@@ -585,7 +579,7 @@
                         }
                     };
                     const handleGraphqlStats = (payload) => {
-                        if (!isCurrent() || !acceptGraphqlStats) return;
+                        if (!isCurrent() || !acceptGraphqlStats || !statsEnabled) return;
                         const next = parseGraphqlStats(payload, entry, readCpuCount());
                         if (!next) return;
                         stopLegacyStats();
@@ -615,16 +609,6 @@
                         mountCharts();
                     } else {
                         recordHistory = false;
-                    }
-                    const cpuTextElement = tooltipDom.find(`.cpu-${shortId}`).get(0);
-                    if (cpuTextElement && typeof win?.MutationObserver === 'function') {
-                        tooltipObserver = new win.MutationObserver((mutationList) => {
-                            if (!isCurrent()) return;
-                            for (const mutation of mutationList) {
-                                tooltipDom.find(`span#cpu-${shortId}`).css('width', mutation.target.textContent);
-                            }
-                        });
-                        tooltipObserver.observe(cpuTextElement, { childList: true });
                     }
                     const provider = win?.FolderViewPlusDockerProviders?.getDefault?.() || null;
                     if (
@@ -668,9 +652,19 @@
                     if (!tooltip || activePreview?.tooltip === tooltip) disposePreview();
                 },
                 content: jq('<div class="fv-tooltip-lazy-loading">Loading preview...</div>')
-            });
-            if ($trigger.hasClass?.('tooltipstered')) tooltipInstance = $trigger.tooltipster('instance');
-            return true;
+            };
+            attachedPreviews.set(trigger, { detach, refresh: () => activePreview?.refresh() });
+            win?.FolderViewPlusFoundationModules?.folderRenderRecovery?.registerCleanup(detach);
+            try {
+                $trigger.removeAttr('onclick');
+                if (originalClickHandler) trigger.onclick = null;
+                $trigger.tooltipster(tooltipOptions);
+                if ($trigger.hasClass?.('tooltipstered')) tooltipInstance = $trigger.tooltipster('instance');
+                return true;
+            } catch (_error) {
+                detach();
+                return false;
+            }
         };
 
         return {

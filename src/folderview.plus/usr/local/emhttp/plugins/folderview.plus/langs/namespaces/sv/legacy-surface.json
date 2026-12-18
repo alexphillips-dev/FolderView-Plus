@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "sv",
         "namespace": "legacy-surface",
-        "content-revision": "5c7efa3222f699f2f89098887568746b2db437e79c8bf2854d5ecb0f64b0ddf4"
+        "content-revision": "27503aeff5d472d4a25cebe380bad872b317656df8ec9928c9bcc9968cf8ba8b"
     },
     "legacy.surface.0008eb7acd3f7a56": "Bulkflyttning är inte tillgänglig",
     "legacy.surface.0012950979762d8c": "Välj en ögonblicksbild att återställa, ladda ner eller radera.",
@@ -792,6 +792,7 @@
     "legacy.surface.443707348d04f4f2": "Torrkörning sammanslagning",
     "legacy.surface.447437e680362fe4": "Laddade upp \"$1\" och angav som ikon.",
     "legacy.surface.4495cb650ccf4288": "(Skapa en mapp först)",
+    "legacy.surface.449c8ff31075b106": "Standard använder Dashboard-layouten. Expandera raden visar alla medlemmar. Den rullningsbara panelen begränsar höjden och låter dig bläddra genom medlemmar.",
     "legacy.surface.44a354ae439778bb": "Färg på radavskiljaren",
     "legacy.surface.44b67bb3678a9db8": "Ingen senaste aktivitet.",
     "legacy.surface.44c0ae58f2f66899": "I alla grupper",
@@ -2471,7 +2472,6 @@
     "legacy.surface.d5cfce43d51f19ae": "Policy: $1 | uppdateringar $2 | helt slutade $3.",
     "legacy.surface.d5da154d9f00ca14": "Torrkörning",
     "legacy.surface.d60767baeafac641": "Mapporganisationsförfattare tillhandahölls inte.",
-    "legacy.surface.d60ad5eccfabc78e": "Välj hur utökade medlemmar visas på instrumentpanelen: Standard följer den globala överflödesinställningen, Expanderad rad visar alla medlemmar och den rullningsbara panelen håller dem i en panel med intern rullning.",
     "legacy.surface.d60eddd12769062a": "Skapa Docker-mapp",
     "legacy.surface.d64012ad24cf9259": "Välj de behållare du vill flytta till $1.",
     "legacy.surface.d640c7421da06661": "Återuppta",

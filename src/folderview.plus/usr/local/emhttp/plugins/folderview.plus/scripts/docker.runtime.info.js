@@ -456,6 +456,7 @@
             nextEntry.isRebuildReadyFromHost = hostUpdated === 'rebuild';
             nextEntry.shortId = sourceId.slice(0, 12) || String(source.id || source.shortId || '').trim();
             nextEntry.fullContainerId = sourceId.length === 64 ? sourceId : (priorId.length === 64 && previous ? priorId : undefined);
+            nextEntry.identityImage = source.identityImage ?? source.Image ?? previous?.identityImage;
             nextEntry.templateFingerprint = source.templateFingerprint ?? previous?.templateFingerprint;
             nextEntry.shortImageId = String(source.shortImageId || previous?.shortImageId || '').trim();
             nextEntry.Labels = labels;

@@ -69,7 +69,6 @@ function createClock() {
 function createHarness({ source = new StatsEventSource(), subscribe = true, chartStack, cpus = 2 } = {}) {
     const clock = createClock();
     const subscriptions = [];
-    const observers = [];
     const charts = [];
     const origin = {};
     const triggerData = new Map();
@@ -111,15 +110,6 @@ function createHarness({ source = new StatsEventSource(), subscribe = true, char
             }
         },
         FolderViewPlusAssetLoader: chartStack && { ensureChartStack: () => chartStack },
-        MutationObserver: class {
-            constructor(callback) {
-                this.callback = callback;
-                this.disposals = 0;
-                observers.push(this);
-            }
-            observe() {}
-            disconnect() { this.disposals++; }
-        },
         Chart: class {
             constructor(canvas, { data }) {
                 this.canvas = canvas;
@@ -172,8 +162,29 @@ function createHarness({ source = new StatsEventSource(), subscribe = true, char
         };
     }
     const close = (preview) => $trigger.options.functionAfter(null, preview && { tooltip: preview.node });
-    return { api, clock, source, win, open, close, cleanup: () => cleanup(), subscriptions, observers, charts };
+    return { api, clock, source, win, open, close, cleanup: () => cleanup(), subscriptions, charts };
 }
+
+test('Dashboard preview failures restore native handlers and leave other triggers usable', () => {
+    const nativeClick = () => {};
+    const triggers = ['init', 'instance', 'destroy', 'ok'].map(failure => ({ failure, onclick: nativeClick }));
+    const $ = trigger => ({
+        0: trigger, length: 1, first() { return this; }, removeAttr() {}, hasClass: () => true,
+        tooltipster(options) {
+            if (trigger.failure === (options === 'instance' ? 'instance' : 'init')) throw new Error('Fixture failure');
+            return { destroy() { if (trigger.failure === 'destroy') throw new Error('Already destroyed'); } };
+        }
+    });
+    $.fn = { tooltipster() {} };
+    const api = createApi({ window: {}, $ });
+    const attach = triggerEl => api.attachAdvancedPreview({ triggerEl, ct: container });
+    assert.deepEqual(triggers.map(attach), [false, false, true, true]);
+    assert.deepEqual(triggers.map(el => el.onclick), [nativeClick, nativeClick, null, null]);
+    triggers[0].failure = 'ok';
+    assert.equal(attach(triggers[0]), true);
+    api.detachAll();
+    assert.ok(triggers.every(el => el.onclick === nativeClick));
+});
 
 test('open Dashboard previews read late core counts for both native and GraphQL stats', () => {
     let cores = 1;
@@ -296,7 +307,7 @@ test('preview detaches from a replaced native source and accepts detachable Ncha
 test('old open callbacks cannot render, create charts, or reclaim fallback after close and reopen', async () => {
     let resolve;
     const chartStack = new Promise((resolveStack) => { resolve = resolveStack; });
-    const { open, close, cleanup, clock, source, subscriptions, observers, charts } = createHarness({ chartStack });
+    const { open, close, cleanup, clock, source, subscriptions, charts } = createHarness({ chartStack });
     const first = open();
     subscriptions[0].onData(graphql(30, 50));
     close(first);
@@ -306,18 +317,15 @@ test('old open callbacks cannot render, create charts, or reclaim fallback after
     subscriptions[0].onData(graphql(90, 80));
     subscriptions[0].onError(new Error('late error'));
     subscriptions[0].onStatus({ status: 'reconnecting' });
-    observers[0].callback([{ target: { textContent: '95%' } }]);
     assert.deepEqual(second.text, ['24.0%', '2MiB / 4MiB', '24.0%']);
     assert.equal(source.listeners.size, 0);
     assert.equal(subscriptions[0].disposals, 1);
-    assert.equal(observers[0].disposals, 1);
     resolve();
     await chartStack;
     assert.deepEqual(charts.map((chart) => chart.canvas), [second.node]);
     assert.deepEqual(charts[0].data.datasets.map((dataset) => dataset.data.map((point) => point.y)), [[24], [50]]);
     cleanup();
     assert.equal(charts[0].disposals, 1);
-    assert.equal(observers[1].disposals, 1);
     assert.equal(subscriptions[1].disposals, 1);
     assert.equal(clock.timers.size, 0);
     assert.equal(source.listeners.size, 0);

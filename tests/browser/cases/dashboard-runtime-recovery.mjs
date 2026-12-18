@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { installDashboardLoadingFixture } from './dashboard-tile-loading.mjs';
+import { registerDashboardStateRecovery } from '../helpers/dashboard-runtime-recovery.mjs';
 import { dashboardFixtureRows as rows, loadReadyDashboardWidgets as loadReady, membershipSnapshot, nativeMarkupFor, runtimeSnapshotPayload as payload } from '../helpers/dashboard-membership-host.mjs';
 
 const verifyNativeRefreshRetry = async ({ page }, type, baseUrl) => {
@@ -59,6 +60,7 @@ const verifyNativeRefreshRetry = async ({ page }, type, baseUrl) => {
 };
 
 export const registerDashboardRuntimeRecoveryCases = ({ test, baseUrl }) => {
+    registerDashboardStateRecovery({ test, baseUrl });
     test('Dashboard lifecycle reconciles an ID even when another container has that name', async ({ page }) => {
         await page.addInitScript(() => {
             window.eventControl = (_request, callback) => window[callback]();

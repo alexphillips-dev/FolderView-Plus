@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "zh-Hans",
         "namespace": "legacy-surface",
-        "content-revision": "0ed2780acb49291ee157b2fc51b728ec1ef4874bbbe6d0e6a5d7ff8390d5b954"
+        "content-revision": "5bafa018ab29bf8f9c686a605fc2e1e0fcbef68a2ae2855a7a19b53cb2496a81"
     },
     "legacy.surface.0008eb7acd3f7a56": "无法批量移动",
     "legacy.surface.0012950979762d8c": "选择要恢复、下载或删除的快照。",
@@ -792,6 +792,7 @@
     "legacy.surface.443707348d04f4f2": "试运行合并",
     "legacy.surface.447437e680362fe4": "上传“$1”并设置为图标。",
     "legacy.surface.4495cb650ccf4288": "（先创建一个文件夹）",
+    "legacy.surface.449c8ff31075b106": "默认使用仪表板布局。展开行显示所有成员。可滚动面板限制高度并允许您滚动浏览成员。",
     "legacy.surface.44a354ae439778bb": "行分隔符颜色",
     "legacy.surface.44b67bb3678a9db8": "最近没有活动。",
     "legacy.surface.44c0ae58f2f66899": "跨越所有群体",
@@ -2471,7 +2472,6 @@
     "legacy.surface.d5cfce43d51f19ae": "策略：$1；有更新时：$2；全部停止时：$3。",
     "legacy.surface.d5da154d9f00ca14": "试运行",
     "legacy.surface.d60767baeafac641": "未提供文件夹组织编写器。",
-    "legacy.surface.d60ad5eccfabc78e": "选择扩展成员在仪表板上的显示方式：默认遵循全局溢出设置，扩展行显示所有成员，可滚动面板将它们保留在具有内部滚动的面板中。",
     "legacy.surface.d60eddd12769062a": "创建 Docker 文件夹",
     "legacy.surface.d64012ad24cf9259": "选择要移动到 $1 的容器。",
     "legacy.surface.d640c7421da06661": "恢复",

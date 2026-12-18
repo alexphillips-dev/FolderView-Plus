@@ -31,6 +31,7 @@
     --fvplus-dashboard-stopped-bg: rgba(255, 77, 77, 0.1);
     --fvplus-dashboard-quick-rail-top: 0px;
     --fvplus-dashboard-quick-rail-gutter: 36px;
+    --fvplus-dashboard-member-min-width: 160px;
     --fvplus-status-started: var(--fvplus-runtime-status-started, var(--fvplus-theme-foreground));
     --fvplus-status-paused: var(--fvplus-runtime-status-paused, #b8860b);
     --fvplus-status-stopped: var(--fvplus-runtime-status-stopped, #ff4d4d);
@@ -74,7 +75,8 @@ body[data-fv-theme-class="light"] {
 
 .folder-showcase-outer[expanded="true"] > .folder-showcase {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+    /* auto-fill preserves empty columns. */
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--fvplus-dashboard-member-min-width)), 1fr));
     gap: 8px 10px;
     align-items: flex-start;
 }
@@ -139,7 +141,6 @@ tbody#vm_view .fv-dashboard-started-only-hidden {
     position: relative;
 }
 
-/* Host app tiles have fixed widths. Folder cards must fill their own grid slot. */
 tbody#docker_view[data-fv-dashboard-layout] > tr.updated > td,
 tbody#vm_view[data-fv-dashboard-layout] > tr.updated > td {
     width: 100%;
@@ -226,7 +227,12 @@ body.fvplus-privacy-docker-dashboard-mask-ports .fv-dashboard-advanced-preview .
 }
 
 .fv-dashboard-layout-inline-container.fv-dashboard-has-visible-quick-rail {
-    padding-right: var(--fvplus-dashboard-quick-rail-gutter);
+    padding-right: max(var(--fvplus-dashboard-quick-rail-gutter), calc(var(--fvplus-dashboard-rail-width, 0px) + 6px));
+}
+
+/* Leave two rows for Legacy controls. */
+tbody.fv-dashboard-layout-legacy > tr.updated > td.fv-dashboard-has-visible-quick-rail {
+    height: 64px;
 }
 
 .fv-dashboard-layout-inline-host {
@@ -260,7 +266,7 @@ body.fvplus-privacy-docker-dashboard-mask-ports .fv-dashboard-advanced-preview .
 
 .fv-dashboard-layout-quick-rail.is-compact-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 26px));
+    grid-template-columns: repeat(2, max-content);
     justify-content: end;
     align-content: start;
 }
@@ -388,9 +394,11 @@ body.fvplus-privacy-docker-dashboard-mask-ports .fv-dashboard-advanced-preview .
     font-weight: 700;
     letter-spacing: 0.05em;
     min-height: 36px;
-    padding: 6px 30px;
     text-transform: uppercase;
     width: 100%;
+}
+.fv-dashboard-view-popover .fv-dashboard-layout-select-shell > select.fv-dashboard-layout-select {
+    padding: 6px 30px;
 }
 .fv-dashboard-layout-select option {
     background: var(--fvplus-ui-panel);
@@ -622,8 +630,7 @@ tbody.fv-dashboard-density-compact .folder-showcase-outer > span.outer .folder-s
     font-size: 0.92em;
 }
 
-/* Keep headers in saved-order slots; only expanded contents span the row.
-   Dense placement fills the header row before placing full-width previews. */
+/* Fill header gaps before placing expanded panels. */
 tbody:is(.fv-dashboard-layout-classic, .fv-dashboard-layout-fullwidth, .fv-dashboard-layout-inset, .fv-dashboard-layout-embossed) > tr.updated > td {
     display: grid;
     grid-template-columns: repeat(var(--fv-dashboard-grid-columns, 1), minmax(0, 1fr));
@@ -654,7 +661,6 @@ tbody.fv-dashboard-layout-inset > tr.updated > td > .folder-showcase-outer[expan
     width: calc(100% - 10px);
 }
 
-/* Clear the host tile margin inside folder wrappers, too, so mixed rows stay even. */
 tbody:is(.fv-dashboard-layout-classic, .fv-dashboard-layout-fullwidth, .fv-dashboard-layout-inset) .folder-showcase-outer > span.outer {
     margin-bottom: 0;
 }
@@ -685,7 +691,7 @@ tbody.fv-dashboard-layout-inset .folder-showcase-outer {
 
 tbody.fv-dashboard-layout-compactmatrix > tr.updated > td {
     display: block;
-    /* Native Unraid table cells inherit nowrap, which prevents inline cards from stacking. */
+    /* Override inherited nowrap. */
     white-space: normal;
     column-count: var(--fv-dashboard-compactmatrix-columns, 1);
     column-gap: 8px;
@@ -823,14 +829,14 @@ tbody.fv-dashboard-layout-compactmatrix .fv-dashboard-expand-toggle-btn > i.fa {
 }
 
 .fv-dashboard-advanced-preview {
-    min-width: 330px;
+    min-width: min(330px, calc(100vw - 32px));
     max-width: min(620px, calc(100vw - 32px));
     color: var(--text, #f2f2f2);
-}
-
-.fv-dashboard-advanced-preview .preview-outbox {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 10px;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 .fv-dashboard-advanced-preview-header {
@@ -899,6 +905,7 @@ tbody.fv-dashboard-layout-compactmatrix .fv-dashboard-expand-toggle-btn > i.fa {
 
 .fv-dashboard-advanced-preview-graphs {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
 }
 
@@ -935,10 +942,6 @@ body.fvplus-performance-mode .tooltipster-content {
         gap: 1px;
     }
 
-    .fv-dashboard-layout-quick-rail.is-compact-grid {
-        grid-template-columns: repeat(2, minmax(0, 30px));
-    }
-
     .fv-dashboard-quick-action {
         --fvplus-dashboard-quick-action-size: 30px;
         font-size: 13px;
@@ -949,11 +952,11 @@ body.fvplus-performance-mode .tooltipster-content {
     .fv-dashboard-view-popover-shell { width: min(340px, calc(100vw - 16px)); }
 }
 
-/* Override Unraid's blue-text with orange when both classes are present (folder update indicator) */
 .orange-text.blue-text {
     color: var(--color-orange, #f0a30a);
 }
-/* Sensitive-value privacy classes preserve source text, making toggles instant and reversible. */
+body.fvplus-privacy-docker-sensitive-volumePaths .fv-dashboard-advanced-preview .fv-dashboard-preview-volume,
+body.fvplus-privacy-docker-sensitive-imageRegistry .fv-dashboard-advanced-preview .fv-dashboard-preview-repository,
 body.fvplus-privacy-docker-sensitive-volumePaths :is(#docker_view, .fv-dashboard-advanced-preview) .fvplus-sensitive-volume-path,
 body.fvplus-privacy-docker-sensitive-imageRegistry :is(#docker_view, .fv-dashboard-advanced-preview) .fvplus-sensitive-image-registry,
 body.fvplus-privacy-docker-sensitive-publicIps :is(#docker_view, .fv-dashboard-advanced-preview) .fvplus-sensitive-public-ip,

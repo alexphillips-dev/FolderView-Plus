@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "da",
         "namespace": "editor",
-        "content-revision": "0d8deced17a3f2a8f29861836046770376ed9cf54fef2eb0b67f85ea28f17810"
+        "content-revision": "b7ab2a951e0cf9c0c5b159791881a1aa673f758583f17e1ed013355cf6e09eac"
     },
     "editor.settings.information-about": "Oplysninger om $1",
     "editor.actions.add-custom": "Tilføj en tilpasset handling",
@@ -11,6 +11,12 @@
     "editor.actions.user-script": "Brugerscript",
     "editor.actions.control-members": "Styr valgte mappemedlemmer.",
     "editor.actions.run-user-script": "Kør en opgave fra User Scripts plugin.",
+    "editor.hover-animation.slide": "Glid sidelæns",
+    "editor.hover-animation.swing": "Sving som et pendul",
+    "editor.hover-animation.jelly": "Elastisk dirren",
+    "editor.hover-animation.orbit": "Cirkelbevægelse",
+    "editor.hover-animation.heartbeat": "Hjerteslag",
+    "editor.hover-animation.nod": "Nik",
     "editor.members.toggle-preview-help": "Behold dette medlem i mappen, men skjul det fra den skjulte forhåndsvisning",
     "editor.members.visible": "Synlig",
     "editor.members.auto-included": "Automatisk inkluderet af regex eller etiket",

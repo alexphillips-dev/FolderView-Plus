@@ -145,7 +145,8 @@ test('runtime scripts avoid inline status color painting and use row-level css v
     assert.doesNotMatch(vmJs, /\.css\('color',\s*statusColors\./);
     assert.match(dashboardJs, /const resolveDashboardFolderStatusColors = \(settings\) => \{/);
     assert.match(dashboardJs, /started:\s*'var\(--fvplus-folder-status-started,\s*var\(--fvplus-status-started,\s*var\(--fvplus-theme-foreground,\s*currentColor\)\)\)'/);
-    assert.match(dashboardJs, /const statusColors = resolveDashboardFolderStatusColors\(folder\.settings\);/);
+    assert.match(dashboardJs, /const statusColors = resolveDashboardFolderStatusColors\(folder\?\.settings \|\| \{\}\);/);
+    assert.match(dashboardJs, /applyDashboardFolderStatusTextColor\(\$statusText\.text\(label\), statusColors\.text\)/);
     assert.match(dashboardJs, /const applyDashboardFolderStatusTextColor = \(\$statusText, color\) =>/);
     assert.match(dashboardJs, /\$statusText\.css\('color', color \|\| ''\)/);
     assert.doesNotMatch(dashboardJs, /\$statusText\.text\([^;]+\)\.css\('color',\s*statusColors\.text\)/);

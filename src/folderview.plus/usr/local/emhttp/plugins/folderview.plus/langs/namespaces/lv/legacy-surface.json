@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "lv",
         "namespace": "legacy-surface",
-        "content-revision": "692cdab384c2330543b5f3478d77a78b0e52a6b8b9f5593f4b77cdad4ca760e7"
+        "content-revision": "1cab7b1f714b58a2a33a62cd24e3c99627a3ceba7063a5b608db7640b1f9592f"
     },
     "legacy.surface.0008eb7acd3f7a56": "Lielapjoma pārvietošana nav pieejama",
     "legacy.surface.0012950979762d8c": "Izvēlieties momentuzņēmumu, ko atjaunot, lejupielādēt vai dzēst.",
@@ -792,6 +792,7 @@
     "legacy.surface.443707348d04f4f2": "Sausā palaišanas sapludināšana",
     "legacy.surface.447437e680362fe4": "Augšupielādēts \"$1\" un iestatīts kā ikona.",
     "legacy.surface.4495cb650ccf4288": "(Vispirms izveidojiet mapi)",
+    "legacy.surface.449c8ff31075b106": "Pēc noklusējuma tiek izmantots informācijas paneļa izkārtojums. Izvērstajā rindā tiek parādīti visi dalībnieki. Ritināmais panelis ierobežo augstumu un ļauj ritināt dalībniekus.",
     "legacy.surface.44a354ae439778bb": "Rindu atdalītāja krāsa",
     "legacy.surface.44b67bb3678a9db8": "Nav pēdējo darbību.",
     "legacy.surface.44c0ae58f2f66899": "Visās grupās",
@@ -2471,7 +2472,6 @@
     "legacy.surface.d5cfce43d51f19ae": "Politika: $1 | atjauninājumi $2 | viss apturēts $3.",
     "legacy.surface.d5da154d9f00ca14": "Sausā skrējiens",
     "legacy.surface.d60767baeafac641": "Mapju organizācijas rakstītājs netika piegādāts.",
-    "legacy.surface.d60ad5eccfabc78e": "Izvēlieties, kā informācijas panelī tiek rādīti izvērstie dalībnieki. Noklusējums atbilst globālajam pārpildes iestatījumam, rindā Izvērst tiek rādīti visi dalībnieki, un ritināmais panelis saglabā tos panelī ar iekšējo ritināšanu.",
     "legacy.surface.d60eddd12769062a": "Izveidojiet Docker mapi",
     "legacy.surface.d64012ad24cf9259": "Izvēlieties konteinerus, kurus vēlaties pārvietot uz $1.",
     "legacy.surface.d640c7421da06661": "Atsākt",

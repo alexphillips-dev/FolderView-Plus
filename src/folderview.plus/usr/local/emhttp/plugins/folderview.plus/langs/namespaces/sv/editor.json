@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "sv",
         "namespace": "editor",
-        "content-revision": "cf6c8347e9939b5e5859b2f455575ad1b2cf65e8ba1156d258a1e6584612ee88"
+        "content-revision": "f54ef71b0c2c3d2ea885b8ba3d667b03a3d90bb305cd601436b106dbf17728dd"
     },
     "editor.settings.information-about": "Information om $1",
     "editor.actions.add-custom": "Lägg till en anpassad åtgärd",
@@ -11,6 +11,12 @@
     "editor.actions.user-script": "Användarskript",
     "editor.actions.control-members": "Kontrollera valda mappmedlemmar.",
     "editor.actions.run-user-script": "Kör en uppgift från User Scripts-tillägget.",
+    "editor.hover-animation.slide": "Glid i sidled",
+    "editor.hover-animation.swing": "Pendla",
+    "editor.hover-animation.jelly": "Dallra",
+    "editor.hover-animation.orbit": "Cirkla",
+    "editor.hover-animation.heartbeat": "Hjärtslag",
+    "editor.hover-animation.nod": "Nicka",
     "editor.members.toggle-preview-help": "Behåll denna medlem i mappen men dölj den från den kollapsade förhandsvisningen",
     "editor.members.visible": "Synlig",
     "editor.members.auto-included": "Automatiskt inkluderad av regex eller etikett",

@@ -17,6 +17,64 @@ const dashboardHostAdapterModule = window.FolderViewPlusDashboardHostAdapter || 
 const dashboardRuntimeSurfaceModule = window.FolderViewPlusDashboardRuntimeSurface || null;
 const dashboardStateStoreModule = window.FolderViewPlusDashboardStateStore || null;
 const dockerRuntimeReconcileModule = window.FolderViewPlusDockerRuntimeReconcile || null;
+const utils = window.FolderViewPlusUtils;
+const dashboardFolderMatchCacheModule = window.FolderViewPlusDashboardFolderMatchCache || null;
+const dashboardBootstrapMissingModules = [];
+if (typeof utils?.normalizePrefs !== 'function' || typeof utils?.resolveBrowserStorage !== 'function') {
+    dashboardBootstrapMissingModules.push('folderviewplus.utils.js');
+}
+if (
+    !window.FolderViewPlusRequest
+    || typeof window.FolderViewPlusRequest.getJson !== 'function'
+    || typeof window.FolderViewPlusRequest.postJson !== 'function'
+) {
+    dashboardBootstrapMissingModules.push('folderviewplus.request.js');
+}
+if (!runtimeHostAdapters || typeof runtimeHostAdapters.getOrCreate !== 'function') {
+    dashboardBootstrapMissingModules.push('runtime.host-adapter.js');
+}
+if (!runtimeFolderOrdering || typeof runtimeFolderOrdering.createOrderCursor !== 'function') {
+    dashboardBootstrapMissingModules.push('runtime.folder-ordering.js');
+}
+if (!runtimeLiveRefreshModule || typeof runtimeLiveRefreshModule.createController !== 'function') {
+    dashboardBootstrapMissingModules.push('runtime.live-refresh.js');
+}
+if (typeof dashboardFolderMatchCacheModule?.createApi !== 'function') {
+    dashboardBootstrapMissingModules.push('dashboard.folder-match-cache.js');
+}
+if (!dashboardHostAdapterModule || typeof dashboardHostAdapterModule.getOrCreate !== 'function') {
+    dashboardBootstrapMissingModules.push('dashboard.host-adapter.js');
+}
+if (!dashboardRuntimeSurfaceModule || typeof dashboardRuntimeSurfaceModule.createApi !== 'function') {
+    dashboardBootstrapMissingModules.push('dashboard.runtime-surface.js');
+}
+if (typeof dashboardStateStoreModule?.createStore !== 'function') {
+    dashboardBootstrapMissingModules.push('dashboard.state-store.js');
+}
+if (
+    !window.FolderViewPlusDashboardLayoutQuickRail
+    || typeof window.FolderViewPlusDashboardLayoutQuickRail.createController !== 'function'
+) {
+    dashboardBootstrapMissingModules.push('dashboard.layout-quickrail.js');
+}
+if (
+    !window.FolderViewPlusDashboardVisualDiagnostics
+    || typeof window.FolderViewPlusDashboardVisualDiagnostics.createController !== 'function'
+) {
+    dashboardBootstrapMissingModules.push('dashboard.visual-diagnostics.js');
+}
+if (dashboardBootstrapMissingModules.length > 0) {
+    const error = new Error(`FolderView Plus Dashboard bootstrap failed. Missing modules: ${dashboardBootstrapMissingModules.join(', ')}`);
+    error.fvplusBannerShown = true;
+    window.FolderViewPlusFatalBanner?.reportMissingModules?.(dashboardBootstrapMissingModules, {
+        context: 'Dashboard',
+        hostSelector: '#fvplus-dashboard-runtime-banner-host',
+        code: 'FVPLUS-DSH-BOOT-001',
+        phase: 'module-load',
+        category: 'missing-module'
+    });
+    return;
+}
 const dashboardDockerProviderRegistry = window.FolderViewPlusDockerProviders?.getDefaultRegistry?.({ window, document, transport: window.FolderViewPlusRuntimeTransport || null }) || null;
 void dashboardDockerProviderRegistry?.prepare?.({ timeoutMs: 4000 }).catch?.(() => {});
 const resolveDashboardPerformancePolicy = typeof runtimeShared.resolveRuntimePerformanceProfile === 'function'
@@ -51,7 +109,7 @@ const getPreviewHoverAnimationClass = (settings = {}) => {
     const normalized = String(settings?.preview_hover_animation || settings?.previewHoverAnimation || '').trim().toLowerCase();
     const aliases = { grow: 'pop', pulse: 'glow', spin: 'flip' };
     const token = aliases[normalized] || normalized;
-    return ['lift', 'bounce', 'pop', 'glow', 'flip', 'wiggle'].includes(token) ? `fv-hover-animation-${token}` : '';
+    return ['lift', 'bounce', 'pop', 'glow', 'flip', 'wiggle', 'slide', 'swing', 'jelly', 'orbit', 'heartbeat', 'nod'].includes(token) ? `fv-hover-animation-${token}` : '';
 };
 const themeResolver = window.FolderViewPlusThemeResolver || null;
 const applyDashboardResolvedThemeTokens = (reason = 'dashboard:initial') => {
@@ -109,100 +167,6 @@ const isFolderAccentEnabled = typeof folderContract?.isFolderAccentEnabled === '
         }
         return raw === true || raw === 1;
     });
-const utils = window.FolderViewPlusUtils || {
-    normalizePrefs: () => ({
-        sortMode: 'created',
-        manualOrder: [],
-        autoRules: [],
-        runtimePrefsSchema: 5,
-        liveRefreshEnabled: false,
-        liveRefreshSeconds: 20,
-        performanceProfile: 'standard',
-        performanceMode: false,
-        lazyPreviewEnabled: false,
-        lazyPreviewThreshold: 30,
-        dashboard: {
-            layout: 'classic',
-            expandToggle: true,
-            greyscale: false,
-            folderLabel: true,
-            privacyMode: false,
-            privacyMaskNames: true,
-            privacyMaskContainerIps: true,
-            privacyMaskLocalIps: true,
-            privacyMaskPorts: true,
-            privacyMaskVolumePaths: true,
-            privacyMaskImageRegistry: true,
-            privacyMaskVmDiskPaths: true,
-            privacyMaskMacAddresses: true,
-            privacyMaskPublicIps: true,
-            privacyMaskInterfaces: true,
-            privacyMaskExternalUrls: true,
-            previewContext: 'native',
-            previewTrigger: 'click',
-            previewGraph: 1,
-            previewGraphTime: 60
-        },
-        health: {
-            cardsEnabled: true,
-            runtimeBadgeEnabled: false,
-            warnStoppedPercent: 60,
-            criticalStoppedPercent: 90,
-            profile: 'balanced',
-            updatesMode: 'maintenance',
-            allStoppedMode: 'critical'
-        }
-    }),
-    getAutoRuleMatches: () => [],
-    DEFAULT_FOLDER_STATUS_COLORS: localDefaultFolderStatusColors,
-    getFolderStatusColors: (settings) => {
-        const incoming = settings && typeof settings === 'object' ? settings : {};
-        return {
-            started: normalizeStatusHexColor(incoming.status_color_started, localDefaultFolderStatusColors.started),
-            paused: normalizeStatusHexColor(incoming.status_color_paused, localDefaultFolderStatusColors.paused),
-            stopped: normalizeStatusHexColor(incoming.status_color_stopped, localDefaultFolderStatusColors.stopped),
-            text: ((normalized, hasMarker) => (hasMarker ? (incoming.status_color_text_explicit === true || incoming.statusColorTextExplicit === true) : normalized !== localDefaultFolderStatusColors.text) ? normalized : '')(normalizeStatusHexColor(incoming.status_color_text, localDefaultFolderStatusColors.text), Object.prototype.hasOwnProperty.call(incoming, 'status_color_text_explicit') || Object.prototype.hasOwnProperty.call(incoming, 'statusColorTextExplicit'))
-        };
-    },
-    escapeHtml: (value) => String(value ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;'),
-    sanitizeImageSrc: (value, fallback = '/plugins/dynamix.docker.manager/images/question.png') => {
-        const raw = String(value || '').trim();
-        if (!raw || /^javascript:/i.test(raw)) {
-            return fallback;
-        }
-        return String(raw)
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#39;');
-    },
-    DASHBOARD_LAYOUT_OPTIONS: Object.freeze(['classic', 'legacy', 'fullwidth', 'accordion', 'inset', 'compactmatrix', 'embossed']),
-    DASHBOARD_LAYOUT_LABELS: Object.freeze({
-        classic: 'Classic',
-        legacy: 'Legacy',
-        fullwidth: 'Full Width',
-        accordion: 'Accordion',
-        inset: 'Inset',
-        compactmatrix: 'Compact Matrix',
-        embossed: 'Embossed'
-    }),
-    normalizeDashboardLayout: (value) => {
-        const normalized = String(value || '').trim().toLowerCase();
-        return ['classic', 'legacy', 'fullwidth', 'accordion', 'inset', 'compactmatrix', 'embossed'].includes(normalized)
-            ? normalized
-            : 'classic';
-    },
-    normalizeDashboardOverflowMode: (value) => {
-        const normalized = String(value || '').trim().toLowerCase();
-        return ['default', 'expand_row', 'scroll'].includes(normalized) ? normalized : 'default';
-    }
-};
 const reconcileDashboardMemberIdentities = (type, folders, runtimeInfo) => {
     if (!memberIdentityModule || typeof memberIdentityModule.reconcileFolders !== 'function') {
         return folders;
@@ -283,67 +247,6 @@ const getFolderLabelValue = (labels) => {
     }
     return '';
 };
-const dashboardFolderMatchCacheModule = window.FolderViewPlusDashboardFolderMatchCache || null;
-const dashboardBootstrapMissingModules = [];
-if (!window.FolderViewPlusUtils || typeof window.FolderViewPlusUtils.normalizePrefs !== 'function') {
-    dashboardBootstrapMissingModules.push('folderviewplus.utils.js');
-}
-if (
-    !window.FolderViewPlusRequest
-    || typeof window.FolderViewPlusRequest.getJson !== 'function'
-    || typeof window.FolderViewPlusRequest.postJson !== 'function'
-) {
-    dashboardBootstrapMissingModules.push('folderviewplus.request.js');
-}
-if (!runtimeHostAdapters || typeof runtimeHostAdapters.getOrCreate !== 'function') {
-    dashboardBootstrapMissingModules.push('runtime.host-adapter.js');
-}
-if (!runtimeFolderOrdering || typeof runtimeFolderOrdering.createOrderCursor !== 'function') {
-    dashboardBootstrapMissingModules.push('runtime.folder-ordering.js');
-}
-if (!runtimeLiveRefreshModule || typeof runtimeLiveRefreshModule.createController !== 'function') {
-    dashboardBootstrapMissingModules.push('runtime.live-refresh.js');
-}
-if (!window.FolderViewPlusDashboardFolderMatchCache || typeof window.FolderViewPlusDashboardFolderMatchCache.createApi !== 'function') {
-    dashboardBootstrapMissingModules.push('dashboard.folder-match-cache.js');
-}
-if (!dashboardHostAdapterModule || typeof dashboardHostAdapterModule.getOrCreate !== 'function') {
-    dashboardBootstrapMissingModules.push('dashboard.host-adapter.js');
-}
-if (!dashboardRuntimeSurfaceModule || typeof dashboardRuntimeSurfaceModule.createApi !== 'function') {
-    dashboardBootstrapMissingModules.push('dashboard.runtime-surface.js');
-}
-if (!dashboardExpandedStateStore) {
-    dashboardBootstrapMissingModules.push('dashboard.state-store.js');
-}
-if (
-    !window.FolderViewPlusDashboardLayoutQuickRail
-    || typeof window.FolderViewPlusDashboardLayoutQuickRail.createController !== 'function'
-) {
-    dashboardBootstrapMissingModules.push('dashboard.layout-quickrail.js');
-}
-if (
-    !window.FolderViewPlusDashboardVisualDiagnostics
-    || typeof window.FolderViewPlusDashboardVisualDiagnostics.createController !== 'function'
-) {
-    dashboardBootstrapMissingModules.push('dashboard.visual-diagnostics.js');
-}
-if (dashboardBootstrapMissingModules.length > 0) {
-    const error = new Error(`FolderView Plus Dashboard bootstrap failed. Missing modules: ${dashboardBootstrapMissingModules.join(', ')}`);
-    error.fvplusBannerShown = true;
-    window.FolderViewPlusFatalBanner?.reportMissingModules?.(dashboardBootstrapMissingModules, {
-        context: 'Dashboard',
-        hostSelector: '#fvplus-dashboard-runtime-banner-host',
-        code: 'FVPLUS-DSH-BOOT-001',
-        phase: 'module-load',
-        category: 'missing-module'
-    });
-    return;
-}
-if (!dashboardFolderMatchCacheModule || typeof dashboardFolderMatchCacheModule.createApi !== 'function') {
-    console.error('folderview.plus dashboard: missing dashboard.folder-match-cache.js');
-    return;
-}
 const dashboardFolderMatchCacheApi = dashboardFolderMatchCacheModule.createApi({
     utils,
     getFolderLabelValue
@@ -460,6 +363,18 @@ const attachDashboardAdvancedPreviewIfEnabled = ($containerEl, ct, folder) => {
             previewGraph: settings.previewGraph,
             previewGraphTime: settings.previewGraphTime,
             ...actionPrefs
+        }
+    });
+};
+const rebindDashboardDockerPreviews = () => {
+    dashboardAdvancedPreviewApi?.detachAll();
+    if (folderTypePrefs.docker.dashboard?.previewContext !== 'advanced') return;
+    $('tbody#docker_view span.outer.folder-element-docker[data-fv-runtime-name]').each((_, node) => {
+        const $tile = $(node);
+        const entry = dashboardRuntimeInfoByType.docker[node.dataset.fvRuntimeName];
+        const folder = globalFolders.docker[resolveFolderIdFromCard($tile.closest('.folder-showcase-outer'))];
+        if (folder && entry && matchesDashboardNativeTile('docker', $tile, entry)) {
+            attachDashboardAdvancedPreviewIfEnabled($tile, entry, folder);
         }
     });
 };
@@ -729,7 +644,7 @@ const writeDashboardHealthEmphasisStateForType = (type, enabled) => {
             window.localStorage.setItem(storageKey, enabled === true ? '1' : '0');
         }
     } catch (_error) {
-        // Ignore localStorage failures so dashboard rendering remains stable.
+        // Storage is optional.
     }
 };
 const readDashboardCompactDensityStateForType = (type) => {
@@ -761,7 +676,7 @@ const writeDashboardCompactDensityStateForType = (type, enabled) => {
             window.localStorage.setItem(storageKey, enabled === true ? '1' : '0');
         }
     } catch (_error) {
-        // Ignore localStorage failures so dashboard rendering remains stable.
+        // Storage is optional.
     }
 };
 const getDashboardStartedOnlySelectorForType = (type) => (type === 'vm' ? 'input#vms' : 'input#apps');
@@ -813,6 +728,9 @@ const stripDashboardFolderizedStateFromRow = ($row) => {
         return;
     }
     $row.find('span.fv-dashboard-member-actions').remove();
+    if ($row.is('[data-fv-preview-update]')) {
+        $row.removeAttr('data-fv-preview-update').children('span.inner').children('span').first().removeClass('orange-text');
+    }
     $row.removeAttr('data-fv-runtime-state').removeClass('fv-dashboard-started-only-hidden');
     $row.removeClass((_, className = '') => className
         .split(/\s+/)
@@ -940,10 +858,14 @@ const toggleDashboardExpandAllForType = (type) => {
     for (const id of ids) {
         toggleFolderExpansion(resolvedType, id, {
             forceExpanded: targetExpanded,
-            persistExpandedState: true,
+            persistExpandedState: false,
+            deferLayout: true,
             suppressAccordion: true
         });
     }
+    applyDashboardExpandedStateChanges(resolvedType, Object.fromEntries(ids.map(id => [id, targetExpanded])));
+    applyDashboardStartedOnlyFilterForType(resolvedType);
+    scheduleDashboardLayoutApplyForType(resolvedType);
 };
 const openFolderViewPlusSettings = () => {
     window.location.href = '/Settings/FolderViewPlus';
@@ -961,10 +883,12 @@ const resetDashboardWidgetViewStateForType = (type) => {
         toggleFolderExpansion(resolvedType, id, {
             forceExpanded: isDashboardFolderExpandedByDefault(resolvedType, id),
             persistExpandedState: false,
+            deferLayout: true,
             suppressAccordion: true
         });
     }
     writeDashboardExpandedStateMap(resolvedType, {});
+    applyDashboardStartedOnlyFilterForType(resolvedType);
     scheduleDashboardLayoutApplyForType(resolvedType);
     syncDashboardWidgetLayoutQuickControlForType(resolvedType);
 };
@@ -981,7 +905,8 @@ const saveDashboardLayoutPrefForType = async (type, layout) => {
     if (dashboardPrefsCoordinator) {
         const prefs = await dashboardPrefsCoordinator.save(resolvedType, patch, {
             currentPrefs: folderTypePrefs?.[resolvedType] || {},
-            immediate: true
+            immediate: true,
+            waitForRetry: true
         });
         return { ok: true, prefs };
     }
@@ -1096,7 +1021,9 @@ const handleDashboardWidgetLayoutQuickSwitch = async (type, value) => {
             dashboardLayoutTransitionInFlightByType[resolvedType] = false;
             scheduleDashboardWidgetVisibilitySyncForType(resolvedType, 0);
         }
-        folderTypePrefs[resolvedType] = previousPrefs;
+        // A rejected save may refresh the revision.
+        const snapshot = dashboardPrefsCoordinator?.getSnapshot?.(resolvedType);
+        folderTypePrefs[resolvedType] = snapshot?.prefs ? utils.normalizePrefs(snapshot.prefs) : previousPrefs;
         recordDashboardLayoutTransition(resolvedType, {
             requestedLayout: nextLayout,
             previousLayout: previousDashboard.layout,
@@ -1105,9 +1032,16 @@ const handleDashboardWidgetLayoutQuickSwitch = async (type, value) => {
             preferenceRevision: readDashboardPrefsRevision(folderTypePrefs[resolvedType]),
             outcome: 'failed'
         });
-        scheduleDashboardLayoutApplyForType(resolvedType);
-        syncDashboardWidgetLayoutQuickControlForType(resolvedType);
-        return { ok: false, error };
+        if (requiresStructureReload && (previousDashboard.layout === 'legacy') !== isDashboardLegacyLayoutForType(resolvedType)) {
+            await rerenderDashboardWidgetStructureForType(resolvedType).catch(() => {
+                if (!dashboardHostAdapter?.isDisposed?.()) queueLoadlistRefresh();
+            });
+        } else {
+            scheduleDashboardLayoutApplyForType(resolvedType);
+            syncDashboardWidgetLayoutQuickControlForType(resolvedType);
+        }
+        // The coordinator reports conflicts.
+        return snapshot?.recoveryConflict ? { reconciled: true } : { ok: false, error };
     }
 
     if (requiresStructureReload) {
@@ -1299,16 +1233,57 @@ const dashboardFolderRenderRecovery = Object.fromEntries(['docker', 'vm'].map((t
 const insertDashboardFolderSlots = (order, unraidOrder, folders, info) => {
     const saved = new Set(unraidOrder);
     const newOnes = order.filter(name => !saved.has(name));
-    unraidOrder.forEach((token, index) => {
-        if (isDashboardFolderToken(token, info) && folders[token.slice(7)]) {
-            order.splice(index + newOnes.length, 0, token);
+    const native = new Set(order);
+    let position = newOnes.length;
+    // Only live roots occupy slots.
+    for (const token of saved) {
+        if (native.has(token)) {
+            position++;
+        } else if (isDashboardFolderToken(token, info) && Object.hasOwn(folders, token.slice(7))) {
+            order.splice(position++, 0, token);
         }
-    });
+    }
     return newOnes;
 };
 
+const placeDashboardFolder = (type, position, appendToSelector, markup) => {
+    const $parent = appendToSelector ? $(appendToSelector).first() : null;
+    const $card = $(markup);
+    if ($parent?.length) {
+        $parent.append($card);
+    } else {
+        const $host = $(dashboardTypeMeta(type).tbodySelector).children('tr.updated').children('td').first();
+        const $slots = $host.children(`${getDashboardNativeRowSelectorForType(type)}, .folder-showcase-outer`);
+        if (position < $slots.length) $slots.eq(position).before($card);
+        else if ($slots.length) $slots.last().after($card);
+        else $host.append($card);
+    }
+    const $storage = $card.children('span.outer').children('.folder-storage');
+    if (!$storage[0]?.isConnected) throw new Error('Dashboard folder host unavailable.');
+    return $storage;
+};
+
+const dashboardIdentityRetries = new Map();
+const finishDashboardPlacement = (type, foldersDone, order, info, tileIndex) => {
+    if (!tileIndex.identityMismatch) dashboardIdentityRetries.delete(type);
+    else if (!dashboardIdentityRetries.has(type)) dashboardIdentityRetries.set(type, 'pending');
+
+    // Prune leaves first, after placement and recovery.
+    if (folderTypePrefs[type]?.hideEmptyFolders !== true) return;
+    const cards = $(dashboardTypeMeta(type).tbodySelector).find('.folder-showcase-outer').get();
+    for (const card of cards.reverse()) {
+        const id = card.dataset.fvFolderId;
+        if (!Object.hasOwn(foldersDone, id) || Object.keys(foldersDone[id].containers).length
+            || card.querySelector('.folder-showcase-outer')) continue;
+        $(card).remove();
+        delete foldersDone[id];
+        const token = `folder-${id}`;
+        const index = isDashboardFolderToken(token, info) ? order.indexOf(token) : -1;
+        if (index >= 0) order.splice(index, 1);
+    }
+};
+
 const renderDashboardDockerFolders = (prom) => {
-        // Parse the results
         let folders = parseDashboardPayloadOr(prom[0], {});
         let allDockerFolders = normalizeDashboardFolderMap(folders);
         const containersInfo = normalizeDashboardRuntimeInfoMap('docker', parseDashboardPayloadOr(prom[2], {}));
@@ -1328,7 +1303,7 @@ const renderDashboardDockerFolders = (prom) => {
             scheduleDashboardLayoutApplyForType('docker');
             syncDashboardWidgetLayoutQuickControlForType('docker');
         } else {
-        const newOnes = insertDashboardFolderSlots(order, unraidOrder, folders, containersInfo);
+        insertDashboardFolderSlots(order, unraidOrder, folders, containersInfo);
         let foldersDone = {};
 
         folderEvents.dispatchEvent(new CustomEvent('docker-pre-folders-creation', {detail: {
@@ -1336,6 +1311,9 @@ const renderDashboardDockerFolders = (prom) => {
             order: order,
             containersInfo: containersInfo
         }}));
+        // Preserve the pre-event payload.
+        folders = { ...folders };
+        order = [...order];
         const tileIndex = indexDashboardNativeTiles('docker');
         const dockerFullMatchCache = buildDashboardDockerFolderMatchCache(order, containersInfo, allDockerFolders, folderTypePrefs.docker);
         const dockerMatchCache = aggregateRootMatchCache(allDockerFolders, folders, dockerFullMatchCache);
@@ -1355,7 +1333,6 @@ const renderDashboardDockerFolders = (prom) => {
                     continue;
                 }
                 createdNestedIds.add(childId);
-                const childHasChildren = Array.isArray(dockerChildrenByParent[childId]) && dockerChildrenByParent[childId].length > 0;
                 createFolderDocker(
                     allDockerFolders[childId],
                     childId,
@@ -1366,7 +1343,7 @@ const renderDashboardDockerFolders = (prom) => {
                     dockerFullMatchCache[childId] || null,
                     {
                         appendTo: dashboardFolderRenderRecovery.docker.hasFailed(parentKey) ? undefined : `#docker_view [class~="folder-showcase-outer-${parentKey}"] > [class~="folder-showcase-${parentKey}"]`,
-                        tileIndex, preserveWhenEmpty: childHasChildren
+                        tileIndex
                     }
                 );
                 if (!dashboardFolderRenderRecovery.docker.hasFailed(childId)) foldersDone[childId] = allDockerFolders[childId];
@@ -1374,7 +1351,6 @@ const renderDashboardDockerFolders = (prom) => {
             }
         };
 
-        // Draw the folders in the order
         for (let key = 0; key < order.length; key++) {
             const container = order[key];
             if (isDashboardFolderToken(container, containersInfo)) {
@@ -1392,10 +1368,9 @@ const renderDashboardDockerFolders = (prom) => {
                         containersInfo,
                         Object.keys(foldersDone),
                         rootCacheEntry,
-                        { tileIndex, preserveWhenEmpty: hasChildren }
+                        { tileIndex }
                     );
                     if (!dashboardFolderRenderRecovery.docker.hasFailed(id)) {
-                        key -= newOnes.length;
                         foldersDone[id] = folders[id];
                     }
                     createdRootIds.push(id);
@@ -1404,11 +1379,9 @@ const renderDashboardDockerFolders = (prom) => {
             }
         }
     
-        // Draw the foldes outside of the order
-        // Preserve original folder order when inserting at the top with unshift.
+        // Reverse before prepending.
         const remainingDockerFolders = utils.orderFolderEntriesByPrefs(folders, folderTypePrefs.docker).reverse();
         for (const [id, value] of remainingDockerFolders) {
-            // Add the folder on top of the array
             const token = `folder-${id}`;
             if (isDashboardFolderToken(token, containersInfo)) order.unshift(token);
             const hasChildren = Array.isArray(dockerChildrenByParent[id]) && dockerChildrenByParent[id].length > 0;
@@ -1423,9 +1396,8 @@ const renderDashboardDockerFolders = (prom) => {
                 containersInfo,
                 Object.keys(foldersDone),
                 rootCacheEntry,
-                { tileIndex, preserveWhenEmpty: hasChildren }
+                { tileIndex }
             );
-            // Move the folder to the done object and delete it from the undone one
             if (!dashboardFolderRenderRecovery.docker.hasFailed(id)) foldersDone[id] = folders[id];
             createdRootIds.push(id);
             delete folders[id];
@@ -1434,31 +1406,29 @@ const renderDashboardDockerFolders = (prom) => {
         for (const rootId of createdRootIds) {
             renderDockerChildren(rootId);
         }
+        finishDashboardPlacement('docker', foldersDone, order, containersInfo, tileIndex);
     
-        // Keep global map in sync before restoring expansion state.
         globalFolders.docker = foldersDone;
     
         const dockerExpandedStateMap = readDashboardExpandedStateMap('docker');
-        // Restore the complete saved state without Accordion closing earlier restored folders.
-        // Missing entries fall back to the per-folder expand default.
+        // Suppress Accordion while restoring multiple folders.
         for (const [id, value] of Object.entries(foldersDone)) {
             const shouldExpand = Object.prototype.hasOwnProperty.call(dockerExpandedStateMap, id)
                 ? dockerExpandedStateMap[id] === true
                 : isDashboardFolderExpandedByDefault('docker', id);
             value.status.expanded = shouldExpand === true;
             if (shouldExpand) {
-                expandFolderDocker(id, { persistExpandedState: false, suppressAccordion: true });
+                expandFolderDocker(id, { persistExpandedState: false, suppressAccordion: true, deferLayout: true });
             }
         }
         applyDashboardStartedOnlyFilterForType('docker');
 
         folderEvents.dispatchEvent(new CustomEvent('docker-post-folders-creation', {detail: {
-            folders: folders,
+            folders: { ...foldersDone },
             order: order,
             containersInfo: containersInfo
         }}));
     
-        // Assing the folder done to the global object
         globalFolders.docker = foldersDone;
         dashboardFolderRenderCompleteByType.docker = true;
         scheduleDashboardLayoutApplyForType('docker');
@@ -1467,7 +1437,6 @@ const renderDashboardDockerFolders = (prom) => {
 };
 
 const renderDashboardVmFolders = (prom) => {
-        // Parse the results
         let folders = parseDashboardPayloadOr(prom[0], {});
         let allVmFolders = normalizeDashboardFolderMap(folders);
         const vmInfo = parseDashboardPayloadOr(prom[2], {});
@@ -1487,7 +1456,7 @@ const renderDashboardVmFolders = (prom) => {
             scheduleDashboardLayoutApplyForType('vm');
             syncDashboardWidgetLayoutQuickControlForType('vm');
         } else {
-        const newOnes = insertDashboardFolderSlots(order, unraidOrder, folders, vmInfo);
+        insertDashboardFolderSlots(order, unraidOrder, folders, vmInfo);
         let foldersDone = {};
 
         folderEvents.dispatchEvent(new CustomEvent('vm-pre-folders-creation', {detail: {
@@ -1495,6 +1464,8 @@ const renderDashboardVmFolders = (prom) => {
             order: order,
             vmInfo: vmInfo
         }}));
+        folders = { ...folders };
+        order = [...order];
         const tileIndex = indexDashboardNativeTiles('vm');
         const vmFullMatchCache = buildDashboardVmFolderMatchCache(order, vmInfo, allVmFolders, folderTypePrefs.vm);
         const vmMatchCache = aggregateRootMatchCache(allVmFolders, folders, vmFullMatchCache);
@@ -1514,7 +1485,6 @@ const renderDashboardVmFolders = (prom) => {
                     continue;
                 }
                 createdNestedVmIds.add(childId);
-                const childHasChildren = Array.isArray(vmChildrenByParent[childId]) && vmChildrenByParent[childId].length > 0;
                 createFolderVM(
                     allVmFolders[childId],
                     childId,
@@ -1525,7 +1495,7 @@ const renderDashboardVmFolders = (prom) => {
                     vmFullMatchCache[childId] || null,
                     {
                         appendTo: dashboardFolderRenderRecovery.vm.hasFailed(parentKey) ? undefined : `#vm_view [class~="folder-showcase-outer-${parentKey}"] > [class~="folder-showcase-${parentKey}"]`,
-                        tileIndex, preserveWhenEmpty: childHasChildren
+                        tileIndex
                     }
                 );
                 if (!dashboardFolderRenderRecovery.vm.hasFailed(childId)) foldersDone[childId] = allVmFolders[childId];
@@ -1533,7 +1503,6 @@ const renderDashboardVmFolders = (prom) => {
             }
         };
 
-        // Draw the folders in the order
         for (let key = 0; key < order.length; key++) {
             const container = order[key];
             if (isDashboardFolderToken(container, vmInfo)) {
@@ -1551,10 +1520,9 @@ const renderDashboardVmFolders = (prom) => {
                         vmInfo,
                         Object.keys(foldersDone),
                         rootCacheEntry,
-                        { tileIndex, preserveWhenEmpty: hasChildren }
+                        { tileIndex }
                     );
                     if (!dashboardFolderRenderRecovery.vm.hasFailed(id)) {
-                        key -= newOnes.length;
                         foldersDone[id] = folders[id];
                     }
                     createdRootVmIds.push(id);
@@ -1563,11 +1531,8 @@ const renderDashboardVmFolders = (prom) => {
             }
         }
     
-        // Draw the foldes outside of the order
-        // Preserve original folder order when inserting at the top with unshift.
         const remainingVmFolders = utils.orderFolderEntriesByPrefs(folders, folderTypePrefs.vm).reverse();
         for (const [id, value] of remainingVmFolders) {
-            // Add the folder on top of the array
             const token = `folder-${id}`;
             if (isDashboardFolderToken(token, vmInfo)) order.unshift(token);
             const hasChildren = Array.isArray(vmChildrenByParent[id]) && vmChildrenByParent[id].length > 0;
@@ -1582,9 +1547,8 @@ const renderDashboardVmFolders = (prom) => {
                 vmInfo,
                 Object.keys(foldersDone),
                 rootCacheEntry,
-                { tileIndex, preserveWhenEmpty: hasChildren }
+                { tileIndex }
             );
-            // Move the folder to the done object and delete it from the undone one
             if (!dashboardFolderRenderRecovery.vm.hasFailed(id)) foldersDone[id] = folders[id];
             createdRootVmIds.push(id);
             delete folders[id];
@@ -1593,26 +1557,24 @@ const renderDashboardVmFolders = (prom) => {
         for (const rootId of createdRootVmIds) {
             renderVmChildren(rootId);
         }
+        finishDashboardPlacement('vm', foldersDone, order, vmInfo, tileIndex);
 
-        // Keep global map in sync before restoring expansion state.
         globalFolders.vms = foldersDone;
 
         const vmExpandedStateMap = readDashboardExpandedStateMap('vm');
-        // Restore the complete saved state without Accordion closing earlier restored folders.
-        // Missing entries fall back to the per-folder expand default.
         for (const [id, value] of Object.entries(foldersDone)) {
             const shouldExpand = Object.prototype.hasOwnProperty.call(vmExpandedStateMap, id)
                 ? vmExpandedStateMap[id] === true
                 : isDashboardFolderExpandedByDefault('vm', id);
             value.status.expanded = shouldExpand === true;
             if (shouldExpand) {
-                expandFolderVM(id, { persistExpandedState: false, suppressAccordion: true });
+                expandFolderVM(id, { persistExpandedState: false, suppressAccordion: true, deferLayout: true });
             }
         }
         applyDashboardStartedOnlyFilterForType('vm');
 
         folderEvents.dispatchEvent(new CustomEvent('vm-post-folders-creation', {detail: {
-            folders: folders,
+            folders: { ...foldersDone },
             order: order,
             vmInfo: vmInfo
         }}));
@@ -1640,7 +1602,7 @@ const createFolders = async (type, { isCurrent = () => true } = {}) => {
     let rendering = false;
     let restoreUnassignedFocus = false;
     try {
-        // A failed folder read must not block the confirmed refresh policy.
+        // Refresh policy survives a failed folder read.
         const hydratePrefs = requests[4].then((payload) => {
             if (!isActive()) return;
             const response = parseDashboardPayloadOr(payload, {});
@@ -1648,7 +1610,7 @@ const createFolders = async (type, { isCurrent = () => true } = {}) => {
             folderTypePrefs[type] = normalizeDashboardPrefsResponse(type, response);
             dashboardPrefsHydratedByType[type] = true;
             recordDashboardLayoutHydration(type, folderTypePrefs[type]);
-            // Coordinator reconciliation already notified the preference listener synchronously.
+            // Reconcile notifies synchronously.
             if (!unsubscribeDashboardPrefs) applyDashboardRuntimePrefs();
         });
         const [prom] = await Promise.all([Promise.all(requests), hydratePrefs]);
@@ -1659,6 +1621,9 @@ const createFolders = async (type, { isCurrent = () => true } = {}) => {
         dashboardFolderRenderRecovery[type].begin();
         rendering = true;
         const render = type === 'vm' ? renderDashboardVmFolders : renderDashboardDockerFolders;
+        // Capture legacy data before rendering adds defaults.
+        const fallbackFolders = !fullRender?.snapshot && !Number.isInteger(fullRender?.folderRevision)
+            ? JSON.stringify(parseDashboardPayloadOr(prom[0], {})) : undefined;
         const membership = render(prom);
         if (unassignedGroup) {
             const members = new Map(dashboardUnassignedGroupModule.getNames(membership).map((name) => [
@@ -1668,7 +1633,7 @@ const createFolders = async (type, { isCurrent = () => true } = {}) => {
             dashboardUnassignedMembersByType[type] = members;
         }
         applyDashboardRuntimePrefs();
-        dashboardRenderedRuleSignatures[type] = getDashboardRuleSignature(type);
+        dashboardRenderedStructure[type] = dashboardStructureSignature(type);
         const snapshot = fullRender?.snapshot;
         const orderSnapshot = Array.isArray(snapshot?.order) && Array.isArray(snapshot.unraidOrder) ? snapshot : {
             order: Object.values(parseDashboardPayloadOr(prom[1], {})),
@@ -1676,7 +1641,18 @@ const createFolders = async (type, { isCurrent = () => true } = {}) => {
         };
         lastDashboardRenderedOrderKeys[type] = runtimeSnapshotApi?.buildRuntimeOrderKey?.(orderSnapshot) ?? null;
         lastDashboardSnapshotTokens[type] = '';
-        if (fullRender?.snapshot) rememberDashboardRuntimeSnapshot(type, fullRender.snapshot);
+        if (snapshot) {
+            rememberDashboardRuntimeSnapshot(type, snapshot);
+        } else {
+            // Each legacy read has its own revision.
+            const prefs = parseDashboardPayloadOr(prom[4], {});
+            lastDashboardSnapshotRevisions[type] = {
+                folder: fullRender?.folderRevision,
+                prefs: prefs.metadata?.prefsRevision,
+                folders: fallbackFolders,
+                ...(!Number.isInteger(prefs.metadata?.prefsRevision) && { preferences: JSON.stringify(prefs.prefs) })
+            };
+        }
         return true;
     } catch (error) {
         if (!isActive()) return false;
@@ -1691,12 +1667,19 @@ const createFolders = async (type, { isCurrent = () => true } = {}) => {
         if (isActive()) {
             hideDashboardRuntimeLoadingRow(type);
             if (rendering) dashboardFolderRenderRecovery[type].finish();
+            // Retry conflicts once after both widgets finish.
+            if (!Object.values(folderReq).some(bundle => dashboardPendingFullRenders.has(bundle))) {
+                for (const [key, status] of dashboardIdentityRetries) {
+                    if (status !== 'pending') continue;
+                    dashboardIdentityRetries.set(key, 'retried');
+                    queueLoadlistRefresh();
+                }
+            }
         }
     }
 };
 
-// Render one folder transactionally and return the number of earlier order entries moved.
-// The recovery controller restores native rows if rendering fails.
+// Return the number of earlier slots moved.
 const createFolderDocker = (...args) => dashboardFolderRenderRecovery.docker.render(args[0], args[1], args[3], () => renderFolderDocker(...args), isDashboardFolderToken(`folder-${args[1]}`, args[4]));
 
 const renderFolderDocker = (folder, id, position, order, containersInfo, foldersDone, matchCacheEntry = null, options = {}) => {
@@ -1709,19 +1692,16 @@ const renderFolderDocker = (folder, id, position, order, containersInfo, folders
         foldersDone: foldersDone
     }}));
 
-    // default varibles
     let upToDate = true;
     let started = 0;
     let paused = 0;
     let autostart = 0;
     let autostartStarted = 0;
     let managed = 0;
-    let managerTypes = new Set();
     let remBefore = 0;
 
     const precomputed = matchCacheEntry && typeof matchCacheEntry === 'object' ? matchCacheEntry : null;
     const appendToSelector = typeof options?.appendTo === 'string' ? options.appendTo.trim() : '';
-    const preserveWhenEmpty = options?.preserveWhenEmpty === true;
     const combinedMembers = [];
     const combinedSet = new Set();
     const pushCombined = (name) => {
@@ -1772,32 +1752,15 @@ const renderFolderDocker = (folder, id, position, order, containersInfo, folders
         });
     ruleMatches.forEach(pushCombined);
 
-    // the HTML template for the folder
     const safeFolderIcon = sanitizeImageSrc(folder.icon, DEFAULT_FOLDER_ICON_PATH);
     const safeFolderName = escapeHtml(folder.name);
     const overflowMode = normalizeDashboardOverflowMode(folder?.settings?.dashboard_overflow);
     const hoverAnimationClass = getPreviewHoverAnimationClass(folder.settings);
     const fld = `<div class="folder-showcase-outer-${id} folder-showcase-outer ${hoverAnimationClass}" data-fv-folder-id="${id}" data-fv-dashboard-overflow="${overflowMode}"><span class="outer solid apps stopped folder-docker" role="button" tabindex="0" data-fv-dashboard-folder-toggle data-fv-dashboard-type="docker" aria-expanded="false" aria-controls="folder-showcase-docker-${id}" aria-label="${escapeHtml(dashboardT('dashboard.folder.toggle-members', 'Toggle folder members'))}"><span id="folder-id-${id}" class="hand docker folder-hand-docker"><img src="${safeFolderIcon}" class="img folder-img-docker" alt="" aria-hidden="true" data-fv-onerror='this.src="${DEFAULT_FOLDER_ICON_PATH}"'></span><span class="inner folder-inner-docker"><span class="folder-appname-docker">${safeFolderName}</span><br><i class="fa fa-square stopped folder-load-status-docker"></i><span class="state folder-state-docker">${$.i18n('stopped')}</span></span><span class="fv-dashboard-expand-toggle-btn" aria-hidden="true"><i class="fa fa-chevron-down" aria-hidden="true"></i></span><div class="folder-storage"></div></span><div id="folder-showcase-docker-${id}" class="folder-showcase-${id} folder-showcase"></div></div>`;
 
-    // insertion at position of the folder
-    if (appendToSelector) {
-        const $appendTarget = $(appendToSelector).first();
-        if ($appendTarget.length > 0) {
-            $appendTarget.append($(fld));
-        } else if (position === 0) {
-            $('tbody#docker_view > tr.updated > td').children().eq(position).before($(fld));
-        } else {
-            $('tbody#docker_view > tr.updated > td').children().eq(position - 1).after($(fld));
-        }
-    } else if (position === 0) {
-        $('tbody#docker_view > tr.updated > td').children().eq(position).before($(fld));
-    } else {
-        $('tbody#docker_view > tr.updated > td').children().eq(position - 1).after($(fld));
-    }
+    const $storage = placeDashboardFolder('docker', position, appendToSelector, fld);
     applyFolderDashboardCardSettings('docker', id, folder);
-    const $storage = $(`tbody#docker_view span[id="folder-id-${id}"]`).siblings('div.folder-storage');
 
-    // new folder is needed for not altering the old containers
     let newFolder = {};
 
     const customOrderCursor = runtimeFolderOrdering.createOrderCursor({
@@ -1808,9 +1771,7 @@ const renderFolderDocker = (folder, id, position, order, containersInfo, folders
     });
     foldersDone = foldersDone.map(e => 'folder-'+e);
 
-    // loop over the containers
     for (const container of combinedMembers) {
-        // get both index, tis is needed for removing from the orders later
         const index = customOrderCursor.indexOf(container);
         const offsetIndex = order.indexOf(container);
 
@@ -1827,23 +1788,18 @@ const renderFolderDocker = (folder, id, position, order, containersInfo, folders
             offsetIndex: offsetIndex
         }}));
 
-        if (index > -1) {
-
-            // Keep track of removed elements before the folder to set back the for loop for creating folders, otherwise folder will be skipped
-            if(offsetIndex < position) {
-                remBefore += 1;
-            }
-
-            // remove the containers from the order
+        if (index >= 0 && offsetIndex >= 0) {
+            const ct = containersInfo[container];
+            const $containerEl = options.tileIndex(container, ct);
+            if (!$containerEl.length) continue;
+            if (offsetIndex < position - remBefore) remBefore++;
             customOrderCursor.remove(container);
             order.splice(offsetIndex, 1);
-            const ct = containersInfo[container];
-
-            const $containerEl = options.tileIndex(container, ct);
             $storage.append($containerEl.attr({
                 'data-fv-runtime-name': container,
-                'data-fv-runtime-state': getDashboardRuntimeStateMeta('docker', ct).state
-            }).addClass(`folder-${id}-element`).addClass(`folder-element-docker`).addClass(`${!(ct.info.State.Autostart === false) ? 'autostart' : ''}`));
+                'data-fv-preview-update': folder.settings?.preview_update ? 'true' : null
+            }).addClass(`folder-${id}-element folder-element-docker`));
+            syncDashboardRuntimeSurface('docker', $containerEl, ct, { initial: true });
             appendDashboardDockerMemberQuickActions($containerEl, ct, folder.settings || {});
             attachDashboardAdvancedPreviewIfEnabled($containerEl, ct, folder);
             
@@ -1856,19 +1812,13 @@ const renderFolderDocker = (folder, id, position, order, containersInfo, folders
             newFolder[container].managed = ct.info.State.manager === 'dockerman';
             newFolder[container].manager = ct.info.State.manager;
 
-            if (folder.settings?.preview_update && newFolder[container].update) {
-                $containerEl.find('.blue-text').addClass('orange-text');
-            }
-
-
-            // set the status of the folder
+            // Preview events expose cumulative counts.
             upToDate = upToDate && !newFolder[container].update;
             started += newFolder[container].state ? 1 : 0;
             paused += newFolder[container].state && newFolder[container].pause ? 1 : 0;
             const isDockerMan = ct.info.State.manager === 'dockerman';
             autostart += (isDockerMan && !(ct.info.State.Autostart === false)) ? 1 : 0;
             autostartStarted += (isDockerMan && !(ct.info.State.Autostart === false) && newFolder[container].state) ? 1 : 0;
-            managerTypes.add(ct.info.State.manager);
             managed += newFolder[container].managed ? 1 : 0;
 
             folderEvents.dispatchEvent(new CustomEvent('docker-post-folder-preview', {detail: {
@@ -1894,70 +1844,9 @@ const renderFolderDocker = (folder, id, position, order, containersInfo, folders
         }
     }
 
-    // replace the old containers array with the newFolder object
     folder.containers = newFolder;
-    if (folderTypePrefs?.docker?.hideEmptyFolders === true && Object.keys(folder.containers).length === 0 && !preserveWhenEmpty) {
-        $(`#docker_view [class~="folder-showcase-outer-${id}"]`).remove();
-        return remBefore;
-    }
 
-    //temp var
-    const sel = $(`tbody#docker_view span[id="folder-id-${id}"]`);
-    const statusColors = resolveDashboardFolderStatusColors(folder.settings);
-    const $statusIcon = sel.next('span.inner').children('i');
-    const $statusText = sel.next('span.inner').children('span.state');
-    $statusIcon.css('color', statusColors.stopped);
-    applyDashboardFolderStatusTextColor($statusText, statusColors.text);
-    
-    //set the status of a folder
-
-    if (!upToDate && managerTypes.has('dockerman')) {
-        sel.next('span.inner').children().first().addClass(folder.settings?.preview_update ? 'orange-text' : 'blue-text');
-    }
-
-    if (started) {
-        const allStartedArePaused = paused > 0 && paused === started;
-        const statusClass = allStartedArePaused ? 'paused' : 'started';
-        const statusIconClass = allStartedArePaused ? 'fa-pause' : 'fa-play';
-        const statusColor = allStartedArePaused ? statusColors.paused : statusColors.started;
-        const statusLabel = allStartedArePaused ? $.i18n('paused') : $.i18n('started');
-        sel.parent().removeClass('stopped paused started').addClass(statusClass);
-        const $nextStatusIcon = $(`<i class="fa ${statusIconClass} ${statusClass} folder-load-status-docker"></i>`);
-        $nextStatusIcon.css('color', statusColor);
-        $statusIcon.replaceWith($nextStatusIcon);
-        applyDashboardFolderStatusTextColor($statusText.text(`${started}/${Object.entries(folder.containers).length} ${statusLabel}`), statusColors.text);
-    }
-
-    const $cardSurfaces = sel.closest('.folder-showcase-outer').add(sel.parent());
-    if(autostart === 0) {
-        $cardSurfaces.addClass('no-autostart');
-    } else if (autostart > 0 && autostartStarted === 0) {
-        $cardSurfaces.addClass('autostart-off');
-    } else if (autostart > 0 && autostartStarted > 0 && autostart !== autostartStarted) {
-        $cardSurfaces.addClass('autostart-partial');
-    } else if (autostart > 0 && autostartStarted > 0 && autostart === autostartStarted) {
-        $cardSurfaces.addClass('autostart-full');
-    }
-
-    if(managed === 0) {
-        $cardSurfaces.addClass('no-managed');
-    } else if (managed > 0 && managed < Object.values(folder.containers).length) {
-        $cardSurfaces.addClass('managed-partial');
-    } else if (managed > 0 && managed === Object.values(folder.containers).length) {
-        $cardSurfaces.addClass('managed-full');
-    }
-
-    // set the status
-    folder.status = {};
-    folder.status.upToDate = upToDate;
-    folder.status.started = started;
-    folder.status.paused = paused;
-    folder.status.autostart = autostart;
-    folder.status.autostartStarted = autostartStarted;
-    folder.status.managed = managed;
-    folder.status.managerTypes = Array.from(managerTypes);
-    folder.status.expanded = false;
-
+    updateDashboardFolderRuntimeSummary('docker', id, folder, containersInfo);
 
     folderEvents.dispatchEvent(new CustomEvent('docker-post-folder-creation', {detail: {
         folder: folder,
@@ -1971,8 +1860,6 @@ const renderFolderDocker = (folder, id, position, order, containersInfo, folders
     return remBefore;
 };
 
-// Render one folder transactionally and return the number of earlier order entries moved.
-// The recovery controller restores native rows if rendering fails.
 const createFolderVM = (...args) => dashboardFolderRenderRecovery.vm.render(args[0], args[1], args[3], () => renderFolderVM(...args), isDashboardFolderToken(`folder-${args[1]}`, args[4]));
 
 const renderFolderVM = (folder, id, position, order, vmInfo, foldersDone, matchCacheEntry = null, options = {}) => {
@@ -1985,7 +1872,6 @@ const renderFolderVM = (folder, id, position, order, vmInfo, foldersDone, matchC
         foldersDone: foldersDone
     }}));
 
-    // default varibles
     let started = 0;
     let paused = 0;
     let autostart = 0;
@@ -1994,7 +1880,6 @@ const renderFolderVM = (folder, id, position, order, vmInfo, foldersDone, matchC
 
     const precomputed = matchCacheEntry && typeof matchCacheEntry === 'object' ? matchCacheEntry : null;
     const appendToSelector = typeof options?.appendTo === 'string' ? options.appendTo.trim() : '';
-    const preserveWhenEmpty = options?.preserveWhenEmpty === true;
     const combinedMembers = [];
     const combinedSet = new Set();
     const pushCombined = (name) => {
@@ -2037,32 +1922,15 @@ const renderFolderVM = (folder, id, position, order, vmInfo, foldersDone, matchC
         });
     ruleMatches.forEach(pushCombined);
 
-    // the HTML template for the folder
     const safeFolderIcon = sanitizeImageSrc(folder.icon);
     const safeFolderName = escapeHtml(folder.name);
     const overflowMode = normalizeDashboardOverflowMode(folder?.settings?.dashboard_overflow);
     const hoverAnimationClass = getPreviewHoverAnimationClass(folder.settings);
     const fld = `<div class="folder-showcase-outer-${id} folder-showcase-outer ${hoverAnimationClass}" data-fv-folder-id="${id}" data-fv-dashboard-overflow="${overflowMode}"><span class="outer solid vms stopped folder-vm" role="button" tabindex="0" data-fv-dashboard-folder-toggle data-fv-dashboard-type="vm" aria-expanded="false" aria-controls="folder-showcase-vm-${id}" aria-label="${escapeHtml(dashboardT('dashboard.folder.toggle-members', 'Toggle folder members'))}"><span id="folder-id-${id}" class="hand vm folder-hand-vm"><img src="${safeFolderIcon}" class="img folder-img-vm" alt="" aria-hidden="true" data-fv-onerror='this.src="${DEFAULT_FOLDER_ICON_PATH}"'></span><span class="inner folder-inner-vm"><span class="folder-appname-vm">${safeFolderName}</span><br><i class="fa fa-square stopped folder-load-status-vm"></i><span class="state folder-state-vm">${$.i18n('stopped')}</span></span><span class="fv-dashboard-expand-toggle-btn" aria-hidden="true"><i class="fa fa-chevron-down" aria-hidden="true"></i></span><div class="folder-storage" data-fvplus-style="fv-u-uydnfn"></div></span><div id="folder-showcase-vm-${id}" class="folder-showcase-${id} folder-showcase"></div></div>`;
 
-    // insertion at position of the folder
-    if (appendToSelector) {
-        const $appendTarget = $(appendToSelector).first();
-        if ($appendTarget.length > 0) {
-            $appendTarget.append($(fld));
-        } else if (position === 0) {
-            $('tbody#vm_view > tr.updated > td').children().eq(position).before($(fld));
-        } else {
-            $('tbody#vm_view > tr.updated > td').children().eq(position - 1).after($(fld));
-        }
-    } else if (position === 0) {
-        $('tbody#vm_view > tr.updated > td').children().eq(position).before($(fld));
-    } else {
-        $('tbody#vm_view > tr.updated > td').children().eq(position - 1).after($(fld));
-    }
+    const $storage = placeDashboardFolder('vm', position, appendToSelector, fld);
     applyFolderDashboardCardSettings('vm', id, folder);
-    const $storage = $(`tbody#vm_view span[id="folder-id-${id}"]`).siblings('div.folder-storage');
 
-    // new folder is needed for not altering the old containers
     let newFolder = {};
 
     const customOrderCursor = runtimeFolderOrdering.createOrderCursor({
@@ -2073,9 +1941,7 @@ const renderFolderVM = (folder, id, position, order, vmInfo, foldersDone, matchC
     });
     foldersDone = foldersDone.map(e => 'folder-'+e);
 
-    // loop over the containers
     for (const container of combinedMembers) {
-        // get both index, tis is needed for removing from the orders later
         const index = customOrderCursor.indexOf(container);
         const offsetIndex = order.indexOf(container);
 
@@ -2092,31 +1958,18 @@ const renderFolderVM = (folder, id, position, order, vmInfo, foldersDone, matchC
             offsetIndex: offsetIndex
         }}));
 
-        if (index > -1) {
-
-            // Keep track of removed elements before the folder to set back the for loop for creating folders, otherwise folder will be skipped
-            if(offsetIndex < position) {
-                remBefore += 1;
-            }
-
-            // remove the containers from the order
+        if (index >= 0 && offsetIndex >= 0) {
+            const ct = vmInfo[container];
+            const $vmEl = options.tileIndex(container, ct);
+            if (!$vmEl.length) continue;
+            if (offsetIndex < position - remBefore) remBefore++;
             customOrderCursor.remove(container);
             order.splice(offsetIndex, 1);
-
-            // add the id to the container name 
-            const ct = vmInfo[container];
-            newFolder[container] = {};
-            newFolder[container].id = ct.uuid;
-            newFolder[container].state = ct.state;
-
-            const $vmEl = options.tileIndex(container, ct);
-            $storage.append($vmEl.attr({
-                'data-fv-runtime-name': container,
-                'data-fv-runtime-state': getDashboardRuntimeStateMeta('vm', ct).state
-            }).addClass(`folder-${id}-element`).addClass(`folder-element-vm`).addClass(`${ct.autostart ? 'autostart' : ''}`));
+            newFolder[container] = { id: ct.uuid, state: ct.state };
+            $storage.append($vmEl.attr('data-fv-runtime-name', container).addClass(`folder-${id}-element folder-element-vm`));
+            syncDashboardRuntimeSurface('vm', $vmEl, ct, { initial: true });
 
             
-            // set the status of the folder
             const meta = getDashboardRuntimeStateMeta('vm', ct);
             if (meta.key === 'started') started += 1;
             if (meta.paused) paused += 1;
@@ -2146,14 +1999,8 @@ const renderFolderVM = (folder, id, position, order, vmInfo, foldersDone, matchC
         }
     }
 
-    // replace the old containers array with the newFolder object
     folder.containers = newFolder;
-    if (folderTypePrefs?.vm?.hideEmptyFolders === true && Object.keys(folder.containers).length === 0 && !preserveWhenEmpty) {
-        $(`#vm_view [class~="folder-showcase-outer-${id}"]`).remove();
-        return remBefore;
-    }
 
-    
     updateDashboardFolderRuntimeSummary('vm', id, folder, vmInfo);
 
     folderEvents.dispatchEvent(new CustomEvent('vm-post-folder-creation', {detail: {
@@ -2168,10 +2015,6 @@ const renderFolderVM = (folder, id, position, order, vmInfo, foldersDone, matchC
     return remBefore;
 };
 
-/**
- * Handle the dropdown expand button of folders
- * @param {string} id the id of the folder
- */
 const toggleFolderExpansion = (type, id, options = {}) => {
     const meta = dashboardTypeMeta(type);
     const safeId = String(id || '').trim();
@@ -2218,7 +2061,7 @@ const toggleFolderExpansion = (type, id, options = {}) => {
             $(`${meta.tbodySelector} .folder-showcase-outer[expanded="true"]`).each((_, node) => {
                 const $node = $(node);
                 const nodeId = resolveFolderIdFromCard($node);
-                // Ancestors must stay expanded to keep the target folder visible.
+                // Keep ancestors open.
                 if (!nodeId || nodeId === safeId || $.contains(node, card[0])) {
                     return;
                 }
@@ -2240,37 +2083,22 @@ const toggleFolderExpansion = (type, id, options = {}) => {
         }
     }
 
-    if (nextState === state) {
-        setExpandedAttrs(nextState);
-        if (persistExpandedState) {
-            expandedStateChanges[safeId] = nextState;
-            applyDashboardExpandedStateChanges(meta.type, expandedStateChanges);
-        }
-        applyDashboardStartedOnlyFilterForType(meta.type);
-        scheduleDashboardLayoutApplyForType(meta.type);
-        folderEvents.dispatchEvent(new CustomEvent(`${eventPrefix}-post-folder-expansion`, {detail: { id: safeId }}));
-        return;
-    }
-
-    if (nextState) {
-        showcase.append(storage.children());
-    } else {
-        storage.append(showcase.children());
+    if (nextState !== state) {
+        if (nextState) showcase.append(storage.children());
+        else storage.append(showcase.children());
     }
     setExpandedAttrs(nextState);
     if (persistExpandedState) {
         expandedStateChanges[safeId] = nextState;
         applyDashboardExpandedStateChanges(meta.type, expandedStateChanges);
     }
-    applyDashboardStartedOnlyFilterForType(meta.type);
-    scheduleDashboardLayoutApplyForType(meta.type);
+    if (options.deferLayout !== true) {
+        applyDashboardStartedOnlyFilterForType(meta.type);
+        scheduleDashboardLayoutApplyForType(meta.type);
+    }
     folderEvents.dispatchEvent(new CustomEvent(`${eventPrefix}-post-folder-expansion`, {detail: { id: safeId }}));
 };
 
-/**
- * Handle the dropdown expand button of folders
- * @param {string} id the id of the folder
- */
 const expandFolderDocker = (id, options = {}) => toggleFolderExpansion('docker', id, options);
 const expandFolderVM = (id, options = {}) => toggleFolderExpansion('vm', id, options);
 
@@ -2303,7 +2131,7 @@ $(document)
         activateDashboardFolderToggle(this);
     });
 
-// Keep public expand handlers for integrations that invoke them directly.
+// Public integration hooks.
 window.expandFolderDocker = expandFolderDocker;
 window.expandFolderVM = expandFolderVM;
 
@@ -2318,8 +2146,14 @@ let folderReq = {
     vm: []
 };
 const dashboardPendingFullRenders = new WeakMap();
-const dashboardRenderedRuleSignatures = { docker: '', vm: '' };
-const getDashboardRuleSignature = (type) => utils.getMembershipSignature({ type, rules: folderTypePrefs[type]?.autoRules || [] });
+const dashboardRenderedStructure = { docker: '', vm: '' };
+const dashboardStructureSignature = (type) => {
+    const { autoRules, sortMode, manualOrder, pinnedFolderIds, hideEmptyFolders } = folderTypePrefs[type];
+    return JSON.stringify([
+        utils.getMembershipSignature({ type, rules: autoRules || [] }),
+        sortMode, manualOrder, pinnedFolderIds, hideEmptyFolders
+    ]);
+};
 let dashboardPerformancePolicies = { docker: null, vm: null };
 let dashboardDockerRuntimeReconcileApi = null;
 const dashboardDockerHostAdapter = runtimeHostAdapters?.getOrCreate?.('docker', { window, document }) || null;
@@ -2461,12 +2295,10 @@ const dashboardRuntimeSnapshotConfigMatches = (type, snapshot) => {
     const renderedOrderKey = lastDashboardRenderedOrderKeys[resolvedType];
     const nextOrderKey = runtimeSnapshotApi?.buildRuntimeOrderKey?.(snapshot) ?? null;
     if (renderedOrderKey !== null && nextOrderKey !== null && renderedOrderKey !== nextOrderKey) return false;
-    if (!lastDashboardSnapshotTokens[resolvedType] || !snapshot?.revisions) {
-        return true;
-    }
     const previous = lastDashboardSnapshotRevisions[resolvedType] || {};
-    return Math.max(0, Number(snapshot.revisions.folder) || 0) === Math.max(0, Number(previous.folder) || 0)
-        && Math.max(0, Number(snapshot.revisions.prefs) || 0) === Math.max(0, Number(previous.prefs) || 0);
+    const next = snapshot?.revisions;
+    return (previous.folders !== undefined ? previous.folders === JSON.stringify(snapshot?.folders) : next?.folder === previous.folder)
+        && (previous.preferences !== undefined ? previous.preferences === JSON.stringify(snapshot?.prefs) : next?.prefs === previous.prefs);
 };
 
 const normalizeDashboardRuntimeInfoMap = (type, source, previousMap = null) => {
@@ -2556,13 +2388,13 @@ const updateDashboardFolderRuntimeSummary = (type, id, folder, runtimeMap) => {
         else if (meta.key === 'unknown') unknown += 1;
         else stopped += 1;
         const stateNode = entry?.info?.State || {};
-        const isAutostart = resolvedType === 'vm' ? entry.autostart === true : stateNode.Autostart === true;
+        const manager = String(stateNode.manager || entry.manager || '').trim();
+        const isAutostart = resolvedType === 'vm' ? entry.autostart === true : manager === 'dockerman' && stateNode.Autostart === true;
         if (isAutostart) {
             autostart += 1;
             if (meta.active) autostartStarted += 1;
         }
         if (resolvedType === 'docker') {
-            const manager = String(stateNode.manager || entry.manager || '').trim();
             if (manager) managerTypes.add(manager);
             if (manager === 'dockerman') managed += 1;
             if (manager === 'dockerman' && stateNode.Updated === false) upToDate = false;
@@ -2571,9 +2403,11 @@ const updateDashboardFolderRuntimeSummary = (type, id, folder, runtimeMap) => {
     const total = entries.length;
     const $outer = $(`${resolvedType === 'vm' ? 'tbody#vm_view' : 'tbody#docker_view'} [class~="folder-showcase-outer-${id}"]`).first();
     const $folderSurface = $outer.children('span.outer').first();
-    const $statusIcon = $folderSurface.find(`i.folder-load-status-${resolvedType}`).first();
-    const $statusText = $folderSurface.find(`span.folder-state-${resolvedType}`).first();
-    // Docker's started total includes paused containers. VM Running counts only executing guests.
+    // Exclude nested cards in storage.
+    const $header = $folderSurface.children('span.inner').first();
+    const $statusIcon = $header.children(`i.folder-load-status-${resolvedType}`).first();
+    const $statusText = $header.children(`span.folder-state-${resolvedType}`).first();
+    // Paused containers count as started. Paused VMs do not.
     const active = started + paused;
     if (resolvedType === 'docker' && started > 0) started = active;
     const aggregate = window.FolderViewPlusFoundationModules.runtimeMemberModel.aggregateFolderState({ started, paused, stopped, unknown });
@@ -2597,7 +2431,7 @@ const updateDashboardFolderRuntimeSummary = (type, id, folder, runtimeMap) => {
         if (managed === 0) $outer.add($folderSurface).addClass('no-managed');
         else if (managed < total) $outer.add($folderSurface).addClass('managed-partial');
         else $outer.add($folderSurface).addClass('managed-full');
-        $folderSurface.find('.folder-appname-docker').toggleClass(folder?.settings?.preview_update ? 'orange-text' : 'blue-text', !upToDate);
+        $header.children('.folder-appname-docker').toggleClass(folder?.settings?.preview_update ? 'orange-text' : 'blue-text', !upToDate);
     }
     const expanded = folder?.status?.expanded === true;
     folder.status = { started: resolvedType === 'docker' ? active : started, active, paused, stopped, unknown, autostart, autostartStarted, managed, upToDate, managerTypes: Array.from(managerTypes), expanded };
@@ -2614,7 +2448,7 @@ const matchesDashboardNativeTile = (type, $tile, entry) => {
 
 const dashboardTileName = $tile => String($tile.attr('data-fv-runtime-name') || getDashboardNativeRowName($tile)).trim();
 
-// Keep this index local to one synchronous render. A failed folder can restore a moved tile.
+// Render-local because recovery can restore moved tiles.
 const indexDashboardNativeTiles = (type) => {
     const selector = `${dashboardTypeMeta(type).tbodySelector} > tr.updated > td > span.outer:not(.folder-${type})`;
     let byName;
@@ -2626,15 +2460,21 @@ const indexDashboardNativeTiles = (type) => {
             byName.get(name).push(tile);
         });
     };
-    return (name, entry) => {
-        // Wait for the first actual member and rescan if an integration replaced its native node.
+    const lookup = (name, entry) => {
         if (!byName || byName.get(name)?.some(tile => !tile.isConnected)) scan();
-        return $((byName.get(name) || []).find(tile => {
+        let conflictingHandle = false;
+        const nativeTile = (byName.get(name) || []).find(tile => {
             if (!tile.isConnected || !tile.matches(selector)) return false;
             const $tile = $(tile);
-            return dashboardTileName($tile) === name && matchesDashboardNativeTile(type, $tile, entry);
-        }));
+            if (dashboardTileName($tile) !== name) return false;
+            if (matchesDashboardNativeTile(type, $tile, entry)) return true;
+            conflictingHandle = true;
+            return false;
+        });
+        if (!nativeTile && conflictingHandle) lookup.identityMismatch = true;
+        return $(nativeTile);
     };
+    return lookup;
 };
 
 const syncDashboardRuntimeRows = (type, changedNames, runtimeMap) => {
@@ -2925,6 +2765,13 @@ const scheduleDashboardTypeLiveRefresh = (type, prefs, policy) => {
     });
 };
 
+const syncDashboardFolderToggleNames = (type, maskNames) => {
+    const action = dashboardT('dashboard.folder.toggle-members', 'Toggle folder members');
+    $(dashboardTypeMeta(type).tbodySelector).find('[data-fv-dashboard-folder-toggle]').each((index, node) => {
+        const name = maskNames ? '' : node.querySelector(`:scope > .inner > .folder-appname-${type}`)?.textContent;
+        node.setAttribute('aria-label', `${action} ${name || index + 1}`);
+    });
+};
 const applyDashboardRuntimePrefs = () => {
     const { docker: dockerPrefs, vm: vmPrefs } = folderTypePrefs;
     dashboardPerformancePolicies = {
@@ -2956,6 +2803,8 @@ const applyDashboardRuntimePrefs = () => {
     $('body').toggleClass('fvplus-privacy-docker-dashboard-mask-ports', dockerPrivacyMode && dockerPrefs?.dashboard?.privacyMaskPorts !== false);
     $('body').toggleClass('fvplus-privacy-vm-dashboard', vmPrivacyMode);
     $('body').toggleClass('fvplus-privacy-vm-dashboard-mask-names', vmPrivacyMode && vmPrefs?.dashboard?.privacyMaskNames !== false);
+    syncDashboardFolderToggleNames('docker', dockerPrivacyMode && dockerPrefs?.dashboard?.privacyMaskNames !== false);
+    syncDashboardFolderToggleNames('vm', vmPrivacyMode && vmPrefs?.dashboard?.privacyMaskNames !== false);
     window.FolderViewPlusRuntimePrivacy?.apply('docker', dockerPrivacyMode, dockerPrefs?.dashboard || {});
     window.FolderViewPlusRuntimePrivacy?.apply('vm', vmPrivacyMode, vmPrefs?.dashboard || {});
 
@@ -2975,18 +2824,29 @@ const bindDashboardPreferenceSync = () => {
         if (snapshot.hydrated === true) {
             dashboardPrefsHydratedByType[type] = true;
         }
+        const previous = folderTypePrefs[type]?.dashboard || {};
         const wasLegacy = isDashboardLegacyLayoutForType(type);
         const groupWasEnabled = folderTypePrefs[type]?.groupUnassignedItems === true;
         folderTypePrefs[type] = utils.normalizePrefs(snapshot.prefs);
         applyDashboardRuntimePrefs();
         const isLegacy = isDashboardLegacyLayoutForType(type);
-        const rulesChanged = !isLegacy && snapshot.pending !== true && getDashboardRuleSignature(type) !== dashboardRenderedRuleSignatures[type];
-        if ((wasLegacy !== isLegacy || rulesChanged) && dashboardFolderRenderCompleteByType[type]
+        const structureChanged = !isLegacy && snapshot.pending !== true && dashboardStructureSignature(type) !== dashboardRenderedStructure[type];
+        if ((wasLegacy !== isLegacy || structureChanged) && dashboardFolderRenderCompleteByType[type]
             && !dashboardLayoutTransitionInFlightByType[type] && !dashboardPendingFullRenders.has(folderReq[type])) {
             void rerenderDashboardWidgetStructureForType(type).catch(() => {
                 if (!dashboardHostAdapter?.isDisposed?.()) queueLoadlistRefresh();
             });
             return;
+        }
+        if (!isLegacy && dashboardFolderRenderCompleteByType[type] && !dashboardPendingFullRenders.has(folderReq[type])) {
+            const dashboard = folderTypePrefs[type].dashboard;
+            if (['layout', 'greyscale', 'expandToggle', 'folderLabel'].some(key => previous[key] !== dashboard[key])) {
+                scheduleDashboardLayoutApplyForType(type);
+            }
+            if (type === 'docker' && ['previewContext', 'previewTrigger', 'previewGraph', 'previewGraphTime']
+                .some(key => previous[key] !== dashboard[key])) {
+                rebindDashboardDockerPreviews();
+            }
         }
         const groupEnabled = folderTypePrefs[type].groupUnassignedItems === true;
         if (groupWasEnabled !== groupEnabled && (!groupEnabled || dashboardFolderRenderCompleteByType[type])) {
@@ -3023,14 +2883,20 @@ const prepareDashboardFolderRequestsForType = (type) => {
         folderReq[resolvedType] = [];
         return [];
     }
+    const fullRender = { snapshot: null, folderRevision: null };
     const legacyFactories = [
-        () => getDashboardRequestWithFallback(resolvedType, 'folders', `/plugins/folderview.plus/server/read.php?type=${resolvedType}`),
+        async () => {
+            const raw = await getDashboardRequestWithFallback(resolvedType, 'folders', `/plugins/folderview.plus/server/read.php?type=${resolvedType}&includeMetadata=1`);
+            const response = parseDashboardPayloadOr(raw, {});
+            if (response.ok !== true || !response.folders) return raw;
+            fullRender.folderRevision = response.metadata?.folderRevision;
+            return JSON.stringify(response.folders);
+        },
         () => getDashboardRequestWithFallback(resolvedType, 'folder order', `/plugins/folderview.plus/server/read_order.php?type=${resolvedType}`, {}),
         () => getDashboardRequestWithFallback(resolvedType, 'runtime info', `/plugins/folderview.plus/server/read_info.php?type=${resolvedType}`),
         () => getDashboardRequestWithFallback(resolvedType, 'unraid order', `/plugins/folderview.plus/server/read_unraid_order.php?type=${resolvedType}`, {}),
         () => getDashboardRequestWithFallback(resolvedType, 'preferences', `/plugins/folderview.plus/server/prefs.php?type=${resolvedType}`)
     ];
-    const fullRender = { snapshot: null };
     let requests;
     if (!runtimeSnapshotApi || typeof runtimeSnapshotApi.createProjectedBundle !== 'function') {
         requests = legacyFactories.map((factory) => factory());
@@ -3052,8 +2918,7 @@ const prepareDashboardFolderRequestsForType = (type) => {
             fallbackFactories: legacyFactories
         });
     }
-    // Requests start during loadlist, before the native rows are ready to group.
-    // Observe early rejections while preserving the rejected field for the renderer.
+    // Observe early failures until native rows are ready.
     requests.forEach((request) => request.catch(() => {}));
     dashboardPendingFullRenders.set(requests, fullRender);
     folderReq[resolvedType] = requests;
@@ -3102,9 +2967,7 @@ dashboardHostAdapter.bind();
 window.getFolderViewPlusDashboardHostSnapshot = () => dashboardHostAdapter.getSnapshot();
 window.getDashboardRuntimePerformanceTelemetrySnapshot = () => dashboardRuntimePerformanceTelemetry?.getSnapshot?.() || null;
 
-// Docker may acknowledge a lifecycle command before its next runtime snapshot reflects
-// the new state. Keep the grouped Dashboard DOM mounted and reconcile until the requested
-// state is observed, even when periodic live refresh is disabled.
+// Docker can acknowledge commands before state changes.
 const dashboardDockerLifecycleApi = getDashboardDockerRuntimeReconcileApi();
 dashboardDockerLifecycleApi?.bindLifecycleEventControlPatch?.();
 dashboardDockerLifecycleApi?.bindDockerContainerContextStatePatch?.();
@@ -3124,7 +2987,6 @@ window.FolderViewPlusFoundationModules?.runtimeDebugDownload?.bind('dashboard');
 window.addEventListener('pagehide', function releaseDashboardPage(event) {
     dashboardStorageWriter?.flush?.();
     if (event?.persisted) return;
-    // Invalidate both pending saves before releasing the widget controllers.
     for (const type of ['docker', 'vm']) dashboardLayoutPersistTokenByType[type] += 1;
     unsubscribeDashboardPrefs?.();
     $(document).off('.fvDashboardFolderToggle');

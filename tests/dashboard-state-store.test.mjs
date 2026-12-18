@@ -41,8 +41,22 @@ const fixture = (initial = {}) => {
         const peerWriter = foundation.createBatchedStorageWriter(peerStorage);
         return { store: api.createStore({ storage: peerStorage, writer: peerWriter }), writer: peerWriter };
     };
-    return { store, writer, records, key, read, disk, advance, createPeer, deny: value => { denied = value; } };
+    return { api, store, writer, records, key, read, disk, advance, createPeer, deny: value => { denied = value; } };
 };
+
+test('Dashboard keeps independent session expansion and resets when browser storage is denied', () => {
+    const { api } = fixture();
+    const win = { get localStorage() { throw new Error('Denied'); } };
+    const store = api.createStore({ window: win });
+    assert.equal(store.patch('docker', { first: false }), false);
+    store.patch('docker', { next: true });
+    store.write('vm', { first: true });
+    assert.deepEqual({ ...store.read('docker') }, { first: false, next: true });
+    store.clear('docker');
+    assert.deepEqual({ ...store.read('docker') }, {});
+    assert.deepEqual({ ...store.read('vm') }, { first: true });
+    assert.deepEqual({ ...api.createStore({ window: win }).read('vm') }, {});
+});
 
 for (const type of ['docker', 'vm']) {
     test(`${type} rapid patches merge before the 80ms debounce and idle commit`, () => {

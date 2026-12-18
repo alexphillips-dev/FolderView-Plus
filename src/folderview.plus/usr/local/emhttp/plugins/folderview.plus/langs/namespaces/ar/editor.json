@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ar",
         "namespace": "editor",
-        "content-revision": "477e53ce38ea1a5171243fc6e70959ee7c3f9b8d1ca5997e5de1c2bda4b0e063"
+        "content-revision": "f36c88de3909cd3c60b67dd5219f119623f137a1811c12e4ecf4b86aed7df4d2"
     },
     "editor.settings.information-about": "معلومات حول $1",
     "editor.actions.add-custom": "إضافة إجراء مخصص",
@@ -11,6 +11,12 @@
     "editor.actions.user-script": "البرنامج النصي المستخدم",
     "editor.actions.control-members": "التحكم في أعضاء المجلد المحدد.",
     "editor.actions.run-user-script": "قم بتشغيل مهمة من البرنامج المساعد User Scripts.",
+    "editor.hover-animation.slide": "انزلاق جانبي",
+    "editor.hover-animation.swing": "تأرجح البندول",
+    "editor.hover-animation.jelly": "اهتزاز مرن",
+    "editor.hover-animation.orbit": "حركة دائرية",
+    "editor.hover-animation.heartbeat": "نبض القلب",
+    "editor.hover-animation.nod": "إيماءة بالرأس",
     "editor.members.toggle-preview-help": "احتفظ بهذا العضو في المجلد ولكن قم بإخفائه من المعاينة المطوية",
     "editor.members.visible": "مرئية",
     "editor.members.auto-included": "يتم تضمينه تلقائيًا بواسطة regex أو التصنيف",

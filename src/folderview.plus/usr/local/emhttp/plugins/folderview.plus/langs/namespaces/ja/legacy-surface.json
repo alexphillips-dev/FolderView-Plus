@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ja",
         "namespace": "legacy-surface",
-        "content-revision": "7af9b6dde201703a46577150cba189732ea120604f6eed7a4fbde8f8214f2521"
+        "content-revision": "7ef5f4f609d1d7b89bc5befb77d0adabdf33ab4049f2056e7af2c9cd20d452d8"
     },
     "legacy.surface.0008eb7acd3f7a56": "一括移動は利用できません",
     "legacy.surface.0012950979762d8c": "復元、ダウンロード、または削除するスナップショットを選択します。",
@@ -792,6 +792,7 @@
     "legacy.surface.443707348d04f4f2": "予行演習マージ",
     "legacy.surface.447437e680362fe4": "「$1」をアップロードしてアイコンに設定しました。",
     "legacy.surface.4495cb650ccf4288": "(最初にフォルダーを作成してください)",
+    "legacy.surface.449c8ff31075b106": "デフォルトでは、ダッシュボード レイアウトが使用されます。行を展開すると、すべてのメンバーが表示されます。スクロール可能なパネルにより高さが制限され、メンバー間をスクロールできます。",
     "legacy.surface.44a354ae439778bb": "行区切りの色",
     "legacy.surface.44b67bb3678a9db8": "最近の活動はありません。",
     "legacy.surface.44c0ae58f2f66899": "すべてのグループにわたって",
@@ -2471,7 +2472,6 @@
     "legacy.surface.d5cfce43d51f19ae": "ポリシー: $1 | $2 を更新します |すべて停止した $3。",
     "legacy.surface.d5da154d9f00ca14": "ドライラン",
     "legacy.surface.d60767baeafac641": "フォルダー編成ライターが付属していませんでした。",
-    "legacy.surface.d60ad5eccfabc78e": "展開されたメンバーがダッシュボードにどのように表示されるかを選択します。デフォルトではグローバル オーバーフロー設定に従い、行を展開するとすべてのメンバーが表示され、スクロール可能なパネルでは内部スクロールを備えたパネルにメンバーが表示されます。",
     "legacy.surface.d60eddd12769062a": "Dockerフォルダーを作成する",
     "legacy.surface.d64012ad24cf9259": "$1 に移動するコンテナーを選択します。",
     "legacy.surface.d640c7421da06661": "再開",

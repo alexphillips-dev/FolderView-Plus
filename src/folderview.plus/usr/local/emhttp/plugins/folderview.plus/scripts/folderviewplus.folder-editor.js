@@ -449,6 +449,7 @@ const bindRowTouchQuickActions = (type) => {
     const tbodySelector = `tbody#${tableIdByType[resolvedType]}`;
     const namespace = `.fvrowtouch${resolvedType}`;
     const overflowSelector = `${tbodySelector} .folder-overflow-btn`;
+    clearRowLongPressState(resolvedType);
 
     $(document).off(`touchstart${namespace}`, `${tbodySelector} tr[data-folder-id]`);
     $(document).off(`touchmove${namespace}`, `${tbodySelector} tr[data-folder-id]`);
@@ -461,9 +462,6 @@ const bindRowTouchQuickActions = (type) => {
     $(document).off(`touchend${namespace}`, overflowSelector);
 
     $(document).on(`touchstart${namespace}`, `${tbodySelector} tr[data-folder-id]`, (event) => {
-        if (!supportsTouchInput()) {
-            return;
-        }
         const target = event.target instanceof Element ? event.target : null;
         if (target && target.closest('button, a, input, select, textarea, label')) {
             return;
@@ -475,20 +473,26 @@ const bindRowTouchQuickActions = (type) => {
         }
         clearRowLongPressState(resolvedType);
         row.classList.add('is-long-press-active');
-        const timer = window.setTimeout(() => {
+        const press = { row, opened: false };
+        press.open = () => {
+            if (press.opened) return;
+            if (!row.isConnected) return clearRowLongPressState(resolvedType);
+            window.clearTimeout(press.timer);
+            row.classList.remove('is-long-press-active');
+            press.opened = true;
             showFolderRowQuickActions(resolvedType, folderId);
-            clearRowLongPressState(resolvedType);
-        }, LONG_PRESS_DELAY_MS);
-        rowLongPressByType[resolvedType] = {
-            timer,
-            row
         };
+        press.timer = window.setTimeout(press.open, LONG_PRESS_DELAY_MS);
+        rowLongPressByType[resolvedType] = press;
     });
 
     $(document).on(`touchmove${namespace}`, `${tbodySelector} tr[data-folder-id]`, () => {
-        clearRowLongPressState(resolvedType);
+        if (!rowLongPressByType[resolvedType]?.opened) clearRowLongPressState(resolvedType);
     });
-    $(document).on(`touchend${namespace}`, `${tbodySelector} tr[data-folder-id]`, () => {
+    $(document).on(`touchend${namespace}`, `${tbodySelector} tr[data-folder-id]`, (event) => {
+        // Otherwise the browser can send a click to the newly opened action under the finger.
+        const press = rowLongPressByType[resolvedType];
+        if (press?.opened && press.row === event.currentTarget) event.preventDefault();
         clearRowLongPressState(resolvedType);
     });
     $(document).on(`touchcancel${namespace}`, `${tbodySelector} tr[data-folder-id]`, () => {
@@ -499,6 +503,8 @@ const bindRowTouchQuickActions = (type) => {
             return;
         }
         event.preventDefault();
+        const press = rowLongPressByType[resolvedType];
+        if (press?.row === event.currentTarget) return press.open();
         const folderId = String($(event.currentTarget).attr('data-folder-id') || '').trim();
         if (!folderId) {
             return;

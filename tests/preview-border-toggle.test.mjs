@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
+import runtimeShared from '../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/docker.runtime.shared.js';
 
 const repoRoot = path.resolve(process.cwd());
 const read = (relativePath) => fs.readFileSync(path.join(repoRoot, relativePath), 'utf8');
@@ -105,21 +107,70 @@ test('docker preview renderer respects preview border toggle', () => {
     assert.match(dockerJs, /applyFolderDropdownStyle\(\$folderRow,\s*folder\.settings\)/);
 });
 
+const localizedHoverEffects = ['slide', 'swing', 'jelly', 'orbit', 'heartbeat', 'nod'];
+const hoverEffects = ['lift', 'bounce', 'pop', 'glow', 'flip', 'wiggle', ...localizedHoverEffects];
+const hoverOptions = ['none', ...hoverEffects];
+
+test('folder hover choices agree across the editor, runtime fallbacks and PHP storage', () => {
+    const select = folderPage.match(/<select name="preview_hover_animation">([\s\S]*?)<\/select>/)[1];
+    const options = [...select.matchAll(/<option\b[^>]*value="([^"]+)"[^>]*>([^<]*)<\/option>/g)];
+    assert.deepEqual(options.map(([, value]) => value), hoverOptions);
+    assert.deepEqual(options.filter(([tag]) => /\bselected\b/.test(tag)).map(([, value]) => value), ['none']);
+    for (const [tag, value, label] of options) {
+        assert.equal(label, value[0].toUpperCase() + value.slice(1));
+        if (localizedHoverEffects.includes(value)) assert.ok(tag.includes('data-i18n="editor.hover-animation.' + value + '"'), value);
+    }
+
+    const values = list => Array.from(list.matchAll(/'([^']+)'/g), match => match[1]);
+    assert.deepEqual(values(serverLibPhp.match(/\$allowedAnimations\s*=\s*\[([^\]]+)\]/)[1]), hoverOptions, 'PHP storage');
+    const sources = { folderJs, folderEditorSharedJs, folderEditorPreviewJs, sharedRuntimeJs, dockerJs, vmJs, dashboardJs };
+    for (const [name, source] of Object.entries(sources)) {
+        const list = source.match(/\[\s*((?:'none',\s*)?'lift',[^\]]+)\]\.includes\(/);
+        const expected = ['folderJs', 'folderEditorSharedJs'].includes(name) ? hoverOptions : hoverEffects;
+        assert.deepEqual(values(list?.[1] || ''), expected, name);
+    }
+    const sharedCss = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/styles/ui.primitives.css');
+    const frames = [...sharedCss.matchAll(/@keyframes fv-folder-hover-([\w-]+)/g)].map(match => match[1]);
+    const bindings = [...sharedCss.matchAll(/\.fv-hover-animation-([\w-]+)\s*\{\s*--fv-folder-motion:\s*fv-folder-hover-([\w-]+) (\d+)ms/g)];
+    assert.deepEqual(frames, hoverEffects);
+    assert.deepEqual(bindings.map(match => match[1]), hoverEffects);
+    for (const [, effect, name, duration] of bindings) {
+        assert.equal(name, effect);
+        assert.ok(Number(duration) > 0);
+    }
+    for (const css of [folderCss, runtimeSharedCss]) {
+        assert.doesNotMatch(css, /@keyframes fv-folder-hover-/);
+        assert.match(css, /@media \(prefers-reduced-motion: no-preference\)\s*\{[^{}]*\{\s*animation: var\(--fv-folder-motion, none\)/);
+    }
+});
+
+test('folder editor and runtime normalize saved hover effects and legacy aliases', () => {
+    const window = {};
+    vm.runInNewContext(folderEditorSharedJs, { window });
+    const editor = window.FolderViewPlusFolderEditorShared.createApi();
+    const cases = hoverOptions.map(value => [value, value]);
+    cases.push(['grow', 'pop'], ['pulse', 'glow'], ['spin', 'flip'], [' BOUNCE ', 'bounce'], ['invalid', 'none']);
+    for (const [input, expected] of cases) {
+        for (const key of ['preview_hover_animation', 'previewHoverAnimation']) {
+            const settings = { [key]: input };
+            const normalized = editor.normalizeFolderRecordForEditor({ settings }).settings;
+            assert.equal(normalized.preview_hover_animation, expected, key + '=' + input);
+            assert.equal(normalized.previewHoverAnimation, expected, key + '=' + input);
+            assert.equal(runtimeShared.getPreviewHoverAnimationClass(settings), expected === 'none' ? '' : 'fv-hover-animation-' + expected);
+        }
+    }
+});
+
 test('folder hover animations are configurable and runtime-safe', () => {
-    assert.match(folderPage, /<select name="preview_hover_animation">[\s\S]*<option value="none" selected>None<\/option>[\s\S]*<option value="lift">Lift<\/option>[\s\S]*<option value="bounce">Bounce<\/option>[\s\S]*<option value="pop">Pop<\/option>[\s\S]*<option value="glow">Glow<\/option>[\s\S]*<option value="flip">Flip<\/option>[\s\S]*<option value="wiggle">Wiggle<\/option>/);
     assert.match(folderEditorSchemaJs, /'preview_hover_animation'/);
     assert.match(folderEditorSchemaJs, /preview_hover_animation:\s*'none'/);
     assert.match(folderEditorSchemaJs, /preview_hover_animation:\s*'Hover animation'/);
     assert.match(folderEditorChromeJs, /findBasicByFieldName\(form, 'preview_hover_animation'\)/);
     assert.match(folderJs, /const normalizePreviewHoverAnimation = \(value\) =>/);
     assert.match(folderJs, /const aliases = \{ grow: 'pop', pulse: 'glow', spin: 'flip' \};/);
-    assert.match(folderJs, /'none', 'lift', 'bounce', 'pop', 'glow', 'flip', 'wiggle'/);
     assert.match(folderJs, /setFieldValue\('preview_hover_animation', normalizePreviewHoverAnimation\(normalizedFolder\.settings\.preview_hover_animation \|\| normalizedFolder\.settings\.previewHoverAnimation\)\);/);
     assert.match(folderJs, /preview_hover_animation:\s*normalizePreviewHoverAnimation\(e\.preview_hover_animation\?\.value\)/);
     assert.match(folderJs, /previewHoverAnimation:\s*normalizePreviewHoverAnimation\(e\.preview_hover_animation\?\.value\)/);
-    assert.match(folderEditorSharedJs, /const normalizePreviewHoverAnimation = \(value\) =>/);
-    assert.match(folderEditorSharedJs, /preview_hover_animation:\s*normalizePreviewHoverAnimation\(settings\.preview_hover_animation \|\| settings\.previewHoverAnimation\)/);
-    assert.match(folderEditorSharedJs, /previewHoverAnimation:\s*normalizePreviewHoverAnimation\(settings\.preview_hover_animation \|\| settings\.previewHoverAnimation\)/);
     assert.match(folderEditorPreviewJs, /const hoverAnimation = String\(form\.preview_hover_animation\?\.value \|\| 'none'\)/);
     assert.match(folderEditorPreviewJs, /fv-hover-animation-\$\{safeHoverAnimation\}/);
     assert.match(sharedRuntimeJs, /const normalizePreviewHoverAnimation = \(settings = \{\}\) =>/);
@@ -135,17 +186,11 @@ test('folder hover animations are configurable and runtime-safe', () => {
     assert.doesNotMatch(dockerJs, /preview_hover_animation:\s*'none'/);
     assert.doesNotMatch(vmJs, /preview_hover_animation:\s*'none'/);
     assert.doesNotMatch(dashboardJs, /preview_hover_animation:\s*'none'/);
-    assert.match(runtimeSharedCss, /@keyframes fv-folder-hover-bounce/);
-    assert.match(runtimeSharedCss, /@keyframes fv-folder-hover-lift/);
-    assert.match(runtimeSharedCss, /@keyframes fv-folder-hover-pop/);
-    assert.match(runtimeSharedCss, /@keyframes fv-folder-hover-glow/);
-    assert.match(runtimeSharedCss, /@keyframes fv-folder-hover-flip/);
-    assert.match(runtimeSharedCss, /tr\.folder\.fv-hover-animation-flip:hover \.folder-outer/);
-    assert.match(runtimeSharedCss, /prefers-reduced-motion: reduce/);
-    assert.match(folderCss, /\.fv-live-preview-row\.fv-hover-animation-bounce:hover \.fv-live-folder-anchor/);
+    assert.ok(runtimeSharedCss.includes('tr.folder[class*="fv-hover-animation-"] > td.ct-name.folder-name:hover .folder-outer'));
+    assert.ok(runtimeSharedCss.includes('tr.folder[class*="fv-hover-animation-"]:hover > td.vm-name.folder-name .folder-outer'));
+    assert.ok(folderCss.includes('.fv-live-preview-row[class*="fv-hover-animation-"]:hover .fv-live-folder-anchor'));
     assert.match(serverLibPhp, /\$rawPreviewHoverAnimation = \$normalized\['settings'\]\['preview_hover_animation'\]/);
     assert.match(serverLibPhp, /\$animationAliases = \['grow' => 'pop', 'pulse' => 'glow', 'spin' => 'flip'\];/);
-    assert.match(serverLibPhp, /\$allowedAnimations = \['none', 'lift', 'bounce', 'pop', 'glow', 'flip', 'wiggle'\];/);
 });
 
 test('vm preview renderer honors explicit preview border OFF values', () => {

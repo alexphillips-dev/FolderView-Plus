@@ -121,7 +121,7 @@
             const normalized = String(value || '').trim().toLowerCase();
             const aliases = { grow: 'pop', pulse: 'glow', spin: 'flip' };
             const token = aliases[normalized] || normalized;
-            return ['none', 'lift', 'bounce', 'pop', 'glow', 'flip', 'wiggle'].includes(token)
+            return ['none', 'lift', 'bounce', 'pop', 'glow', 'flip', 'wiggle', 'slide', 'swing', 'jelly', 'orbit', 'heartbeat', 'nod'].includes(token)
                 ? token
                 : 'none';
         };

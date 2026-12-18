@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ca",
         "namespace": "editor",
-        "content-revision": "c773610c1e30652e2d3d12a2eb26e2881e71420679932a74e0ad9cf9395b4325"
+        "content-revision": "ce3660b1c4568fe088de48edb5c047d9254390f913aa5a2c91f22bb610cc8bb3"
     },
     "editor.settings.information-about": "Informació sobre $1",
     "editor.actions.add-custom": "Afegeix una acció personalitzada",
@@ -11,6 +11,12 @@
     "editor.actions.user-script": "Script d'usuari",
     "editor.actions.control-members": "Controla els membres de la carpeta seleccionats.",
     "editor.actions.run-user-script": "Executeu una tasca des del connector User Scripts.",
+    "editor.hover-animation.slide": "Lliscament lateral",
+    "editor.hover-animation.swing": "Balanceig",
+    "editor.hover-animation.jelly": "Tremolor elàstica",
+    "editor.hover-animation.orbit": "Òrbita",
+    "editor.hover-animation.heartbeat": "Batec del cor",
+    "editor.hover-animation.nod": "Assentir amb el cap",
     "editor.members.toggle-preview-help": "Manteniu aquest membre a la carpeta però amagueu-lo de la vista prèvia replegada",
     "editor.members.visible": "Visible",
     "editor.members.auto-included": "Inclòs automàticament per expressió regular o etiqueta",

@@ -74,7 +74,7 @@ test('bulk runtime dispatch rejects stale membership and stale eligibility befor
     const php = `
         class FVPlusConfigConflictException extends RuntimeException {}
         function ensureType($type) { return $type; }
-        function readInfo($type) { return $GLOBALS['inventory']; }
+        function readInfo($type, $requireComplete = false) { if ($requireComplete !== ($type === 'docker')) throw new Exception('Unexpected completeness mode'); return $GLOBALS['inventory']; }
         function readRuntimeSnapshotConfig($type) { return ['folders' => ['media' => []], 'prefs' => []]; }
         function fvplusBuildMembershipSnapshot($type, $folders, $rules, $info) {
             return ['byFolder' => ['media' => ['liveMembers' => $GLOBALS['members']]]];
@@ -142,7 +142,7 @@ test('VM folder Resume verifies UUID and native state before choosing Resume or 
     const php = `
         class FVPlusConfigConflictException extends RuntimeException {}
         function ensureType($type) { return $type; }
-        function readInfo($type) { return ['sample' => ['uuid' => $GLOBALS['uuid'], 'state' => 'pmsuspended']]; }
+        function readInfo($type, $requireComplete = false) { return ['sample' => ['uuid' => $GLOBALS['uuid'], 'state' => 'pmsuspended']]; }
         function readRuntimeSnapshotConfig($type) { return ['folders' => ['lab' => []], 'prefs' => []]; }
         function fvplusBuildMembershipSnapshot($type, $folders, $rules, $info) {
             return ['byFolder' => ['lab' => ['liveMembers' => ['sample']]]];
@@ -291,10 +291,11 @@ test('conditional runtime signatures notice matching metadata with unchanged sta
         "$base = ['app' => ['id' => 'abc123000000', 'Image' => 'repo/old', 'Labels' => ['stack' => 'media']]];",
         "$labels = $base; $labels['app']['Labels'] = [];",
         "$image = $base; $image['app']['Image'] = 'repo/new';",
-        "echo json_encode(array_map(static fn($map) => runtimeSnapshotSignature('docker', $map), [$base, $labels, $image]));"
+        "$configured = $base; $configured['app']['identityImage'] = 'repo/configured';",
+        "echo json_encode(array_map(static fn($map) => runtimeSnapshotSignature('docker', $map), [$base, $labels, $image, $configured]));"
     ].join(' ');
     const signatures = JSON.parse(execFileSync('php', ['-r', php], { encoding: 'utf8', env: runtimeSnapshotPhpEnv }));
-    assert.equal(new Set(signatures).size, 3);
+    assert.equal(new Set(signatures).size, 4);
 });
 
 test('live snapshot tokens agree across state, full and check while config-only tokens omit runtime', () => {

@@ -17,7 +17,7 @@ test('all FolderView Plus page and loader script graphs are contract-guarded', (
     assert.deepEqual(result.failures, []);
     assert.equal(result.pageCount, 5);
     assert.equal(result.sourceCount, 8);
-    assert.equal(result.referenceCount, 404);
+    assert.equal(result.referenceCount, 399);
 });
 
 test('the membership script preserves both foundation namespaces in browser and CommonJS', () => {
@@ -25,7 +25,6 @@ test('the membership script preserves both foundation namespaces in browser and 
     const commonjs = createRequire(import.meta.url)(filename);
     const registeredSibling = {};
     const browser = { FolderViewPlusFoundationModules: { registeredSibling } };
-    vm.runInNewContext(fs.readFileSync(path.join(pluginRoot, 'scripts/folderviewplus.membership-docker.js'), 'utf8'), { globalThis: browser });
     vm.runInNewContext(fs.readFileSync(filename, 'utf8'), { globalThis: browser });
 
     const expected = {
@@ -48,7 +47,7 @@ test('the membership script preserves both foundation namespaces in browser and 
 test('entrypoints and contracted modules declare ownership boundaries', () => {
     assert.equal(architecture.schemaVersion, 2);
     assert.equal(architecture.entrypointContracts.length, 11);
-    assert.equal(architecture.moduleContracts.length, 96);
+    assert.equal(architecture.moduleContracts.length, 95);
     assert.equal(architecture.serverModuleContracts.length, 89);
     const allowedConsumers = new Set(architecture.consumerScopes);
     for (const contract of [...architecture.entrypointContracts, ...architecture.moduleContracts, ...architecture.serverModuleContracts]) {

@@ -17,7 +17,7 @@ export const registerEditorMemberRoundtripCases = ({ test }) => {
         await page.setContent('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Folder member fixture</title></head><body><table class="sortable"><tbody></tbody></table></body></html>');
         await page.addStyleTag({ path: path.join(scripts, '../styles/csp.utilities.css') });
         await page.addScriptTag({ path: path.resolve('node_modules/jquery/dist/jquery.js') });
-        for (const name of ['folderviewplus.folder-contract', 'folderviewplus.membership-docker', 'folderviewplus.membership', 'folder.member-identity', 'folder.editor.shared', 'folder.editor.schema', 'folder.editor.member-list', 'folder.editor.regex-selection']) {
+        for (const name of ['folderviewplus.folder-contract', 'folderviewplus.membership', 'folder.member-identity', 'folder.editor.shared', 'folder.editor.schema', 'folder.editor.member-list', 'folder.editor.regex-selection']) {
             await page.addScriptTag({ path: path.join(scripts, `${name}.js`) });
         }
         const results = await page.evaluate(({ serializer, explicitMemberNamesSource }) => {

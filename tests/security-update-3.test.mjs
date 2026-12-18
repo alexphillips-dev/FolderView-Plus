@@ -319,6 +319,7 @@ test('update cleanup removes retired runtime scripts and preserves current runti
             ['persistent/backups/fixture.json', '{"fixture":true}'],
             ['persistent/images/custom/fixture.svg', '<svg/>'],
             ['persistent/scripts/docker.runtime.layout-geometry.js', '// user override'],
+            ['persistent/scripts/folderviewplus.membership-docker.js', '// user copy'],
             ['persistent/scripts/runtime.member-model.js', '// user override with the retired name'],
             ['other-plugin/scripts/docker.runtime.layout-geometry.js', '// other plugin']
         ]);
@@ -352,7 +353,7 @@ test('update cleanup removes retired runtime scripts and preserves current runti
         };
         runCleanup(); // Fresh installation has no retired files.
         assert.equal(snapshot().status, 'healthy');
-        const retired = ['folderviewplus.native-organizer.js', 'docker.member-menu.js', 'docker.runtime.layout-geometry.js', 'runtime.member-model.js'];
+        const retired = ['folderviewplus.native-organizer.js', 'docker.member-menu.js', 'docker.runtime.layout-geometry.js', 'runtime.member-model.js', 'folderviewplus.membership-docker.js'];
         for (const file of retired) fs.writeFileSync(path.join(runtime, 'scripts', file), '// retired installed module');
         assert.equal(snapshot().unexpectedCount, retired.length);
         runCleanup();

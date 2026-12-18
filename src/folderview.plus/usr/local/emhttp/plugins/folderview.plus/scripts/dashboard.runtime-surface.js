@@ -53,7 +53,7 @@
         if (!pending && typeof entry.WebUi === 'string') {
             return { WebUi: entry.WebUi, WebUiHydrationPending: false };
         }
-        // A resolved template URL belongs to the container and running state that supplied it.
+        // Template URLs depend on identity and running state.
         if (sameDockerRuntime(entry, prior) && typeof prior.info?.State?.WebUi === 'string') {
             return { WebUi: prior.info.State.WebUi, WebUiHydrationPending: prior.info.State.WebUiHydrationPending === true };
         }
@@ -138,7 +138,7 @@
             const meta = getRuntimeStateMeta(type, entry);
             const $inner = $surface.children('span.inner').first();
             const $state = $inner.children('span.state').first();
-            // Native actions can have their own icons even on a row without a status field.
+            // Ignore action icons.
             const $statusIcons = $state.length ? $state.prevAll('i.fa') : $inner.children('i[id^="load-"]');
             const $identifiedIcon = $statusIcons.filter('i[id^="load-"]').first();
             const $icon = $identifiedIcon.length ? $identifiedIcon : $statusIcons.first();
@@ -186,7 +186,7 @@
             entries.forEach(entry => { counts[getRuntimeStateMeta(type, entry).key] += 1; });
             const summary = doc.querySelector(`span.${section}.switch`);
             const text = summary?.textContent || '';
-            // The host has already localized the labels. Keep them and update its count fields.
+            // Keep host translations.
             const fields = /(: )\d+(?=,|$)/g;
             if (summary && [...text.matchAll(fields)].length === 3) {
                 const values = [counts.started, counts.stopped, counts.paused];
@@ -216,7 +216,7 @@
             };
         };
 
-        // Keep identifiers and arbitrary host icon classes out of persisted support data.
+        // Omit identifiers and host icon classes.
         const serializeDiagnostics = record => JSON.stringify(record, [
             'schemaVersion', 'strategy', 'capturedAt', 'latest', 'events', 'eventType',
             'action', 'attempts', 'attempt', 'delayMs', 'success', 'settled', 'reason',
@@ -231,7 +231,7 @@
                 return false;
             }
         };
-        // Upgrade an existing diagnostic record even if no lifecycle command is run this visit.
+        // Sanitize existing records on load.
         try {
             const previous = win.localStorage?.getItem(LIFECYCLE_DIAGNOSTICS_STORAGE_KEY);
             if (previous) {

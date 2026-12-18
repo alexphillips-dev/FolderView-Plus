@@ -75,7 +75,7 @@ body[data-fv-theme-class="light"] {
 
 .folder-showcase-outer[expanded="true"] > .folder-showcase {
     display: grid;
-    /* Keep short rows in the same columns as fully populated folders. */
+    /* auto-fill preserves empty columns. */
     grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--fvplus-dashboard-member-min-width)), 1fr));
     gap: 8px 10px;
     align-items: flex-start;
@@ -141,7 +141,6 @@ tbody#vm_view .fv-dashboard-started-only-hidden {
     position: relative;
 }
 
-/* Host app tiles have fixed widths. Folder cards must fill their own grid slot. */
 tbody#docker_view[data-fv-dashboard-layout] > tr.updated > td,
 tbody#vm_view[data-fv-dashboard-layout] > tr.updated > td {
     width: 100%;
@@ -231,7 +230,7 @@ body.fvplus-privacy-docker-dashboard-mask-ports .fv-dashboard-advanced-preview .
     padding-right: max(var(--fvplus-dashboard-quick-rail-gutter), calc(var(--fvplus-dashboard-rail-width, 0px) + 6px));
 }
 
-/* Legacy uses native table cells. Reserve at least two rows for the controls. */
+/* Leave two rows for Legacy controls. */
 tbody.fv-dashboard-layout-legacy > tr.updated > td.fv-dashboard-has-visible-quick-rail {
     height: 64px;
 }
@@ -398,7 +397,6 @@ tbody.fv-dashboard-layout-legacy > tr.updated > td.fv-dashboard-has-visible-quic
     text-transform: uppercase;
     width: 100%;
 }
-/* Reserve both icons' space even when the host theme sets its own select padding. */
 .fv-dashboard-view-popover .fv-dashboard-layout-select-shell > select.fv-dashboard-layout-select {
     padding: 6px 30px;
 }
@@ -632,8 +630,7 @@ tbody.fv-dashboard-density-compact .folder-showcase-outer > span.outer .folder-s
     font-size: 0.92em;
 }
 
-/* Keep headers in saved-order slots; only expanded contents span the row.
-   Dense placement fills the header row before placing full-width previews. */
+/* Fill header gaps before placing expanded panels. */
 tbody:is(.fv-dashboard-layout-classic, .fv-dashboard-layout-fullwidth, .fv-dashboard-layout-inset, .fv-dashboard-layout-embossed) > tr.updated > td {
     display: grid;
     grid-template-columns: repeat(var(--fv-dashboard-grid-columns, 1), minmax(0, 1fr));
@@ -664,7 +661,6 @@ tbody.fv-dashboard-layout-inset > tr.updated > td > .folder-showcase-outer[expan
     width: calc(100% - 10px);
 }
 
-/* Clear the host tile margin inside folder wrappers, too, so mixed rows stay even. */
 tbody:is(.fv-dashboard-layout-classic, .fv-dashboard-layout-fullwidth, .fv-dashboard-layout-inset) .folder-showcase-outer > span.outer {
     margin-bottom: 0;
 }
@@ -695,7 +691,7 @@ tbody.fv-dashboard-layout-inset .folder-showcase-outer {
 
 tbody.fv-dashboard-layout-compactmatrix > tr.updated > td {
     display: block;
-    /* Native Unraid table cells inherit nowrap, which prevents inline cards from stacking. */
+    /* Override inherited nowrap. */
     white-space: normal;
     column-count: var(--fv-dashboard-compactmatrix-columns, 1);
     column-gap: 8px;
@@ -956,11 +952,9 @@ body.fvplus-performance-mode .tooltipster-content {
     .fv-dashboard-view-popover-shell { width: min(340px, calc(100vw - 16px)); }
 }
 
-/* Override Unraid's blue-text with orange when both classes are present (folder update indicator) */
 .orange-text.blue-text {
     color: var(--color-orange, #f0a30a);
 }
-/* Sensitive-value privacy classes preserve source text, making toggles instant and reversible. */
 body.fvplus-privacy-docker-sensitive-volumePaths .fv-dashboard-advanced-preview .fv-dashboard-preview-volume,
 body.fvplus-privacy-docker-sensitive-imageRegistry .fv-dashboard-advanced-preview .fv-dashboard-preview-repository,
 body.fvplus-privacy-docker-sensitive-volumePaths :is(#docker_view, .fv-dashboard-advanced-preview) .fvplus-sensitive-volume-path,

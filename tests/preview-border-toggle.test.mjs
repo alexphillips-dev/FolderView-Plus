@@ -129,9 +129,18 @@ test('folder hover choices agree across the editor, runtime fallbacks and PHP st
         const expected = ['folderJs', 'folderEditorSharedJs'].includes(name) ? hoverOptions : hoverEffects;
         assert.deepEqual(values(list?.[1] || ''), expected, name);
     }
-    for (const [name, css] of Object.entries({ folderCss, runtimeSharedCss })) {
-        const animations = Array.from(css.matchAll(/@keyframes fv-folder-hover-([\w-]+)/g), match => match[1]);
-        assert.deepEqual(animations.sort(), [...hoverEffects].sort(), name);
+    const sharedCss = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/styles/ui.primitives.css');
+    const frames = [...sharedCss.matchAll(/@keyframes fv-folder-hover-([\w-]+)/g)].map(match => match[1]);
+    const bindings = [...sharedCss.matchAll(/\.fv-hover-animation-([\w-]+)\s*\{\s*--fv-folder-motion:\s*fv-folder-hover-([\w-]+) (\d+)ms/g)];
+    assert.deepEqual(frames, hoverEffects);
+    assert.deepEqual(bindings.map(match => match[1]), hoverEffects);
+    for (const [, effect, name, duration] of bindings) {
+        assert.equal(name, effect);
+        assert.ok(Number(duration) > 0);
+    }
+    for (const css of [folderCss, runtimeSharedCss]) {
+        assert.doesNotMatch(css, /@keyframes fv-folder-hover-/);
+        assert.match(css, /@media \(prefers-reduced-motion: no-preference\)\s*\{[^{}]*\{\s*animation: var\(--fv-folder-motion, none\)/);
     }
 });
 
@@ -177,10 +186,9 @@ test('folder hover animations are configurable and runtime-safe', () => {
     assert.doesNotMatch(dockerJs, /preview_hover_animation:\s*'none'/);
     assert.doesNotMatch(vmJs, /preview_hover_animation:\s*'none'/);
     assert.doesNotMatch(dashboardJs, /preview_hover_animation:\s*'none'/);
-    assert.match(runtimeSharedCss, /tr\.folder\.fv-hover-animation-flip > td\.ct-name\.folder-name:hover \.folder-outer/);
-    assert.match(runtimeSharedCss, /tr\.folder\.fv-hover-animation-flip:hover > td\.vm-name\.folder-name \.folder-outer/);
-    assert.match(runtimeSharedCss, /@media \(prefers-reduced-motion: no-preference\)\s*\{\s*tr\.folder\.fv-hover-animation-lift/);
-    assert.match(folderCss, /\.fv-live-preview-row\.fv-hover-animation-bounce:hover \.fv-live-folder-anchor/);
+    assert.ok(runtimeSharedCss.includes('tr.folder[class*="fv-hover-animation-"] > td.ct-name.folder-name:hover .folder-outer'));
+    assert.ok(runtimeSharedCss.includes('tr.folder[class*="fv-hover-animation-"]:hover > td.vm-name.folder-name .folder-outer'));
+    assert.ok(folderCss.includes('.fv-live-preview-row[class*="fv-hover-animation-"]:hover .fv-live-folder-anchor'));
     assert.match(serverLibPhp, /\$rawPreviewHoverAnimation = \$normalized\['settings'\]\['preview_hover_animation'\]/);
     assert.match(serverLibPhp, /\$animationAliases = \['grow' => 'pop', 'pulse' => 'glow', 'spin' => 'flip'\];/);
 });

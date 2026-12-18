@@ -22,7 +22,7 @@ async function installDashboardEntry(page, baseUrl, { stopped = false } = {}) {
     });
     for (const name of [
         'folderviewplus.request-diagnostics.js', 'folderviewplus.request-transport.js', 'folderviewplus.request.js',
-        'runtime.preview-summary.js', 'docker.runtime.preview-data.js', 'folderviewplus.membership-docker.js', 'folderviewplus.membership.js', 'dashboard.runtime-surface.js', 'dashboard.advanced-preview.js'
+        'runtime.preview-summary.js', 'docker.runtime.preview-data.js', 'folderviewplus.membership.js', 'dashboard.runtime-surface.js', 'dashboard.advanced-preview.js'
     ]) await page.addScriptTag({ url: `${baseUrl}/plugin/scripts/${name}` });
     const source = fs.readFileSync(path.join(scripts, 'dashboard.js'), 'utf8');
     const start = source.indexOf('const attachDashboardAdvancedPreviewIfEnabled =');

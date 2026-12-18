@@ -12,8 +12,7 @@ const dockerRuntimeActionsJs = read('src/folderview.plus/usr/local/emhttp/plugin
 const vmJs = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/vm.js');
 const runtimeNativeActions = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/runtime.native-actions.js');
 const runtimeSharedPrimitives = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/runtime.shared-primitives.js');
-const membership = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folderviewplus.membership-docker.js')
-    + read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folderviewplus.membership.js');
+const membership = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folderviewplus.membership.js');
 
 const dockerActionSource = dockerJs.slice(dockerJs.indexOf('let dockerCustomActionsInFlight ='), dockerJs.indexOf('const DOCKER_CONTEXT_QUICK_ACTION_LABELS ='));
 const vmActionSource = vmJs.slice(vmJs.indexOf('const resolveVmFolderAction ='), vmJs.indexOf('const cloneVmFolderFromMenu ='));

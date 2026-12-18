@@ -167,7 +167,7 @@
             let hiddenMembers = 0;
 
             $tbody.toggleClass('fv-dashboard-started-only-enabled', enabled);
-            // Native Unraid toggles inline visibility only on load and checkbox changes.
+            // Unraid updates visibility only on load or toggle.
             const nativeSelector = resolvedType === 'vm' ? 'span.outer.vms' : 'span.outer.apps';
             $tbody.children('tr.updated').children('td').children(nativeSelector).each((_, row) => {
                 const $row = jq(row).finish();
@@ -191,7 +191,7 @@
                     return;
                 }
                 const $folderSurface = $card.children(meta.outerSelector).first();
-                // Collapse moves the entire showcase, including nested cards, into storage.
+                // Collapsed cards store nested cards too.
                 const $contents = $folderSurface.children('.folder-storage').add($card.children('.folder-showcase'));
                 const hasVisibleMember = $contents.children(memberSelector).toArray().some((member) => (
                     !jq(member).hasClass('fv-dashboard-started-only-hidden')
@@ -503,7 +503,6 @@
             const rowGap = railStyle
                 ? Math.max(0, Math.round(parseFloat(railStyle.rowGap || railStyle.gap || '2') || 2))
                 : 2;
-            // If two rows will not fit, keep the two primary actions side by side.
             $host.toggleClass('is-height-constrained', availableHeight < 2 * buttonHeight + rowGap);
             const buttonCount = $rail.children('button.fv-dashboard-quick-action')
                 .filter((_, node) => win.getComputedStyle(node).display !== 'none').length;
@@ -517,7 +516,7 @@
                 : 0;
             const useCompactGrid = availableHeight < singleHeight && availableHeight >= gridHeight;
             $rail.toggleClass('is-compact-grid', useCompactGrid);
-            // Keep the entire hit area outside the last header, even with touch-sized buttons.
+            // Reserve space for touch targets.
             const container = $host.get(0).parentElement;
             if (useCompactGrid) {
                 const width = Math.ceil(railNode.getBoundingClientRect().width);
@@ -980,7 +979,6 @@
         };
 
         const scheduleDashboardLayoutApplyForType = (type) => {
-            // The callback reads current preferences and the current widget at execution time.
             const resolvedType = dashboardTypeMeta(type).type;
             if (state.disposed || state.layoutRafByType[resolvedType]) return;
             const runApply = () => {

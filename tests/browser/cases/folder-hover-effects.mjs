@@ -6,38 +6,35 @@ import { createDockerHideEmptyHost } from '../helpers/docker-hide-empty-host.mjs
 import { closeFilterViewHost, createFilterViewSettingsHost, mountFilterViewVmHost } from '../helpers/filter-view-settings-host.mjs';
 import { installDashboardLoadingFixture } from './dashboard-tile-loading.mjs';
 import { membershipSnapshot, nativeMarkupFor, loadReadyDashboardWidgets } from '../helpers/dashboard-membership-host.mjs';
+import { animations, assertMotion } from '../helpers/folder-hover-motion.mjs';
 const require = createRequire(import.meta.url);
 const { PNG } = require(path.join(path.dirname(require.resolve('playwright-core/package.json')), 'lib/utilsBundle.js'));
-const animations = ['lift', 'bounce', 'pop', 'glow', 'flip', 'wiggle', 'slide', 'swing', 'jelly', 'orbit', 'heartbeat', 'nod'];
-
-// Seek to a visible frame so slow test machines can verify actual movement.
-const assertMotion = async (target, effect) => {
-    const result = await target.evaluate((node, effect) => {
-        const animation = node.getAnimations().find(item => item.animationName === 'fv-folder-hover-' + effect);
-        if (!animation) return 'missing';
-        if (node.matches('.folder-outer')) {
-            const cell = node.closest('td.folder-name');
-            if ([cell, node.parentElement].some(el => getComputedStyle(el).overflow !== 'visible')) return 'cropped';
-            if (getComputedStyle(node).overflow !== 'hidden') return 'lost text clipping';
-        }
-        const bounds = () => {
-            const { x, y, width, height } = node.getBoundingClientRect();
-            return [x, y, width, height];
-        };
-        animation.pause();
-        animation.currentTime = 0;
-        const from = bounds();
-        const { duration, iterations } = animation.effect.getTiming();
-        const displaced = () => bounds().some((value, index) => Math.abs(value - from[index]) > 0.1);
-        animation.currentTime = duration * (effect === 'flip' ? 0.24 : 0.32);
-        if (!displaced()) return 'stationary';
-        animation.currentTime = duration;
-        return iterations === 1 && !displaced() ? 'moved' : 'did not settle after one cycle';
-    }, effect);
-    assert.equal(result, 'moved', effect + ' should visibly animate the folder');
-};
 
 export const registerFolderHoverEffectCases = ({ test, baseUrl }) => {
+    test('Editor folder hover animations match runtime choices and respect reduced motion', async ({ page }) => {
+        await page.goto(`${baseUrl}/folder-editor`, { waitUntil: 'load' });
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await page.evaluate(() => {
+            const row = document.createElement('div');
+            row.className = 'fv-live-preview-row';
+            const name = document.createElement('span');
+            name.className = 'fv-live-folder-anchor';
+            name.textContent = 'Folder preview';
+            row.append(name);
+            document.body.prepend(row);
+        });
+        const row = page.locator('.fv-live-preview-row').first();
+        const target = row.locator('.fv-live-folder-anchor');
+        for (const effect of animations) {
+            await page.mouse.move(0, 0);
+            await row.evaluate((node, value) => { node.className = 'fv-live-preview-row fv-hover-animation-' + value; }, effect);
+            await target.hover();
+            await assertMotion(target, effect);
+        }
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        assert.equal(await target.evaluate(node => getComputedStyle(node).animationName), 'none');
+    }, { skipAccessibility: true });
+
     test('Dashboard folder effects move saved icons and names without moving the hover target', async ({ page }) => {
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         const settings = [...animations, 'none'];

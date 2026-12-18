@@ -18,7 +18,6 @@
         .replace(/'/g, '&#39;');
 
     const { parseImageReference, clampGraphMode, clampGraphTimeMs, resolveGraphColors, createGraphHistory } = previewData;
-    // Use the same mode mapping for both the tooltip layout and the lazy Chart mount.
     const graphsByMode = [[], ['comb'], ['cpu', 'mem'], ['cpu'], ['mem']];
 
     const memToBytes = (value) => {
@@ -413,12 +412,12 @@
                 try {
                     disposePreview();
                 } catch (_error) {
-                    // A disposed chart or host subscription must not block native controls.
+                    // Always restore native controls.
                 } finally {
                     try {
                         tooltipInstance?.destroy();
                     } catch (_error) {
-                        // The host may already have destroyed this tooltip.
+                        // The host may destroy it first.
                     } finally {
                         if (!trigger.hasAttribute?.('onclick') && !trigger.onclick) {
                             if (originalInlineHandler != null) trigger.setAttribute('onclick', originalInlineHandler);

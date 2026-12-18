@@ -161,14 +161,13 @@
     const readCssVariable = (style, name) => String(style?.getPropertyValue?.(name) || '').trim();
     const measureMemberPanel = (panel, style, minimum) => {
         const bounds = safeRect(panel);
-        // A vertically scrollable panel intentionally places rows outside its viewport.
+        // Measure scrollable content beyond the viewport.
         if (['auto', 'scroll'].includes(style?.overflowY) && panel.scrollHeight > panel.clientHeight) {
             bounds.top += finiteNumber(panel.clientTop) - finiteNumber(panel.scrollTop);
             bounds.bottom = bounds.top + panel.scrollHeight;
         }
         const padding = finiteNumber(Number.parseFloat(style?.paddingLeft)) + finiteNumber(Number.parseFloat(style?.paddingRight));
-        // clientWidth excludes scrollbars but rounds to whole pixels. Retain the
-        // fractional width so a grid just below a breakpoint isn't flagged.
+        // Recover subpixel width lost to clientWidth rounding.
         const boxWidth = Number.parseFloat(style?.width);
         const fraction = style?.boxSizing === 'border-box' && Number.isFinite(boxWidth)
             ? boxWidth - Math.round(boxWidth) : 0;
@@ -538,7 +537,7 @@
             ]));
             const measurements = Array.from(panels.values());
             const renderedMemberColumnValues = Array.from(new Set(measurements.map(panel => panel.rendered).filter(Boolean)));
-            // Nested folders can be narrower. Report a mismatched pair before any healthy panel.
+            // Prioritize mismatches in narrower nested panels.
             const memberPanel = measurements.find(panel => panel.expected && panel.rendered && panel.expected !== panel.rendered)
                 || measurements.find(panel => panel.rendered);
             const expectedMemberColumns = memberPanel?.expected || expected?.memberColumns || 0;

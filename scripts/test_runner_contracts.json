@@ -69,7 +69,7 @@
     {"file": "tests/browser/helpers/dashboard-runtime-recovery.mjs", "limit": 140, "owner": "Dashboard initial and incremental member state and fallback recovery"},
     {"file": "tests/browser/cases/dashboard-folder-placement.mjs", "limit": 145, "owner": "Dashboard saved positions, nested visibility, membership identity and placement events"},
     {"file": "tests/browser/cases/dashboard-preference-sync.mjs", "limit": 190, "owner": "Dashboard visual and preview preferences across tabs, retries and recovery"},
-    {"file": "tests/browser/cases/dashboard-rail.mjs", "limit": 85, "owner": "Dashboard short rail hit areas, privacy-aware folder names and menu state"},
+    {"file": "tests/browser/cases/dashboard-rail.mjs", "limit": 112, "owner": "Dashboard layout picker, short rail hit areas, privacy-aware folder names and menu state"},
     {"file": "tests/browser/cases/unassigned-group.mjs", "limit": 110, "owner": "Native row identity, detail rows, keyboard expansion, and reversible order"},
     {"file": "tests/browser/cases/docker-unassigned.mjs", "limit": 150, "owner": "Docker unassigned membership, toolbar filters, and native ordering"},
     {"file": "tests/browser/cases/dashboard-unassigned-group.mjs", "limit": 170, "owner": "Independent Dashboard grouping and refresh-safe native identities"},
@@ -451,10 +451,10 @@
         "tests/browser/helpers/icon-pack-filters.mjs",
         "tests/browser/helpers/host-theme.mjs"
       ],
-      "testCount": 280,
-      "assertionCount": 2967,
-      "pageEvaluateCount": 1042,
-      "orderedTitleSha256": "66aec5515d6e7af143cc9535d000214c6de4b7aae54c4fc0c24b929ddafff9d1"
+      "testCount": 281,
+      "assertionCount": 2971,
+      "pageEvaluateCount": 1043,
+      "orderedTitleSha256": "44e1b77b0d0842e231040b9847546ebf68ccdb34f101a8e2134c91905040a15b"
     }
   }
 }

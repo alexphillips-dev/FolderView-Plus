@@ -6,9 +6,9 @@
 <!ENTITY launch "Settings/FolderViewPlus">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/dev/folderview.plus.plg">
-<!ENTITY version "2026.12.18.01">
-<!ENTITY md5 "0f5a8c37e66e74c4289b421d0b31b623">
-<!ENTITY sha256 "b27404401256a0726f0b3e67626c93b2e6a9b32aed5b3a9fc861b5312b4385ce">
+<!ENTITY version "2026.12.18.02">
+<!ENTITY md5 "1be22297931a534538d326af0ee6cd9a">
+<!ENTITY sha256 "c96a9784ea846f512c33ed9fa1dcd272d38946ad87994244a7fed35056831535">
 <!ENTITY iconPackVersion "1.0.0">
 <!ENTITY iconPackMd5 "a149c36b41339949bb5c1eecad550704">
 <!ENTITY iconPackSha256 "992f6c3544a8a3c1db80b861472fdd8b3d499f20f81796ed71405a10beb750bd">
@@ -17,6 +17,11 @@
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="folder-icon.png" support="https://forums.unraid.net/topic/197631-plugin-folderview-plus/" min="7.0.0">
     <CHANGES>
+
+###2026.12.18.02
+- Fix: The Layout dropdown in Docker and VM Dashboard view options now opens the browser’s picker when Aurora is enabled. The layout name stays clear of the icons on both sides.
+
+
 
 ###2026.12.18.01
 - Fix: Docker and VM Dashboard folders keep their saved positions when empty folders are hidden or the layout switches through Legacy. Empty branches disappear while parents with populated children remain visible.

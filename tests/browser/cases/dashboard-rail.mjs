@@ -3,6 +3,37 @@ import { installDashboardLoadingFixture } from './dashboard-tile-loading.mjs';
 import { membershipSnapshot, nativeMarkupFor, loadReadyDashboardWidgets } from '../helpers/dashboard-membership-host.mjs';
 
 export const registerDashboardRailCases = ({ test, baseUrl }) => {
+    test('Dashboard Layout accepts a native click when Aurora replaces page dropdowns', async ({ page, browserName }) => {
+        await page.goto(baseUrl + '/dashboard-layout');
+        await page.addStyleTag({ content: ':root.Theme--black select { padding: 7px 36px 7px 12px }' });
+        await page.evaluate(() => {
+            document.documentElement.classList.add('Theme--black');
+            document.body.insertAdjacentHTML('afterbegin', '<select aria-label="Host"><option>Host</option></select>');
+            // Aurora intercepts desktop selects in capture phase and renders a list behind the popover.
+            document.addEventListener('mousedown', event => {
+                const select = event.target.closest('select');
+                if (select && !select.closest('.tp-native-select')) event.preventDefault();
+            }, true);
+            window.addEventListener('mousedown', event => {
+                if (event.target.matches('select')) event.target.dataset.picker = event.defaultPrevented ? 'theme' : 'native';
+            });
+        });
+        const host = page.getByLabel('Host', { exact: true });
+        await host.click();
+        assert.equal(await host.getAttribute('data-picker'), 'theme');
+        await page.locator('[data-fv-quick-action="view-options"]').click();
+        const layout = page.locator('[data-fv-layout-select]');
+        await layout.click();
+        assert.equal(await layout.getAttribute('data-picker'), 'native');
+        assert.ok(await layout.evaluate(node => parseFloat(getComputedStyle(node).paddingLeft) >= 30));
+        if (browserName === 'chromium') {
+            assert.equal(await layout.evaluate(node => node.matches(':open')), true);
+            await page.keyboard.press('Home');
+            await page.keyboard.press('Enter');
+            await page.locator('#docker_view.fv-dashboard-layout-classic').waitFor();
+        }
+    });
+
     test('Dashboard short touch rows keep View options visible beside a collapsed folder', async ({ page }) => {
         await page.setViewportSize({ width: 620, height: 760 });
         const rows = { A: 'abcdabcd0001' };

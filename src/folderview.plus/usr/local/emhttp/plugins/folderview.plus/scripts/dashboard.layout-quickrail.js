@@ -698,7 +698,7 @@
                     <header><strong>${escapeHtml(translate('dashboard.quick.view-options-title', '$1 view options', widgetLabel))}</strong><span>${escapeHtml(translate('dashboard.quick.view-options-help', 'Customize this Dashboard widget.'))}</span></header>
                     <section class="fv-dashboard-view-section" data-fv-view-section="layout">
                         <h3>${escapeHtml(translate('dashboard.quick.layout', 'Layout'))}</h3>
-                        <div class="fv-dashboard-layout-select-shell">
+                        <div class="fv-dashboard-layout-select-shell tp-native-select">
                             <i class="fa fa-columns" aria-hidden="true"></i>
                             <select class="fv-dashboard-layout-select" data-fv-layout-select aria-label="${escapeHtml(translate('dashboard.quick.choose-layout', 'Choose layout'))}">${layoutOptions}</select>
                             <i class="fa fa-chevron-down" aria-hidden="true"></i>

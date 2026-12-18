@@ -395,9 +395,12 @@ tbody.fv-dashboard-layout-legacy > tr.updated > td.fv-dashboard-has-visible-quic
     font-weight: 700;
     letter-spacing: 0.05em;
     min-height: 36px;
-    padding: 6px 30px;
     text-transform: uppercase;
     width: 100%;
+}
+/* Reserve both icons' space even when the host theme sets its own select padding. */
+.fv-dashboard-view-popover .fv-dashboard-layout-select-shell > select.fv-dashboard-layout-select {
+    padding: 6px 30px;
 }
 .fv-dashboard-layout-select option {
     background: var(--fvplus-ui-panel);

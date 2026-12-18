@@ -58,9 +58,11 @@ test('Docker preloads during preparation but executes only after providers and c
     assert.equal(document.scripts.length, 0);
     provider.resolve(); await turn();
     assert.equal(customStarted, true);
+    assert.equal(hints(document).length, 1);
     assert.equal(document.scripts.length, 0);
     custom.resolve(); await turn();
     assert.equal(document.scripts.length, 1);
+    assert.equal(hints(document).length, 0, 'retire the hint when the script takes over, before load');
     loaded(document.scripts[0]);
     assert.equal((await ready).loaded, true);
     assert.equal(hints(document).length, 0);

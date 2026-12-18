@@ -6,9 +6,9 @@
 <!ENTITY launch "Settings/FolderViewPlus">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/dev/folderview.plus.plg">
-<!ENTITY version "2026.12.18.08">
-<!ENTITY md5 "b985edc57f54e66f05162d99980eea21">
-<!ENTITY sha256 "7ba77d8605792797952b92ba9a61e30022d8f6a5152b73903a8b4465d087a2ea">
+<!ENTITY version "2026.12.18.09">
+<!ENTITY md5 "a4693df2b491317f9c2c455830a49af8">
+<!ENTITY sha256 "0789361c2267db96eecc9c1f9c41d4407a5f945e3e087d4781b6f7ffd55f3040">
 <!ENTITY iconPackVersion "1.0.0">
 <!ENTITY iconPackMd5 "a149c36b41339949bb5c1eecad550704">
 <!ENTITY iconPackSha256 "992f6c3544a8a3c1db80b861472fdd8b3d499f20f81796ed71405a10beb750bd">
@@ -17,6 +17,11 @@
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="folder-icon.png" support="https://forums.unraid.net/topic/197631-plugin-folderview-plus/" min="7.0.0">
     <CHANGES>
+
+###2026.12.18.09
+- Reliability: Docker keeps the runtime preload active while providers and custom scripts prepare. It removes the temporary link when the runtime script takes over, avoiding a later page update.
+
+
 
 ###2026.12.18.08
 - Reliability: The editor, Docker, VMs and Dashboard now share the same folder animations. Docker member recovery loads with the existing folder code. Updates remove the retired plugin script while preserving custom scripts and saved assignments.

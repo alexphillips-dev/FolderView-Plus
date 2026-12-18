@@ -124,6 +124,7 @@
             script.onload = resolve;
             script.onerror = () => reject(new Error('FolderView Plus Docker runtime could not be loaded.'));
             (window.document.head || window.document.documentElement).appendChild(script);
+            releaseRuntimePreload();
         });
         timing?.end?.('runtimeAsset');
         timing?.mark?.('runtimeLoaded');

@@ -88,6 +88,13 @@ for (const cssFile of cssFiles) {
 for (const file of nonCssFiles) {
   const rel = path.relative(pluginDir, file).replace(/\\/g, '/');
   const source = fs.readFileSync(file, 'utf8');
+  // Docker, VMs and Dashboard construct the class only for an allowed token.
+  const hoverClasses = /\[('[a-z-]+'(?:,\s*'[a-z-]+')*)\]\.includes\(token\)\s*\?\s*`fv-hover-animation-\$\{token\}`/g;
+  for (const [, allowed] of source.matchAll(hoverClasses)) {
+    for (const [, token] of allowed.matchAll(/'([a-z-]+)'/g)) {
+      selectorUsage.get(`.fv-hover-animation-${token}`)?.nonCssRefs.add(rel);
+    }
+  }
   for (const [selector, usage] of selectorUsage.entries()) {
     if (source.includes(selector.slice(1)) || source.includes(selector)) {
       usage.nonCssRefs.add(rel);

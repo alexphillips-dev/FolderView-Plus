@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "lv",
         "namespace": "editor",
-        "content-revision": "e2b1ec03328c0c260ac63b608c5fc6ea62b6421a61d19a1fc3d89d6087d55c36"
+        "content-revision": "10a31ee32b0acfdbe9806b682f27a7b807113aa4cdb0c0dc4a66f5d3a5a54c81"
     },
     "editor.settings.information-about": "Informācija par $1",
     "editor.actions.add-custom": "Pievienojiet pielāgotu darbību",
@@ -11,6 +11,12 @@
     "editor.actions.user-script": "Lietotāja skripts",
     "editor.actions.control-members": "Kontrolējiet atlasītos mapes dalībniekus.",
     "editor.actions.run-user-script": "Palaidiet uzdevumu no spraudņa User Scripts.",
+    "editor.hover-animation.slide": "Slīdēšana sānis",
+    "editor.hover-animation.swing": "Svārsta kustība",
+    "editor.hover-animation.jelly": "Elastīga trīcēšana",
+    "editor.hover-animation.orbit": "Kustība pa apli",
+    "editor.hover-animation.heartbeat": "Sirdspuksti",
+    "editor.hover-animation.nod": "Galvas mājiens",
     "editor.members.toggle-preview-help": "Saglabājiet šo dalībnieku mapē, bet paslēpiet to sakļautajā priekšskatījumā",
     "editor.members.visible": "Redzams",
     "editor.members.auto-included": "Automātiski iekļauts regulārā izteiksmē vai etiķetē",

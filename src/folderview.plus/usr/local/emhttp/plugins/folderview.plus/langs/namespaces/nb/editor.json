@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "nb",
         "namespace": "editor",
-        "content-revision": "7610e0794e32eb2218db9cbc7642324f092f53ade973f8f1b854a503dcf2f47c"
+        "content-revision": "c94444e09ef86e965e353b8329f4eb50bffe2c3a5e2743effa1cc87c3c23918c"
     },
     "editor.settings.information-about": "Informasjon om $1",
     "editor.actions.add-custom": "Legg til en egendefinert handling",
@@ -11,6 +11,12 @@
     "editor.actions.user-script": "Brukerskript",
     "editor.actions.control-members": "Kontroller valgte mappemedlemmer.",
     "editor.actions.run-user-script": "Kjør en oppgave fra User Scripts-plugin.",
+    "editor.hover-animation.slide": "Gli sidelengs",
+    "editor.hover-animation.swing": "Pendle",
+    "editor.hover-animation.jelly": "Dirre som gelé",
+    "editor.hover-animation.orbit": "Sirkelbevegelse",
+    "editor.hover-animation.heartbeat": "Hjerteslag",
+    "editor.hover-animation.nod": "Nikk",
     "editor.members.toggle-preview-help": "Behold dette medlemmet i mappen, men skjul det fra den skjulte forhåndsvisningen",
     "editor.members.visible": "Synlig",
     "editor.members.auto-included": "Automatisk inkludert av regulært uttrykk eller etikett",

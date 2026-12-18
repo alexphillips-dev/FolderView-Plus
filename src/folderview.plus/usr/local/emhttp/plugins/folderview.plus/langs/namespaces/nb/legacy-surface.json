@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "nb",
         "namespace": "legacy-surface",
-        "content-revision": "fea03f8f5022fccf16c42ed17fb30968d371963872ac1eddd8b676cef6c6d7e8"
+        "content-revision": "36e19d3141cbc406d11878c48bc0d0b8acfbd7b8003a07cf7eccaf2316230466"
     },
     "legacy.surface.0008eb7acd3f7a56": "Masseflytting er ikke tilgjengelig",
     "legacy.surface.0012950979762d8c": "Velg et øyeblikksbilde for å gjenopprette, laste ned eller slette.",
@@ -792,6 +792,7 @@
     "legacy.surface.443707348d04f4f2": "Tørrløpssammenslåing",
     "legacy.surface.447437e680362fe4": "Lastet opp \"$1\" og satt som ikon.",
     "legacy.surface.4495cb650ccf4288": "(Opprett en mappe først)",
+    "legacy.surface.449c8ff31075b106": "Standard bruker Dashboard-oppsettet. Utvid rad viser alle medlemmer. Rullebart panel begrenser høyden og lar deg bla gjennom medlemmer.",
     "legacy.surface.44a354ae439778bb": "Farge på radskiller",
     "legacy.surface.44b67bb3678a9db8": "Ingen nylig aktivitet.",
     "legacy.surface.44c0ae58f2f66899": "På tvers av alle grupper",
@@ -2471,7 +2472,6 @@
     "legacy.surface.d5cfce43d51f19ae": "Retningslinjer: $1 | oppdateringer $2 | all-stopped $3.",
     "legacy.surface.d5da154d9f00ca14": "Tørrløp",
     "legacy.surface.d60767baeafac641": "Mappeorganisasjonsskriver ble ikke levert.",
-    "legacy.surface.d60ad5eccfabc78e": "Velg hvordan utvidede medlemmer vises på dashbordet: Standard følger den globale overflyt-innstillingen, Utvid rad viser alle medlemmer, og rullebart panel holder dem i et panel med intern rulling.",
     "legacy.surface.d60eddd12769062a": "Opprett Docker-mappe",
     "legacy.surface.d64012ad24cf9259": "Velg beholderne du vil flytte til $1.",
     "legacy.surface.d640c7421da06661": "Fortsett",

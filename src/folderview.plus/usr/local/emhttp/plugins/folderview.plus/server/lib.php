@@ -1276,7 +1276,7 @@
             $animationToken = strtolower(trim((string)$rawPreviewHoverAnimation));
             $animationAliases = ['grow' => 'pop', 'pulse' => 'glow', 'spin' => 'flip'];
             $animationToken = $animationAliases[$animationToken] ?? $animationToken;
-            $allowedAnimations = ['none', 'lift', 'bounce', 'pop', 'glow', 'flip', 'wiggle'];
+            $allowedAnimations = ['none', 'lift', 'bounce', 'pop', 'glow', 'flip', 'wiggle', 'slide', 'swing', 'jelly', 'orbit', 'heartbeat', 'nod'];
             if (!in_array($animationToken, $allowedAnimations, true)) {
                 $animationToken = 'none';
             }
@@ -2037,7 +2037,7 @@
             ];
         }
 
-        $info = readInfo($type);
+        $info = readInfo($type, requireComplete: $type === 'docker');
         $config = readRuntimeSnapshotConfig($type);
         $membership = fvplusBuildMembershipSnapshot($type, $config['folders'], $config['prefs']['autoRules'] ?? [], $info);
         $current = [];

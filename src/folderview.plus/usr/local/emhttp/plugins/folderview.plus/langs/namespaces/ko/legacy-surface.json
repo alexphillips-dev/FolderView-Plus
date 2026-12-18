@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ko",
         "namespace": "legacy-surface",
-        "content-revision": "cf44d48250c2531b9114edc9562706b222e3d272b75fefac9b670540f2cc4c94"
+        "content-revision": "6368057b052780e88c4c518793575e4bdd44578657a6372524ae8cafcb8884a1"
     },
     "legacy.surface.0008eb7acd3f7a56": "대량이동 불가",
     "legacy.surface.0012950979762d8c": "복원, 다운로드 또는 삭제할 스냅샷을 선택하세요.",
@@ -792,6 +792,7 @@
     "legacy.surface.443707348d04f4f2": "테스트 실행 병합",
     "legacy.surface.447437e680362fe4": "\"$1\"을 업로드하고 아이콘으로 설정했습니다.",
     "legacy.surface.4495cb650ccf4288": "(폴더를 먼저 만드세요)",
+    "legacy.surface.449c8ff31075b106": "기본값은 대시보드 레이아웃을 사용합니다. 행을 확장하면 모든 구성원이 표시됩니다. 스크롤 가능한 패널은 높이를 제한하고 구성원을 스크롤할 수 있도록 합니다.",
     "legacy.surface.44a354ae439778bb": "행 구분 기호 색상",
     "legacy.surface.44b67bb3678a9db8": "최근 활동이 없습니다.",
     "legacy.surface.44c0ae58f2f66899": "모든 그룹에서",
@@ -2471,7 +2472,6 @@
     "legacy.surface.d5cfce43d51f19ae": "정책: $1 | 업데이트 $2 | 모두 정지된 $3.",
     "legacy.surface.d5da154d9f00ca14": "드라이런",
     "legacy.surface.d60767baeafac641": "폴더 구성 작성기가 제공되지 않았습니다.",
-    "legacy.surface.d60ad5eccfabc78e": "확장된 멤버가 대시보드에 표시되는 방식을 선택합니다. 기본값은 전역 오버플로 설정을 따르고, 확장 행에는 모든 멤버가 표시되며, 스크롤 가능 패널은 내부 스크롤이 가능한 패널에 해당 멤버를 유지합니다.",
     "legacy.surface.d60eddd12769062a": "도커 폴더 생성",
     "legacy.surface.d64012ad24cf9259": "$1로 이동하려는 컨테이너를 선택하세요.",
     "legacy.surface.d640c7421da06661": "이력서",

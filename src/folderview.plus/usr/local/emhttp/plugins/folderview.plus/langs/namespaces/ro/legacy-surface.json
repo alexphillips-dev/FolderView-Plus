@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ro",
         "namespace": "legacy-surface",
-        "content-revision": "f6db9272c1651c275a7e0ef2987b71cd38f29bef807e82e295b2b22354f6cd2b"
+        "content-revision": "ff2caaeca4d4692e49c30ff3d043978f36a71fca405fe697cf48fa970b219ba4"
     },
     "legacy.surface.0008eb7acd3f7a56": "Mutare în bloc indisponibilă",
     "legacy.surface.0012950979762d8c": "Alegeți un instantaneu pentru a restaura, descărca sau șterge.",
@@ -792,6 +792,7 @@
     "legacy.surface.443707348d04f4f2": "Imbinare uscată",
     "legacy.surface.447437e680362fe4": "A încărcat „$1” și a setat ca pictogramă.",
     "legacy.surface.4495cb650ccf4288": "(Creează mai întâi un folder)",
+    "legacy.surface.449c8ff31075b106": "Implicit folosește aspectul tabloului de bord. Rândul de extindere arată toți membrii. Panoul derulabil limitează înălțimea și vă permite să defilați printre membri.",
     "legacy.surface.44a354ae439778bb": "Culoarea separatorului de rânduri",
     "legacy.surface.44b67bb3678a9db8": "Nicio activitate recentă.",
     "legacy.surface.44c0ae58f2f66899": "În toate grupurile",
@@ -2471,7 +2472,6 @@
     "legacy.surface.d5cfce43d51f19ae": "Politică: $1 | actualizări $2 | totul oprit $3.",
     "legacy.surface.d5da154d9f00ca14": "Cursa uscata",
     "legacy.surface.d60767baeafac641": "Scriitorul de organizare a folderelor nu a fost furnizat.",
-    "legacy.surface.d60ad5eccfabc78e": "Alegeți modul în care apar membrii extinși pe tabloul de bord: implicit urmează setarea globală de depășire, rândul de extindere arată toți membrii, iar panoul derulabil îi păstrează într-un panou cu derulare internă.",
     "legacy.surface.d60eddd12769062a": "Creați folderul Docker",
     "legacy.surface.d64012ad24cf9259": "Alegeți containerele pe care doriți să le mutați în $1.",
     "legacy.surface.d640c7421da06661": "Reluați",

@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "fr",
         "namespace": "legacy-surface",
-        "content-revision": "e908fdb0848eb9483acf449fe1efa3775248daf7e0fdde6a497c355512c27a59"
+        "content-revision": "f2e045ab3b6d6060f72704119e2d8a7a4f25350539871ba3efe0840ac35ee797"
     },
     "legacy.surface.0008eb7acd3f7a56": "Déplacement groupé indisponible",
     "legacy.surface.0012950979762d8c": "Choisissez un instantané à restaurer, télécharger ou supprimer.",
@@ -792,6 +792,7 @@
     "legacy.surface.443707348d04f4f2": "Fusion à sec",
     "legacy.surface.447437e680362fe4": "Téléchargé \"$1\" et défini comme icône.",
     "legacy.surface.4495cb650ccf4288": "(Créez d'abord un dossier)",
+    "legacy.surface.449c8ff31075b106": "La valeur par défaut utilise la disposition du tableau de bord. La ligne développée affiche tous les membres. Le panneau déroulant limite la hauteur et vous permet de faire défiler les membres.",
     "legacy.surface.44a354ae439778bb": "Couleur du séparateur de rangée",
     "legacy.surface.44b67bb3678a9db8": "Aucune activité récente.",
     "legacy.surface.44c0ae58f2f66899": "Dans tous les groupes",
@@ -2471,7 +2472,6 @@
     "legacy.surface.d5cfce43d51f19ae": "Politique : $1 | mises à jour $2 | tout s'est arrêté $3.",
     "legacy.surface.d5da154d9f00ca14": "Essai à sec",
     "legacy.surface.d60767baeafac641": "Le rédacteur d’organisation des dossiers n’a pas été fourni.",
-    "legacy.surface.d60ad5eccfabc78e": "Choisissez la manière dont les membres développés apparaissent sur le tableau de bord : la valeur par défaut suit le paramètre de débordement global, la ligne Développer affiche tous les membres et le panneau Défilable les conserve dans un panneau avec défilement interne.",
     "legacy.surface.d60eddd12769062a": "Créer un dossier Docker",
     "legacy.surface.d64012ad24cf9259": "Choisissez les conteneurs que vous souhaitez déplacer vers $1.",
     "legacy.surface.d640c7421da06661": "CV",

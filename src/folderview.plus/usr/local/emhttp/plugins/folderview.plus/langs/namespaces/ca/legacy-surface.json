@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ca",
         "namespace": "legacy-surface",
-        "content-revision": "9f5404fe2e5eda093676defe5c569e19f772601b2365f886c0af3039e04d373f"
+        "content-revision": "52d3fba6247e3e93a1ff4dc4dd3a7a117dd9aea635daf5e29e964cff9ea29430"
     },
     "legacy.surface.0008eb7acd3f7a56": "El moviment massiu no està disponible",
     "legacy.surface.0012950979762d8c": "Trieu una instantània per restaurar, baixar o suprimir.",
@@ -792,6 +792,7 @@
     "legacy.surface.443707348d04f4f2": "Fusió en sec",
     "legacy.surface.447437e680362fe4": "S'ha penjat \"$1\" i s'ha definit com a icona.",
     "legacy.surface.4495cb650ccf4288": "(Creeu una carpeta primer)",
+    "legacy.surface.449c8ff31075b106": "Per defecte, s'utilitza el disseny del tauler. Ampliar la fila mostra tots els membres. El tauler desplaçable limita l'alçada i us permet desplaçar-vos pels membres.",
     "legacy.surface.44a354ae439778bb": "Color del separador de files",
     "legacy.surface.44b67bb3678a9db8": "Cap activitat recent.",
     "legacy.surface.44c0ae58f2f66899": "A tots els grups",
@@ -2471,7 +2472,6 @@
     "legacy.surface.d5cfce43d51f19ae": "Política: $1 | actualitzacions $2 | tot aturat $3.",
     "legacy.surface.d5da154d9f00ca14": "Cursa en sec",
     "legacy.surface.d60767baeafac641": "No s'ha subministrat l'escriptor d'organització de carpetes.",
-    "legacy.surface.d60ad5eccfabc78e": "Trieu com es mostren els membres ampliats al tauler: el valor predeterminat segueix la configuració de desbordament global, la fila Amplia mostra tots els membres i el tauler desplaçable els manté en un tauler amb desplaçament intern.",
     "legacy.surface.d60eddd12769062a": "Crea una carpeta Docker",
     "legacy.surface.d64012ad24cf9259": "Trieu els contenidors que voleu moure a $1.",
     "legacy.surface.d640c7421da06661": "Currículum",

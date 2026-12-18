@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "zh-Hans",
         "namespace": "editor",
-        "content-revision": "c0ed5544ca60110924684444f91dc3ebfe41f23b9d7820fa1e1a3205ead106e3"
+        "content-revision": "d974397e72b0daad3649f7d189eb8104f32adc5a390ad4ff38f978384018ebd6"
     },
     "editor.settings.information-about": "有关 $1 的信息",
     "editor.actions.add-custom": "添加自定义操作",
@@ -11,6 +11,12 @@
     "editor.actions.user-script": "用户脚本",
     "editor.actions.control-members": "控制所选文件夹成员。",
     "editor.actions.run-user-script": "运行 User Scripts 插件中的任务。",
+    "editor.hover-animation.slide": "横向滑动",
+    "editor.hover-animation.swing": "钟摆摇动",
+    "editor.hover-animation.jelly": "果冻抖动",
+    "editor.hover-animation.orbit": "绕圈",
+    "editor.hover-animation.heartbeat": "心跳",
+    "editor.hover-animation.nod": "点头",
     "editor.members.toggle-preview-help": "保留此成员在文件夹中，但从折叠预览中隐藏它",
     "editor.members.visible": "可见",
     "editor.members.auto-included": "通过正则表达式或标签自动纳入",

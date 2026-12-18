@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "da",
         "namespace": "legacy-surface",
-        "content-revision": "35248adcb704a7ce55fc9219f2b84aec8005790c27bc2b0adeee6f874926a87b"
+        "content-revision": "5a78c76db194e949f27141e7f65efe01c62c3014eb83040885d7cd1f4779eaa1"
     },
     "legacy.surface.0008eb7acd3f7a56": "Masseflytning er ikke tilgængelig",
     "legacy.surface.0012950979762d8c": "Vælg en sikkerhedskopi, du vil gendanne, downloade eller slette.",
@@ -792,6 +792,7 @@
     "legacy.surface.443707348d04f4f2": "Tørløbssammenlægning",
     "legacy.surface.447437e680362fe4": "Uploadede \"$1\" og indstillet som ikon.",
     "legacy.surface.4495cb650ccf4288": "(Opret en mappe først)",
+    "legacy.surface.449c8ff31075b106": "Standard bruger Dashboard-layoutet. Udvid række viser alle medlemmer. Rullebart panel begrænser højden og lader dig rulle gennem medlemmer.",
     "legacy.surface.44a354ae439778bb": "Rækkeskiller farve",
     "legacy.surface.44b67bb3678a9db8": "Ingen nylig aktivitet.",
     "legacy.surface.44c0ae58f2f66899": "På tværs af alle grupper",
@@ -2471,7 +2472,6 @@
     "legacy.surface.d5cfce43d51f19ae": "Politik: $1 | opdateringer $2 | alt-stop $3.",
     "legacy.surface.d5da154d9f00ca14": "Tørløb",
     "legacy.surface.d60767baeafac641": "Mappeorganisationsskribent blev ikke leveret.",
-    "legacy.surface.d60ad5eccfabc78e": "Vælg, hvordan udvidede medlemmer vises på dashboardet: Standard følger den globale overløbsindstilling, Udvid række viser alle medlemmer, og rulbart panel holder dem i et panel med intern rulning.",
     "legacy.surface.d60eddd12769062a": "Opret Docker-mappe",
     "legacy.surface.d64012ad24cf9259": "Vælg de containere, du vil flytte til $1.",
     "legacy.surface.d640c7421da06661": "Genoptag",

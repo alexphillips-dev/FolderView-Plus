@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import vm from 'node:vm';
 
 const require = createRequire(import.meta.url);
 
@@ -183,13 +184,27 @@ test('server normalizes compact matrix dashboard layout', () => {
     assert.match(libPrefsPhp, /'themeCompatibilityMode'\s*=>\s*'auto'/);
 });
 
+test('Dashboard reports missing and incomplete utilities before trying to initialize storage', () => {
+    for (const utils of [undefined, { normalizePrefs: value => value }]) {
+        const errors = [];
+        const window = {
+            jQuery: {}, FolderViewPlusUtils: utils,
+            FolderViewPlusFatalBanner: { reportMissingModules: (modules, info) => errors.push({ modules, info }) }
+        };
+        vm.runInNewContext(dashboardScript, { window, document: {} });
+        assert.equal(errors.length, 1);
+        assert.equal(errors[0].info.code, 'FVPLUS-DSH-BOOT-001');
+        assert.ok(errors[0].modules.includes('folderviewplus.utils.js'));
+    }
+});
+
 test('dashboard runtime supports layout classes, accordion guards, and overflow metadata', () => {
     assert.match(dashboardScript, /const DASHBOARD_LAYOUT_MODES = Array\.isArray\(utils\.DASHBOARD_LAYOUT_OPTIONS\)/);
     assert.doesNotMatch(dashboardScript, /const EDITOR_PREFILL_STORAGE_KEY = 'fv\.folder\.editor\.prefill\.v1';/);
     assert.doesNotMatch(dashboardScript, /const EDITOR_DEBUG_LAUNCH_STORAGE_KEY = 'fv\.folder\.editor\.debug\.launch\.v1';/);
     assert.doesNotMatch(dashboardScript, /const recordDashboardFolderEditorLaunchDebug = \(sourcePage, folderType, id, targetUrl\) =>/);
     assert.doesNotMatch(dashboardScript, /const seedDashboardFolderEditorPrefill = \(folderType,\s*id\) =>/);
-    assert.match(dashboardScript, /DASHBOARD_LAYOUT_OPTIONS: Object\.freeze\(\['classic', 'legacy', 'fullwidth', 'accordion', 'inset', 'compactmatrix', 'embossed'\]\)/);
+    assert.match(dashboardScript, /: \['classic', 'legacy', 'fullwidth', 'accordion', 'inset', 'compactmatrix', 'embossed'\]/);
     assert.match(dashboardScript, /const DASHBOARD_LAYOUT_LABEL_FALLBACKS = utils\.DASHBOARD_LAYOUT_LABELS \|\| Object\.freeze\(/);
     assert.match(dashboardScript, /classic: dashboardT\('dashboard\.layout\.classic'/);
     assert.match(dashboardScript, /compactmatrix: dashboardT\('dashboard\.layout\.compactmatrix'/);
@@ -311,8 +326,8 @@ test('Dashboard Started only reconciles folder members without a full widget rel
     assert.match(dashboardQuickRailScript, /\.folder-showcase/);
     assert.match(dashboardQuickRailScript, /hasVisibleChildFolder/);
     assert.match(dashboardQuickRailScript, /input#apps, input#vms[\s\S]*applyDashboardStartedOnlyFilterForType\('docker'\)[\s\S]*applyDashboardStartedOnlyFilterForType\('vm'\)/);
-    assert.match(dashboardScript, /'data-fv-runtime-state': getDashboardRuntimeStateMeta\('docker', ct\)\.state/);
-    assert.match(dashboardScript, /'data-fv-runtime-state': getDashboardRuntimeStateMeta\('vm', ct\)\.state/);
+    assert.match(dashboardScript, /syncDashboardRuntimeSurface\('docker', \$containerEl, ct, \{ initial: true \}\)/);
+    assert.match(dashboardScript, /syncDashboardRuntimeSurface\('vm', \$vmEl, ct, \{ initial: true \}\)/);
     assert.match(dashboardScript, /syncDashboardRuntimeRows[\s\S]*applyDashboardStartedOnlyFilterForType\(resolvedType, runtimeMap\)/);
     assert.match(dashboardScript, /toggleFolderExpansion[\s\S]*applyDashboardStartedOnlyFilterForType\(meta\.type\)/);
     assert.doesNotMatch(dashboardScript, /tbody#docker_view > tr\.updated > td > div > span\.outer\.stopped/);
@@ -424,7 +439,7 @@ test('compact matrix derives folder and member columns from the widget width', (
 test('dashboard css includes non-classic controls and overflow rendering modes', () => {
     assert.match(dashboardCss, /\.fv-dashboard-layout-inline-host/);
     assert.match(dashboardCss, /--fvplus-dashboard-quick-rail-gutter:\s*36px/);
-    assert.match(dashboardCss, /\.fv-dashboard-layout-inline-container\.fv-dashboard-has-visible-quick-rail\s*\{[\s\S]*padding-right:\s*var\(--fvplus-dashboard-quick-rail-gutter\)/);
+    assert.match(dashboardCss, /\.fv-dashboard-layout-inline-container\.fv-dashboard-has-visible-quick-rail\s*\{[\s\S]*padding-right:\s*max\(var\(--fvplus-dashboard-quick-rail-gutter\), calc\(var\(--fvplus-dashboard-rail-width/);
     assert.match(dashboardCss, /\.fv-dashboard-layout-quick/);
     assert.match(dashboardCss, /\.fv-dashboard-layout-quick-rail/);
     assert.match(dashboardCss, /\.fv-dashboard-layout-quick-rail\.is-clamped/);
@@ -511,6 +526,7 @@ test('dashboard status and diagnostics include paused state and sanitized render
     assert.match(dashboardScript, /let paused = 0;/);
     assert.match(dashboardScript, /paused \+= newFolder\[container\]\.state && newFolder\[container\]\.pause \? 1 : 0;/);
     assert.match(dashboardScript, /const meta = getDashboardRuntimeStateMeta\('vm', ct\);\s*if \(meta.key === 'started'\) started \+= 1;\s*if \(meta.paused\) paused \+= 1;/);
-    assert.match(dashboardScript, /folder\.status\.paused = paused;/);
-    assert.match(dashboardScript, /const statusClass = allStartedArePaused \? 'paused' : 'started';/);
+    assert.match(dashboardScript, /updateDashboardFolderRuntimeSummary\('docker', id, folder, containersInfo\)/);
+    assert.match(dashboardScript, /aggregateFolderState\(\{ started, paused, stopped, unknown \}\)/);
+    assert.match(dashboardScript, /folder\.status = \{ started: [^}]*active, paused, stopped, unknown/);
 });

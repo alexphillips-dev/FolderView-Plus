@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ro",
         "namespace": "editor",
-        "content-revision": "4ec4da4f679c4f2be86a53f8f84bb49f2a109a10aed79a25b9b5629680260249"
+        "content-revision": "e656f83177c1cc6f16e3d1438859815d41de230afd3301121d63ae63031e6641"
     },
     "editor.settings.information-about": "Informații despre $1",
     "editor.actions.add-custom": "Adaugă o acțiune personalizată",
@@ -11,6 +11,12 @@
     "editor.actions.user-script": "Script utilizator",
     "editor.actions.control-members": "Controlează membrii selectați ai folderului.",
     "editor.actions.run-user-script": "Rulează o sarcină din pluginul User Scripts.",
+    "editor.hover-animation.slide": "Glisare laterală",
+    "editor.hover-animation.swing": "Pendulare",
+    "editor.hover-animation.jelly": "Tremur elastic",
+    "editor.hover-animation.orbit": "Mișcare circulară",
+    "editor.hover-animation.heartbeat": "Bătaie de inimă",
+    "editor.hover-animation.nod": "Înclinare înainte",
     "editor.members.toggle-preview-help": "Păstrează acest membru în folder, dar ascunde-l din previzualizarea restrânsă",
     "editor.members.visible": "Vizibil",
     "editor.members.auto-included": "Inclus automat de regex sau etichetă",

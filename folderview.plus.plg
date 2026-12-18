@@ -10927,7 +10927,8 @@ FOLDER_VIEW_PLUS_RECOVERY
             mkdir -p "${config_dir}/styles" "${config_dir}/scripts"
             install_stage="obsolete runtime cleanup"
             rm -f "&plugdir;/scripts/folderviewplus.native-organizer.js" "&plugdir;/scripts/docker.member-menu.js" \
-                "&plugdir;/scripts/docker.runtime.layout-geometry.js" "&plugdir;/scripts/runtime.member-model.js"
+                "&plugdir;/scripts/docker.runtime.layout-geometry.js" "&plugdir;/scripts/runtime.member-model.js" \
+                "&plugdir;/scripts/folderviewplus.membership-docker.js"
             install_stage="icon pack activation"
             FVPLUS_ICON_PACK_STATUS_FILE="${icon_status}" /bin/bash "&plugdir;/scripts/install_icon_asset_pack.sh" "&iconPackVersion;" "&iconPackSha256;"
             install_stage="scheduled backup registration"

@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "it",
         "namespace": "legacy-surface",
-        "content-revision": "3c0f2a9b322dc65b9e4bcbc0476f129ade8e3767636fb196243c9a71a0802a6a"
+        "content-revision": "6409710c773bd3ee760bcf46abbc31295d23bf1fd2fc88c54998931841fced7f"
     },
     "legacy.surface.0008eb7acd3f7a56": "Spostamento collettivo non disponibile",
     "legacy.surface.0012950979762d8c": "Scegli uno snapshot da ripristinare, scaricare o eliminare.",
@@ -792,6 +792,7 @@
     "legacy.surface.443707348d04f4f2": "Unione sperimentale",
     "legacy.surface.447437e680362fe4": "Caricato \"$1\" e impostato come icona.",
     "legacy.surface.4495cb650ccf4288": "(Crea prima una cartella)",
+    "legacy.surface.449c8ff31075b106": "Per impostazione predefinita viene utilizzato il layout Dashboard. La riga Espandi mostra tutti i membri. Il pannello scorrevole limita l'altezza e ti consente di scorrere i membri.",
     "legacy.surface.44a354ae439778bb": "Colore del separatore di riga",
     "legacy.surface.44b67bb3678a9db8": "Nessuna attività recente.",
     "legacy.surface.44c0ae58f2f66899": "In tutti i gruppi",
@@ -2471,7 +2472,6 @@
     "legacy.surface.d5cfce43d51f19ae": "Politica: $1 | aggiornamenti $2 | tutto fermo $3.",
     "legacy.surface.d5da154d9f00ca14": "Prova a secco",
     "legacy.surface.d60767baeafac641": "Il programma di scrittura dell'organizzazione delle cartelle non è stato fornito.",
-    "legacy.surface.d60ad5eccfabc78e": "Scegli la modalità di visualizzazione dei membri espansi nella dashboard: Predefinito segue l'impostazione di overflow globale, La riga Espandi mostra tutti i membri e il Pannello scorrevole li mantiene in un pannello con scorrimento interno.",
     "legacy.surface.d60eddd12769062a": "Crea la cartella Docker",
     "legacy.surface.d64012ad24cf9259": "Scegli i contenitori in cui vuoi spostare $1.",
     "legacy.surface.d640c7421da06661": "Riprendi",

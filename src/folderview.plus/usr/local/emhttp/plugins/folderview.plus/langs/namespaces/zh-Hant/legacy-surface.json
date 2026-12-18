@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "zh-Hant",
         "namespace": "legacy-surface",
-        "content-revision": "477c1ed62d29d536019808219171ec1b8cbcde94426f52a5a1508c3563e4a013"
+        "content-revision": "c24f4192d3929985b41d2c218f2783f6c66f62daefc72fa0875d59f8e19c598d"
     },
     "legacy.surface.0008eb7acd3f7a56": "無法大量移動",
     "legacy.surface.0012950979762d8c": "選擇要還原、下載或刪除的快照。",
@@ -792,6 +792,7 @@
     "legacy.surface.443707348d04f4f2": "試執行合併",
     "legacy.surface.447437e680362fe4": "上傳“$1”並設定為圖示。",
     "legacy.surface.4495cb650ccf4288": "（先建立一個資料夾）",
+    "legacy.surface.449c8ff31075b106": "預設使用儀錶板佈局。展開行顯示所有成員。可捲動面板限制高度並允許您捲動瀏覽成員。",
     "legacy.surface.44a354ae439778bb": "行分隔符號顏色",
     "legacy.surface.44b67bb3678a9db8": "最近沒有活動。",
     "legacy.surface.44c0ae58f2f66899": "跨越所有群體",
@@ -2471,7 +2472,6 @@
     "legacy.surface.d5cfce43d51f19ae": "政策：$1 |更新 $2 |全部停止$3。",
     "legacy.surface.d5da154d9f00ca14": "試執行",
     "legacy.surface.d60767baeafac641": "未提供資料夾組織編寫器。",
-    "legacy.surface.d60ad5eccfabc78e": "選擇擴充成員在儀錶板上的顯示方式：預設遵循全域溢位設定，擴充行顯示所有成員，可捲動面板將它們保留在具有內部捲動的面板中。",
     "legacy.surface.d60eddd12769062a": "建立 Docker 資料夾",
     "legacy.surface.d64012ad24cf9259": "選擇要移至 $1 的容器。",
     "legacy.surface.d640c7421da06661": "履歷",

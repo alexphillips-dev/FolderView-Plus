@@ -1,60 +1,6 @@
 <?php
 
-function fvplusDockerIdentityId($value): string {
-    $id = strtolower((string)preg_replace('/^sha256:/i', '', trim((string)$value)));
-    return preg_match('/^(?:[a-f0-9]{12}|[a-f0-9]{64})$/D', $id) ? $id : '';
-}
-
-function fvplusRuntimeMemberIdentityFacts(string $type, array $item): array {
-    if ($type === 'vm') return ['uuid' => strtolower(trim((string)($item['uuid'] ?? $item['UUID'] ?? $item['id'] ?? '')))];
-    $labels = $item['info']['Config']['Labels'] ?? $item['Config']['Labels'] ?? $item['Labels'] ?? $item['labels'] ?? [];
-    $ids = array_values(array_filter(array_map('fvplusDockerIdentityId', [
-        $item['fullContainerId'] ?? '', $item['info']['Id'] ?? '', $item['Id'] ?? '', $item['id'] ?? '', $item['shortId'] ?? ''
-    ])));
-    $full = array_values(array_filter($ids, static fn(string $id): bool => strlen($id) === 64));
-    $id = $full[0] ?? $ids[0] ?? '';
-    foreach ($ids as $other) {
-        if (!str_starts_with($id, $other)) { $id = ''; break; }
-    }
-    return [
-        'containerId' => $id,
-        'composeProject' => trim((string)($labels['com.docker.compose.project'] ?? '')),
-        'composeService' => trim((string)($labels['com.docker.compose.service'] ?? '')),
-        'templateFingerprint' => strtolower(trim((string)($item['templateFingerprint'] ?? '')))
-    ];
-}
-
-function fvplusMemberIdentityPrefixCounts(array $identities): array {
-    $counts = [];
-    foreach ($identities as $identity) {
-        $id = fvplusDockerIdentityId($identity['containerId'] ?? '');
-        if ($id === '') continue;
-        $prefix = substr($id, 0, 12);
-        $counts[$prefix] = ($counts[$prefix] ?? 0) + 1;
-    }
-    return $counts;
-}
-
-function fvplusMatchesSavedMemberIdentity(string $type, ?array $saved, array $live, array $prefixCounts, bool $sameName = true): bool {
-    if ($saved === null) return $sameName;
-    if ($type === 'vm') {
-        $uuid = strtolower(trim((string)($saved['uuid'] ?? $saved['id'] ?? '')));
-        return $uuid !== '' && $uuid === ($live['uuid'] ?? '');
-    }
-    $left = fvplusDockerIdentityId($saved['containerId'] ?? $saved['container_id'] ?? $saved['id'] ?? '');
-    $right = fvplusDockerIdentityId($live['containerId'] ?? '');
-    if ($left !== '' && $right !== '') {
-        $prefix = substr($left, 0, 12);
-        if (strlen($left) === 64 && strlen($right) === 64 ? $left === $right
-            : ($prefix === substr($right, 0, 12) && ($prefixCounts[$prefix] ?? 0) === 1)) return true;
-    }
-    if (!$sameName || $right === '') return false;
-    $template = strtolower(trim((string)($saved['templateFingerprint'] ?? '')));
-    if (preg_match('/^[a-f0-9]{64}$/D', $template) && $template === ($live['templateFingerprint'] ?? '')) return true;
-    $project = (string)($saved['composeProject'] ?? $saved['compose_project'] ?? '');
-    $service = (string)($saved['composeService'] ?? '');
-    return $project !== '' && $service !== '' && $project === ($live['composeProject'] ?? '') && $service === ($live['composeService'] ?? '');
-}
+require_once __DIR__ . '/lib.member-matching.php';
 
 function fvplusManualMemberMatcher(string $type, array $info): Closure {
     $identity = array_map(static fn(array $item): array => $item['identity'] ?? fvplusRuntimeMemberIdentityFacts($type, $item), $info);
@@ -69,7 +15,7 @@ function applyFolderMemberIdentityPatches(string $type, array $patches, ?array $
     $type = ensureType($type);
     return withConfigMutationLock(static function () use ($type, $patches, $runtimeInfo): array {
         $fileData = readRawFolderMap($type);
-        $runtimeInfo ??= $patches ? readInfoState($type) : [];
+        $runtimeInfo ??= $patches ? readInfoState($type, false, $type === 'docker') : [];
         $live = array_map(static fn(array $item): array => fvplusRuntimeMemberIdentityFacts($type, $item), $runtimeInfo);
         $prefixCounts = fvplusMemberIdentityPrefixCounts($live);
         $claimed = array_fill_keys(array_merge(...array_column($fileData, 'containers')), true);
@@ -97,7 +43,7 @@ function applyFolderMemberIdentityPatches(string $type, array $patches, ?array $
                 if (!isset($live[$memberName]) || !is_array($incoming)
                     || !fvplusMatchesSavedMemberIdentity($type, $incoming, $live[$memberName], $prefixCounts, false)) continue;
                 if ($type === 'docker') {
-                    foreach (['containerId', 'composeProject', 'composeService', 'templateFingerprint'] as $key) $incoming[$key] = $live[$memberName][$key];
+                    foreach (['containerId', 'image', 'composeProject', 'composeService', 'templateFingerprint'] as $key) $incoming[$key] = $live[$memberName][$key];
                 } else $incoming['uuid'] = $live[$memberName]['uuid'];
                 $candidate = normalizeFolderContentPayload(['containers' => [(string)$memberName], 'memberIdentities' => [$memberName => $incoming]]);
                 if (isset($candidate['memberIdentities'][$memberName])) $verified[$memberName] = $candidate['memberIdentities'][$memberName];
@@ -155,7 +101,21 @@ function applyFolderMemberIdentityPatches(string $type, array $patches, ?array $
                         $live[$memberName], $prefixCounts)) {
                     continue;
                 }
-                if (($folder['memberIdentities'][$memberName] ?? null) !== $identity) {
+                $saved = $folder['memberIdentities'][$memberName] ?? null;
+                if ($type === 'docker' && $saved !== null) {
+                    // A partial read of the same container must not downgrade its ownership.
+                    if (strlen($identity['containerId']) === 12 && strlen($saved['containerId']) === 64
+                        && str_starts_with($saved['containerId'], $identity['containerId'])) {
+                        $identity['containerId'] = $saved['containerId'];
+                    }
+                    if (fvplusMemberImageRepository($identity['image']) === '' && fvplusMemberImageRepository($saved['image']) !== '') {
+                        $identity['image'] = $saved['image'];
+                    }
+                    foreach (['image', 'composeProject', 'composeService', 'templateFingerprint'] as $key) {
+                        if (($identity[$key] ?? '') === '' && isset($saved[$key])) $identity[$key] = $saved[$key];
+                    }
+                }
+                if ($saved !== $identity) {
                     $folder['memberIdentities'][$memberName] = $identity;
                     $identityCount++;
                 }

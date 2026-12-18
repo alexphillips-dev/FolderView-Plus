@@ -53,7 +53,7 @@
         if (!pending && typeof entry.WebUi === 'string') {
             return { WebUi: entry.WebUi, WebUiHydrationPending: false };
         }
-        // A resolved template URL belongs to the container and running state that supplied it.
+        // Template URLs depend on identity and running state.
         if (sameDockerRuntime(entry, prior) && typeof prior.info?.State?.WebUi === 'string') {
             return { WebUi: prior.info.State.WebUi, WebUiHydrationPending: prior.info.State.WebUiHydrationPending === true };
         }
@@ -132,13 +132,14 @@
             return true;
         };
 
-        const syncSurface = (type, $surface, entry = {}) => {
+        const syncSurface = (type, $surface, entry = {}, { initial = false } = {}) => {
             if (!$surface || !$surface.length) return false;
-            restoreSurfaceIcons($surface);
+            if (!initial) restoreSurfaceIcons($surface);
             const meta = getRuntimeStateMeta(type, entry);
-            const $inner = $surface.find('span.inner').first();
-            const $state = $inner.find('span.state').first();
-            const $statusIcons = $state.length ? $state.prevAll('i.fa') : $inner.find('i.fa').first();
+            const $inner = $surface.children('span.inner').first();
+            const $state = $inner.children('span.state').first();
+            // Ignore action icons.
+            const $statusIcons = $state.length ? $state.prevAll('i.fa') : $inner.children('i[id^="load-"]');
             const $identifiedIcon = $statusIcons.filter('i[id^="load-"]').first();
             const $icon = $identifiedIcon.length ? $identifiedIcon : $statusIcons.first();
             $surface.add($surface.find('span.hand, span.inner')).removeClass(RUNTIME_STATE_CLASSES).addClass(meta.className);
@@ -162,9 +163,10 @@
             $surface.toggleClass('autostart', autostart);
             if (type === 'docker') {
                 const updated = entry?.info?.State?.Updated;
-                if (typeof updated === 'boolean' || entry?.isRebuildReady === true) {
-                    $inner.children('span').first().not('.state').toggleClass('blue-text', updated === false && entry?.isRebuildReady !== true);
-                }
+                const pending = updated === false && entry?.isRebuildReady !== true;
+                $inner.children('span').first().not('.state')
+                    .toggleClass('blue-text', pending)
+                    .toggleClass('orange-text', pending && $surface.is('[data-fv-preview-update]'));
             }
             return true;
         };
@@ -184,7 +186,7 @@
             entries.forEach(entry => { counts[getRuntimeStateMeta(type, entry).key] += 1; });
             const summary = doc.querySelector(`span.${section}.switch`);
             const text = summary?.textContent || '';
-            // The host has already localized the labels. Keep them and update its count fields.
+            // Keep host translations.
             const fields = /(: )\d+(?=,|$)/g;
             if (summary && [...text.matchAll(fields)].length === 3) {
                 const values = [counts.started, counts.stopped, counts.paused];
@@ -214,14 +216,29 @@
             };
         };
 
+        // Omit identifiers and host icon classes.
+        const serializeDiagnostics = record => JSON.stringify(record, [
+            'schemaVersion', 'strategy', 'capturedAt', 'latest', 'events', 'eventType',
+            'action', 'attempts', 'attempt', 'delayMs', 'success', 'settled', 'reason',
+            'observedState', 'state', 'active', 'paused', 'surface', 'controlFound',
+            'surfaceFound', 'runtimeState', 'iconCount', 'capturedIconCount', 'busyIconCount'
+        ]);
         const persistDiagnostics = (record = {}) => {
             try {
-                win.localStorage?.setItem(LIFECYCLE_DIAGNOSTICS_STORAGE_KEY, JSON.stringify(record));
+                win.localStorage?.setItem(LIFECYCLE_DIAGNOSTICS_STORAGE_KEY, serializeDiagnostics(record));
                 return true;
             } catch (_error) {
                 return false;
             }
         };
+        // Sanitize existing records on load.
+        try {
+            const previous = win.localStorage?.getItem(LIFECYCLE_DIAGNOSTICS_STORAGE_KEY);
+            if (previous) {
+                const sanitized = serializeDiagnostics(JSON.parse(previous));
+                if (previous !== sanitized) win.localStorage.setItem(LIFECYCLE_DIAGNOSTICS_STORAGE_KEY, sanitized);
+            }
+        } catch (_error) { /* Unavailable storage must not prevent the widget mounting. */ }
 
         return Object.freeze({
             getRuntimeStateMeta,

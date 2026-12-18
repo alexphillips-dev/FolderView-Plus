@@ -128,7 +128,7 @@ For branch selection, forced reinstall testing, USB restore recovery, icon-pack 
 
 ## Update and Uninstall
 
-Use `Plugins -> Check for Updates` for normal updates. If Unraid reports that it is not reinstalling the same version, the installed manifest version and selected branch currently match; see [Installation and Upgrades](docs/INSTALLATION_AND_UPGRADES.md) before forcing a test build.
+Use `Plugins -> Check for Updates` for normal updates. If Unraid declines to reinstall the same version, the update channel stays unchanged. Check the installed manifest URL to see which branch supplies future updates. See [Installation and Upgrades](docs/INSTALLATION_AND_UPGRADES.md) before switching channels or forcing a reinstall.
 
 Export the current configuration or create an external backup before uninstalling. The Unraid remove action deletes `/boot/config/plugins/folderview.plus`, including FolderView Plus folders, preferences, backups, uploaded icons, and custom overrides. A normal update preserves that configuration.
 

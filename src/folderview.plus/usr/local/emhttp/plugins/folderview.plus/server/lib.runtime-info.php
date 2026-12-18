@@ -104,6 +104,7 @@ function getDockerTemplateCachePath(): string {
                     'fullContainerId' => preg_match('/^[a-f0-9]{64}$/D', $containerId) ? $containerId : '',
                     'shortImageId' => substr(str_replace('sha256:', '', (string)($container['ImageID'] ?? '')), 0, 12),
                     'Image' => trim((string)($container['Image'] ?? '')),
+                    'identityImage' => $containerImage,
                     'Labels' => $labels,
                     'Mounts' => is_array($container['Mounts'] ?? null) ? $container['Mounts'] : [],
                     'state' => $stateKind,
@@ -150,7 +151,7 @@ function getDockerTemplateCachePath(): string {
         }
     }
 
-    function readInfo(string $type, ?array &$templateDiscovery = null): array {
+    function readInfo(string $type, ?array &$templateDiscovery = null, bool $requireComplete = false): array {
         if ($templateDiscovery !== null) $templateDiscovery = [];
         fv3_debug_log("readInfo called for type: $type");
         $info = [];
@@ -164,7 +165,7 @@ function getDockerTemplateCachePath(): string {
             $DockerUpdate = new DockerUpdate();
             $dockerTemplates = new DockerTemplates();
 
-            $cts = fvplusReadRuntimeEntityList('docker', $dockerClient);
+            $cts = fvplusReadRuntimeEntityList('docker', $dockerClient, $requireComplete);
             if (!is_array($cts)) {
                 fv3_debug_log("readInfo: Docker container list unavailable.");
                 return [];
@@ -414,6 +415,12 @@ function getDockerTemplateCachePath(): string {
                 $info[$containerName] = $ct;
             }
             unset($ct);
+            // A skipped detail could be the renamed original. Do not infer its absence.
+            if (count($info) !== count($cts)) {
+                if ($requireComplete) fvplusRuntimeInventoryFailure();
+                foreach ($info as &$entry) $entry['incompleteInventory'] = true;
+                unset($entry);
+            }
 
         } elseif ($type == "vm") {
             global $lv;

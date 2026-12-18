@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "hu",
         "namespace": "editor",
-        "content-revision": "dcbbfba30030ac79e189c99ee5ff22fe7b7fb37b1d2cbc36c03391d2a6e5638a"
+        "content-revision": "d4270f990698ac5e06fdb8aa166cc3d5f30a1c7e5943c0dbb6ffb557a95e7e1d"
     },
     "editor.settings.information-about": "Információ a következőről: $1",
     "editor.actions.add-custom": "Egyéni művelet hozzáadása",
@@ -11,6 +11,12 @@
     "editor.actions.user-script": "Felhasználói szkript",
     "editor.actions.control-members": "A kiválasztott mappatagok vezérlése.",
     "editor.actions.run-user-script": "Futtasson egy feladatot a User Scripts beépülő modulból.",
+    "editor.hover-animation.slide": "Oldalra csúszás",
+    "editor.hover-animation.swing": "Ingalengés",
+    "editor.hover-animation.jelly": "Rugalmas rezgés",
+    "editor.hover-animation.orbit": "Körözés",
+    "editor.hover-animation.heartbeat": "Szívverés",
+    "editor.hover-animation.nod": "Bólintás",
     "editor.members.toggle-preview-help": "Tartsa ezt a tagot a mappában, de rejtse el az összecsukott előnézetből",
     "editor.members.visible": "Látható",
     "editor.members.auto-included": "Automatikusan szerepel a reguláris kifejezéssel vagy a címkével",

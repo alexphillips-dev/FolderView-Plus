@@ -167,7 +167,7 @@
             let hiddenMembers = 0;
 
             $tbody.toggleClass('fv-dashboard-started-only-enabled', enabled);
-            // Native Unraid toggles inline visibility only on load and checkbox changes.
+            // Unraid updates visibility only on load or toggle.
             const nativeSelector = resolvedType === 'vm' ? 'span.outer.vms' : 'span.outer.apps';
             $tbody.children('tr.updated').children('td').children(nativeSelector).each((_, row) => {
                 const $row = jq(row).finish();
@@ -191,7 +191,7 @@
                     return;
                 }
                 const $folderSurface = $card.children(meta.outerSelector).first();
-                // Collapse moves the entire showcase, including nested cards, into storage.
+                // Collapsed cards store nested cards too.
                 const $contents = $folderSurface.children('.folder-storage').add($card.children('.folder-showcase'));
                 const hasVisibleMember = $contents.children(memberSelector).toArray().some((member) => (
                     !jq(member).hasClass('fv-dashboard-started-only-hidden')
@@ -484,6 +484,7 @@
             const availableHeight = Math.max(0, Math.floor((parentRect?.height || 0) - offsetTop - 2));
             $host.toggleClass('is-narrow', Math.max(0, Number(parentRect?.width || 0)) < 440);
             if (availableHeight <= 0) {
+                $host.get(0).parentElement?.style.removeProperty('--fvplus-dashboard-rail-width');
                 $host.removeClass('is-height-constrained');
                 $host.css('max-height', '');
                 $rail.css('max-height', '');
@@ -492,11 +493,7 @@
             }
             $host.css('max-height', `${availableHeight}px`);
             $rail.css('max-height', `${availableHeight}px`);
-            $host.toggleClass('is-height-constrained', availableHeight < 58);
-
-            const $buttons = $rail.children('button.fv-dashboard-quick-action').filter((_, node) => win.getComputedStyle(node).display !== 'none');
-            const buttonCount = $buttons.length;
-            const buttonNode = $buttons.first().get(0);
+            const buttonNode = $rail.children('[data-fv-quick-action="view-options"]').get(0);
             const buttonStyle = buttonNode ? win.getComputedStyle(buttonNode) : null;
             const buttonHeight = buttonStyle
                 ? Math.max(10, Math.round(parseFloat(buttonStyle.height) || 16))
@@ -506,6 +503,9 @@
             const rowGap = railStyle
                 ? Math.max(0, Math.round(parseFloat(railStyle.rowGap || railStyle.gap || '2') || 2))
                 : 2;
+            $host.toggleClass('is-height-constrained', availableHeight < 2 * buttonHeight + rowGap);
+            const buttonCount = $rail.children('button.fv-dashboard-quick-action')
+                .filter((_, node) => win.getComputedStyle(node).display !== 'none').length;
             const singleRows = buttonCount;
             const singleHeight = singleRows > 0
                 ? (singleRows * buttonHeight) + (Math.max(0, singleRows - 1) * rowGap)
@@ -516,6 +516,14 @@
                 : 0;
             const useCompactGrid = availableHeight < singleHeight && availableHeight >= gridHeight;
             $rail.toggleClass('is-compact-grid', useCompactGrid);
+            // Reserve space for touch targets.
+            const container = $host.get(0).parentElement;
+            if (useCompactGrid) {
+                const width = Math.ceil(railNode.getBoundingClientRect().width);
+                container.style.setProperty('--fvplus-dashboard-rail-width', `${width}px`);
+            } else {
+                container.style.removeProperty('--fvplus-dashboard-rail-width');
+            }
             const requiredHeight = useCompactGrid ? gridHeight : singleHeight;
             $rail.toggleClass('is-clamped', requiredHeight > availableHeight);
         };
@@ -529,7 +537,8 @@
             const hostNode = $host.get(0);
             const parentNode = hostNode && hostNode.parentElement ? hostNode.parentElement : null;
             const firstVisibleCard = getFirstVisibleDashboardFolderCardForType(resolvedType);
-            if (!parentNode || !firstVisibleCard || !isDashboardNodeVisible(parentNode)) {
+            if (!parentNode || !isDashboardNodeVisible(parentNode)) {
+                parentNode?.style.removeProperty('--fvplus-dashboard-rail-width');
                 $host.removeClass('is-height-constrained');
                 $host.css('top', '');
                 $host.css('max-height', '');
@@ -537,8 +546,8 @@
                 return;
             }
             const parentRect = parentNode.getBoundingClientRect();
-            const cardRect = (firstVisibleCard.getClientRects().length ? firstVisibleCard : firstVisibleCard.querySelector(':scope > span.outer')).getBoundingClientRect();
-            const offsetTop = Math.max(0, Math.round(cardRect.top - parentRect.top));
+            const anchor = firstVisibleCard?.getClientRects().length ? firstVisibleCard : firstVisibleCard?.querySelector(':scope > span.outer');
+            const offsetTop = anchor ? Math.max(0, Math.round(anchor.getBoundingClientRect().top - parentRect.top)) : 0;
             $host.css('top', `${offsetTop}px`);
             syncDashboardWidgetQuickRailFitForType(resolvedType, parentRect, offsetTop);
         };
@@ -566,6 +575,7 @@
                 syncDashboardWidgetQuickRailAlignmentForType(resolvedType);
                 return;
             }
+            parentNode?.style.removeProperty('--fvplus-dashboard-rail-width');
             $host.css('top', '');
             $host.css('max-height', '');
             $host.removeClass('is-height-constrained');
@@ -687,7 +697,7 @@
                     <header><strong>${escapeHtml(translate('dashboard.quick.view-options-title', '$1 view options', widgetLabel))}</strong><span>${escapeHtml(translate('dashboard.quick.view-options-help', 'Customize this Dashboard widget.'))}</span></header>
                     <section class="fv-dashboard-view-section" data-fv-view-section="layout">
                         <h3>${escapeHtml(translate('dashboard.quick.layout', 'Layout'))}</h3>
-                        <div class="fv-dashboard-layout-select-shell">
+                        <div class="fv-dashboard-layout-select-shell tp-native-select">
                             <i class="fa fa-columns" aria-hidden="true"></i>
                             <select class="fv-dashboard-layout-select" data-fv-layout-select aria-label="${escapeHtml(translate('dashboard.quick.choose-layout', 'Choose layout'))}">${layoutOptions}</select>
                             <i class="fa fa-chevron-down" aria-hidden="true"></i>
@@ -878,15 +888,18 @@
                             `<i class="fa ${iconClass}" aria-hidden="true"></i>` +
                         '</button>'
                     );
+                    if (action === 'layout-menu' || action === 'view-options') {
+                        $button.attr('aria-haspopup', 'dialog').attr('aria-expanded', 'false');
+                    }
                     $rail.append($button);
                 }
                 return $button;
             };
 
-            ensureQuickAction('layout-menu', 'fa-columns', translate('dashboard.quick.choose-layout', 'Choose layout'), 'fv-dashboard-layout-quick is-responsive-secondary').attr('aria-haspopup', 'dialog').attr('aria-expanded', 'false');
+            ensureQuickAction('layout-menu', 'fa-columns', translate('dashboard.quick.choose-layout', 'Choose layout'), 'fv-dashboard-layout-quick is-responsive-secondary');
             ensureQuickAction('expand-toggle', 'fa-angle-double-down', translate('dashboard.quick.expand-all-short', 'Expand all folders'));
             ensureQuickAction('running-only', 'fa-play-circle', translate('dashboard.quick.running-only', 'Running only'), 'is-responsive-secondary');
-            ensureQuickAction('view-options', 'fa-sliders', translate('dashboard.quick.view-options', 'View options')).attr('aria-haspopup', 'dialog').attr('aria-expanded', 'false');
+            ensureQuickAction('view-options', 'fa-sliders', translate('dashboard.quick.view-options', 'View options'));
 
             if (!$rail.data('fvQuickActionBound')) {
                 $rail.on('click.fvplusdashboardquick', 'button.fv-dashboard-quick-action', (event) => {
@@ -966,7 +979,6 @@
         };
 
         const scheduleDashboardLayoutApplyForType = (type) => {
-            // The callback reads current preferences and the current widget at execution time.
             const resolvedType = dashboardTypeMeta(type).type;
             if (state.disposed || state.layoutRafByType[resolvedType]) return;
             const runApply = () => {

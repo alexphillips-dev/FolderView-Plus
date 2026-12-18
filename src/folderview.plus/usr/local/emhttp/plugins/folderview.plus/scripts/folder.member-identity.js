@@ -65,17 +65,36 @@
         }
         const labels = readLabels(source);
         const facts = memberModel.runtimeMemberIdentityFacts(type, source);
-        return normalizeMemberIdentity({
+        const identity = normalizeMemberIdentity({
             kind: 'docker',
             containerId: facts.containerId,
-            image: source?.info?.Config?.Image || source?.Config?.Image || source.Image || source.image,
+            image: facts.image,
             imageId: source.shortImageId || source.ImageID || source.imageId,
-            composeProject: facts.composeProject || source.composeProject,
+            composeProject: facts.composeProject,
             composeService: facts.composeService,
             template: labels['net.unraid.docker.template'] || labels['net.unraid.docker.xml'],
             templateFingerprint: facts.templateFingerprint,
             mountDestinations: normalizeMountDestinations(source)
         }, 'docker');
+        // Runtime-only constraints never become saved owner keys.
+        if (facts.manager) identity.manager = facts.manager;
+        if (facts.incompleteInventory) identity.incompleteInventory = true;
+        return identity;
+    };
+    const retainIdentityEvidence = (type, saved, live) => {
+        if (type !== 'docker' || !live) return live;
+        const next = normalizeMemberIdentity(live);
+        if (!saved) return next;
+        if (!memberModel.dockerImageRepository(next.image) && memberModel.dockerImageRepository(saved.image)) {
+            next.image = saved.image;
+        }
+        if (next.containerId?.length === 12 && saved.containerId?.length === 64 && saved.containerId.startsWith(next.containerId)) {
+            next.containerId = saved.containerId;
+        }
+        for (const key of ['image', 'composeProject', 'composeService', 'templateFingerprint']) {
+            if (!next[key] && saved[key]) next[key] = saved[key];
+        }
+        return next;
     };
     const normalizeIdentityMap = (value, type = 'docker') => {
         const source = Array.isArray(value) ? Object.assign({}, value) : asObject(value);
@@ -170,9 +189,10 @@
                 const live = runtimeByName.get(oldName);
                 const savedIdentity = folder.memberIdentities[oldName];
                 if (live && memberModel.matchesSavedMemberIdentity(safeType, savedIdentity, live.identity, prefixCounts)) {
-                    if (hasUsefulIdentity(live.identity) && !identitiesEqual(savedIdentity, live.identity)) {
+                    const next = retainIdentityEvidence(safeType, savedIdentity, live.identity);
+                    if (hasUsefulIdentity(next) && !identitiesEqual(savedIdentity, next)) {
                         previousIdentities[oldName] = savedIdentity ?? null;
-                        folder.memberIdentities[oldName] = memberIdentities[oldName] = live.identity;
+                        folder.memberIdentities[oldName] = memberIdentities[oldName] = next;
                         diagnostics.backfilled += 1;
                     }
                     continue;
@@ -196,7 +216,7 @@
                 }
                 delete folder.memberIdentities[oldName];
                 previousIdentities[oldName] = savedIdentity ?? null;
-                folder.memberIdentities[newName] = memberIdentities[newName] = resolution.candidate.identity;
+                folder.memberIdentities[newName] = memberIdentities[newName] = retainIdentityEvidence(safeType, savedIdentity, resolution.candidate.identity);
                 renames[oldName] = newName;
                 claimedNames.add(newName);
                 diagnostics.renamed += 1;
@@ -214,7 +234,9 @@
             const index = available.findIndex(member => member.Name === name);
             const live = index >= 0 ? available.splice(index, 1)[0] : null;
             const saved = folder.memberIdentities?.[name];
-            if (live && memberModel.matchesSavedMemberIdentity(type, saved, live.Identity, prefixes)) return live;
+            if (live && memberModel.matchesSavedMemberIdentity(type, saved, live.Identity, prefixes)) {
+                return { ...live, Identity: retainIdentityEvidence(type, saved, live.Identity) };
+            }
             // Keep a single row per member name until the saved reference is removed.
             return { Name: name, Icon: fallbackIcon, Identity: saved, Unavailable: true };
         });

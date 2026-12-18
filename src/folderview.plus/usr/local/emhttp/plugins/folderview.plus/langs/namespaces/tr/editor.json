@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "tr",
         "namespace": "editor",
-        "content-revision": "fec458b08ae18023b8e1bda9f90ef5544d6ec4a94a3aa77f966197eea0794e91"
+        "content-revision": "241d083fd1ec14e23abd41ecacd63af08d42fbe0dcc33a9253dca21fdffc27c1"
     },
     "editor.settings.information-about": "$1 hakkında bilgi",
     "editor.actions.add-custom": "Özel bir eylem ekle",
@@ -11,6 +11,12 @@
     "editor.actions.user-script": "Kullanıcı betiği",
     "editor.actions.control-members": "Seçili klasör üyelerini kontrol et.",
     "editor.actions.run-user-script": "User Scripts eklentisinden bir görev çalıştır.",
+    "editor.hover-animation.slide": "Yana kayma",
+    "editor.hover-animation.swing": "Sarkaç hareketi",
+    "editor.hover-animation.jelly": "Esnek titreşim",
+    "editor.hover-animation.orbit": "Dairesel hareket",
+    "editor.hover-animation.heartbeat": "Kalp atışı",
+    "editor.hover-animation.nod": "Başı öne eğme",
     "editor.members.toggle-preview-help": "Bu üyeyi klasörde tut ama daraltılmış önizlemeden gizle.",
     "editor.members.visible": "Görünür",
     "editor.members.auto-included": "regex veya etiket tarafından otomatik dahil edilir",

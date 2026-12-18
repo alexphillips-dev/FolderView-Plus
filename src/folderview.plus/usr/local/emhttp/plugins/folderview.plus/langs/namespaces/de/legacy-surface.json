@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "de",
         "namespace": "legacy-surface",
-        "content-revision": "7c36efe8edf685718a62fef782cd0e2c70f161821f9b68888c4cac83865d3468"
+        "content-revision": "4002f1424de0d7a6dc9f110e95b62a12731bebceaec1342d38ac8ca07ac39be2"
     },
     "legacy.surface.0008eb7acd3f7a56": "Massenverschiebung nicht verfügbar",
     "legacy.surface.0012950979762d8c": "Wählen Sie einen Snapshot zum Wiederherstellen, Herunterladen oder Löschen aus.",
@@ -792,6 +792,7 @@
     "legacy.surface.443707348d04f4f2": "Probelauf-Zusammenführung",
     "legacy.surface.447437e680362fe4": "„$1“ hochgeladen und als Symbol festgelegt.",
     "legacy.surface.4495cb650ccf4288": "(Erstellen Sie zuerst einen Ordner)",
+    "legacy.surface.449c8ff31075b106": "Standardmäßig wird das Dashboard-Layout verwendet. Die erweiterte Zeile zeigt alle Mitglieder an. Das scrollbare Panel begrenzt die Höhe und ermöglicht das Scrollen durch die Mitglieder.",
     "legacy.surface.44a354ae439778bb": "Farbe der Zeilentrennung",
     "legacy.surface.44b67bb3678a9db8": "Keine aktuelle Aktivität.",
     "legacy.surface.44c0ae58f2f66899": "Über alle Gruppen hinweg",
@@ -2471,7 +2472,6 @@
     "legacy.surface.d5cfce43d51f19ae": "Richtlinie: $1 | aktualisiert $2 | Alles gestoppt $3.",
     "legacy.surface.d5da154d9f00ca14": "Trockenlauf",
     "legacy.surface.d60767baeafac641": "Der Autor für die Ordnerorganisation wurde nicht angegeben.",
-    "legacy.surface.d60ad5eccfabc78e": "Wählen Sie aus, wie erweiterte Mitglieder im Dashboard angezeigt werden: „Standard“ folgt der globalen Überlaufeinstellung, „Erweiterte Zeile“ zeigt alle Mitglieder an und „Scrollable Panel“ hält sie in einem Panel mit internem Scrollen.",
     "legacy.surface.d60eddd12769062a": "Docker-Ordner erstellen",
     "legacy.surface.d64012ad24cf9259": "Wählen Sie die Container aus, die Sie nach $1 verschieben möchten.",
     "legacy.surface.d640c7421da06661": "Lebenslauf",

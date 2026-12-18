@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ru",
         "namespace": "editor",
-        "content-revision": "3c683056706818c57a37e177cf0cefbdb8e79087edd02e67dfe4982d999af818"
+        "content-revision": "a9fdd873787d43bb0a6ae3e1ffbca8ce719b13796b56339816efad7b68a5c53a"
     },
     "editor.settings.information-about": "Информация о $1",
     "editor.actions.add-custom": "Добавить пользовательское действие",
@@ -11,6 +11,12 @@
     "editor.actions.user-script": "Скрипт пользователя",
     "editor.actions.control-members": "Управление выбранными элементами папки.",
     "editor.actions.run-user-script": "Запустить задачу из плагина User Scripts.",
+    "editor.hover-animation.slide": "Скольжение вбок",
+    "editor.hover-animation.swing": "Маятник",
+    "editor.hover-animation.jelly": "Упругое дрожание",
+    "editor.hover-animation.orbit": "Движение по кругу",
+    "editor.hover-animation.heartbeat": "Сердцебиение",
+    "editor.hover-animation.nod": "Кивок",
     "editor.members.toggle-preview-help": "Сохранить этот элемент в папке, но скрыть его из свернутого предварительного просмотра",
     "editor.members.visible": "Видимый",
     "editor.members.auto-included": "Автоматически включено regex или меткой",

@@ -642,6 +642,30 @@ test('Dashboard WebUI hydration rejects stale generations and mismatched runtime
         { WebUi: 'https://direct.test/', WebUiHydrationPending: false });
 });
 
+test('Dashboard lifecycle storage retains outcomes without persisting runtime identities or host markup', () => {
+    const key = dashboardRuntimeSurfaceModule.LIFECYCLE_DIAGNOSTICS_STORAGE_KEY;
+    const storage = new Map([[key, JSON.stringify({ latest: { containerId: 'private', action: 'start' } })]]);
+    const localStorage = { getItem: k => storage.get(k), setItem: (k, value) => storage.set(k, value) };
+    const surface = dashboardRuntimeSurfaceModule.createApi({ window: { localStorage }, document: {}, $: () => {} });
+    assert.deepEqual(JSON.parse(storage.get(key)), { latest: { action: 'start' } });
+    const latest = { eventType: 'lifecycleSurfaceFinalized', containerId: 'abcdef123456', action: 'stop',
+        settled: true, observedState: { state: 'stopped', active: false, paused: false } };
+    assert.equal(surface.persistDiagnostics({
+        latest, events: [{ ...latest, containerId: 'private-name' }, latest],
+        surface: { containerId: latest.containerId, iconClassSets: ['private-class'], statusIconClasses: 'private', busyIconCount: 0 }
+    }), true);
+    const stored = storage.get(dashboardRuntimeSurfaceModule.LIFECYCLE_DIAGNOSTICS_STORAGE_KEY);
+    assert.doesNotMatch(stored, /private|abcdef123456|containerId/);
+    const record = JSON.parse(stored);
+    assert.equal(record.latest.action, 'stop');
+    assert.equal(record.events[0].settled, true);
+    assert.deepEqual(record.events[1].observedState, latest.observedState);
+    assert.deepEqual(record.surface, { busyIconCount: 0 });
+    assert.equal(latest.containerId, 'abcdef123456');
+    localStorage.setItem = () => { throw new Error('storage unavailable'); };
+    assert.equal(surface.persistDiagnostics({ latest }), false);
+});
+
 test('Dashboard runtime reconciliation clears host lifecycle spinner classes', () => {
     assert.match(
         dashboardRuntimeSurfaceSource,

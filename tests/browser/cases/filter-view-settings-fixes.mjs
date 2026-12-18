@@ -5,6 +5,7 @@ import { registerVmRuntimeRecoveryCases } from './vm-runtime-recovery.mjs';
 import { registerLocalizedSettingsPickerCase } from './vm-runtime-remediation.mjs';
 import { registerStartupDurableReplayCases } from './startup-durable-replay.mjs';
 import { registerDockerAutostartCleanupCase } from './docker-autostart-cleanup.mjs';
+import { registerSettingsRowTouchCase } from './settings-row-touch.mjs';
 
 const waitFor = async (page, predicate, message) => {
     for (let i = 0; i < 150; i++) {
@@ -43,6 +44,7 @@ export const registerFilterViewSettingsFixes = ({ test }) => {
     registerStartupDurableReplayCases({ test, openSettings, waitFor });
 
     registerDockerAutostartCleanupCase({ test, openSettings });
+    registerSettingsRowTouchCase({ test, openSettings });
 
     test('Docker start order restores a rejected mode and reports failed native sync after a saved plan', async ({ page }) => {
         const host = await createFilterViewSettingsHost(page);
@@ -88,7 +90,9 @@ export const registerFilterViewSettingsFixes = ({ test }) => {
         try {
             await openSettings(page, host);
             await page.locator('[data-mode="advanced"]').click();
-            await page.locator('[data-fv-advanced-tab="startup"]').click();
+            const sectionPicker = page.locator('#fv-advanced-section-picker');
+            if (await sectionPicker.isVisible()) await sectionPicker.selectOption('startup');
+            else await page.locator('[data-fv-advanced-tab="startup"]').click();
             const mode = page.locator('#docker-start-order-mode');
             const rows = page.locator('.fv-docker-start-order-sequence > li');
             await waitFor(page, async () => await rows.count() === 2, 'stored mode preview loads');

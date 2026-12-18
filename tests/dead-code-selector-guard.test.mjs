@@ -42,3 +42,22 @@ test('Quick finder recognition does not exempt unrelated unused selectors', t =>
     assert.match(result.stdout, /#fv-unused-finder-control/);
     assert.doesNotMatch(result.stdout, /#fvplus-(docker|vm)-quick-finder/);
 });
+
+const docker = fs.readFileSync(new URL('../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/docker.js', import.meta.url), 'utf8');
+const motions = fs.readFileSync(new URL('../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/styles/ui.primitives.css', import.meta.url), 'utf8')
+    .match(/^\.fv-hover-animation-[\w-]+/gm);
+
+test('strict guard recognizes hover classes generated from the runtime allowlist', t => {
+    assert.ok(motions.includes('.fv-hover-animation-nod'));
+    const result = check(t, finder + docker, motions.join(', ') + ' {}');
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+});
+
+test('hover classes need both an allowed token and the matching class generator', t => {
+    const unknown = check(t, finder + docker, '.fv-hover-animation-unknown {}');
+    assert.equal(unknown.status, 1);
+    assert.match(unknown.stdout, /\.fv-hover-animation-unknown/);
+    const removed = check(t, finder + docker.replace('`fv-hover-animation-${token}`', "''"), '.fv-hover-animation-nod {}');
+    assert.equal(removed.status, 1);
+    assert.match(removed.stdout, /\.fv-hover-animation-nod/);
+});

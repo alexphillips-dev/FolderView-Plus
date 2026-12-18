@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "uk",
         "namespace": "editor",
-        "content-revision": "fed2d37e39334a6cca5a42dba68cbfe84d7ef8928bad623fd2780fd2d78ab2ae"
+        "content-revision": "151776a0358b106847a64268a85a2244b15091a5ef5692066c31631da3310784"
     },
     "editor.settings.information-about": "Інформація про $1",
     "editor.actions.add-custom": "Додати користувацьку дію",
@@ -11,6 +11,12 @@
     "editor.actions.user-script": "Скрипт користувача",
     "editor.actions.control-members": "Контролювати обраних учасників папки.",
     "editor.actions.run-user-script": "Запустити завдання з плагіна User Scripts.",
+    "editor.hover-animation.slide": "Ковзання вбік",
+    "editor.hover-animation.swing": "Маятник",
+    "editor.hover-animation.jelly": "Пружне тремтіння",
+    "editor.hover-animation.orbit": "Рух по колу",
+    "editor.hover-animation.heartbeat": "Серцебиття",
+    "editor.hover-animation.nod": "Кивок",
     "editor.members.toggle-preview-help": "Залишити цього учасника в папці, але приховати його у згорнутому перегляді",
     "editor.members.visible": "Видимий",
     "editor.members.auto-included": "Автоматично включено regex або міткою",

@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "es",
         "namespace": "editor",
-        "content-revision": "e381d06b6c28f5cec99a75e1b400ca6aafb655c5ff6ad2c197e6394d483e2d50"
+        "content-revision": "df35e4bf22ea0e7e2615b4c1e8e02d64f846b173798fe2402d165766c03b638b"
     },
     "editor.settings.information-about": "Información sobre $1",
     "editor.actions.add-custom": "Agregar una acción personalizada",
@@ -11,6 +11,12 @@
     "editor.actions.user-script": "Script de usuario",
     "editor.actions.control-members": "Controlar los miembros de la carpeta seleccionada.",
     "editor.actions.run-user-script": "Ejecutar una tarea desde el complemento User Scripts.",
+    "editor.hover-animation.slide": "Deslizamiento lateral",
+    "editor.hover-animation.swing": "Balanceo",
+    "editor.hover-animation.jelly": "Temblor elástico",
+    "editor.hover-animation.orbit": "Órbita",
+    "editor.hover-animation.heartbeat": "Latido del corazón",
+    "editor.hover-animation.nod": "Asentir con la cabeza",
     "editor.members.toggle-preview-help": "Mantener este miembro en la carpeta pero ocultarlo de la vista previa colapsada",
     "editor.members.visible": "Visible",
     "editor.members.auto-included": "Incluido automáticamente por regex o etiqueta",

@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "nl",
         "namespace": "legacy-surface",
-        "content-revision": "cff7b43332f06d3c0981cd3d533636dbfcda6802d0155ffbbd1743689448143c"
+        "content-revision": "91e7e4ff58082bcd0161d2613dcb0d9e83b594fc3e98ee8f5eb17f46ed9deaa0"
     },
     "legacy.surface.0008eb7acd3f7a56": "Bulkverplaatsing niet beschikbaar",
     "legacy.surface.0012950979762d8c": "Kies een momentopname om te herstellen, downloaden of verwijderen.",
@@ -792,6 +792,7 @@
     "legacy.surface.443707348d04f4f2": "Droogloopfusie",
     "legacy.surface.447437e680362fe4": "\"$1\" geüpload en ingesteld als pictogram.",
     "legacy.surface.4495cb650ccf4288": "(Maak eerst een map)",
+    "legacy.surface.449c8ff31075b106": "Standaard wordt de Dashboard-indeling gebruikt. Uitgevouwen rij toont alle leden. Het schuifbare paneel beperkt de hoogte en laat u door leden scrollen.",
     "legacy.surface.44a354ae439778bb": "Kleur rijscheidingsteken",
     "legacy.surface.44b67bb3678a9db8": "Geen recente activiteit.",
     "legacy.surface.44c0ae58f2f66899": "Door alle groepen heen",
@@ -2471,7 +2472,6 @@
     "legacy.surface.d5cfce43d51f19ae": "Beleid: $1 | updates $2 | alles gestopt $3.",
     "legacy.surface.d5da154d9f00ca14": "Drooglopen",
     "legacy.surface.d60767baeafac641": "Er is geen maporganisatieschrijver meegeleverd.",
-    "legacy.surface.d60ad5eccfabc78e": "Kies hoe uitgevouwen leden verschijnen op het Dashboard: Standaard volgt de algemene overloopinstelling, de uitgevouwen rij toont alle leden en het schuifbare paneel houdt ze in een paneel met intern scrollen.",
     "legacy.surface.d60eddd12769062a": "Maak een Docker-map",
     "legacy.surface.d64012ad24cf9259": "Kies de containers die u wilt verplaatsen naar $1.",
     "legacy.surface.d640c7421da06661": "Hervatten",

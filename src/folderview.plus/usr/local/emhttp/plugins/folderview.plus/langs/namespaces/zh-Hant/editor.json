@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "zh-Hant",
         "namespace": "editor",
-        "content-revision": "33d9a992e0d73a09572cd1ccea9689b14782364bc30a21510d033532a242686a"
+        "content-revision": "cf44bc4889086e703b4ec58bb67565f16950a8c3967621d981d9f98ad464f0a5"
     },
     "editor.settings.information-about": "有關 $1 的資訊",
     "editor.actions.add-custom": "新增自訂操作",
@@ -11,6 +11,12 @@
     "editor.actions.user-script": "使用者指令碼",
     "editor.actions.control-members": "控制選定的資料夾成員。",
     "editor.actions.run-user-script": "執行 User Scripts 外掛中的工作。",
+    "editor.hover-animation.slide": "橫向滑動",
+    "editor.hover-animation.swing": "鐘擺搖動",
+    "editor.hover-animation.jelly": "果凍抖動",
+    "editor.hover-animation.orbit": "繞圈",
+    "editor.hover-animation.heartbeat": "心跳",
+    "editor.hover-animation.nod": "點頭",
     "editor.members.toggle-preview-help": "將此成員保留在資料夾中，但在摺疊預覽中隱藏它",
     "editor.members.visible": "可見",
     "editor.members.auto-included": "依規則運算式或標籤自動納入",

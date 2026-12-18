@@ -113,7 +113,7 @@
             const hoverAnimation = String(form.preview_hover_animation?.value || 'none').trim().toLowerCase();
             const hoverAnimationAliases = { grow: 'pop', pulse: 'glow', spin: 'flip' };
             const hoverAnimationToken = hoverAnimationAliases[hoverAnimation] || hoverAnimation;
-            const safeHoverAnimation = ['lift', 'bounce', 'pop', 'glow', 'flip', 'wiggle'].includes(hoverAnimationToken) ? hoverAnimationToken : 'none';
+            const safeHoverAnimation = ['lift', 'bounce', 'pop', 'glow', 'flip', 'wiggle', 'slide', 'swing', 'jelly', 'orbit', 'heartbeat', 'nod'].includes(hoverAnimationToken) ? hoverAnimationToken : 'none';
             const accentEnabled = isFolderAccentEnabled({ folder_accent_enabled: form.folder_accent_enabled?.checked === true });
             const accentColor = normalizeHexColor(form.folder_accent_color?.value, deps.defaultFolderAccentColor || '#ffca63');
             const statusTextColor = form.status_color_text_auto?.checked === true

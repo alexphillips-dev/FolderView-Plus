@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "hr",
         "namespace": "legacy-surface",
-        "content-revision": "81eb13e43f17d6ccdb9863bf8f7e833efc0bb676c9627e1a0ce09b494941b9a5"
+        "content-revision": "8f0d6565699e4775b28e4b0d013e2fa3f655bbd051203d6b1663af5ed03212b4"
     },
     "legacy.surface.0008eb7acd3f7a56": "Skupno premještanje nije dostupno",
     "legacy.surface.0012950979762d8c": "Odaberite snimku za vraćanje, preuzimanje ili brisanje.",
@@ -792,6 +792,7 @@
     "legacy.surface.443707348d04f4f2": "Spajanje na suho",
     "legacy.surface.447437e680362fe4": "Učitano \"$1\" i postavljeno kao ikona.",
     "legacy.surface.4495cb650ccf4288": "(Prvo izradite mapu)",
+    "legacy.surface.449c8ff31075b106": "Zadano se koristi raspored nadzorne ploče. Proširi red prikazuje sve članove. Ploča koja se može pomicati ograničava visinu i omogućuje vam pomicanje kroz članove.",
     "legacy.surface.44a354ae439778bb": "Boja razdjelnika reda",
     "legacy.surface.44b67bb3678a9db8": "Nema nedavnih aktivnosti.",
     "legacy.surface.44c0ae58f2f66899": "U svim grupama",
@@ -2471,7 +2472,6 @@
     "legacy.surface.d5cfce43d51f19ae": "Policy: $1 | ažurira $2 | potpuno zaustavljeno $3.",
     "legacy.surface.d5da154d9f00ca14": "Rad na suho",
     "legacy.surface.d60767baeafac641": "Program za pisanje organizacije mapa nije isporučen.",
-    "legacy.surface.d60ad5eccfabc78e": "Odaberite kako će se prošireni članovi prikazivati na Nadzornoj ploči: Zadano slijedi globalnu postavku preljeva, Proširi red prikazuje sve članove, a ploča s mogućnošću pomicanja zadržava ih na ploči s unutarnjim pomicanjem.",
     "legacy.surface.d60eddd12769062a": "Stvorite mapu Docker",
     "legacy.surface.d64012ad24cf9259": "Odaberite spremnike koje želite premjestiti u $1.",
     "legacy.surface.d640c7421da06661": "Nastavi",

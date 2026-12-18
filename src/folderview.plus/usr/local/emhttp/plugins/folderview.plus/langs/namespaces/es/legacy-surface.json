@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "es",
         "namespace": "legacy-surface",
-        "content-revision": "480567af30d335609865550041a4c735b05a7b843a6b8728182cdb9b31a3f672"
+        "content-revision": "0d72c1932d37a4dc1094a2d829f056cebef50170a7babfad974c439a2833251b"
     },
     "legacy.surface.0008eb7acd3f7a56": "Movimiento masivo no disponible",
     "legacy.surface.0012950979762d8c": "Elija una instantánea para restaurar, descargar o eliminar.",
@@ -792,6 +792,7 @@
     "legacy.surface.443707348d04f4f2": "Fusión en seco",
     "legacy.surface.447437e680362fe4": "Cargó \"$1\" y lo configuró como icono.",
     "legacy.surface.4495cb650ccf4288": "(Crea una carpeta primero)",
+    "legacy.surface.449c8ff31075b106": "De forma predeterminada se utiliza el diseño del Panel de control. Expandir fila muestra todos los miembros. El panel desplazable limita la altura y le permite desplazarse por los miembros.",
     "legacy.surface.44a354ae439778bb": "Color del separador de filas",
     "legacy.surface.44b67bb3678a9db8": "Ninguna actividad reciente.",
     "legacy.surface.44c0ae58f2f66899": "En todos los grupos",
@@ -2471,7 +2472,6 @@
     "legacy.surface.d5cfce43d51f19ae": "Política: $1 | actualizaciones $2 | $3 completamente detenido.",
     "legacy.surface.d5da154d9f00ca14": "Ejecución en seco",
     "legacy.surface.d60767baeafac641": "No se proporcionó el escritor de organización de carpetas.",
-    "legacy.surface.d60ad5eccfabc78e": "Elija cómo aparecen los miembros expandidos en el Panel: el valor predeterminado sigue la configuración de desbordamiento global, la fila expandida muestra todos los miembros y el panel desplazable los mantiene en un panel con desplazamiento interno.",
     "legacy.surface.d60eddd12769062a": "Crear carpeta Docker",
     "legacy.surface.d64012ad24cf9259": "Elija los contenedores que desea mover a $1.",
     "legacy.surface.d640c7421da06661": "Currículum",

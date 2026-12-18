@@ -133,6 +133,7 @@ try {
 <script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.utils-ordering.js')?>"></script>
 <script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.utils-child-order.js')?>"></script>
 <script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.utils-transfer.js')?>"></script>
+<script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.membership-docker.js')?>"></script>
 <script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.membership.js')?>"></script>
 <script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.rules-engine.js')?>"></script>
 <script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.rule-predicate-validation.js')?>"></script>
@@ -501,6 +502,12 @@ try {
                                 <option value="glow">Glow</option>
                                 <option value="flip">Flip</option>
                                 <option value="wiggle">Wiggle</option>
+                                <option value="slide" data-i18n="editor.hover-animation.slide">Slide</option>
+                                <option value="swing" data-i18n="editor.hover-animation.swing">Swing</option>
+                                <option value="jelly" data-i18n="editor.hover-animation.jelly">Jelly</option>
+                                <option value="orbit" data-i18n="editor.hover-animation.orbit">Orbit</option>
+                                <option value="heartbeat" data-i18n="editor.hover-animation.heartbeat">Heartbeat</option>
+                                <option value="nod" data-i18n="editor.hover-animation.nod">Nod</option>
                             </select>
                         </dd>
                     </dl>
@@ -1080,7 +1087,7 @@ try {
             </dl>
             <blockquote class="fv-setting-help">
                 <p>
-                    Choose how expanded members appear on the Dashboard: Default follows the global overflow setting, Expand row shows all members, and Scrollable panel keeps them in a panel with internal scrolling.
+                    Default uses the Dashboard layout. Expand row shows all members. Scrollable panel limits the height and lets you scroll through members.
                 </p>
             </blockquote>
         </div>

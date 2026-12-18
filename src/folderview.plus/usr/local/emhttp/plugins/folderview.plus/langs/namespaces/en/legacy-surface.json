@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "en",
         "namespace": "legacy-surface",
-        "content-revision": "4818d386ce78b3d7465c3fdcac5832cf65fa4fb577864f11bdd156714a06b1a1"
+        "content-revision": "b96a776ce5a97cda9966cb2cae6a2906ac2dc116159d1890e32f047a1c064996"
     },
     "legacy.surface.b33225f01af4dcb4": "- Attach the v2 support bundle export if available.",
     "legacy.surface.c6d9cdf6691c809b": "- Bootstrap banner: $1 / $2",
@@ -535,7 +535,6 @@
     "legacy.surface.10926c99b642ec37": "Choose different snapshots",
     "legacy.surface.5502b1e66c72de45": "Choose Docker or VMs, run the tasks you need, and reuse saved folder templates.",
     "legacy.surface.7c40ac00885b7f82": "Choose how container state appears in the preview: Show status symbol displays a state indicator, Grayscale stopped icons makes only stopped icons grayscale, and Hide status removes the indicator.",
-    "legacy.surface.d60ad5eccfabc78e": "Choose how expanded members appear on the Dashboard: Default follows the global overflow setting, Expand row shows all members, and Scrollable panel keeps them in a panel with internal scrolling.",
     "legacy.surface.9fba34a57390b118": "Choose how folders are sorted",
     "legacy.surface.8094cbfd88cffc02": "Choose how folders behave after setup.",
     "legacy.surface.b2ba438012fb37b8": "Choose how pending container updates affect Health: Maintenance marks an otherwise healthy folder for maintenance, Warn raises a warning and becomes Critical at 10 or more pending updates, and Ignore excludes updates from health classification. Use global mode follows the global setting.",
@@ -757,6 +756,7 @@
     "legacy.surface.ea7214591cbb705e": "Deep branch preview: $1",
     "legacy.surface.21b111cbfe6e8fca": "Default",
     "legacy.surface.e02292552b559dd7": "Default action",
+    "legacy.surface.449c8ff31075b106": "Default uses the Dashboard layout. Expand row shows all members. Scrollable panel limits the height and lets you scroll through members.",
     "legacy.surface.9d200c7b983343e8": "Defaults applied",
     "legacy.surface.6730e31e374f01cd": "Defaults profile",
     "legacy.surface.227718e1b8cf13f2": "Defer large previews",

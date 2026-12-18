@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "pt-BR",
         "namespace": "editor",
-        "content-revision": "4fd7d9fdd155eadc1245ff9ec8bb3d43602c9ad9639eace6cefb754ff8e07538"
+        "content-revision": "d47b8c11c32fa0750acfbcd49a4fcb732d5a710f8e2e5216add1551eddb15877"
     },
     "editor.settings.information-about": "Informações sobre $1",
     "editor.actions.add-custom": "Adicionar uma ação personalizada",
@@ -11,6 +11,12 @@
     "editor.actions.user-script": "Script do usuário",
     "editor.actions.control-members": "Controlar membros da pasta selecionada.",
     "editor.actions.run-user-script": "Executar uma tarefa do plugin User Scripts.",
+    "editor.hover-animation.slide": "Deslizamento lateral",
+    "editor.hover-animation.swing": "Balanço de pêndulo",
+    "editor.hover-animation.jelly": "Tremor elástico",
+    "editor.hover-animation.orbit": "Órbita",
+    "editor.hover-animation.heartbeat": "Batida do coração",
+    "editor.hover-animation.nod": "Aceno de cabeça",
     "editor.members.toggle-preview-help": "Manter este membro na pasta, mas escondê-lo da pré-visualização recolhida",
     "editor.members.visible": "Visível",
     "editor.members.auto-included": "Incluído automaticamente por regex ou etiqueta",

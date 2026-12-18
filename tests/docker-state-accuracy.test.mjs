@@ -6,6 +6,7 @@ import { runInventoryRepair } from './helpers/runtime-inventory-fixture.mjs';
 const require = createRequire(import.meta.url);
 const runtime = '../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts';
 const infoModule = require(`${runtime}/docker.runtime.info.js`);
+const identity = require(`${runtime}/folder.member-identity.js`);
 const grouping = require(`${runtime}/docker.runtime.folder-grouping.js`);
 const previewModule = require(`${runtime}/docker.runtime.preview-actions.js`);
 const coordinator = require(`${runtime}/docker.runtime.api-coordinator.js`);
@@ -70,6 +71,8 @@ test('complete Docker runtime data distinguishes paused, missing namespace, know
         assert.equal(entries['healthy-namespace'].isRebuildReady, false);
         assert.equal(entries['healthy-namespace'].info.State.Updated, true);
         assert.equal(entries['moved-tag'].info.State.Updated, false);
+        assert.equal(identity.buildRuntimeIdentity('docker', entries['moved-tag']).image, 'fixture/moved:latest');
+        if (mode === 'state') assert.equal(entries['moved-tag'].Image, imageId);
         assert.equal(entries['unknown-tag'].info.State.Updated, null);
         assert.equal(entries['pinned-image'].info.State.Updated, true);
         assert.equal(entries['pinned-repo-digest'].info.State.Updated, true);
@@ -84,6 +87,21 @@ test('complete Docker runtime data distinguishes paused, missing namespace, know
         assert.equal(result.calls.filter(call => call[0] === 'docker-list').length, 2);
         assert.equal(result.calls.filter(call => call[0] === 'docker-detail').length, mode === 'state' ? 3 : fixture.length);
     }
+});
+
+test('missing Docker details block same-name recovery while keeping the remaining rows available', () => {
+    const { response, error } = loadState('full', { missingDetail: 'ordinary' });
+    assert.equal(error, '');
+    assert.ok(!response.ordinary);
+    const live = response['moved-tag'];
+    assert.equal(live.incompleteInventory, true);
+    live.templateFingerprint = 'c'.repeat(64);
+    const folders = { app: { containers: ['moved-tag'], memberIdentities: {
+        'moved-tag': { kind: 'docker', containerId: '0'.repeat(12), image: 'fixture/moved:latest' }
+    } } };
+    assert.deepEqual(identity.reconcileFolders('docker', folders, response).patches, {});
+    delete live.incompleteInventory;
+    assert.equal(identity.reconcileFolders('docker', folders, response).diagnostics.backfilled, 1);
 });
 
 test('full and lightweight Docker inventory preserve exact autostart names', () => {

@@ -65,6 +65,19 @@ test('Dashboard visual verdict distinguishes intentional ellipsis from broken ge
     assert.equal(broken.noUnexpectedClipping, false);
 });
 
+test('Dashboard column agreement compares measured panels independently of Compact Matrix settings', () => {
+    const verdict = input => diagnostics.buildVisualVerdict({ layout: 'classic', ...input });
+    assert.equal(verdict({}).columnsAgree, null);
+    assert.equal(verdict({ expectedMemberColumns: 3, renderedMemberColumns: 3 }).columnsAgree, true);
+    const mismatch = verdict({ expectedMemberColumns: 3, renderedMemberColumns: 2 });
+    assert.equal(mismatch.status, 'error');
+    assert.deepEqual(mismatch.codes, ['member-column-mismatch']);
+    assert.equal(verdict({
+        layout: 'compactmatrix', expectedMemberColumns: 1, renderedMemberColumns: 1,
+        appliedMemberColumns: 2, expectedAppliedMemberColumns: 2
+    }).columnsAgree, true, 'a narrow nested panel can have fewer columns than the top-level grid');
+});
+
 test('Dashboard visual diagnostics detects a long inline label crossing its tile boundary', () => {
     const parent = {};
     const label = {

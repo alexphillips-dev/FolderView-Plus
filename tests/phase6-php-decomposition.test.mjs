@@ -51,7 +51,7 @@ test('Phase 6 preserves the complete public endpoint manifest', () => {
 });
 
 test('facades load every contracted PHP module without retaining extracted implementations', () => {
-    assert.equal(architecture.serverModuleContracts.length, 88);
+    assert.equal(architecture.serverModuleContracts.length, 89);
     for (const contract of architecture.serverModuleContracts) {
         const loader = fs.readFileSync(path.join(pluginRoot, contract.loadedBy), 'utf8');
         assert.match(loader, new RegExp(contract.file.replace('server/', '').replaceAll('.', '\\.')));
@@ -156,7 +156,7 @@ test('decomposition preserves every historical public PHP function name', () => 
             'fvplusRecordConfigJournalNativeWrite', 'fvplusRecoverInterruptedConfigWrite', 'fvplusRestoreConfigJournal',
             'fvplusWithConfigJournal', 'fvplusWithConfigWriteJournal', 'fvplusPrepareBackupRestoreCheckpoint',
             'fvplusPrepareEnvironmentRecovery', 'fvplusReadVerifiedConfigPayload', 'fvplusReadThemeWorkspaceSource',
-            'fvplusDockerIdentityId', 'fvplusManualMemberMatcher', 'fvplusMatchesSavedMemberIdentity',
+            'fvplusMemberImageRepository', 'fvplusDockerIdentityId', 'fvplusManualMemberMatcher', 'fvplusMatchesSavedMemberIdentity',
             'fvplusMemberIdentityPrefixCounts', 'fvplusRuntimeMemberIdentityFacts', 'diagnosticsReadTypeConfig',
             'diagnosticsSanitizedDockerManager', 'assertCustomIconPixelBudget']) additions.add(name);
         const functions = graphFiles.flatMap((file) => {

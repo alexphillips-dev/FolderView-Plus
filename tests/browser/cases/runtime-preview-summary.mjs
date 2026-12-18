@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createDockerBadgeHost } from '../helpers/folder-badges-host.mjs';
 import { installTooltipsterFixture } from '../helpers/tooltipster-fixture.mjs';
+import { registerDashboardPreviewRendering } from '../helpers/dashboard-preview-rendering.mjs';
 import { installDashboardLoadingFixture } from './dashboard-tile-loading.mjs';
 import { dashboardFixtureRows, membershipSnapshot, nativeMarkupFor } from '../helpers/dashboard-membership-host.mjs';
 
@@ -21,7 +22,7 @@ async function installDashboardEntry(page, baseUrl, { stopped = false } = {}) {
     });
     for (const name of [
         'folderviewplus.request-diagnostics.js', 'folderviewplus.request-transport.js', 'folderviewplus.request.js',
-        'runtime.preview-summary.js', 'docker.runtime.preview-data.js', 'folderviewplus.membership.js', 'dashboard.runtime-surface.js', 'dashboard.advanced-preview.js'
+        'runtime.preview-summary.js', 'docker.runtime.preview-data.js', 'folderviewplus.membership-docker.js', 'folderviewplus.membership.js', 'dashboard.runtime-surface.js', 'dashboard.advanced-preview.js'
     ]) await page.addScriptTag({ url: `${baseUrl}/plugin/scripts/${name}` });
     const source = fs.readFileSync(path.join(scripts, 'dashboard.js'), 'utf8');
     const start = source.indexOf('const attachDashboardAdvancedPreviewIfEnabled =');
@@ -87,6 +88,7 @@ async function captureRequests(page) {
 }
 
 export const registerRuntimePreviewSummaryCases = ({ test, baseUrl }) => {
+    registerDashboardPreviewRendering({ test, baseUrl });
     test('Runtime preview summary loads lazily through the Docker folder tooltip', async ({ page }) => {
         const host = await createDockerBadgeHost(page);
         Object.assign(host.folders.direct.settings, { preview: 1, context: 2, context_trigger: 0 });

@@ -79,7 +79,7 @@ const getPreviewHoverAnimationClass = typeof runtimeShared.getPreviewHoverAnimat
         const normalized = String(settings?.preview_hover_animation || settings?.previewHoverAnimation || '').trim().toLowerCase();
         const aliases = { grow: 'pop', pulse: 'glow', spin: 'flip' };
         const token = aliases[normalized] || normalized;
-        return ['lift', 'bounce', 'pop', 'glow', 'flip', 'wiggle'].includes(token) ? `fv-hover-animation-${token}` : '';
+        return ['lift', 'bounce', 'pop', 'glow', 'flip', 'wiggle', 'slide', 'swing', 'jelly', 'orbit', 'heartbeat', 'nod'].includes(token) ? `fv-hover-animation-${token}` : '';
     });
 const applyFolderPreviewLayout = typeof runtimeShared.applyFolderPreviewLayout === 'function'
     ? runtimeShared.applyFolderPreviewLayout

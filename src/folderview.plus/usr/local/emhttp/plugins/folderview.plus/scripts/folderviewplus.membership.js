@@ -1,6 +1,8 @@
 // @ts-check
 (function(root, createRuntimeMemberModel, createLegacyMembership) {
-    const runtimeMemberModel = createRuntimeMemberModel();
+    const docker = typeof module === 'object' && module.exports
+        ? require('./folderviewplus.membership-docker.js') : root.FolderViewPlusFoundationModules.dockerIdentity;
+    const runtimeMemberModel = createRuntimeMemberModel(docker);
     const legacyMembership = createLegacyMembership();
     if (typeof module === 'object' && module.exports) {
         module.exports = Object.freeze({ runtimeMemberModel, legacyMembership }); return;
@@ -8,7 +10,7 @@
     const modules = root.FolderViewPlusFoundationModules = root.FolderViewPlusFoundationModules || {};
     modules.runtimeMemberModel = runtimeMemberModel;
     modules.legacyMembership = legacyMembership;
-}(typeof globalThis !== 'undefined' ? globalThis : this, function() {
+}(typeof globalThis !== 'undefined' ? globalThis : this, function(docker) {
     'use strict';
     const vmRuntimeStateKind = (value) => {
         const state = String(value || '').trim().toLowerCase();
@@ -29,10 +31,7 @@
         const key = ['started', 'paused', 'unknown'].find(key => counts[key] > 0) || 'stopped';
         return { ...vmRuntimeStateMeta({ state: key }), count: counts[key] };
     };
-    const dockerIdentityId = (value) => {
-        const id = String(value || '').trim().replace(/^sha256:/i, '').toLowerCase();
-        return /^(?:[a-f0-9]{12}|[a-f0-9]{64})$/.test(id) ? id : '';
-    };
+    const { dockerIdentityId, matchesDockerIdentityId } = docker;
     const runtimeMemberIdentityFacts = (type, entry = {}) => {
         entry ||= {};
         if (type === 'vm') return { uuid: String(entry.uuid || entry.UUID || entry.id || '').trim().toLowerCase() };
@@ -41,6 +40,9 @@
         const containerId = ids.find((id) => id.length === 64) || ids[0] || '';
         return {
             containerId: ids.every((id) => containerId.startsWith(id)) ? containerId : '',
+            incompleteInventory: entry.incompleteInventory === true,
+            manager: String(labels['net.unraid.docker.managed'] || '').trim().toLowerCase(),
+            image: String(entry.identityImage ?? entry.info?.Config?.Image ?? entry.Config?.Image ?? entry.Image ?? entry.image ?? '').trim(),
             composeProject: String(labels['com.docker.compose.project'] || '').trim(),
             composeService: String(labels['com.docker.compose.service'] || '').trim(),
             templateFingerprint: String(entry.templateFingerprint || '').trim().toLowerCase()
@@ -50,20 +52,11 @@
         const counts = new Map();
         for (const identity of identities) {
             const id = dockerIdentityId(identity?.containerId);
-            if (id) {
-                const prefix = id.slice(0, 12);
-                counts.set(prefix, (counts.get(prefix) || 0) + 1);
-            }
+            // Count unknown IDs under the empty key so absence cannot authorize a weak match.
+            const prefix = id.slice(0, 12);
+            counts.set(prefix, (counts.get(prefix) || 0) + 1);
         }
         return counts;
-    };
-    const matchesDockerIdentityId = (saved, live, prefixCounts) => {
-        const left = dockerIdentityId(saved);
-        const right = dockerIdentityId(live);
-        if (!left || !right) return false;
-        if (left.length === 64 && right.length === 64) return left === right;
-        const prefix = left.slice(0, 12);
-        return prefix === right.slice(0, 12) && prefixCounts?.get(prefix) === 1;
     };
     const matchesSavedMemberIdentity = (type, saved, live, prefixCounts, sameName = true) => {
         if (!saved) return sameName;
@@ -71,12 +64,7 @@
             const uuid = String(saved.uuid || saved.id || '').trim().toLowerCase();
             return Boolean(uuid && uuid === live?.uuid);
         }
-        if (matchesDockerIdentityId(saved.containerId || saved.container_id || saved.id, live?.containerId, prefixCounts)) return true;
-        if (!sameName || !live?.containerId) return false;
-        const template = String(saved.templateFingerprint || '').trim().toLowerCase();
-        if (/^[a-f0-9]{64}$/.test(template) && template === live.templateFingerprint) return true;
-        return Boolean(saved.composeProject && saved.composeService
-            && saved.composeProject === live.composeProject && saved.composeService === live.composeService);
+        return docker.matches(saved, live, prefixCounts, sameName);
     };
     const buildManualMatcher = (type, infoByName) => {
         const facts = new Map(Object.entries(infoByName || {}).map(([name, item]) => [name, item?.identity || runtimeMemberIdentityFacts(type, item)]));
@@ -94,11 +82,12 @@
         .map(([name, identity]) => [name, {
             uuid: String(identity.uuid || (type === 'vm' ? identity.id : '') || ''),
             containerId: String(identity.containerId || identity.container_id || (type === 'docker' ? identity.id : '') || ''),
+            image: String(identity.image || identity.Image || ''),
             composeProject: String(identity.composeProject || identity.compose_project || ''),
             composeService: String(identity.composeService || ''),
             templateFingerprint: String(identity.templateFingerprint || '')
         }]));
-    return Object.freeze({ dockerIdentityId, matchesDockerIdentityId, matchesSavedMemberIdentity, memberIdentityPrefixCounts,
+    return Object.freeze({ dockerIdentityId, dockerImageRepository: docker.repository, matchesDockerIdentityId, matchesSavedMemberIdentity, memberIdentityPrefixCounts,
         runtimeMemberIdentityFacts, buildManualMatcher, getLiveManualNames, normalizeSavedIdentityMap, vmRuntimeStateKind, vmRuntimeStateMeta, aggregateFolderState });
 }, function() {
     const labelValue = (labels, keys) => {

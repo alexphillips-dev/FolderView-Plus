@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "pl",
         "namespace": "legacy-surface",
-        "content-revision": "6840b95bfba8be1bdc529496804db7d11b618bceb803cdb1e44d24d61b183bdb"
+        "content-revision": "525e8f048529d923b198e8f522bfbc249acde9a0aa875e23e7973ca84ee9d0f8"
     },
     "legacy.surface.0008eb7acd3f7a56": "Przenoszenie zbiorcze niedostępne",
     "legacy.surface.0012950979762d8c": "Wybierz migawkę, którą chcesz przywrócić, pobrać lub usunąć.",
@@ -792,6 +792,7 @@
     "legacy.surface.443707348d04f4f2": "Łączenie na sucho",
     "legacy.surface.447437e680362fe4": "Przesłano „$1” i ustaw jako ikonę.",
     "legacy.surface.4495cb650ccf4288": "(Najpierw utwórz folder)",
+    "legacy.surface.449c8ff31075b106": "Domyślnie używany jest układ Panelu. Rozwiń wiersz pokazuje wszystkich członków. Przewijany panel ogranicza wysokość i umożliwia przewijanie członków.",
     "legacy.surface.44a354ae439778bb": "Kolor separatora wierszy",
     "legacy.surface.44b67bb3678a9db8": "Brak ostatniej aktywności.",
     "legacy.surface.44c0ae58f2f66899": "We wszystkich grupach",
@@ -2471,7 +2472,6 @@
     "legacy.surface.d5cfce43d51f19ae": "Polityka: $1 | aktualizacje $2 | całkowicie zatrzymane $3.",
     "legacy.surface.d5da154d9f00ca14": "Praca na sucho",
     "legacy.surface.d60767baeafac641": "Nie dostarczono modułu zapisującego organizację folderów.",
-    "legacy.surface.d60ad5eccfabc78e": "Wybierz sposób wyświetlania rozwiniętych członków na pulpicie nawigacyjnym: Domyślnie stosuje się globalne ustawienie przepełnienia, Rozwiń wiersz pokazuje wszystkich członków, a panel Przewijany utrzymuje ich w panelu z wewnętrznym przewijaniem.",
     "legacy.surface.d60eddd12769062a": "Utwórz folder Docker",
     "legacy.surface.d64012ad24cf9259": "Wybierz kontenery, do których chcesz przenieść $1.",
     "legacy.surface.d640c7421da06661": "Wznów",

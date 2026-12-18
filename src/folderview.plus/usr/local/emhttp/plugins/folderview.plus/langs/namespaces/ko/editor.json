@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ko",
         "namespace": "editor",
-        "content-revision": "28cb3cb667943ff7e670bc1ed6e8f6fce22e8ddd8e2d2beba2fc6d6d191b7321"
+        "content-revision": "c92f6982f370e6a4dbb90f5db5683c1ab47e454df5ed7d98e420d250a69dbe7d"
     },
     "editor.settings.information-about": "$1에 대한 정보",
     "editor.actions.add-custom": "사용자 정의 동작 추가",
@@ -11,6 +11,12 @@
     "editor.actions.user-script": "사용자 스크립트",
     "editor.actions.control-members": "선택한 폴더 구성원을 제어합니다.",
     "editor.actions.run-user-script": "User Scripts 플러그인에서 작업 실행",
+    "editor.hover-animation.slide": "옆으로 밀기",
+    "editor.hover-animation.swing": "시계추 흔들림",
+    "editor.hover-animation.jelly": "말랑말랑 흔들림",
+    "editor.hover-animation.orbit": "원 그리기",
+    "editor.hover-animation.heartbeat": "심장 박동",
+    "editor.hover-animation.nod": "끄덕이기",
     "editor.members.toggle-preview-help": "이 구성원을 폴더에 유지하되 축소된 미리보기에서 숨깁니다.",
     "editor.members.visible": "표시",
     "editor.members.auto-included": "regex 또는 레이블에 의해 자동 포함",

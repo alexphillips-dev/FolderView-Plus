@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { registerDashboardRailCases } from './dashboard-rail.mjs';
 
 export const registerDashboardRowSpacingCases = ({ test, baseUrl }) => {
+    registerDashboardRailCases({ test, baseUrl });
     for (const type of ['docker', 'vm']) {
         test(`${type} Dashboard mixed rows keep native spacing through density and expansion changes`, async ({ page }) => {
             const prepare = async () => {

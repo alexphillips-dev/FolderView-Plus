@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "de",
         "namespace": "editor",
-        "content-revision": "bcdda491b56f644c443e192f8368f80e4bef0798da1a5fdce71a6753a41d654d"
+        "content-revision": "60a92f730de5f29d6cde0e396650edde16aa78bbd3fdcad58aa0be344c7baa7f"
     },
     "editor.settings.information-about": "Informationen zu $1",
     "editor.actions.add-custom": "Fügen Sie eine benutzerdefinierte Aktion hinzu",
@@ -11,6 +11,12 @@
     "editor.actions.user-script": "Benutzerskript",
     "editor.actions.control-members": "Kontrolliere ausgewählte Ordnermitglieder.",
     "editor.actions.run-user-script": "Führen Sie eine Aufgabe über das User Scripts-Plugin aus.",
+    "editor.hover-animation.slide": "Seitlich gleiten",
+    "editor.hover-animation.swing": "Pendeln",
+    "editor.hover-animation.jelly": "Elastisch wackeln",
+    "editor.hover-animation.orbit": "Kreisen",
+    "editor.hover-animation.heartbeat": "Herzschlag",
+    "editor.hover-animation.nod": "Nicken",
     "editor.members.toggle-preview-help": "Behalte dieses Mitglied im Ordner, aber verstecke es in der zusammengeklappten Vorschau",
     "editor.members.visible": "Sichtbar",
     "editor.members.auto-included": "Automatisch eingefügt durch regex oder Label",

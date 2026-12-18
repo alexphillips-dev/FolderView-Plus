@@ -140,8 +140,9 @@ test('folder hover animations are configurable and runtime-safe', () => {
     assert.match(runtimeSharedCss, /@keyframes fv-folder-hover-pop/);
     assert.match(runtimeSharedCss, /@keyframes fv-folder-hover-glow/);
     assert.match(runtimeSharedCss, /@keyframes fv-folder-hover-flip/);
-    assert.match(runtimeSharedCss, /tr\.folder\.fv-hover-animation-flip:hover \.folder-outer/);
-    assert.match(runtimeSharedCss, /prefers-reduced-motion: reduce/);
+    assert.match(runtimeSharedCss, /tr\.folder\.fv-hover-animation-flip > td\.ct-name\.folder-name:hover \.folder-outer/);
+    assert.match(runtimeSharedCss, /tr\.folder\.fv-hover-animation-flip:hover > td\.vm-name\.folder-name \.folder-outer/);
+    assert.match(runtimeSharedCss, /@media \(prefers-reduced-motion: no-preference\)\s*\{\s*tr\.folder\.fv-hover-animation-lift/);
     assert.match(folderCss, /\.fv-live-preview-row\.fv-hover-animation-bounce:hover \.fv-live-folder-anchor/);
     assert.match(serverLibPhp, /\$rawPreviewHoverAnimation = \$normalized\['settings'\]\['preview_hover_animation'\]/);
     assert.match(serverLibPhp, /\$animationAliases = \['grow' => 'pop', 'pulse' => 'glow', 'spin' => 'flip'\];/);

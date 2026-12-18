@@ -329,82 +329,85 @@ tr.folder:is(.fv-hover-animation-lift, .fv-hover-animation-bounce, .fv-hover-ani
 .folder-showcase-outer:is(.fv-hover-animation-lift, .fv-hover-animation-bounce, .fv-hover-animation-pop, .fv-hover-animation-glow, .fv-hover-animation-flip, .fv-hover-animation-wiggle) > .outer {
     display: inline-flex;
     align-items: center;
-    transform-origin: center;
-    will-change: transform, filter;
 }
 
-tr.folder.fv-hover-animation-lift:hover .folder-outer,
-.folder-showcase-outer.fv-hover-animation-lift > .outer:hover {
-    animation: fv-folder-hover-lift 460ms ease-out both;
+/* Keep the hit area still. Docker starts on its name cell, VMs retain row hover,
+   and Dashboard moves only the icon and label inside the clickable header. */
+@media (prefers-reduced-motion: no-preference) {
+    tr.folder.fv-hover-animation-lift > td.ct-name.folder-name:hover .folder-outer,
+    tr.folder.fv-hover-animation-lift:hover > td.vm-name.folder-name .folder-outer,
+    .folder-showcase-outer.fv-hover-animation-lift > .outer:hover > :is(.hand, .inner) {
+        animation: fv-folder-hover-lift 460ms ease-out both;
+    }
+
+    tr.folder.fv-hover-animation-bounce > td.ct-name.folder-name:hover .folder-outer,
+    tr.folder.fv-hover-animation-bounce:hover > td.vm-name.folder-name .folder-outer,
+    .folder-showcase-outer.fv-hover-animation-bounce > .outer:hover > :is(.hand, .inner) {
+        animation: fv-folder-hover-bounce 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    tr.folder.fv-hover-animation-pop > td.ct-name.folder-name:hover .folder-outer,
+    tr.folder.fv-hover-animation-pop:hover > td.vm-name.folder-name .folder-outer,
+    .folder-showcase-outer.fv-hover-animation-pop > .outer:hover > :is(.hand, .inner) {
+        animation: fv-folder-hover-pop 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    tr.folder.fv-hover-animation-glow > td.ct-name.folder-name:hover .folder-outer,
+    tr.folder.fv-hover-animation-glow:hover > td.vm-name.folder-name .folder-outer,
+    .folder-showcase-outer.fv-hover-animation-glow > .outer:hover > :is(.hand, .inner) {
+        animation: fv-folder-hover-glow 620ms ease-out both;
+    }
+
+    tr.folder.fv-hover-animation-flip > td.ct-name.folder-name:hover .folder-outer,
+    tr.folder.fv-hover-animation-flip:hover > td.vm-name.folder-name .folder-outer,
+    .folder-showcase-outer.fv-hover-animation-flip > .outer:hover > :is(.hand, .inner) {
+        animation: fv-folder-hover-flip 560ms ease-in-out both;
+    }
+
+    tr.folder.fv-hover-animation-wiggle > td.ct-name.folder-name:hover .folder-outer,
+    tr.folder.fv-hover-animation-wiggle:hover > td.vm-name.folder-name .folder-outer,
+    .folder-showcase-outer.fv-hover-animation-wiggle > .outer:hover > :is(.hand, .inner) {
+        animation: fv-folder-hover-wiggle 460ms ease-in-out both;
+    }
 }
 
-tr.folder.fv-hover-animation-bounce:hover .folder-outer,
-.folder-showcase-outer.fv-hover-animation-bounce > .outer:hover {
-    animation: fv-folder-hover-bounce 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-tr.folder.fv-hover-animation-pop:hover .folder-outer,
-.folder-showcase-outer.fv-hover-animation-pop > .outer:hover {
-    animation: fv-folder-hover-pop 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-tr.folder.fv-hover-animation-glow:hover .folder-outer,
-.folder-showcase-outer.fv-hover-animation-glow > .outer:hover {
-    animation: fv-folder-hover-glow 620ms ease-out both;
-}
-
-tr.folder.fv-hover-animation-flip:hover .folder-outer,
-.folder-showcase-outer.fv-hover-animation-flip > .outer:hover {
-    animation: fv-folder-hover-flip 560ms ease-in-out both;
-}
-
-tr.folder.fv-hover-animation-wiggle:hover .folder-outer,
-.folder-showcase-outer.fv-hover-animation-wiggle > .outer:hover {
-    animation: fv-folder-hover-wiggle 460ms ease-in-out both;
-}
-
+/* Individual transform properties compose with host rules on native tiles. */
 @keyframes fv-folder-hover-lift {
-    0%, 100% { filter: none; transform: translateY(0); }
-    48% { filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.42)); transform: translateY(-6px); }
+    0%, 100% { filter: none; translate: 0 0; }
+    48% { filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.42)); translate: 0 -6px; }
 }
 
 @keyframes fv-folder-hover-bounce {
-    0%, 100% { transform: translateY(0) scale(1); }
-    28% { transform: translateY(-8px) scale(1.03, 0.97); }
-    56% { transform: translateY(3px) scale(0.98, 1.04); }
-    78% { transform: translateY(-2px) scale(1.01, 0.99); }
+    0%, 100% { translate: 0 0; scale: 1; }
+    28% { translate: 0 -8px; scale: 1.03 0.97; }
+    56% { translate: 0 3px; scale: 0.98 1.04; }
+    78% { translate: 0 -2px; scale: 1.01 0.99; }
 }
 
 @keyframes fv-folder-hover-pop {
-    0%, 100% { transform: scale(1); }
-    42% { transform: scale(1.16) rotate(-1deg); }
-    70% { transform: scale(0.98) rotate(0.5deg); }
+    0%, 100% { scale: 1; }
+    42% { scale: 1.16; rotate: -1deg; }
+    70% { scale: 0.98; rotate: 0.5deg; }
 }
 
 @keyframes fv-folder-hover-glow {
-    0%, 100% { filter: none; transform: scale(1); }
-    45% { filter: drop-shadow(0 0 9px rgba(255, 154, 60, 0.78)) drop-shadow(0 0 16px rgba(82, 190, 255, 0.42)); transform: scale(1.025); }
+    0%, 100% { filter: none; scale: 1; }
+    45% { filter: drop-shadow(0 0 9px rgba(255, 154, 60, 0.78)) drop-shadow(0 0 16px rgba(82, 190, 255, 0.42)); scale: 1.025; }
 }
 
 @keyframes fv-folder-hover-flip {
-    0%, 100% { transform: perspective(420px) rotateY(0deg); }
-    48% { transform: perspective(420px) rotateY(180deg); }
+    0%, 100% { rotate: y 0deg; }
+    48% { rotate: y 180deg; }
 }
 
 @keyframes fv-folder-hover-wiggle {
-    0%, 100% { transform: rotate(0deg); }
-    20% { transform: rotate(-3deg); }
-    42% { transform: rotate(3deg); }
-    64% { transform: rotate(-2deg); }
-    82% { transform: rotate(1deg); }
+    0%, 100% { rotate: 0deg; }
+    20% { rotate: -3deg; }
+    42% { rotate: 3deg; }
+    64% { rotate: -2deg; }
+    82% { rotate: 1deg; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-    tr.folder:is(.fv-hover-animation-lift, .fv-hover-animation-bounce, .fv-hover-animation-pop, .fv-hover-animation-glow, .fv-hover-animation-flip, .fv-hover-animation-wiggle):hover .folder-outer,
-    .folder-showcase-outer:is(.fv-hover-animation-lift, .fv-hover-animation-bounce, .fv-hover-animation-pop, .fv-hover-animation-glow, .fv-hover-animation-flip, .fv-hover-animation-wiggle) > .outer:hover {
-        animation: none !important;
-    }
-}
 .fv-preview-deferred {
     min-height: 1.8rem;
 }

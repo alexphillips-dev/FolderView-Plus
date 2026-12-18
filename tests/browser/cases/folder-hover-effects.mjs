@@ -3,11 +3,64 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { installDashboardRowExpansion } from '../helpers/dashboard-row-expansion.mjs';
 import { createDockerHideEmptyHost } from '../helpers/docker-hide-empty-host.mjs';
+import { installDashboardLoadingFixture } from './dashboard-tile-loading.mjs';
+import { membershipSnapshot, nativeMarkupFor, loadReadyDashboardWidgets } from '../helpers/dashboard-membership-host.mjs';
 const require = createRequire(import.meta.url);
 const { PNG } = require(path.join(path.dirname(require.resolve('playwright-core/package.json')), 'lib/utilsBundle.js'));
 const animations = ['lift', 'bounce', 'pop', 'glow', 'flip', 'wiggle'];
 
+// Seek to a visible frame so slow test machines can verify actual movement.
+const assertMotion = async (target, effect) => {
+    const result = await target.evaluate((node, effect) => {
+        const animation = node.getAnimations().find(item => item.animationName === 'fv-folder-hover-' + effect);
+        if (!animation) return 'missing';
+        const bounds = () => {
+            const { x, y, width, height } = node.getBoundingClientRect();
+            return [x, y, width, height];
+        };
+        animation.pause();
+        animation.currentTime = 0;
+        const from = bounds();
+        animation.currentTime = animation.effect.getTiming().duration * (effect === 'flip' ? 0.24 : 0.32);
+        return bounds().some((value, index) => Math.abs(value - from[index]) > 0.1) ? 'moved' : 'stationary';
+    }, effect);
+    assert.equal(result, 'moved', effect + ' should visibly animate the folder');
+};
+
 export const registerFolderHoverEffectCases = ({ test, baseUrl }) => {
+    test('Dashboard folder effects move saved icons and names without moving the hover target', async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        const settings = [...animations, 'none'];
+        const rows = Object.fromEntries(settings.map((key, i) => [key, 'abcdabcd000' + i]));
+        const fixture = await installDashboardLoadingFixture(page, baseUrl, {
+            nativeMarkup: type => nativeMarkupFor(type, rows)
+        });
+        const snapshot = type => ({
+            ...membershipSnapshot(type, rows),
+            folders: Object.fromEntries(settings.map(key => [key, {
+                id: key, name: key, containers: [key], settings: { preview_hover_animation: key }
+            }])),
+            order: [...settings.map(key => 'folder-' + key), ...settings],
+            prefs: { dashboard: { layout: 'classic' } }
+        });
+        await loadReadyDashboardWidgets(fixture, snapshot('docker'), snapshot('vm'));
+        await page.addStyleTag({ content: 'span.outer { transform: none !important }' });
+        for (const type of ['docker', 'vm']) {
+            for (const effect of settings) {
+                const header = fixture.widget(type).locator('[data-fv-folder-id="' + effect + '"] > span.outer');
+                await header.hover();
+                if (effect !== 'none') {
+                    await assertMotion(header.locator(':scope > .hand'), effect);
+                    await assertMotion(header.locator(':scope > .inner'), effect);
+                } else {
+                    assert.equal(await header.evaluate(node => node.getAnimations({ subtree: true }).length), 0);
+                }
+                assert.equal(await header.evaluate(node => getComputedStyle(node).animationName), 'none');
+                await page.mouse.move(0, 0);
+            }
+        }
+    });
+
     for (const type of ['docker', 'vm']) {
         test(`${type} Dashboard folder effects preserve accents and animate only the hovered header`, async ({ page }) => {
             await installDashboardRowExpansion(page, baseUrl, type);
@@ -21,6 +74,8 @@ export const registerFolderHoverEffectCases = ({ test, baseUrl }) => {
                 header.insertAdjacentHTML('afterbegin', '<span class="hand" style="flex:none"><img class="img" alt="" style="position:relative;z-index:2;display:block;background:#4779aa" src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2232%22 height=%2232%22/%3E"></span>');
             });
             const header = page.locator('#header-row-1');
+            const activeEffects = () => header.locator(':scope > .hand, :scope > .inner').evaluateAll(nodes =>
+                nodes.map(node => getComputedStyle(node).animationName));
             for (const layout of ['classic', 'legacy', 'fullwidth', 'accordion', 'inset', 'compactmatrix', 'embossed']) {
                 await page.evaluate(({ type, layout }) => {
                     const fixture = window.fixtureDashboardLayout;
@@ -45,15 +100,15 @@ export const registerFolderHoverEffectCases = ({ test, baseUrl }) => {
                             node.parentNode.classList.add(`fv-hover-animation-${animation}`);
                         }, animation);
                         await header.hover();
-                        assert.equal(await header.evaluate(node => getComputedStyle(node).animationName), `fv-folder-hover-${animation}`);
+                        assert.deepEqual(await activeEffects(), Array(2).fill(`fv-folder-hover-${animation}`));
                         await page.mouse.move(0, 0);
                     }
                     if (expanded) {
                         await page.locator('.folder-showcase-row-1 > span.outer').hover();
-                        assert.equal(await header.evaluate(node => getComputedStyle(node).animationName), 'none', 'member hover must not animate its folder header');
+                        assert.deepEqual(await activeEffects(), ['none', 'none'], 'member hover must not animate its folder header');
                     }
                     await page.emulateMedia({ reducedMotion: 'reduce' }); await header.hover();
-                    assert.equal(await header.evaluate(node => getComputedStyle(node).animationName), 'none');
+                    assert.deepEqual(await activeEffects(), ['none', 'none']);
                     await page.emulateMedia({ reducedMotion: 'no-preference' }); await page.mouse.move(0, 0);
                     const after = await header.boundingBox();
                     assert.ok(Math.abs(before.y - after.y) <= 1 && Math.abs(before.height - after.height) <= 1, 'effects preserve header layout');
@@ -68,21 +123,28 @@ export const registerFolderHoverEffectCases = ({ test, baseUrl }) => {
         }, { skipAccessibility: true }); // Synthetic headers omit native Unraid accessibility landmarks.
     }
     test('Docker folder hover animations remain visible within the native folder row', async ({ page }) => {
-        const host = await createDockerHideEmptyHost(page, true);
+        const host = await createDockerHideEmptyHost(page, true, { members: animations.length + 2 });
         try {
+            for (const [index, effect] of animations.entries()) {
+                host.folders[effect] = { name: effect, containers: [Object.keys(host.runtime)[index + 2]],
+                    settings: { preview: 1, preview_hover_animation: effect }, actions: [] };
+            }
             Object.assign(host.folders.direct.settings, { preview_hover_animation: 'bounce', folder_accent_enabled: true, folder_accent_color: '#24b8d7' });
             await page.emulateMedia({ reducedMotion: 'no-preference' });
             await page.goto(host.url); await page.waitForLoadState('networkidle');
             const row = page.locator('tr.folder-id-direct'), outer = row.locator('.folder-outer');
             await row.waitFor(); const before = await row.boundingBox();
-            for (const animation of animations) {
-                await row.evaluate((node, animation) => {
-                    node.classList.remove(...[...node.classList].filter(name => name.startsWith('fv-hover-animation-')));
-                    node.classList.add(window.FolderViewDockerRuntimeShared.getPreviewHoverAnimationClass({ preview_hover_animation: animation }));
-                }, animation);
+            await page.addStyleTag({ content: 'span.outer { transform: none !important }' });
+            for (const effect of animations) {
+                const row = page.locator('tr.folder-id-' + effect);
+                const outer = row.locator('.folder-outer');
+                await row.locator('td.folder-preview-cell').hover();
+                assert.equal(await outer.evaluate(node => getComputedStyle(node).animationName), 'none');
                 await row.locator('.folder-img').hover();
-                assert.equal(await outer.evaluate(node => getComputedStyle(node).animationName), `fv-folder-hover-${animation}`);
-                await page.mouse.move(0, 0);
+                await assertMotion(outer, effect);
+                await row.locator('td.folder-preview-cell').hover();
+                await row.locator('.folder-appname').hover();
+                await assertMotion(outer, effect);
             }
             assert.equal(await row.locator('.folder-name-sub').evaluate(node => getComputedStyle(node).overflow), 'visible', 'header motion must not be cropped by its immediate container');
             assert.equal(await row.locator('td.folder-name').evaluate(node => getComputedStyle(node, '::before').backgroundColor), 'rgb(36, 184, 215)');

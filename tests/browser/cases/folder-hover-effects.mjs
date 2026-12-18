@@ -3,17 +3,23 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { installDashboardRowExpansion } from '../helpers/dashboard-row-expansion.mjs';
 import { createDockerHideEmptyHost } from '../helpers/docker-hide-empty-host.mjs';
+import { closeFilterViewHost, createFilterViewSettingsHost, mountFilterViewVmHost } from '../helpers/filter-view-settings-host.mjs';
 import { installDashboardLoadingFixture } from './dashboard-tile-loading.mjs';
 import { membershipSnapshot, nativeMarkupFor, loadReadyDashboardWidgets } from '../helpers/dashboard-membership-host.mjs';
 const require = createRequire(import.meta.url);
 const { PNG } = require(path.join(path.dirname(require.resolve('playwright-core/package.json')), 'lib/utilsBundle.js'));
-const animations = ['lift', 'bounce', 'pop', 'glow', 'flip', 'wiggle'];
+const animations = ['lift', 'bounce', 'pop', 'glow', 'flip', 'wiggle', 'slide', 'swing', 'jelly', 'orbit', 'heartbeat', 'nod'];
 
 // Seek to a visible frame so slow test machines can verify actual movement.
 const assertMotion = async (target, effect) => {
     const result = await target.evaluate((node, effect) => {
         const animation = node.getAnimations().find(item => item.animationName === 'fv-folder-hover-' + effect);
         if (!animation) return 'missing';
+        if (node.matches('.folder-outer')) {
+            const cell = node.closest('td.folder-name');
+            if ([cell, node.parentElement].some(el => getComputedStyle(el).overflow !== 'visible')) return 'cropped';
+            if (getComputedStyle(node).overflow !== 'hidden') return 'lost text clipping';
+        }
         const bounds = () => {
             const { x, y, width, height } = node.getBoundingClientRect();
             return [x, y, width, height];
@@ -21,8 +27,12 @@ const assertMotion = async (target, effect) => {
         animation.pause();
         animation.currentTime = 0;
         const from = bounds();
-        animation.currentTime = animation.effect.getTiming().duration * (effect === 'flip' ? 0.24 : 0.32);
-        return bounds().some((value, index) => Math.abs(value - from[index]) > 0.1) ? 'moved' : 'stationary';
+        const { duration, iterations } = animation.effect.getTiming();
+        const displaced = () => bounds().some((value, index) => Math.abs(value - from[index]) > 0.1);
+        animation.currentTime = duration * (effect === 'flip' ? 0.24 : 0.32);
+        if (!displaced()) return 'stationary';
+        animation.currentTime = duration;
+        return iterations === 1 && !displaced() ? 'moved' : 'did not settle after one cycle';
     }, effect);
     assert.equal(result, 'moved', effect + ' should visibly animate the folder');
 };
@@ -31,7 +41,7 @@ export const registerFolderHoverEffectCases = ({ test, baseUrl }) => {
     test('Dashboard folder effects move saved icons and names without moving the hover target', async ({ page }) => {
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         const settings = [...animations, 'none'];
-        const rows = Object.fromEntries(settings.map((key, i) => [key, 'abcdabcd000' + i]));
+        const rows = Object.fromEntries(settings.map((key, i) => [key, 'abcdabcd' + String(i).padStart(4, '0')]));
         const fixture = await installDashboardLoadingFixture(page, baseUrl, {
             nativeMarkup: type => nativeMarkupFor(type, rows)
         });
@@ -122,6 +132,25 @@ export const registerFolderHoverEffectCases = ({ test, baseUrl }) => {
             assert.equal(await header.evaluate(node => getComputedStyle(node, '::before').right), '0px');
         }, { skipAccessibility: true }); // Synthetic headers omit native Unraid accessibility landmarks.
     }
+    test('VM folder hover animations keep the name visible and the dropdown usable', async ({ page }) => {
+        const host = await createFilterViewSettingsHost(page);
+        try {
+            host.folders['fixture-folder-0'].settings.preview_hover_animation = 'orbit';
+            await page.emulateMedia({ reducedMotion: 'no-preference' });
+            await mountFilterViewVmHost(page, host);
+            const row = page.locator('tr.folder-id-fixture-folder-0');
+            const outer = row.locator('.folder-outer');
+            const toggle = row.locator('button.folder-dropdown');
+            await toggle.hover();
+            await assertMotion(outer, 'orbit');
+            await toggle.click();
+            assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+            await page.emulateMedia({ reducedMotion: 'reduce' });
+            await toggle.hover();
+            assert.equal(await outer.evaluate(node => getComputedStyle(node).animationName), 'none');
+        } finally { await closeFilterViewHost(page, host); }
+    }, { skipAccessibility: true }); // Synthetic VM host lacks native page landmarks.
+
     test('Docker folder hover animations remain visible within the native folder row', async ({ page }) => {
         const host = await createDockerHideEmptyHost(page, true, { members: animations.length + 2 });
         try {
@@ -146,12 +175,10 @@ export const registerFolderHoverEffectCases = ({ test, baseUrl }) => {
                 await row.locator('.folder-appname').hover();
                 await assertMotion(outer, effect);
             }
-            assert.equal(await row.locator('.folder-name-sub').evaluate(node => getComputedStyle(node).overflow), 'visible', 'header motion must not be cropped by its immediate container');
             assert.equal(await row.locator('td.folder-name').evaluate(node => getComputedStyle(node, '::before').backgroundColor), 'rgb(36, 184, 215)');
             await page.emulateMedia({ reducedMotion: 'reduce' }); await row.locator('.folder-img').hover();
             assert.equal(await outer.evaluate(node => getComputedStyle(node).animationName), 'none');
             const after = await row.boundingBox(); assert.equal(after.height, before.height);
-            assert.equal(await outer.evaluate(node => getComputedStyle(node).overflow), 'hidden', 'text remains clipped inside its existing header');
         } finally { await host.close(); }
     }, { skipAccessibility: true });
 };

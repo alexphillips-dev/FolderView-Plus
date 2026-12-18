@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "bn",
         "namespace": "editor",
-        "content-revision": "3c7c01710f2f3215892503c5413df10d7e70b5f89b0512548f2bbb7e878c6f4c"
+        "content-revision": "6f7481a226daada00858fd7aafb3180e263774e0ef80ba364cb43cd6a9abb502"
     },
     "editor.settings.information-about": "$1 সম্পর্কে তথ্য",
     "editor.actions.add-custom": "একটি কাস্টম কর্ম যোগ করুন",
@@ -11,6 +11,12 @@
     "editor.actions.user-script": "ব্যবহারকারীর স্ক্রিপ্ট",
     "editor.actions.control-members": "নির্বাচিত ফোল্ডার সদস্যদের নিয়ন্ত্রণ করুন।",
     "editor.actions.run-user-script": "ইউজার স্ক্রিপ্ট প্লাগইন থেকে একটি টাস্ক চালান।",
+    "editor.hover-animation.slide": "পাশে সরা",
+    "editor.hover-animation.swing": "দোলকের মতো দোলা",
+    "editor.hover-animation.jelly": "জেলির মতো কাঁপুনি",
+    "editor.hover-animation.orbit": "বৃত্তাকারে ঘোরা",
+    "editor.hover-animation.heartbeat": "হৃদস্পন্দন",
+    "editor.hover-animation.nod": "মাথা ঝোঁকানো",
     "editor.members.toggle-preview-help": "এই সদস্যটিকে ফোল্ডারে রাখুন কিন্তু সঙ্কুচিত পূর্বরূপ থেকে লুকান৷",
     "editor.members.visible": "দৃশ্যমান",
     "editor.members.auto-included": "regex বা লেবেল দ্বারা স্বতঃ-অন্তর্ভুক্ত",

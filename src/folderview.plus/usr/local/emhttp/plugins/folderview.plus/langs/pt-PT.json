@@ -12,10 +12,10 @@
         "reviewed": true,
         "source-revision": "2026.08.10.1",
         "status": "complete",
-        "translated-messages": 4797,
-        "total-source-messages": 4797,
+        "translated-messages": 4803,
+        "total-source-messages": 4803,
         "content-revision": "61fe167a9a5f0bf70b3f66304a3c79a0867cf93c170882984f2b54481d519f32",
-        "locale-content-revision": "429b5507c12bed5da7e683b6212241fcceb18d3a5b6657a359c2fa85d259f019"
+        "locale-content-revision": "8fde2fee9bf14785ae29c6d019afd7d0199fa6e88c49ef1f4665a0b82a4a26b8"
     },
     "add-folder": "Adicionar Pasta",
     "up-to-date": "atualizado",

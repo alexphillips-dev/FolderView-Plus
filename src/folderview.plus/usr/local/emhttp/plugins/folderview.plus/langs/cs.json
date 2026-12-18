@@ -12,10 +12,10 @@
         "reviewed": true,
         "source-revision": "2026.08.10.1",
         "status": "complete",
-        "translated-messages": 4797,
-        "total-source-messages": 4797,
+        "translated-messages": 4803,
+        "total-source-messages": 4803,
         "content-revision": "81ab65711cacf7d0665afcafc45385a4af09c1515868d646f19fa8e535041c98",
-        "locale-content-revision": "b6663023618b94a028843e53db1ad9e9147695c49eb7fd44ca56b96f7658c866"
+        "locale-content-revision": "4fb669f6d1440ff6fa22a66c992b0f4fc0ea079b274225bc386958b747b5d14f"
     },
     "add-folder": "Přidat složku",
     "up-to-date": "aktuální",

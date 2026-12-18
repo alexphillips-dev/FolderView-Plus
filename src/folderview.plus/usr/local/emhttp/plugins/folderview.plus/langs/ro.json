@@ -12,10 +12,10 @@
         "reviewed": true,
         "source-revision": "2026.08.10.1",
         "status": "complete",
-        "translated-messages": 4797,
-        "total-source-messages": 4797,
+        "translated-messages": 4803,
+        "total-source-messages": 4803,
         "content-revision": "bc7d34a8c3d6dc573e932f977a4a3006a79d0a98255069863bba9a684a6ce96f",
-        "locale-content-revision": "dc73e0f4b26d3eb5c2cb6116666e0cbbf49c663804fe148e808a5a9798033e5c"
+        "locale-content-revision": "e8db4468163998bfff4382b9703a240320da891dbda5a2e99f43ee3d833fa281"
     },
     "add-folder": "Adaugă folder",
     "up-to-date": "actualizat",

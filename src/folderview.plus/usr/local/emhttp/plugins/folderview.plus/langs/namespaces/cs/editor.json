@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "cs",
         "namespace": "editor",
-        "content-revision": "8c153c1c225ad79f2ce3e5f7130287ef95698b381ad7ab05a08911a1b7e86b9e"
+        "content-revision": "ab62118b3eb9f2f88d06199e12143d8d5fe552a8c9e8d9dc26d141d901c5f9c1"
     },
     "editor.settings.information-about": "Informace o $1",
     "editor.actions.add-custom": "Přidejte vlastní akci",
@@ -11,6 +11,12 @@
     "editor.actions.user-script": "Uživatelský skript",
     "editor.actions.control-members": "Ovládejte vybrané členy složky.",
     "editor.actions.run-user-script": "Spusťte úlohu z pluginu User Scripts.",
+    "editor.hover-animation.slide": "Posun do strany",
+    "editor.hover-animation.swing": "Kyvadlo",
+    "editor.hover-animation.jelly": "Pružné chvění",
+    "editor.hover-animation.orbit": "Kroužení",
+    "editor.hover-animation.heartbeat": "Tep srdce",
+    "editor.hover-animation.nod": "Přikývnutí",
     "editor.members.toggle-preview-help": "Nechte tohoto člena ve složce, ale skryjte ho z přehledu ve stavu složky",
     "editor.members.visible": "Viditelné",
     "editor.members.auto-included": "Automaticky zahrnuto regex nebo štítkem",

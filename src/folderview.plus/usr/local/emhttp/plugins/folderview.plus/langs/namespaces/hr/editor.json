@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "hr",
         "namespace": "editor",
-        "content-revision": "d6d21313bf4a6f6365b37dc585ce6bc25e4dcafa926146b32f7cdeb174df9c8f"
+        "content-revision": "c21da336c3c28a55365d979357ce5c968e51235191eca788648b778e94293b02"
     },
     "editor.settings.information-about": "Informacije o $1",
     "editor.actions.add-custom": "Dodajte prilagođenu radnju",
@@ -11,6 +11,12 @@
     "editor.actions.user-script": "Korisnička skripta",
     "editor.actions.control-members": "Kontrolirajte odabrane članove mape.",
     "editor.actions.run-user-script": "Pokrenite zadatak iz dodatka korisničke skripte.",
+    "editor.hover-animation.slide": "Klizanje u stranu",
+    "editor.hover-animation.swing": "Njihanje",
+    "editor.hover-animation.jelly": "Elastično podrhtavanje",
+    "editor.hover-animation.orbit": "Kruženje",
+    "editor.hover-animation.heartbeat": "Otkucaj srca",
+    "editor.hover-animation.nod": "Kimanje glavom",
     "editor.members.toggle-preview-help": "Zadrži ovog člana u mapi, ali ga sakrij iz sažetog pregleda",
     "editor.members.visible": "Vidljivo",
     "editor.members.auto-included": "Automatski uključeno regularnim izrazom ili oznakom",

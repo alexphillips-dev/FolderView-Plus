@@ -12,10 +12,10 @@
         "reviewed": true,
         "source-revision": "2026.08.10.1",
         "status": "complete",
-        "translated-messages": 4797,
-        "total-source-messages": 4797,
+        "translated-messages": 4803,
+        "total-source-messages": 4803,
         "content-revision": "25cbc7490beaa1e66725c32a7c1223240b602ae37caa1efb86a3585eec4c058c",
-        "locale-content-revision": "a29f47c92cab56fc45b6130c56f4a6280fcce0b2171698624a5900442eeeeda5"
+        "locale-content-revision": "605801392fe7a97faad5b68a149e8fe53e6975f307ab91e3a230119d581bf6c2"
     },
     "add-folder": "添加文件夹",
     "up-to-date": "最新",

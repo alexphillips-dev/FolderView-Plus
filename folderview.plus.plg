@@ -6,9 +6,9 @@
 <!ENTITY launch "Settings/FolderViewPlus">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/dev/folderview.plus.plg">
-<!ENTITY version "2026.12.18.03">
-<!ENTITY md5 "87ef7e8125ac1e66ba3ec42e00523e48">
-<!ENTITY sha256 "6750e59737f52a1e911d215e8b546c2dacc8d7ac8a0749c0bb4898b2d869f89d">
+<!ENTITY version "2026.12.18.04">
+<!ENTITY md5 "fad10a58928311b48d6eef0be4ae62ac">
+<!ENTITY sha256 "6f5d38a0c9232ee8463b3dd830d74b7d2cc62687d7fe2708bd958d92f41c9e80">
 <!ENTITY iconPackVersion "1.0.0">
 <!ENTITY iconPackMd5 "a149c36b41339949bb5c1eecad550704">
 <!ENTITY iconPackSha256 "992f6c3544a8a3c1db80b861472fdd8b3d499f20f81796ed71405a10beb750bd">
@@ -17,6 +17,11 @@
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="folder-icon.png" support="https://forums.unraid.net/topic/197631-plugin-folderview-plus/" min="7.0.0">
     <CHANGES>
+
+###2026.12.18.04
+- Feature: Choose Slide, Swing, Jelly, Orbit, Heartbeat or Nod in the folder editor. Preview each effect on the folder icon and name before saving. The new effects play once per hover on the Docker and VM tabs and Dashboard widgets and respect reduced motion.
+
+
 
 ###2026.12.18.03
 - Fix: Docker folder hover effects start when the pointer reaches the folder name or icon area, so crossing the preview column cannot use up the animation. Dashboard folder icons and names animate while the header stays in place. Both views respect reduced motion.

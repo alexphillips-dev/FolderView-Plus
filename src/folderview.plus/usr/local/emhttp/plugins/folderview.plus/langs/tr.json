@@ -12,10 +12,10 @@
         "reviewed": true,
         "source-revision": "2026.08.10.1",
         "status": "complete",
-        "translated-messages": 4797,
-        "total-source-messages": 4797,
+        "translated-messages": 4803,
+        "total-source-messages": 4803,
         "content-revision": "ece29203945e2a06672e7baf7a9a4d4b3db959a4088f378d1f508cbede25dfc3",
-        "locale-content-revision": "92135052c799ed110634c082c7843a0c06ac71404cd9864877c0463dbd4ffa99"
+        "locale-content-revision": "2640cdb78d4c5f884d99e4fe0556155d4f26a1f15ca3ae470502b2ab54afb642"
     },
     "add-folder": "Klasör Ekle",
     "up-to-date": "güncel",

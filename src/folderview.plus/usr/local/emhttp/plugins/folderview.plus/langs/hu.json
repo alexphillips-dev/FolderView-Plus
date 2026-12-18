@@ -12,10 +12,10 @@
         "reviewed": true,
         "source-revision": "2026.08.10.1",
         "status": "complete",
-        "translated-messages": 4797,
-        "total-source-messages": 4797,
+        "translated-messages": 4803,
+        "total-source-messages": 4803,
         "content-revision": "8baa1d21f723883d304e2533415b0f4961106506b7be3d408b41a134a0a2f6db",
-        "locale-content-revision": "38add0ecf5280053a3ab49bf8b4cbcd04d779bc675d9ebfa33af226670c2c1ca"
+        "locale-content-revision": "317b142732acd9266ce02786a7568a9f3aec05134fba6bde55d9c9ceab5b2586"
     },
     "add-folder": "Mappa hozzáadása",
     "up-to-date": "naprakész",

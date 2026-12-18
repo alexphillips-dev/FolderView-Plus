@@ -12,10 +12,10 @@
         "reviewed": true,
         "source-revision": "2026.08.10.1",
         "status": "complete",
-        "translated-messages": 4797,
-        "total-source-messages": 4797,
+        "translated-messages": 4803,
+        "total-source-messages": 4803,
         "content-revision": "90937191c44ad3d11dbc9c746c6c816aeedec43f3b41f626d6fd4f56016b3c82",
-        "locale-content-revision": "a15642806c94366c18ad301046708a48394d3d00bf641e99ddb2bb0bf9cbd7ec"
+        "locale-content-revision": "bcf09188d0eae35a16ea536dbfc54a318d7f06cd3e7cd4d2ee1c1389c8274def"
     },
     "add-folder": "Tilføj mappe",
     "up-to-date": "opdateret",

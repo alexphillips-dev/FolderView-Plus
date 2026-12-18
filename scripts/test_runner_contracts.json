@@ -168,7 +168,7 @@
     { "file": "tests/browser/cases/download-notice.mjs", "limit": 115, "owner": "fixture download notice states and localization" },
     { "file": "tests/browser/cases/forum-reports.mjs", "limit": 60, "owner": "forum report regression fixtures", "requiredImports": ["./backup-mobile-report.mjs", "./dashboard-row-spacing.mjs", "./dashboard-row-expansion.mjs", "./folder-hover-effects.mjs", "./settings-hide-empty.mjs", "./docker-hide-empty.mjs", "./docker-hierarchy-move.mjs", "./docker-folder-menu-state.mjs", "./folder-badges.mjs"] },
     { "file": "tests/browser/cases/backup-mobile-report.mjs", "limit": 170, "owner": "guarded backup downloads and localized diagnostics toolbar fit" },
-    { "file": "tests/browser/cases/folder-hover-effects.mjs", "limit": 157, "owner": "folder accents, saved hover effects, pointer entry and visible frame movement" },
+    { "file": "tests/browser/cases/folder-hover-effects.mjs", "limit": 184, "owner": "folder accents, saved hover effects, pointer entry and visible frame movement" },
     { "file": "tests/browser/cases/dashboard-row-spacing.mjs", "limit": 100, "owner": "mixed Dashboard folder and native tile row spacing" },
     { "file": "tests/browser/cases/dashboard-row-expansion.mjs", "limit": 100, "owner": "Dashboard expanded folder header positions" },
     { "file": "tests/browser/helpers/dashboard-row-expansion.mjs", "limit": 60, "owner": "production Dashboard expansion handlers in an isolated host" },
@@ -451,10 +451,10 @@
         "tests/browser/helpers/icon-pack-filters.mjs",
         "tests/browser/helpers/host-theme.mjs"
       ],
-      "testCount": 282,
+      "testCount": 283,
       "assertionCount": 2974,
       "pageEvaluateCount": 1043,
-      "orderedTitleSha256": "a05e80e673de82b7246eb721feec084e84d460ffc8dfe0f7b3f2babebd31e155"
+      "orderedTitleSha256": "3e6e1a1bccd76141f28ef1d283aeac7e3a38c3a3bb1cee51ed4579086c80004f"
     }
   }
 }

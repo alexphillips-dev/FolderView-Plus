@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "nl",
         "namespace": "editor",
-        "content-revision": "61c1835eb904b31c51712dd64fdcdea5bb6163d529eaea7e090a7ece9213aa7f"
+        "content-revision": "e84621a07cea5bd5dcc5869ec96677ca85bfb8d3b1bd0f982a6c6410a03b06f3"
     },
     "editor.settings.information-about": "Informatie over $1",
     "editor.actions.add-custom": "Een aangepaste actie toevoegen",
@@ -11,6 +11,12 @@
     "editor.actions.user-script": "Gebruikersscript",
     "editor.actions.control-members": "Beheer geselecteerde mapleden.",
     "editor.actions.run-user-script": "Een taak uitvoeren vanuit de User Scripts plug-in.",
+    "editor.hover-animation.slide": "Zijwaarts schuiven",
+    "editor.hover-animation.swing": "Pendelen",
+    "editor.hover-animation.jelly": "Elastisch wiebelen",
+    "editor.hover-animation.orbit": "Cirkelbeweging",
+    "editor.hover-animation.heartbeat": "Hartslag",
+    "editor.hover-animation.nod": "Knikken",
     "editor.members.toggle-preview-help": "Houd dit lid in de map maar verberg het in de ingeklapte weergave",
     "editor.members.visible": "Zichtbaar",
     "editor.members.auto-included": "Automatisch inbegrepen door regex of label",

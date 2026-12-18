@@ -12,10 +12,10 @@
         "reviewed": true,
         "source-revision": "2026.08.10.1",
         "status": "complete",
-        "translated-messages": 4797,
-        "total-source-messages": 4797,
+        "translated-messages": 4803,
+        "total-source-messages": 4803,
         "content-revision": "c88e03df12dedd1e998c94716902a946cfe978fc9bb7dd5967f28fc47ffdc5e2",
-        "locale-content-revision": "3ce3aa94cdf65efbc3fcf609ea1a8cb1c11fa6b6087768ec938743c7ab9dca42"
+        "locale-content-revision": "b46bd48fa5b4ac6bc3ff636aad2e8bcc9f1eeac2d2cb67f2a30b2bd67945d692"
     },
     "add-folder": "폴더 추가",
     "up-to-date": "최신 상태",

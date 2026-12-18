@@ -12,10 +12,10 @@
         "reviewed": true,
         "source-revision": "2026.08.10.1",
         "status": "complete",
-        "translated-messages": 4797,
-        "total-source-messages": 4797,
+        "translated-messages": 4803,
+        "total-source-messages": 4803,
         "content-revision": "af3339b4efb7989227dea66b2a516e56d887fb71726724432251e8c7b34f94b3",
-        "locale-content-revision": "62e57b7c774636a18e94721d09ccbb0361c44d9bb4dfc40754c61021b737e844"
+        "locale-content-revision": "91d4f352df1ba32d4d279dacf048eb7ed12af5f1d13fd74bdfa193b8efb9f1f6"
     },
     "add-folder": "Dodaj folder",
     "up-to-date": "aktualny",

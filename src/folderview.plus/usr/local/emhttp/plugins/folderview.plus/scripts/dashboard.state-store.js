@@ -105,8 +105,11 @@
         };
 
         const write = (type, map) => {
-            if (!storage) return false;
             const resolvedType = normalizeType(type), state = states[resolvedType];
+            if (!storage) {
+                state.disk = normalizeExpandedStateMap(map);
+                return false;
+            }
             const reset = { epoch: utilityFoundation.createSecureRuntimeId('reset'), baseline: normalizeExpandedStateMap(map) };
             state.pending.clear();
             state.disk = reset.baseline;
@@ -126,9 +129,12 @@
         };
 
         const patch = (type, changes) => {
-            if (!storage) return false;
             const resolvedType = normalizeType(type);
             const state = states[resolvedType];
+            if (!storage) {
+                state.disk = { ...state.disk, ...normalizeExpandedStateMap(changes) };
+                return false;
+            }
             const current = read(resolvedType);
             const dirty = Object.entries(normalizeExpandedStateMap(changes)).filter(([id, expanded]) => current[id] !== expanded);
             if (!dirty.length) return false;

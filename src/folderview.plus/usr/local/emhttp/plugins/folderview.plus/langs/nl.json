@@ -6,7 +6,7 @@
         "catalog-version": "2026.08.10.1",
         "direction": "ltr",
         "last-reviewed": "2026-11-23",
-        "last-updated": "2026-12-17",
+        "last-updated": "2026-12-18",
         "locale": "nl",
         "native-name": "Nederlands",
         "reviewed": true,
@@ -15,7 +15,7 @@
         "translated-messages": 4797,
         "total-source-messages": 4797,
         "content-revision": "7dcb7bbd7af38d08f78f30cdeb17de44b25557927100e3590ab26d6fbb374b8b",
-        "locale-content-revision": "3a314ca1a60a66a8769c1970275d727b9ffb2f94d2b9f8830b66b9a2580888cd"
+        "locale-content-revision": "50678bafb912751a6ebacd7a6c32fb8c9e60a4da5ef499c6dd1a9b043661fc0a"
     },
     "add-folder": "Map Toevoegen",
     "up-to-date": "bijgewerkt",

@@ -6,7 +6,7 @@
         "catalog-version": "2026.08.10.1",
         "direction": "ltr",
         "last-reviewed": "2026-11-23",
-        "last-updated": "2026-12-17",
+        "last-updated": "2026-12-18",
         "locale": "hu",
         "native-name": "Magyar",
         "reviewed": true,
@@ -15,7 +15,7 @@
         "translated-messages": 4797,
         "total-source-messages": 4797,
         "content-revision": "8baa1d21f723883d304e2533415b0f4961106506b7be3d408b41a134a0a2f6db",
-        "locale-content-revision": "cfe61d19668cbcec07e1816c0d421a88f7132fda53b396e9d60e06d47e736ea8"
+        "locale-content-revision": "38add0ecf5280053a3ab49bf8b4cbcd04d779bc675d9ebfa33af226670c2c1ca"
     },
     "add-folder": "Mappa hozzáadása",
     "up-to-date": "naprakész",

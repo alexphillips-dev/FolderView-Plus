@@ -6,7 +6,7 @@
         "catalog-version": "2026.08.10.1",
         "direction": "ltr",
         "last-reviewed": "2026-11-23",
-        "last-updated": "2026-12-17",
+        "last-updated": "2026-12-18",
         "locale": "ca",
         "native-name": "Català",
         "reviewed": true,
@@ -15,7 +15,7 @@
         "translated-messages": 4797,
         "total-source-messages": 4797,
         "content-revision": "fa9c6b6411ed55d147029ee3b7d4dabc3f4d97dab968808d2e08f66938bd2a1a",
-        "locale-content-revision": "fa30c6f1d93cc3bc09ac0cfeca4fc1891ce9a7e17bdb1f41727b9157b6cd5832"
+        "locale-content-revision": "f30e88d0b43df3efa1ed70f07dc9a6b3df7e5f9699eeb507e6af16feb8f8f9d5"
     },
     "add-folder": "Afegeix una carpeta",
     "up-to-date": "al dia",

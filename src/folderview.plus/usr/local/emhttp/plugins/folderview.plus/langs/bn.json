@@ -6,7 +6,7 @@
         "catalog-version": "2026.08.10.1",
         "direction": "ltr",
         "last-reviewed": "2026-11-23",
-        "last-updated": "2026-12-17",
+        "last-updated": "2026-12-18",
         "locale": "bn",
         "native-name": "বাংলা",
         "reviewed": true,
@@ -15,7 +15,7 @@
         "translated-messages": 4797,
         "total-source-messages": 4797,
         "content-revision": "ad99e117c6f3bd7d1ac35f012fd31b6eceabc3b19db401ac5c4b1f947b4af6d7",
-        "locale-content-revision": "53c308b079589eb82f446eae0f2eb82341662953b053824e535ee24c15d8ea1a"
+        "locale-content-revision": "21bf6f1b33bf6bb84ef2fb69c5c32e0743509684ce6c58457337db33efd97bb4"
     },
     "add-folder": "ফোল্ডার যোগ করুন",
     "up-to-date": "আপ টু ডেট",

@@ -6,7 +6,7 @@
         "catalog-version": "2026.08.10.1",
         "direction": "ltr",
         "last-reviewed": "2026-11-23",
-        "last-updated": "2026-12-17",
+        "last-updated": "2026-12-18",
         "locale": "da",
         "native-name": "Dansk",
         "reviewed": true,
@@ -15,7 +15,7 @@
         "translated-messages": 4797,
         "total-source-messages": 4797,
         "content-revision": "90937191c44ad3d11dbc9c746c6c816aeedec43f3b41f626d6fd4f56016b3c82",
-        "locale-content-revision": "b30915d8546ddc92c18b3242baf174ed4a2576039b61a419d052f9798052269e"
+        "locale-content-revision": "a15642806c94366c18ad301046708a48394d3d00bf641e99ddb2bb0bf9cbd7ec"
     },
     "add-folder": "Tilføj mappe",
     "up-to-date": "opdateret",

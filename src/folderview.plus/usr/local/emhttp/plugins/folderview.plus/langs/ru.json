@@ -6,7 +6,7 @@
         "catalog-version": "2026.08.10.1",
         "direction": "ltr",
         "last-reviewed": "2026-11-23",
-        "last-updated": "2026-12-17",
+        "last-updated": "2026-12-18",
         "locale": "ru",
         "native-name": "Русский",
         "reviewed": true,
@@ -15,7 +15,7 @@
         "translated-messages": 4797,
         "total-source-messages": 4797,
         "content-revision": "4dd4851d8d0c559ca5a89278ca5b06ebcf2d2cd8ef2efe223678d3b08f481462",
-        "locale-content-revision": "ca1ae41ea15fb9a3b249e3b378168864e4bf630c027d04b4e19c5cd4ac33639e"
+        "locale-content-revision": "db41165fbf3ef90caba8ed2811ba8f8a73f9f92131e69b2c616ddb60e425b6e7"
     },
     "add-folder": "Добавить папку",
     "up-to-date": "актуально",

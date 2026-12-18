@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "hu",
         "namespace": "legacy-surface",
-        "content-revision": "192af5776bd6bf7e7e4dfd0ef3e766d3f0423b1b86e3be03da015ef821d23676"
+        "content-revision": "521635e3e11876e475cfa3d07d1893fb6c7ce5829a9d76368832b5d161b99940"
     },
     "legacy.surface.0008eb7acd3f7a56": "Tömeges áthelyezés nem érhető el",
     "legacy.surface.0012950979762d8c": "Válasszon egy pillanatképet a visszaállításhoz, letöltéshez vagy törléshez.",
@@ -792,6 +792,7 @@
     "legacy.surface.443707348d04f4f2": "Szárazfutású összevonás",
     "legacy.surface.447437e680362fe4": "Feltöltötte a(z) „$1” elemet, és beállította ikonként.",
     "legacy.surface.4495cb650ccf4288": "(Először hozzon létre egy mappát)",
+    "legacy.surface.449c8ff31075b106": "Az alapértelmezett az Irányítópult-elrendezést használja. A sor kibontása az összes tagot mutatja. A görgethető panel korlátozza a magasságot, és lehetővé teszi a tagok közötti görgetést.",
     "legacy.surface.44a354ae439778bb": "Sorelválasztó szín",
     "legacy.surface.44b67bb3678a9db8": "Nincs közelmúltbeli tevékenység.",
     "legacy.surface.44c0ae58f2f66899": "Minden csoportban",
@@ -2471,7 +2472,6 @@
     "legacy.surface.d5cfce43d51f19ae": "Szabályzat: $1 | frissítések $2 | teljesen leállított $3.",
     "legacy.surface.d5da154d9f00ca14": "Száraz futás",
     "legacy.surface.d60767baeafac641": "A mappaszervezési író nem lett megadva.",
-    "legacy.surface.d60ad5eccfabc78e": "Válassza ki, hogyan jelenjenek meg a kibontott tagok az irányítópulton: Az alapértelmezett a globális túlcsordulási beállítást követi, a Kibontás sor az összes tagot mutatja, a Görgethető panel pedig belső görgetéssel rendelkező panelben tartja őket.",
     "legacy.surface.d60eddd12769062a": "Hozzon létre Docker mappát",
     "legacy.surface.d64012ad24cf9259": "Válassza ki a $1-ba áthelyezni kívánt tárolókat.",
     "legacy.surface.d640c7421da06661": "Folytatás",

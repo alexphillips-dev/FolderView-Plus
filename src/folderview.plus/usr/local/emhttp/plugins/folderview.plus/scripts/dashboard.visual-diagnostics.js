@@ -159,6 +159,26 @@
         return count;
     };
     const readCssVariable = (style, name) => String(style?.getPropertyValue?.(name) || '').trim();
+    const measureMemberPanel = (panel, style, minimum) => {
+        const bounds = safeRect(panel);
+        // A vertically scrollable panel intentionally places rows outside its viewport.
+        if (['auto', 'scroll'].includes(style?.overflowY) && panel.scrollHeight > panel.clientHeight) {
+            bounds.top += finiteNumber(panel.clientTop) - finiteNumber(panel.scrollTop);
+            bounds.bottom = bounds.top + panel.scrollHeight;
+        }
+        const padding = finiteNumber(Number.parseFloat(style?.paddingLeft)) + finiteNumber(Number.parseFloat(style?.paddingRight));
+        // clientWidth excludes scrollbars but rounds to whole pixels. Retain the
+        // fractional width so a grid just below a breakpoint isn't flagged.
+        const boxWidth = Number.parseFloat(style?.width);
+        const fraction = style?.boxSizing === 'border-box' && Number.isFinite(boxWidth)
+            ? boxWidth - Math.round(boxWidth) : 0;
+        const width = finiteNumber(panel.clientWidth) + fraction - padding;
+        const gap = finiteNumber(Number.parseFloat(style?.columnGap));
+        const expected = width > 0 && minimum > 0
+            ? Math.max(1, Math.floor((width + gap) / (minimum + gap)))
+            : 0;
+        return { bounds, expected, rendered: countGridTracks(style?.gridTemplateColumns) };
+    };
     const parseColumnValue = (value) => {
         const numeric = Number.parseInt(String(value || '').trim(), 10);
         return Number.isFinite(numeric) && numeric > 0 ? numeric : 0;
@@ -283,10 +303,12 @@
     };
     const buildVisualVerdict = (input = {}) => {
         const codes = [];
-        const compactMatrix = input.layout === 'compactmatrix';
-        const compareIfRendered = (expected, applied, rendered, code) => {
-            if (!compactMatrix || expected <= 0) return;
-            if ((applied > 0 && applied !== expected) || (rendered > 0 && rendered !== expected)) codes.push(code);
+        let comparedColumns = false;
+        const compareIfRendered = (expected, applied, rendered, code, appliedTarget = expected) => {
+            const hasApplied = applied > 0 && appliedTarget > 0;
+            const hasRendered = rendered > 0 && expected > 0;
+            if (hasApplied || hasRendered) comparedColumns = true;
+            if ((hasApplied && applied !== appliedTarget) || (hasRendered && rendered !== expected)) codes.push(code);
         };
         compareIfRendered(
             nonNegativeInteger(input.expectedFolderColumns, 0),
@@ -298,7 +320,8 @@
             nonNegativeInteger(input.expectedMemberColumns, 0),
             nonNegativeInteger(input.appliedMemberColumns, 0),
             nonNegativeInteger(input.renderedMemberColumns, 0),
-            'member-column-mismatch'
+            'member-column-mismatch',
+            input.expectedAppliedMemberColumns
         );
         if (nonNegativeInteger(input.unexpectedClipCount, 0) > 0) codes.push('unexpected-label-clipping');
         if (nonNegativeInteger(input.tileBoundaryOverflowCount, 0) > 0) codes.push('tile-boundary-overflow');
@@ -330,7 +353,7 @@
         return {
             status,
             codes,
-            columnsAgree: !codes.includes('folder-column-mismatch') && !codes.includes('member-column-mismatch'),
+            columnsAgree: comparedColumns ? !codes.includes('folder-column-mismatch') && !codes.includes('member-column-mismatch') : null,
             noUnexpectedClipping: !codes.some((code) => [
                 'unexpected-label-clipping',
                 'tile-boundary-overflow',
@@ -507,13 +530,22 @@
                         .filter((node) => node.matches?.('.folder-showcase-outer, span.outer') && isVisible(node, win)).length
                 })
                 : null;
-            const renderedMemberColumnValues = Array.from(new Set(showcases
-                .map((node) => countGridTracks(win?.getComputedStyle?.(node)?.gridTemplateColumns))
-                .filter((value) => value > 0)));
+            const configuredMinimum = nonNegativeInteger(captureOptions.minimumMemberWidthPx ?? options.minimumMemberWidthPx, 220);
+            const minimumMemberWidthPx = layout === 'compactmatrix' ? configuredMinimum
+                : nonNegativeInteger(Number.parseFloat(readCssVariable(hostStyle, '--fvplus-dashboard-member-min-width')));
+            const panels = new Map(showcases.map(node => [
+                node, measureMemberPanel(node, win?.getComputedStyle?.(node), minimumMemberWidthPx)
+            ]));
+            const measurements = Array.from(panels.values());
+            const renderedMemberColumnValues = Array.from(new Set(measurements.map(panel => panel.rendered).filter(Boolean)));
+            // Nested folders can be narrower. Report a mismatched pair before any healthy panel.
+            const memberPanel = measurements.find(panel => panel.expected && panel.rendered && panel.expected !== panel.rendered)
+                || measurements.find(panel => panel.rendered);
+            const expectedMemberColumns = memberPanel?.expected || expected?.memberColumns || 0;
             const renderedFolderColumns = layout === 'compactmatrix'
                 ? parseColumnValue(hostStyle?.columnCount)
                 : countGridTracks(hostStyle?.gridTemplateColumns);
-            const renderedMemberColumns = renderedMemberColumnValues[0] || 0;
+            const renderedMemberColumns = memberPanel?.rendered || 0;
             const appliedFolderColumns = parseColumnValue(
                 host.getAttribute('data-fv-compactmatrix-folder-columns')
                 || readCssVariable(hostStyle, '--fv-dashboard-grid-columns')
@@ -541,7 +573,7 @@
             const tileWidths = memberTiles.map((node) => safeRect(node).width).filter((value) => value > 0);
             const tileBoundaryOverflowCount = memberTiles.filter((node) => {
                 const parent = node.parentElement;
-                return parent && rectExceeds(safeRect(node), safeRect(parent));
+                return parent && rectExceeds(safeRect(node), panels.get(parent)?.bounds || safeRect(parent));
             }).length;
             const elementsExceedingTile = (selector) => memberTiles.reduce((count, tile) => {
                 const bounds = safeRect(tile);
@@ -560,11 +592,6 @@
             const overlapCount = showcases.reduce((count, showcase) => (
                 count + countOverlaps(Array.from(showcase.children || []).filter((node) => isVisible(node, win)))
             ), 0);
-            const configuredMinimum = nonNegativeInteger(captureOptions.minimumMemberWidthPx ?? options.minimumMemberWidthPx, 220);
-            const minimumMemberWidthPx = layout === 'compactmatrix' ? configuredMinimum : nonNegativeInteger(
-                Number.parseFloat(readCssVariable(hostStyle, '--fvplus-dashboard-member-min-width')),
-                configuredMinimum
-            );
             const belowMinimumMemberWidthCount = tileWidths.filter((width) => width + 1 < minimumMemberWidthPx).length;
             const unexpectedClipCount = memberLabelDiagnostics.unexpectedClipCount + folderLabelDiagnostics.unexpectedClipCount;
             const intentionalEllipsisCount = memberLabelDiagnostics.intentionalEllipsisCount + folderLabelDiagnostics.intentionalEllipsisCount;
@@ -573,7 +600,8 @@
                 expectedFolderColumns: expected?.folderColumns || 0,
                 appliedFolderColumns,
                 renderedFolderColumns,
-                expectedMemberColumns: expected?.memberColumns || 0,
+                expectedMemberColumns,
+                expectedAppliedMemberColumns: expected?.memberColumns || 0,
                 appliedMemberColumns,
                 renderedMemberColumns,
                 unexpectedClipCount,
@@ -615,7 +643,7 @@
                         actualCardWidths: summarizeWidths(directFolderCards.map((node) => safeRect(node).width))
                     },
                     memberGrid: {
-                        expectedColumns: expected?.memberColumns || null,
+                        expectedColumns: expectedMemberColumns || null,
                         appliedColumns: appliedMemberColumns || null,
                         renderedColumns: renderedMemberColumns || null,
                         renderedColumnValues: renderedMemberColumnValues,

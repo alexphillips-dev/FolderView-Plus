@@ -6,7 +6,7 @@
         "catalog-version": "2026.08.10.1",
         "direction": "rtl",
         "last-reviewed": "2026-11-23",
-        "last-updated": "2026-12-17",
+        "last-updated": "2026-12-18",
         "locale": "ar",
         "native-name": "العربية",
         "reviewed": true,
@@ -15,7 +15,7 @@
         "translated-messages": 4797,
         "total-source-messages": 4797,
         "content-revision": "7c764dd2894b72427eb83096263356771c02cc82ebc78f7da031afea06c1d6ec",
-        "locale-content-revision": "619eeec0e19cc5d6954ee4de2dab3c8e1e324160bfb4b0198975327e0011ce08"
+        "locale-content-revision": "20d15f36f21c91c3a5742ce764c8d4795fef2ab5abc868a96d7b0fd81b6bf745"
     },
     "add-folder": "إضافة مجلد",
     "up-to-date": "محدثة",

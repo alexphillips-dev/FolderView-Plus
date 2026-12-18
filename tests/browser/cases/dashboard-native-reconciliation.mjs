@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { installDashboardLoadingFixture } from './dashboard-tile-loading.mjs';
+import { registerDashboardFolderPlacementCases } from './dashboard-folder-placement.mjs';
 import { dashboardFixtureRows as rows, loadReadyDashboardWidgets as loadReady, membershipSnapshot, nativeMarkupFor, runtimeSnapshotPayload as payload } from '../helpers/dashboard-membership-host.mjs';
 
 export const registerDashboardNativeReconciliationCases = ({ test, baseUrl }) => {
+    registerDashboardFolderPlacementCases({ test, baseUrl });
     test('Dashboard Started only updates the localized native summary and empty message', async ({ page }) => {
         await page.clock.install();
         const selector = url => url.pathname.endsWith('/runtime_snapshot.php') && url.searchParams.get('type') === 'docker';

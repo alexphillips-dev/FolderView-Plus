@@ -6,7 +6,7 @@
         "catalog-version": "2026.08.10.1",
         "direction": "ltr",
         "last-reviewed": "2026-11-23",
-        "last-updated": "2026-12-17",
+        "last-updated": "2026-12-18",
         "locale": "nb",
         "native-name": "Norsk bokmål",
         "reviewed": true,
@@ -15,7 +15,7 @@
         "translated-messages": 4797,
         "total-source-messages": 4797,
         "content-revision": "25c661c42ddc5deb7cd4b62058b6d3063f8d947b510554f28d2051ef94a47cb1",
-        "locale-content-revision": "bb9b7959673ef23b06bf836d0e81111ac3263ffa7dd8f826c65bcc3a41ca1081"
+        "locale-content-revision": "af6db3e22e38b70e59cc8bd47c6ae223a8853ba6c909337a94ebc3b46af53058"
     },
     "add-folder": "Legg til mappe",
     "up-to-date": "oppdatert",

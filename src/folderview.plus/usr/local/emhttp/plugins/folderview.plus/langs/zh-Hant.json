@@ -6,7 +6,7 @@
         "catalog-version": "2026.08.10.1",
         "direction": "ltr",
         "last-reviewed": "2026-11-23",
-        "last-updated": "2026-12-17",
+        "last-updated": "2026-12-18",
         "locale": "zh-Hant",
         "native-name": "繁體中文",
         "normalization-profile": "opencc-s2twp-1.4.1",
@@ -16,7 +16,7 @@
         "translated-messages": 4797,
         "total-source-messages": 4797,
         "content-revision": "6c7f499d3846e87c93866e76ab63e3573c3e5f5e6da6812db5240e1a4bdf9bf8",
-        "locale-content-revision": "f6e25b08e13ff8ea3f543b6b76e5d06494d288b199517b41473c61a45b810b08"
+        "locale-content-revision": "bdc5c7c62f121059362169cdcac5f61d515364c289e5af7b8787f055f0502b7c"
     },
     "add-folder": "新增資料夾",
     "up-to-date": "最新的",

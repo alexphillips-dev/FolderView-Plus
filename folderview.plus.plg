@@ -6,9 +6,9 @@
 <!ENTITY launch "Settings/FolderViewPlus">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/dev/folderview.plus.plg">
-<!ENTITY version "2026.12.17.08">
-<!ENTITY md5 "3e0ec8e1367a0f5d5f55444338f0beea">
-<!ENTITY sha256 "26285cb4dd7a9eea0438835d833a21318c454cfea1ab6e37f19a32eddbc85e90">
+<!ENTITY version "2026.12.18.01">
+<!ENTITY md5 "0f5a8c37e66e74c4289b421d0b31b623">
+<!ENTITY sha256 "b27404401256a0726f0b3e67626c93b2e6a9b32aed5b3a9fc861b5312b4385ce">
 <!ENTITY iconPackVersion "1.0.0">
 <!ENTITY iconPackMd5 "a149c36b41339949bb5c1eecad550704">
 <!ENTITY iconPackSha256 "992f6c3544a8a3c1db80b861472fdd8b3d499f20f81796ed71405a10beb750bd">
@@ -17,6 +17,17 @@
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="folder-icon.png" support="https://forums.unraid.net/topic/197631-plugin-folderview-plus/" min="7.0.0">
     <CHANGES>
+
+###2026.12.18.01
+- Fix: Docker and VM Dashboard folders keep their saved positions when empty folders are hidden or the layout switches through Legacy. Empty branches disappear while parents with populated children remain visible.
+- Fix: Dashboard folders count only matching native tiles. Status icons, paused and stopped totals, and nested update markers stay consistent through refreshes and recovery from interrupted reads.
+- Fix: Dashboard layout, ordering, visibility and preview changes apply across tabs. A temporary save failure keeps the layout pending through automatic retries, and browser storage restrictions preserve expansion for the current page.
+- Fix: Dashboard privacy masking covers mount paths and image repositories in Advanced previews, including custom paths and private registries. Local lifecycle diagnostics omit container identifiers.
+- Fix: Dashboard quick controls stay clear of collapsed folders. Keyboard and screen reader users can distinguish folder toggles and track the open View Options menu.
+- Fix: Advanced previews fit narrow screens, show only selected graphs and clear CPU and memory readings when a container stops.
+- Fix: Dashboard diagnostics check the column count of each expanded panel and recognize intentional scrolling. Folder editor help explains the Dashboard overflow options.
+
+
 
 ###2026.12.17.08
 - Fix: Expanded Docker and VM folders on the Dashboard now fit three tiles across a 560-pixel panel. Folders with just one or two items start in the same columns as fuller folders. Narrow panels still wrap, and Compact Matrix keeps its existing sizing.

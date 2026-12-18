@@ -228,7 +228,12 @@ body.fvplus-privacy-docker-dashboard-mask-ports .fv-dashboard-advanced-preview .
 }
 
 .fv-dashboard-layout-inline-container.fv-dashboard-has-visible-quick-rail {
-    padding-right: var(--fvplus-dashboard-quick-rail-gutter);
+    padding-right: max(var(--fvplus-dashboard-quick-rail-gutter), calc(var(--fvplus-dashboard-rail-width, 0px) + 6px));
+}
+
+/* Legacy uses native table cells. Reserve at least two rows for the controls. */
+tbody.fv-dashboard-layout-legacy > tr.updated > td.fv-dashboard-has-visible-quick-rail {
+    height: 64px;
 }
 
 .fv-dashboard-layout-inline-host {
@@ -262,7 +267,7 @@ body.fvplus-privacy-docker-dashboard-mask-ports .fv-dashboard-advanced-preview .
 
 .fv-dashboard-layout-quick-rail.is-compact-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 26px));
+    grid-template-columns: repeat(2, max-content);
     justify-content: end;
     align-content: start;
 }
@@ -825,14 +830,14 @@ tbody.fv-dashboard-layout-compactmatrix .fv-dashboard-expand-toggle-btn > i.fa {
 }
 
 .fv-dashboard-advanced-preview {
-    min-width: 330px;
+    min-width: min(330px, calc(100vw - 32px));
     max-width: min(620px, calc(100vw - 32px));
     color: var(--text, #f2f2f2);
-}
-
-.fv-dashboard-advanced-preview .preview-outbox {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 10px;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 .fv-dashboard-advanced-preview-header {
@@ -901,6 +906,7 @@ tbody.fv-dashboard-layout-compactmatrix .fv-dashboard-expand-toggle-btn > i.fa {
 
 .fv-dashboard-advanced-preview-graphs {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
 }
 
@@ -937,10 +943,6 @@ body.fvplus-performance-mode .tooltipster-content {
         gap: 1px;
     }
 
-    .fv-dashboard-layout-quick-rail.is-compact-grid {
-        grid-template-columns: repeat(2, minmax(0, 30px));
-    }
-
     .fv-dashboard-quick-action {
         --fvplus-dashboard-quick-action-size: 30px;
         font-size: 13px;
@@ -956,6 +958,8 @@ body.fvplus-performance-mode .tooltipster-content {
     color: var(--color-orange, #f0a30a);
 }
 /* Sensitive-value privacy classes preserve source text, making toggles instant and reversible. */
+body.fvplus-privacy-docker-sensitive-volumePaths .fv-dashboard-advanced-preview .fv-dashboard-preview-volume,
+body.fvplus-privacy-docker-sensitive-imageRegistry .fv-dashboard-advanced-preview .fv-dashboard-preview-repository,
 body.fvplus-privacy-docker-sensitive-volumePaths :is(#docker_view, .fv-dashboard-advanced-preview) .fvplus-sensitive-volume-path,
 body.fvplus-privacy-docker-sensitive-imageRegistry :is(#docker_view, .fv-dashboard-advanced-preview) .fvplus-sensitive-image-registry,
 body.fvplus-privacy-docker-sensitive-publicIps :is(#docker_view, .fv-dashboard-advanced-preview) .fvplus-sensitive-public-ip,

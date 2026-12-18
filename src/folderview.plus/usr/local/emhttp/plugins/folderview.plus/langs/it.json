@@ -6,7 +6,7 @@
         "catalog-version": "2026.08.10.1",
         "direction": "ltr",
         "last-reviewed": "2026-11-23",
-        "last-updated": "2026-12-17",
+        "last-updated": "2026-12-18",
         "locale": "it",
         "native-name": "Italiano",
         "reviewed": true,
@@ -15,7 +15,7 @@
         "translated-messages": 4797,
         "total-source-messages": 4797,
         "content-revision": "220106db94946cd6389dcf18630172adb770d4b51ba1969016d23bbd82abad02",
-        "locale-content-revision": "34d5948756d4747bf2c34b08a87b55714ed43c3e851e5031d92167face4b101d"
+        "locale-content-revision": "72fbe508eb36ad80d443c4ffed347abace5ac427512bd1233065751c82c4b9c3"
     },
     "add-folder": "Aggiungi cartella",
     "up-to-date": "aggiornato",

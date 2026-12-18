@@ -6,7 +6,7 @@
         "catalog-version": "2026.08.10.1",
         "direction": "ltr",
         "last-reviewed": "2026-11-23",
-        "last-updated": "2026-12-17",
+        "last-updated": "2026-12-18",
         "locale": "tr",
         "native-name": "Türkçe",
         "reviewed": true,
@@ -15,7 +15,7 @@
         "translated-messages": 4797,
         "total-source-messages": 4797,
         "content-revision": "ece29203945e2a06672e7baf7a9a4d4b3db959a4088f378d1f508cbede25dfc3",
-        "locale-content-revision": "650ee87417449a6681c8aceb3e0fdebd8f54a0044312701ac154c59a8ea5b3c5"
+        "locale-content-revision": "92135052c799ed110634c082c7843a0c06ac71404cd9864877c0463dbd4ffa99"
     },
     "add-folder": "Klasör Ekle",
     "up-to-date": "güncel",

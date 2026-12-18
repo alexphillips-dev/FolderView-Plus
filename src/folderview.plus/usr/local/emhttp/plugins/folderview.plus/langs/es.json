@@ -6,7 +6,7 @@
         "catalog-version": "2026.08.10.1",
         "direction": "ltr",
         "last-reviewed": "2026-11-23",
-        "last-updated": "2026-12-17",
+        "last-updated": "2026-12-18",
         "locale": "es",
         "native-name": "Español",
         "reviewed": true,
@@ -15,7 +15,7 @@
         "translated-messages": 4797,
         "total-source-messages": 4797,
         "content-revision": "9270911c6029a13aa6fb1d2100dae7f96d2880ed137f92fd7f89dbd4785cc33d",
-        "locale-content-revision": "11572339e08dbb6ff1c3a9fa3585a34356cea2f49668285fe8f6ff3032d033e2"
+        "locale-content-revision": "f71a93ecfc0579639dbdc55c5388d46731e71007d21a07b2ca181e5f6e2a913c"
     },
     "add-folder": "Agregar carpeta",
     "up-to-date": "actualizado",

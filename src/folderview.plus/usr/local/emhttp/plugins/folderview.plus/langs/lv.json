@@ -6,7 +6,7 @@
         "catalog-version": "2026.08.10.1",
         "direction": "ltr",
         "last-reviewed": "2026-11-23",
-        "last-updated": "2026-12-17",
+        "last-updated": "2026-12-18",
         "locale": "lv",
         "native-name": "Latviešu",
         "reviewed": true,
@@ -15,7 +15,7 @@
         "translated-messages": 4797,
         "total-source-messages": 4797,
         "content-revision": "97b6319fd042467e6b37ebd46d298391cf29fdda33cd082502a2b584a1cc9d4d",
-        "locale-content-revision": "b33879bf77a7361b42f86970803a45d720035d45dfdad857381010955a01ba36"
+        "locale-content-revision": "57ecfe6d50639555c3da1c118af96e7b39a59c821ca1178338dc00d60fdd6264"
     },
     "add-folder": "Pievienot mapi",
     "up-to-date": "aktuāls",

@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "pt-BR",
         "namespace": "legacy-surface",
-        "content-revision": "8f67c06ce9b5106e80adccd2196a9ac781255337237c6495f4e8c192e90ad23f"
+        "content-revision": "01e72e7b9ad6160d3d2d5c4289ac9db45b0f930b07511a426c5842e5c11463a4"
     },
     "legacy.surface.0008eb7acd3f7a56": "Movimentação em massa indisponível",
     "legacy.surface.0012950979762d8c": "Escolha um snapshot para restaurar, baixar ou excluir.",
@@ -792,6 +792,7 @@
     "legacy.surface.443707348d04f4f2": "Mesclagem de simulação",
     "legacy.surface.447437e680362fe4": "Carregado \"$1\" e definido como ícone.",
     "legacy.surface.4495cb650ccf4288": "(Crie uma pasta primeiro)",
+    "legacy.surface.449c8ff31075b106": "O padrão usa o layout do painel. A linha de expansão mostra todos os membros. O painel rolável limita a altura e permite rolar pelos membros.",
     "legacy.surface.44a354ae439778bb": "Cor do separador de linhas",
     "legacy.surface.44b67bb3678a9db8": "Nenhuma atividade recente.",
     "legacy.surface.44c0ae58f2f66899": "Em todos os grupos",
@@ -2471,7 +2472,6 @@
     "legacy.surface.d5cfce43d51f19ae": "Política: $1 | atualizações $2 | $3 totalmente parado.",
     "legacy.surface.d5da154d9f00ca14": "Teste a seco",
     "legacy.surface.d60767baeafac641": "O gravador da organização de pastas não foi fornecido.",
-    "legacy.surface.d60ad5eccfabc78e": "Escolha como os membros expandidos aparecem no Painel: O padrão segue a configuração de estouro global, a linha Expandir mostra todos os membros e o painel Rolável os mantém em um painel com rolagem interna.",
     "legacy.surface.d60eddd12769062a": "Criar pasta Docker",
     "legacy.surface.d64012ad24cf9259": "Escolha os contêineres para os quais deseja mover $1.",
     "legacy.surface.d640c7421da06661": "Currículo",

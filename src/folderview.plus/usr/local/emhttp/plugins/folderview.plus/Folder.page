@@ -1080,7 +1080,7 @@ try {
             </dl>
             <blockquote class="fv-setting-help">
                 <p>
-                    Choose how expanded members appear on the Dashboard: Default follows the global overflow setting, Expand row shows all members, and Scrollable panel keeps them in a panel with internal scrolling.
+                    Default uses the Dashboard layout. Expand row shows all members. Scrollable panel limits the height and lets you scroll through members.
                 </p>
             </blockquote>
         </div>

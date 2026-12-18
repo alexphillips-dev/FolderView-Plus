@@ -6,9 +6,9 @@
 <!ENTITY launch "Settings/FolderViewPlus">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/main/folderview.plus.plg">
-<!ENTITY version "2026.12.17.07">
-<!ENTITY md5 "65b9321e5634017b1328750e91254a84">
-<!ENTITY sha256 "8f3282e3af547cced8f5c4d4a11be8ad1db693aed14a6313085fcfe8293e1d21">
+<!ENTITY version "2026.12.18.10">
+<!ENTITY md5 "81855a611194193ddf51a488a57396af">
+<!ENTITY sha256 "52d8f53a6eb8cdbea2f18de309a5778bda411a0281e565af15cc1b632500a2ed">
 <!ENTITY iconPackVersion "1.0.0">
 <!ENTITY iconPackMd5 "a149c36b41339949bb5c1eecad550704">
 <!ENTITY iconPackSha256 "992f6c3544a8a3c1db80b861472fdd8b3d499f20f81796ed71405a10beb750bd">
@@ -17,6 +17,20 @@
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="folder-icon.png" support="https://forums.unraid.net/topic/197631-plugin-folderview-plus/" min="7.0.0">
     <CHANGES>
+
+###2026.12.18.10
+- Fix: Docker folders can recover older dockerMan, Compose and Nextcloud AIO assignments after image updates without removing and re-adding members. Folder actions follow the original container when it is renamed and its old name is reused. Incomplete or conflicting identity details prevent automatic recovery. Thanks to Frazzer951 for the original patch and deedaleet for the Compose examples and live testing in PR #149.
+- Feature: Choose Slide, Swing, Jelly, Orbit, Heartbeat or Nod in the folder editor and preview the effect before saving. The editor, Docker, VMs and Dashboard now use the same animations. They play once per hover and respect reduced motion. Moving across Docker previews leaves the animation ready for the folder name or icon.
+- Fix: Expanded Dashboard folders fit three left-aligned tiles in a standard 560-pixel panel. Short rows use the same columns and narrow panels wrap. Compact Matrix keeps its own sizing.
+- Fix: Docker and VM Dashboard folders keep their positions across refreshes, layout changes and hidden empty folders. Populated branches remain visible. Counts, status icons and nested update markers follow the current members.
+- Fix: Dashboard view options open the native Layout picker with Aurora. Quick controls stay clear of folder headers, and keyboard and screen reader users can identify the active menu and folder toggles.
+- Reliability: Dashboard layout, order, visibility and preview changes carry across tabs. Temporary save failures retry automatically, and expansion still works for the current page when browser storage is blocked.
+- Fix: Advanced Dashboard previews fit narrow screens, show only the selected graphs and clear stopped containers’ CPU and memory readings. Privacy masks cover custom mount paths and private image repositories.
+- Improvement: Dashboard layout diagnostics report columns per expanded panel and distinguish intentional scrolling. Local lifecycle diagnostics omit container identifiers. The folder editor explains how overflow options affect tall panels.
+- Fix: In Basic settings, swipe Docker and VM folder rows to scroll or hold a row to open quick actions once. Lifting a finger leaves the menu open without selecting an action. Scrolling or refreshing the row cancels a pending long press.
+- Maintenance: Docker membership checks load with the existing folder code. The temporary Docker preload link is removed as soon as the runtime script takes over. Updating from a dev build removes the retired plugin script and keeps your custom scripts.
+
+
 
 ###2026.12.17.07
 - Fix: Keep VM folder names, previews and Autostart switches steady when every VM is in a collapsed folder, including after resizing the page or changing themes.

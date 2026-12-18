@@ -6,9 +6,9 @@
 <!ENTITY launch "Settings/FolderViewPlus">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/dev/folderview.plus.plg">
-<!ENTITY version "2026.12.18.04">
-<!ENTITY md5 "fad10a58928311b48d6eef0be4ae62ac">
-<!ENTITY sha256 "6f5d38a0c9232ee8463b3dd830d74b7d2cc62687d7fe2708bd958d92f41c9e80">
+<!ENTITY version "2026.12.18.05">
+<!ENTITY md5 "28cd1382baa565335e2aa7c3649fff32">
+<!ENTITY sha256 "6fd5c8358c004df67ac6c33104afc3e34b60df9262c4fdae63e2bf08a635a46b">
 <!ENTITY iconPackVersion "1.0.0">
 <!ENTITY iconPackMd5 "a149c36b41339949bb5c1eecad550704">
 <!ENTITY iconPackSha256 "992f6c3544a8a3c1db80b861472fdd8b3d499f20f81796ed71405a10beb750bd">
@@ -17,6 +17,12 @@
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="folder-icon.png" support="https://forums.unraid.net/topic/197631-plugin-folderview-plus/" min="7.0.0">
     <CHANGES>
+
+###2026.12.18.05
+- Fix: Docker folders can now recover older dockerMan and Compose members after an image update, including Nextcloud AIO containers without a service label. Thanks to Frazzer951 for the original patch and deedaleet for the Compose and AIO examples in PR #149.
+- Reliability: When a container is renamed and another takes its old name, folder membership and actions follow the original container ID. Incomplete inventory data and conflicting ownership details block automatic recovery.
+
+
 
 ###2026.12.18.04
 - Feature: Choose Slide, Swing, Jelly, Orbit, Heartbeat or Nod in the folder editor. Preview each effect on the folder icon and name before saving. The new effects play once per hover on the Docker and VM tabs and Dashboard widgets and respect reduced motion.

@@ -2037,7 +2037,7 @@
             ];
         }
 
-        $info = readInfo($type);
+        $info = readInfo($type, requireComplete: $type === 'docker');
         $config = readRuntimeSnapshotConfig($type);
         $membership = fvplusBuildMembershipSnapshot($type, $config['folders'], $config['prefs']['autoRules'] ?? [], $info);
         $current = [];

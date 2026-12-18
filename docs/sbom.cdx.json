@@ -1,13 +1,13 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:1cb6d9c2-8f70-8d2f-a3c1-f9bf973856f6",
+  "serialNumber": "urn:uuid:d1299b6d-40a7-8cc2-87e1-9ecb7fa54d18",
   "version": 1,
   "metadata": {
     "component": {
       "type": "application",
       "name": "FolderView Plus",
-      "version": "2026.12.18.04",
+      "version": "2026.12.18.05",
       "properties": [
         {
           "name": "folderview-plus:runtime-dependencies",

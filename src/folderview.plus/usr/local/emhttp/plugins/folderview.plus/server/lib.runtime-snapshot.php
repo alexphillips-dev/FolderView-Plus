@@ -65,6 +65,8 @@ function runtimeSnapshotStateProjection(string $type, array $runtime): array {
             'labels' => $labels,
             'image' => (string)($entry['image'] ?? $entry['Image'] ?? $entry['info']['Config']['Image'] ?? ''),
             'identity' => $identity['containerId'],
+            'incompleteInventory' => $identity['incompleteInventory'],
+            'identityImage' => $identity['image'],
             'templateFingerprint' => $identity['templateFingerprint'],
             'state' => $state,
             'running' => $running,

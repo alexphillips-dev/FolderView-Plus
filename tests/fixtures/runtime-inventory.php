@@ -82,6 +82,7 @@ namespace {
             }
             $name = 'docker-present';
             foreach ($GLOBALS['inventory_docker'] as $item) if (($item['Id'] ?? '') === $id) $name = ltrim($item['Names'][0] ?? '', '/');
+            if ($name === ($GLOBALS['inventory_request']['missingDetail'] ?? null)) return [];
             if (isset($GLOBALS['inventory_request']['details'][$name])) return ['Name' => "/$name"] + $GLOBALS['inventory_request']['details'][$name];
             return ['Name' => "/$name", 'Config' => ['Image' => 'fixture/image:latest'],
                 'State' => ['Running' => false], 'HostConfig' => ['NetworkMode' => 'host']];

@@ -73,10 +73,10 @@
         }
         if (matchesDockerIdentityId(saved.containerId || saved.container_id || saved.id, live?.containerId, prefixCounts)) return true;
         if (!sameName || !live?.containerId) return false;
-        const template = String(saved.templateFingerprint || '').trim().toLowerCase();
-        if (/^[a-f0-9]{64}$/.test(template) && template === live.templateFingerprint) return true;
-        return Boolean(saved.composeProject && saved.composeService
-            && saved.composeProject === live.composeProject && saved.composeService === live.composeService);
+        const template = String(saved.templateFingerprint || '').trim().toLowerCase(), fingerprint = /^[a-f0-9]{64}$/;
+        if (fingerprint.test(template) && template === live.templateFingerprint) return true;
+        if (!saved.composeProject && !saved.compose_project && !saved.composeService) return !fingerprint.test(template) && fingerprint.test(String(live.templateFingerprint || ''));
+        return Boolean(saved.composeProject && saved.composeService && saved.composeProject === live.composeProject && saved.composeService === live.composeService);
     };
     const buildManualMatcher = (type, infoByName) => {
         const facts = new Map(Object.entries(infoByName || {}).map(([name, item]) => [name, item?.identity || runtimeMemberIdentityFacts(type, item)]));

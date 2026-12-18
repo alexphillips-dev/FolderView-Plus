@@ -51,8 +51,8 @@ function fvplusMatchesSavedMemberIdentity(string $type, ?array $saved, array $li
     if (!$sameName || $right === '') return false;
     $template = strtolower(trim((string)($saved['templateFingerprint'] ?? '')));
     if (preg_match('/^[a-f0-9]{64}$/D', $template) && $template === ($live['templateFingerprint'] ?? '')) return true;
-    $project = (string)($saved['composeProject'] ?? $saved['compose_project'] ?? '');
-    $service = (string)($saved['composeService'] ?? '');
+    $project = (string)($saved['composeProject'] ?? $saved['compose_project'] ?? ''); $service = (string)($saved['composeService'] ?? '');
+    if ($project === '' && $service === '') return !preg_match('/^[a-f0-9]{64}$/D', $template) && preg_match('/^[a-f0-9]{64}$/D', (string)($live['templateFingerprint'] ?? '')) === 1;
     return $project !== '' && $service !== '' && $project === ($live['composeProject'] ?? '') && $service === ($live['composeService'] ?? '');
 }
 

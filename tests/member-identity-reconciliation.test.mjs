@@ -205,6 +205,48 @@ test('same-name Docker recreation requires the same trusted owner and provider a
     assert.deepEqual(utils.buildMembershipSnapshot({ type: 'docker', folders, infoByName: inventory }).byFolder.owner.liveMembers, []);
 });
 
+test('a legacy Docker identity without an owner key follows a same-name recreation from a user template', () => {
+    const templateFingerprint = 'c'.repeat(64), currentId = 'b'.repeat(64);
+    const legacy = { kind: 'docker', containerId: 'cef7d548504b', image: 'lscr.io/linuxserver/radarr:latest',
+        imageId: '04654d23dd48', composeProject: '', template: '', mountDestinations: ['/config'] };
+    const folders = { media: { name: 'Media', containers: ['radarr'], memberIdentities: { radarr: legacy } } };
+    const recreated = { name: 'radarr', Id: currentId, Image: 'lscr.io/linuxserver/radarr:latest', templateFingerprint };
+    const inventory = { radarr: recreated };
+
+    assert.deepEqual(utils.buildMembershipSnapshot({ type: 'docker', folders, infoByName: inventory }).byFolder.media.liveMembers, ['radarr']);
+    const { patches, diagnostics } = identity.reconcileFolders('docker', folders, inventory);
+    assert.equal(diagnostics.backfilled, 1);
+    assert.equal(patches.media.memberIdentities.radarr.containerId, currentId);
+    assert.equal(patches.media.memberIdentities.radarr.templateFingerprint, templateFingerprint);
+    const stored = persistPatches({ type: 'docker', folders, inventory, patches });
+    assert.equal(stored.result.identityCount, 1);
+    assert.equal(stored.folders.media.memberIdentities.radarr.containerId, currentId);
+    assert.equal(stored.folders.media.memberIdentities.radarr.templateFingerprint, templateFingerprint);
+    assert.deepEqual(stored.membership.media.liveMembers, ['radarr']);
+
+    const unbackfilled = persistPatches({ type: 'docker', folders, inventory, patches: {} });
+    assert.deepEqual(unbackfilled.membership.media.liveMembers, ['radarr']);
+
+    for (const [saved, live] of [
+        [{ ...legacy, templateFingerprint: 'd'.repeat(64) }, recreated],
+        [{ ...legacy, composeProject: 'media', composeService: 'radarr' }, recreated],
+        [legacy, { ...recreated, templateFingerprint: '' }]
+    ]) {
+        const strictFolders = { media: { ...folders.media, memberIdentities: { radarr: saved } } };
+        const strictInventory = { radarr: live };
+        assert.deepEqual(identity.reconcileFolders('docker', strictFolders, strictInventory).patches, {});
+        assert.deepEqual(utils.buildMembershipSnapshot({ type: 'docker', folders: strictFolders, infoByName: strictInventory }).byFolder.media.liveMembers, []);
+        const rejected = persistPatches({ type: 'docker', folders: strictFolders, inventory: strictInventory,
+            patches: { media: { previousIdentities: { radarr: saved }, memberIdentities: { radarr: identity.buildRuntimeIdentity('docker', live) } } } });
+        assert.equal(rejected.result.identityCount, 0);
+        assert.deepEqual(rejected.membership.media.liveMembers, []);
+    }
+
+    const renamed = identity.reconcileFolders('docker', folders, { 'radarr-4k': { ...recreated, name: 'radarr-4k' } });
+    assert.deepEqual(renamed.patches, {});
+    assert.deepEqual(renamed.folders.media.containers, ['radarr']);
+});
+
 test('automatic rule and label membership remain independent of an unresolved manual reference', () => {
     const folders = {
         owner: { name: 'Owner', containers: ['same'], memberIdentities: { same: { kind: 'docker', containerId: 'a'.repeat(64) } } },

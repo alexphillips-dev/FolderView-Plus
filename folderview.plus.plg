@@ -6,9 +6,9 @@
 <!ENTITY launch "Settings/FolderViewPlus">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/dev/folderview.plus.plg">
-<!ENTITY version "2026.12.18.05">
-<!ENTITY md5 "28cd1382baa565335e2aa7c3649fff32">
-<!ENTITY sha256 "6fd5c8358c004df67ac6c33104afc3e34b60df9262c4fdae63e2bf08a635a46b">
+<!ENTITY version "2026.12.18.06">
+<!ENTITY md5 "526a61d70409efda296c563d1ad38a5c">
+<!ENTITY sha256 "449c6c9935e5c59e64bd7e17944b1dbdf10bf69797ba6bbc56644e0a70281887">
 <!ENTITY iconPackVersion "1.0.0">
 <!ENTITY iconPackMd5 "a149c36b41339949bb5c1eecad550704">
 <!ENTITY iconPackSha256 "992f6c3544a8a3c1db80b861472fdd8b3d499f20f81796ed71405a10beb750bd">
@@ -17,6 +17,12 @@
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="folder-icon.png" support="https://forums.unraid.net/topic/197631-plugin-folderview-plus/" min="7.0.0">
     <CHANGES>
+
+###2026.12.18.06
+- Fix: In Basic settings, tapping or swiping across a Docker or VM folder row no longer replaces the page with an error. Scrolling or a row refresh cancels a pending long press.
+- Fix: Holding a folder row opens quick actions once. Lifting your finger leaves the menu open without selecting an action.
+
+
 
 ###2026.12.18.05
 - Fix: Docker folders can now recover older dockerMan and Compose members after an image update, including Nextcloud AIO containers without a service label. Thanks to Frazzer951 for the original patch and deedaleet for the Compose and AIO examples in PR #149.

@@ -217,7 +217,8 @@
     { "file": "tests/browser/cases/docker-hidden-folders.mjs", "limit": 27, "owner": "fixture hidden-folder recovery cases" },
     { "file": "tests/browser/helpers/docker-hidden-folder-context.mjs", "limit": 32, "owner": "fixture hidden-folder timing and theme assertions" },
     { "file": "tests/browser/cases/settings.mjs", "limit": 635, "owner": "fixture Settings cases", "requiredImports": ["./settings-tree-persistence.mjs", "./settings-search-unicode.mjs", "./filter-view-settings-fixes.mjs"] },
-    { "file": "tests/browser/cases/filter-view-settings-fixes.mjs", "limit": 430, "owner": "Settings view persistence, runtime filters and Docker start order recovery", "requiredImports": ["../helpers/filter-view-settings-host.mjs", "./vm-runtime-recovery.mjs", "./startup-durable-replay.mjs"] },
+    { "file": "tests/browser/cases/filter-view-settings-fixes.mjs", "limit": 430, "owner": "Settings view persistence, runtime filters and Docker start order recovery", "requiredImports": ["../helpers/filter-view-settings-host.mjs", "./vm-runtime-recovery.mjs", "./startup-durable-replay.mjs", "./settings-row-touch.mjs"] },
+    { "file": "tests/browser/cases/settings-row-touch.mjs", "limit": 95, "owner": "Settings folder row touch gestures and long-press cancellation", "requiredImports": ["../helpers/filter-view-settings-host.mjs"] },
     { "file": "tests/browser/cases/startup-durable-replay.mjs", "limit": 45, "owner": "Startup preference edits survive hard reload and replay", "requiredImports": ["./startup-draft-focus.mjs"] },
     { "file": "tests/browser/cases/startup-draft-focus.mjs", "limit": 60, "owner": "Startup draft focus, delayed preferences and successive spinner edits", "requiredImports": ["../helpers/filter-view-settings-host.mjs"] },
     { "file": "tests/browser/cases/vm-runtime-remediation.mjs", "limit": 135, "owner": "VM identity, localized names, and native order and status compatibility", "requiredImports": ["../helpers/runtime-nested-folders.mjs"] },
@@ -309,6 +310,7 @@
         "tests/browser/cases/settings-initial-hydration.mjs",
         "tests/browser/cases/settings.mjs",
         "tests/browser/cases/docker-autostart-cleanup.mjs",
+        "tests/browser/cases/settings-row-touch.mjs",
         "tests/browser/cases/filter-view-settings-fixes.mjs",
         "tests/browser/cases/startup-durable-replay.mjs",
         "tests/browser/cases/startup-draft-focus.mjs",
@@ -451,10 +453,10 @@
         "tests/browser/helpers/icon-pack-filters.mjs",
         "tests/browser/helpers/host-theme.mjs"
       ],
-      "testCount": 283,
-      "assertionCount": 2974,
-      "pageEvaluateCount": 1043,
-      "orderedTitleSha256": "3e6e1a1bccd76141f28ef1d283aeac7e3a38c3a3bb1cee51ed4579086c80004f"
+      "testCount": 284,
+      "assertionCount": 2995,
+      "pageEvaluateCount": 1045,
+      "orderedTitleSha256": "1c981dfe3134b4862fccd69fb368b57bbbf0ce8ac78696e4d8e954885a8284f4"
     }
   }
 }

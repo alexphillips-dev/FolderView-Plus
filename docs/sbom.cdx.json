@@ -106,9 +106,9 @@
     {
       "type": "application",
       "name": "github/codeql-action",
-      "version": "819595899d1cfe1cc8699600736abce75d59edb3",
+      "version": "536ab0cf61cdc964bbc218ac93b5274e7c297b2c",
       "scope": "optional",
-      "purl": "pkg:github/github/codeql-action@819595899d1cfe1cc8699600736abce75d59edb3",
+      "purl": "pkg:github/github/codeql-action@536ab0cf61cdc964bbc218ac93b5274e7c297b2c",
       "properties": [
         {
           "name": "folderview-plus:usage",
@@ -119,9 +119,9 @@
     {
       "type": "application",
       "name": "google/osv-scanner-action",
-      "version": "32d3cd482bdadfb38b186c0ad1b031902d55d932",
+      "version": "a2b667c3c1f146327c5e3ec33cc24173895ae77e",
       "scope": "optional",
-      "purl": "pkg:github/google/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932",
+      "purl": "pkg:github/google/osv-scanner-action@a2b667c3c1f146327c5e3ec33cc24173895ae77e",
       "properties": [
         {
           "name": "folderview-plus:usage",
@@ -1252,7 +1252,7 @@
     {
       "type": "library",
       "name": "fast-check",
-      "version": "4.11.0",
+      "version": "5.0.1",
       "scope": "optional",
       "licenses": [
         {
@@ -1261,7 +1261,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/fast-check@4.11.0"
+      "purl": "pkg:npm/fast-check@5.0.1"
     },
     {
       "type": "library",
@@ -1754,7 +1754,7 @@
     {
       "type": "library",
       "name": "playwright-core",
-      "version": "1.66.0",
+      "version": "1.66.1",
       "scope": "optional",
       "licenses": [
         {
@@ -1763,12 +1763,12 @@
           }
         }
       ],
-      "purl": "pkg:npm/playwright-core@1.66.0"
+      "purl": "pkg:npm/playwright-core@1.66.1"
     },
     {
       "type": "library",
       "name": "playwright",
-      "version": "1.66.0",
+      "version": "1.66.1",
       "scope": "optional",
       "licenses": [
         {
@@ -1777,7 +1777,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/playwright@1.66.0"
+      "purl": "pkg:npm/playwright@1.66.1"
     },
     {
       "type": "library",

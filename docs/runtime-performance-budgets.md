@@ -70,6 +70,36 @@ The size guard already failed on both .02 and .03. To separate prior growth from
 
 Moving shared format and import helpers out of the deferred wizard transfers 1,452 raw bytes and 521 gzip bytes to the setup module while removing 1,552 raw bytes and 468 gzip bytes from the wizard. These changes were applied to both individual asset budgets. The 8% ratchet, existing standard timing limits and package ceilings remain unchanged. The .04 aggregate JavaScript total grew to 1,113,091 gzip bytes, within the remaining allowance. The nine optional files still ship in the package. Their savings are in the initial download and execution work.
 
+## December 29 hosted JavaScript size comparison
+
+The [December 18 stable guard](https://github.com/alexphillips-dev/FolderView-Plus/actions/runs/50344579553/job/155305926410)
+and [December 29 candidate guard](https://github.com/alexphillips-dev/FolderView-Plus/actions/runs/52607924399/job/162790657210)
+used Node 24.22.3, the same size guard and the same baseline. Both use gzip
+level 9 per file. The stable log gives exact aggregate sizes and a passing
+result for each individual file. For the three files below, the old ceiling
+therefore gives an upper bound on the previous size. Only the minimum
+increase supported by that bound is applied to each file.
+
+| JavaScript measurement | Stable bytes | Candidate bytes | Baseline increase | Revised baseline |
+| --- | ---: | ---: | ---: | ---: |
+| Aggregate raw | 5,111,584 | 5,151,450 | 39,866 | 4,787,763 |
+| Aggregate gzip | 1,114,240 | 1,131,446 | 17,206 | 1,050,601 |
+| Settings entrypoint gzip | At most 104,501 | 106,203 | 1,702 | 98,462 |
+| Docker hierarchy gzip | At most 8,709 | 8,790 | 81 | 8,144 |
+| VM entrypoint gzip | At most 39,975 | 40,654 | 679 | 37,692 |
+
+The source change from `bac9f9adf` to `5dd9faac5` includes restore and rule
+reviews in Settings, live membership and status handling in Docker, and
+save confirmation and autostart verification in VMs. The totals cover the
+whole change, including removed code. They do not isolate individual features.
+
+Docker now activates its layout in the page bootstrap. The [hosted runtime
+checks](https://github.com/alexphillips-dev/FolderView-Plus/actions/runs/52607924399/job/162790657253)
+passed with the existing startup limits. The static 8% rule, package limits,
+CSS and combined Settings references, runtime thresholds and workflow
+selection remain unchanged. The revised static references require fresh
+qualification on the final commit.
+
 ## December 2 hosted release comparison
 
 The size guards measured stable `b81fc05db880f1b89b74214494842afc3e6f0461`

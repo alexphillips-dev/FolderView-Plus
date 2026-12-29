@@ -89,7 +89,7 @@
     },
     "scripts/folderviewplus.js": {
       "bytes": 483932,
-      "gzipBytes": 96760
+      "gzipBytes": 98462
     },
     "scripts/folderviewplus.wizard.js": {
       "bytes": 203641,
@@ -105,7 +105,7 @@
     },
     "scripts/docker.runtime.hierarchy.js": {
       "bytes": 42736,
-      "gzipBytes": 8063
+      "gzipBytes": 8144
     },
     "scripts/docker.runtime.actions.js": {
       "bytes": 58568,
@@ -117,7 +117,7 @@
     },
     "scripts/vm.js": {
       "bytes": 167878,
-      "gzipBytes": 37013
+      "gzipBytes": 37692
     },
     "scripts/folder.editor.preview-runtime.js": {
       "bytes": 11174,
@@ -133,9 +133,9 @@
     }
   },
   "totals": {
-    "totalJs": 4747897,
+    "totalJs": 4787763,
     "totalCss": 748778,
-    "totalJsGzip": 1033395,
+    "totalJsGzip": 1050601,
     "totalCssGzip": 107947,
     "settingsRuntimeJs": 1371979,
     "settingsRuntimeJsGzip": 279076

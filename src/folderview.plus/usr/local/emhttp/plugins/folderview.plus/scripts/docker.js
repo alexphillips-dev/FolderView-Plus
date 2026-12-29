@@ -82,7 +82,6 @@ const dockerRuntimeActionsModule = window.FolderViewPlusDockerRuntimeActions || 
 const dockerHostGuardsModule = window.FolderViewPlusDockerHostGuards || null;
 const dockerRuntimeDiagnosticsModule = window.FolderViewPlusDockerRuntimeDiagnostics || null;
 const dockerRuntimeReconcileModule = window.FolderViewPlusDockerRuntimeReconcile || null;
-const dockerCommandViewModule = window.FolderViewPlusDockerCommandView || null;
 const dockerRuntimeColumnControllerModule = window.FolderViewPlusFoundationModules?.dockerColumnController || null;
 const dockerT = (key, fallback = '', ...params) => (
     window.FolderViewPlusI18n?.t(key, fallback, ...params) || fallback || key
@@ -363,7 +362,6 @@ const reportDockerBootstrapDependencyBanner = (missingModules) => dockerRuntimeD
 const reportDockerFatalRuntimeError = (error, options = {}) => dockerRuntimeDiagnostics.reportFatalError(error, options);
 const reportDockerDegradedRuntimeState = (error, options = {}) => dockerRuntimeDiagnostics.reportDegradedState(error, options);
 const inferDockerFatalBannerCategory = (error, fallbackCategory = 'runtime-failed') => dockerRuntimeDiagnostics.inferCategory(error, fallbackCategory);
-const createDockerRuntimeRequest = (url, options = {}) => dockerRuntimeDiagnostics.createRequest(url, options);
 const dockerBootstrapMissingModules = [];
 if (typeof folderBadgeApi?.applyStatus !== 'function') dockerBootstrapMissingModules.push('runtime.folder-badges.js');
 if (typeof window.FolderViewPlusFoundationModules?.pageTitle?.createController !== 'function') dockerBootstrapMissingModules.push('runtime.page-title.js');
@@ -834,6 +832,8 @@ const getDockerRuntimeInfoApi = () => {
             $,
             utils, grouping: dockerFolderGroupingModule,
             buildRuntimeOrderKey: runtimeSnapshotApi?.buildRuntimeOrderKey,
+            lookupRuntimeFolders: runtimeSnapshotApi?.lookupRuntimeFolders,
+            getFolderAncestors: (id) => getFolderAncestors(id),
             getDockerRuntimeInfoMap: () => dockerRuntimeInfoByName,
             setDockerRuntimeInfoMap: (next) => {
                 dockerRuntimeInfoByName = next && typeof next === 'object' ? next : {};
@@ -895,7 +895,8 @@ const getDockerRuntimeHierarchyApi = () => {
             getDirectMemberRowsForFolder: (id) => getDirectMemberRowsForFolder(id),
             forceCollapseFolderRow: (id, syncStatus = true) => forceCollapseFolderRow(id, syncStatus),
             persistExpandedStateFromGlobal: () => persistDockerExpandedStateFromGlobal(),
-            applyFocusedFolderState: () => applyDockerFocusedFolderState(),
+            // Restored member rows can still carry filters from before they were stored.
+            applyFocusedFolderState: () => dockerRuntimeActionBarApi ? applyDockerRuntimeToolbarFilterState() : applyDockerFocusedFolderState(),
             queueRuntimeResizerBind: () => queueDockerRuntimeResizerBind(),
             scheduleRuntimeWidthReflow: (reason, delayMs) => scheduleDockerRuntimeWidthReflow(reason, delayMs),
             buildRuntimeContainerMapForFolder: (folderId, includeDescendants = false) =>
@@ -981,100 +982,11 @@ const getDockerRuntimeActionsApi = () => {
     }
     return dockerRuntimeActionsApi;
 };
-const buildDockerIsolatedViewDeps = () => ({
-    window,
-    document,
-    $,
-    utils,
-    grouping: dockerFolderGroupingModule,
-    escapeHtml: (value) => escapeHtml(value),
-    parseJsonPayloadSafe: (payload) => parseJsonPayloadSafe(payload),
-    normalizeDockerRuntimeInfoMap,
-    mergeDockerRuntimeDetailInfoMap: (details, accepted) => getDockerRuntimeInfoApi().mergeDockerRuntimeDetailInfoMap(details, accepted),
-    reorderFolderSlotsInBaseOrder: (baseOrder, folders, prefs, containersInfo) => reorderFolderSlotsInBaseOrder(baseOrder, folders, prefs, containersInfo),
-    buildFolderDepthById: (folders) => buildFolderDepthById(folders),
-    buildFolderHierarchy: (folders) => buildFolderHierarchy(folders),
-    buildFolderMatchCache: (orderSnapshot, containersInfo, folders, prefs) =>
-        buildDockerFolderMatchCache(orderSnapshot, containersInfo, folders, prefs),
-    readDockerHostOrderFromDom: () => readDockerHostOrderFromDom(),
-    resolveRequestBundle: (options = {}) => {
-        if (
-            options?.forceRefresh !== true
-            && folderReq
-            && folderReq.consumed !== true
-            && Array.isArray(folderReq.render)
-            && folderReq.render.length > 0
-        ) {
-            folderReq.consumed = true;
-            return folderReq;
-        }
-        folderReq = buildDockerFolderReq({
-            liveUpdateStatus: isDockerHostUpdateSyncSuspended()
-        });
-        folderReq.consumed = true;
-        return folderReq;
-    },
-    setRuntimeState: (snapshot = {}) => {
-        const folders = snapshot?.folders && typeof snapshot.folders === 'object' ? snapshot.folders : {};
-        globalFolders = folders;
-        getDockerRuntimeInfoApi().setMembershipSnapshot(utils.getMembershipSnapshotFromCache(snapshot.matchCache));
-        dockerFolderHierarchy = snapshot?.hierarchy && typeof snapshot.hierarchy === 'object'
-            ? snapshot.hierarchy
-            : buildFolderHierarchy(folders);
-        dockerRuntimeInfoByName = snapshot?.runtimeInfoByName && typeof snapshot.runtimeInfoByName === 'object'
-            ? snapshot.runtimeInfoByName
-            : {};
-        folderTypePrefs = applyDockerPinnedFolderPrefsOverride(
-            dockerPrefsCoordinator
-                ? dockerPrefsCoordinator.reconcile('docker', snapshot?.prefs || {})
-                : (snapshot?.prefs || {})
-        );
-        lastAppliedRuntimePrefs = folderTypePrefs;
-        dockerRuntimeLastRenderGeneration = Number(snapshot?.generation || dockerRuntimeLastRenderGeneration || 0);
-        lastLiveRefreshStateSignature = String(snapshot?.stateSignature || lastLiveRefreshStateSignature || '');
-        lastLiveRefreshStateEntityCount = Object.keys(dockerRuntimeInfoByName || {}).length;
-        resolveDockerStrictPerformanceProfile(folderTypePrefs, globalFolders, dockerRuntimeInfoByName);
-        dockerRuntimeStateStore.set({
-            pinnedFolderIds: Array.isArray(folderTypePrefs?.pinnedFolderIds) ? [...folderTypePrefs.pinnedFolderIds] : []
-        });
-        applyRuntimePrefs(folderTypePrefs);
-        queueDockerRuntimePrivacyServerReconcile(folderTypePrefs);
-    },
-    getScopedRuntimeContainersForFolder: (folderId, includeDescendants = true) =>
-        getScopedRuntimeContainersForFolder(folderId, includeDescendants),
-    summarizeFolderActionCounts: (containersMap) => summarizeFolderActionCounts(containersMap),
-    buildStateSignature: (source, fromStateMode = false) => buildDockerStateSignature(source, fromStateMode),
-    readPinnedFolderIds: (prefs = {}) => Array.isArray(prefs?.pinnedFolderIds) ? prefs.pinnedFolderIds : [],
-    isFolderLocked: (folderId) => isDockerFolderLocked(folderId),
-    createFolderBtn: () => createFolderBtn(),
-    editFolder: (id, options = {}) => editFolder(id, options),
-    actionFolder: (id, action, options = {}) => actionFolder(id, action, options),
-    updateFolder: (id, options = {}) => updateFolder(id, options),
-    forceUpdateFolder: (id, options = {}) => forceUpdateFolder(id, options),
-    getSafeWebuiUrl: (value) => getSafeWebuiUrl(value),
-    openFolderWebuisFromMenu: (id, runningOnly = true, includeDescendants = false, profileId = '') =>
-        openFolderWebuisFromMenu(id, runningOnly, includeDescendants, profileId),
-    openWebuiInNewTab: (url) => openWebuiInNewTab(url),
-    openWebuiPopupWindow: (url, targetName = '_blank') => openWebuiPopupWindow(url, targetName),
-    openTerminal: (type, containerName, shellValue) => openTerminal(type, containerName, shellValue),
-    appendDockerPreviewActionButtons: ($target, settings = {}, containerName = '', shellValue = '/bin/sh', webuiUrl = '', options = {}) =>
-        appendDockerPreviewActionButtons($target, settings, containerName, shellValue, webuiUrl, options),
-    toggleFolderPin: (folderId) => toggleDockerFolderPin(folderId),
-    toggleFolderLock: (folderId) => toggleDockerFolderLock(folderId),
-    queueLoadlistRefresh: (options = {}) => queueLoadlistRefresh(options),
-    debugEnabled: FOLDER_VIEW_DEBUG_MODE
-});
-const getDockerCommandViewApi = () => {
-    if (
-        !dockerCommandViewApi
-        && dockerCommandViewModule
-        && window.FolderViewPlusDockerCommandViewModuleLoaded === true
-        && typeof dockerCommandViewModule.createApi === 'function'
-    ) {
-        dockerCommandViewApi = dockerCommandViewModule.createApi(buildDockerIsolatedViewDeps());
-    }
-    return dockerCommandViewApi;
-};
+const resumeDockerEditorOrder = dockerRuntimeActionsModule?.createEditorOrderSync?.({
+    requestClient: pluginRequestClient,
+    confirm: (options) => window.FolderViewPlusUI.confirm(options),
+    isPageCurrent: () => !dockerRuntimePageDisposed
+}) || (() => {});
 const buildDockerDiagnosticsCorrelationContext = () => ({
     currentPage: String(location?.pathname || ''),
     listViewMode: readDockerListViewMode(),
@@ -1380,16 +1292,10 @@ const {
     openWebuiPopupWindow
 } = dockerRuntimeSecurityApi;
 const getPreviewContainerStatusMeta = (entry = {}) => {
-    const running = entry?.state === true;
-    const paused = running && entry?.pause === true;
-    if (running && paused) {
-        return { key: 'paused', icon: 'fa-pause', className: 'fv-preview-status-paused' };
-    }
-    if (running) {
-        return { key: 'started', icon: 'fa-play', className: 'fv-preview-status-started' };
-    }
-    return { key: 'stopped', icon: 'fa-square', className: 'fv-preview-status-stopped' };
+    const { key, icon } = window.FolderViewPlusFoundationModules.runtimeMemberModel.dockerRuntimeStateMeta(entry);
+    return { key, icon, className: `fv-preview-status-${key}` };
 };
+const dockerStateLabel = key => key === 'unknown' ? dockerT('common.runtime.unknown', 'Unknown') : $.i18n(key);
 const normalizePreviewStatusMode = (value) => {
     const normalized = String(value || '').trim().toLowerCase();
     if (['none', 'hide', 'hidden', 'off', 'false', '0', 'no'].includes(normalized)) {
@@ -1417,7 +1323,7 @@ const buildDockerPreviewItem = ({ entry = {}, settings = {}, autostart = false }
     const safeName = escapeHtml(entry?.name || '');
     const safeIcon = sanitizeImageSrc(entry?.icon || '/plugins/dynamix.docker.manager/images/question.png');
     const previewStateMeta = getPreviewContainerStatusMeta(entry);
-    const stateLabel = escapeHtml($.i18n(previewStateMeta.key));
+    const stateLabel = escapeHtml(dockerStateLabel(previewStateMeta.key));
     const previewStatusTitle = stateLabel;
     const previewStatusMode = normalizePreviewStatusMode(settings?.preview_status);
     const shouldHidePreviewStatus = previewStatusMode === 'none';
@@ -1842,6 +1748,7 @@ const buildDockerTooltipContent = (ct) => {
             advanced: tooltipShowAdvanced
         })
         : '';
+    const runtimeMeta = window.FolderViewPlusFoundationModules.runtimeMemberModel.dockerRuntimeStateMeta(runtimeEntry);
     const $content = $(`
     <div class="preview-outbox preview-outbox-${safeShortId}">
         <div class="first-row">
@@ -1849,8 +1756,8 @@ const buildDockerTooltipContent = (ct) => {
                 <div class="preview-img"><img src="${safeIcon}" class="img folder-img" data-fv-onerror='this.src="/plugins/dynamix.docker.manager/images/question.png"'></div>
                 <div class="preview-actual-name">
                     <span class="blue-text appname">${safeContainerName}</span><br>
-                    <i class="fa fa-${runtimeEntry.info.State.Running ? (runtimeEntry.info.State.Paused ? 'pause' : 'play') : 'square'} ${runtimeEntry.info.State.Running ? (runtimeEntry.info.State.Paused ? 'paused' : 'started') : 'stopped'} ${runtimeEntry.info.State.Running ? (runtimeEntry.info.State.Paused ? 'orange-text' : 'green-text') : 'red-text'}"></i>
-                    <span class="state"> ${runtimeEntry.info.State.Running ? (runtimeEntry.info.State.Paused ? $.i18n('paused') : $.i18n('started')) : $.i18n('stopped')}</span>
+                    <i class="fa ${runtimeMeta.icon} ${runtimeMeta.className} ${runtimeMeta.colorClass}"></i>
+                    <span class="state"> ${escapeHtml(dockerStateLabel(runtimeMeta.key))}</span>
                 </div>
             </div>
             <table class="preview-status">
@@ -1867,16 +1774,16 @@ const buildDockerTooltipContent = (ct) => {
                 <div class="action">
                     <div class="action-left">
                         <ul class="fa-ul">
-                            ${(runtimeEntry.info.State.Running && !runtimeEntry.info.State.Paused) ? 
+                            ${runtimeMeta.key === 'started' ?
                                 `${safeTooltipWebUiUrl ? `<li><a class="fv-runtime-webui-link" href="${safeTooltipWebUiUrl}" target="_blank" rel="noopener noreferrer"><i class="fa fa-globe" aria-hidden="true"></i> ${$.i18n('webui')}</a></li>` : ''}
                                  ${safeTooltipTsWebUiUrl ? `<li><a class="fv-runtime-webui-link" href="${safeTooltipTsWebUiUrl}" target="_blank" rel="noopener noreferrer"><i class="fa fa-shield" aria-hidden="true"></i> ${$.i18n('tailscale-webui')}</a></li>` : ''}
                                  <li><a href="#" class="fv-runtime-action" data-action="console" data-container-name="${safeContainerName}" data-shell-value="${escapeHtml(shellValue)}"><i class="fa fa-terminal" aria-hidden="true"></i> ${$.i18n('console')}</a></li>`
                             : ''}
-                            ${!runtimeEntry.info.State.Running ? `<li><a href="#" class="fv-runtime-action" data-action="start" data-container-id="${safeShortId}"><i class="fa fa-play" aria-hidden="true"></i> ${$.i18n('start')}</a></li>` : 
-                                `${runtimeEntry.info.State.Paused ? `<li><a href="#" class="fv-runtime-action" data-action="resume" data-container-id="${safeShortId}"><i class="fa fa-play" aria-hidden="true"></i> ${$.i18n('resume')}</a></li>` : 
-                                    `<li><a href="#" class="fv-runtime-action" data-action="stop" data-container-id="${safeShortId}"><i class="fa fa-stop" aria-hidden="true"></i> ${$.i18n('stop')}</a></li>
-                                     <li><a href="#" class="fv-runtime-action" data-action="pause" data-container-id="${safeShortId}"><i class="fa fa-pause" aria-hidden="true"></i> ${$.i18n('pause')}</a></li>`}
-                            <li><a href="#" class="fv-runtime-action" data-action="restart" data-container-id="${safeShortId}"><i class="fa fa-refresh" aria-hidden="true"></i> ${$.i18n('restart')}</a></li>`}
+                            ${runtimeMeta.key === 'stopped' ? `<li><a href="#" class="fv-runtime-action" data-action="start" data-container-id="${safeShortId}"><i class="fa fa-play" aria-hidden="true"></i> ${$.i18n('start')}</a></li>` : ''}
+                            ${runtimeMeta.paused ? `<li><a href="#" class="fv-runtime-action" data-action="resume" data-container-id="${safeShortId}"><i class="fa fa-play" aria-hidden="true"></i> ${$.i18n('resume')}</a></li>` : ''}
+                            ${runtimeMeta.active ? `<li><a href="#" class="fv-runtime-action" data-action="stop" data-container-id="${safeShortId}"><i class="fa fa-stop" aria-hidden="true"></i> ${$.i18n('stop')}</a></li>` : ''}
+                            ${runtimeMeta.key === 'started' ? `<li><a href="#" class="fv-runtime-action" data-action="pause" data-container-id="${safeShortId}"><i class="fa fa-pause" aria-hidden="true"></i> ${$.i18n('pause')}</a></li>` : ''}
+                            ${runtimeMeta.key !== 'unknown' ? `<li><a href="#" class="fv-runtime-action" data-action="restart" data-container-id="${safeShortId}"><i class="fa fa-refresh" aria-hidden="true"></i> ${$.i18n('restart')}</a></li>` : ''}
                             <li><a href="#" class="fv-runtime-action" data-action="logs" data-container-name="${safeContainerName}"><i class="fa fa-navicon" aria-hidden="true"></i> ${$.i18n('logs')}</a></li>
                             ${runtimeEntry.info.template ? `<li><a href="#" class="fv-runtime-action" data-action="edit" data-container-name="${safeContainerName}" data-template-path="${escapeHtml(templatePath)}"><i class="fa fa-wrench" aria-hidden="true"></i> ${$.i18n('edit')}</a></li>` : ''}
                             <li><a href="#" class="fv-runtime-action" data-action="remove" data-container-name="${safeContainerName}" data-image-id="${safeImageShortId}" data-container-id="${safeShortId}"><i class="fa fa-trash" aria-hidden="true"></i> ${$.i18n('remove')}</a></li>
@@ -1914,9 +1821,14 @@ const buildDockerTooltipContent = (ct) => {
             </div>
         </div>
     `);
+    const rules = window.FolderViewPlusFoundationModules.utilityRules;
+    const currentKey = () => {
+        const live = getDockerRuntimeContainerInfo(containerName);
+        return live && live.shortId === runtimeEntry.shortId ? rules.dockerRuntimeStateKind(live) : 'unknown';
+    };
     $content.on('click', 'a.fv-runtime-webui-link', (event) => {
         event.preventDefault();
-        openWebuiInNewTab(event.currentTarget?.href || '');
+        if (currentKey() === 'started') openWebuiInNewTab(event.currentTarget?.href || '');
     });
     $content.on('click', '.fv-runtime-toggle-info-list', function(event) {
         event.preventDefault();
@@ -1934,6 +1846,8 @@ const buildDockerTooltipContent = (ct) => {
         const containerId = String($link.attr('data-container-id') || '').trim();
         const actionMap = new Set(['start', 'resume', 'stop', 'pause', 'restart']);
         if (actionMap.has(action) && containerId) {
+            const key = currentKey();
+            if (action === 'restart' ? key === 'unknown' : !rules.isRuntimeActionAllowed('docker', action, key)) return;
             const refreshTarget = getDockerRuntimeReconcileApi()?.getLifecycleRefreshCallbackName?.() || 'loadlist';
             if (refreshTarget === 'loadlist') getDockerRuntimeDiagnosticsApi()?.markReloadSource?.('plugin-action-followup');
             eventControl({ action, container: containerId }, refreshTarget);
@@ -1944,6 +1858,7 @@ const buildDockerTooltipContent = (ct) => {
             return;
         }
         if (action === 'console') {
+            if (currentKey() !== 'started') return;
             openTerminal('docker', actionContainerName, String($link.attr('data-shell-value') || '').trim() || '/bin/sh');
         } else if (action === 'logs') {
             openTerminal('docker', actionContainerName, '.log');
@@ -3061,15 +2976,12 @@ const parseJsonPayloadSafe = (payload) => {
 };
 
 const normalizeDockerStateToken = (entry, fromStateMode = false) => {
-    if (!entry || typeof entry !== 'object') {
-        return 's:0::';
-    }
+    if (!entry || typeof entry !== 'object') return 'u:0::';
     const normalizeUpdatedToken = (value) => (entry.isRebuildReady === true ? 'rb' : (value === false ? 'u0' : (value === true ? 'u1' : 'ux')));
+    const meta = window.FolderViewPlusFoundationModules.runtimeMemberModel.dockerRuntimeStateMeta(entry);
+    const status = { started: 'r', paused: 'p', stopped: 's', unknown: 'u' }[meta.key];
+    const autostart = meta.autostart ? '1' : '0';
     if (fromStateMode) {
-        const running = entry.running === true;
-        const paused = entry.paused === true;
-        const status = running ? (paused ? 'p' : 'r') : 's';
-        const autostart = entry.autostart === true ? '1' : '0';
         const manager = String(entry.manager || '').trim();
         const updated = normalizeUpdatedToken(entry.Updated);
         const label = String(entry.folderLabel || '').trim();
@@ -3078,11 +2990,7 @@ const normalizeDockerStateToken = (entry, fromStateMode = false) => {
     const info = entry.info && typeof entry.info === 'object' ? entry.info : {};
     const state = info.State && typeof info.State === 'object' ? info.State : {};
     const labels = entry.Labels && typeof entry.Labels === 'object' ? entry.Labels : {};
-    const running = state.Running === true;
-    const paused = state.Paused === true;
-    const status = running ? (paused ? 'p' : 'r') : 's';
     const manager = String(state.manager || '').trim();
-    const autostart = !(state.Autostart === false) ? '1' : '0';
     const updated = normalizeUpdatedToken(state.Updated);
     const label = getFolderLabelValue(labels);
     return `${status}:${autostart}:${manager}:${updated}:${label}`;
@@ -3127,17 +3035,17 @@ const renderRuntimeHealthBadge = (folders, prefs) => {
     let startedFolders = 0;
     let pausedFolders = 0;
     let stoppedFolders = 0;
+    let unknownFolders = 0;
     for (const folder of Object.values(folderMap)) {
         const status = folder?.status || {};
         const started = Number(status.started || 0);
         const paused = Number(status.paused || 0);
-        const stopped = Number(status.stopped || 0);
         if (started > 0) {
             startedFolders += 1;
         } else if (paused > 0) {
             pausedFolders += 1;
-        } else if (stopped > 0) {
-            stoppedFolders += 1;
+        } else if (status.unknown > 0) {
+            unknownFolders += 1;
         } else {
             stoppedFolders += 1;
         }
@@ -3158,10 +3066,12 @@ const renderRuntimeHealthBadge = (folders, prefs) => {
     badge.classList.remove('is-warning', 'is-danger');
     if (stoppedFolders > 0 || providerHealth?.severity === 'danger') {
         badge.classList.add('is-danger');
-    } else if (pausedFolders > 0 || providerHealth?.severity === 'warning') {
+    } else if (pausedFolders > 0 || unknownFolders > 0 || providerHealth?.severity === 'warning') {
         badge.classList.add('is-warning');
     }
-    badge.textContent = dockerT("common.health.folder-summary", "Folder health: $1 running | $2 paused | $3 stopped", startedFolders, pausedFolders, stoppedFolders);
+    badge.textContent = unknownFolders > 0
+        ? dockerT("common.health.vm-folder-summary-unknown", "Folder health: $1 running | $2 paused | $3 stopped | $4 unknown", startedFolders, pausedFolders, stoppedFolders, unknownFolders)
+        : dockerT("common.health.folder-summary", "Folder health: $1 running | $2 paused | $3 stopped", startedFolders, pausedFolders, stoppedFolders);
     if (providerHealth) {
         const providerLabel = document.createElement('span');
         providerLabel.textContent = providerHealth.text;
@@ -3315,7 +3225,9 @@ const hasUnsettledDockerPostRenderAssets = () => Array.from(document.querySelect
     .some((img) => img && img.complete === false);
 
 const queueConditionalDockerPostRenderPolish = ({ delayMs, reason, folderIds = [], signatureRef = null }) => {
+    const body = dockerHostAdapter?.getPrimaryBody?.();
     window.setTimeout(() => {
+        if (dockerRuntimePageDisposed || body !== dockerHostAdapter?.getPrimaryBody?.()) return;
         const currentSignature = readDockerPostRenderPolishSignature();
         const previousSignature = signatureRef && typeof signatureRef === 'object'
             ? String(signatureRef.value || '')
@@ -3391,6 +3303,7 @@ const hideDockerRuntimeLoadingOverlay = () => {
 const scheduleDockerPostRenderPolish = (folderIds = []) => {
     const safeFolderIds = Array.isArray(folderIds) ? folderIds.slice() : [];
     const run = () => {
+        if (dockerRuntimePageDisposed) return;
         dockerRuntimePerformanceTelemetry?.begin?.('postRenderPolish');
         const signatureRef = { value: readDockerPostRenderPolishSignature() };
         startFolderRowCenterObserver();
@@ -3427,7 +3340,7 @@ const scheduleDockerPostRenderPolish = (folderIds = []) => {
 const normalizeDockerPageViewMode = (value) => (
     typeof utils.normalizeRuntimePageViewMode === 'function'
         ? utils.normalizeRuntimePageViewMode(value)
-        : (['host', 'command'].includes(String(value || '').trim().toLowerCase()) ? String(value || '').trim().toLowerCase() : 'folderview')
+        : (String(value || '').trim().toLowerCase() === 'host' ? 'host' : 'folderview')
 );
 
 const resolveDockerPageViewMode = (prefs = folderTypePrefs) => normalizeDockerPageViewMode(
@@ -3527,6 +3440,7 @@ const resolveDockerBootstrapPrefsFromRequestBundle = async (requestBundle) => {
     }
     try {
         const payload = await Promise.resolve(prefsRequest);
+        if (dockerRuntimePageDisposed || requestBundle.generation !== dockerBootstrapGeneration) return;
         const parsed = typeof payload === 'string' ? parseJsonPayloadSafe(payload) : payload;
         const nextPrefs = applyDockerPinnedFolderPrefsOverride(normalizeDockerPrefsResponse(parsed || {}));
         folderTypePrefs = nextPrefs;
@@ -3535,13 +3449,6 @@ const resolveDockerBootstrapPrefsFromRequestBundle = async (requestBundle) => {
         return nextPrefs;
     } catch (_error) {
         return ensureDockerBootstrapPrefs();
-    }
-};
-
-const unmountDockerCommandView = () => {
-    const commandViewApi = getDockerCommandViewApi();
-    if (commandViewApi && typeof commandViewApi.unmount === 'function') {
-        commandViewApi.unmount();
     }
 };
 
@@ -3674,17 +3581,16 @@ const restoreDockerNativeHostList = async (requestBundle = null) => {
         removedDuplicateRows: duplicateRows.length,
         nativeOrderCount: nativeOrder.length
     });
+    void Promise.resolve(requestBundle?.render?.[3]).then((payload) => {
+        if (requestBundle?.generation === dockerBootstrapGeneration) {
+            void resumeDockerEditorOrder(parseJsonPayloadSafe(payload)?.metadata?.pendingDockerOrderRevision);
+        }
+    }).catch(() => {});
     return {
         restoredRows: orderedRows.length,
         removedFolders: folderRows.length,
         removedDuplicateRows: duplicateRows.length
     };
-};
-
-const unmountDockerIsolatedViews = (exceptMode = '') => {
-    if (exceptMode !== 'command') {
-        unmountDockerCommandView();
-    }
 };
 
 const queueDockerRuntimeRenderForPageViewMode = (options = {}) => {
@@ -3710,9 +3616,9 @@ const queueDockerRuntimeRenderForPageViewMode = (options = {}) => {
     return Promise.resolve()
         .then(() => appliedPrefs)
         .then((prefs) => {
+            if (dockerRuntimePageDisposed || requestBundle.generation !== dockerBootstrapGeneration) return releaseWidthBootstrap();
             const mode = resolveDockerPageViewMode(prefs);
             if (mode === 'host') {
-                unmountDockerIsolatedViews();
                 requestBundle.consumed = true;
                 releaseWidthBootstrap();
                 markDockerFatalBannerStep('Docker host list mode active');
@@ -3730,33 +3636,16 @@ const queueDockerRuntimeRenderForPageViewMode = (options = {}) => {
                         hideDockerRuntimeLoadingOverlay();
                         hideDockerRuntimeLoadingRow();
                     });
-            } else if (mode === 'command') {
-                clearDockerUnassignedGroup();
-                unmountDockerIsolatedViews('command');
-                releaseWidthBootstrap();
-                markDockerFatalBannerStep('Docker command view active');
-                recordDockerFatalBannerAction('Docker command view active');
-                const commandViewApi = getDockerCommandViewApi();
-                if (commandViewApi && typeof commandViewApi.mount === 'function') {
-                    return commandViewApi.mount({
-                        suppressLoadingUi: isDockerHostUpdateSyncSuspended()
-                    });
-                }
-                markDockerFatalBannerStep('Docker command view unavailable, falling back to host list');
-                recordDockerFatalBannerAction('Docker command view unavailable');
-                return;
             }
-            unmountDockerIsolatedViews();
             dockerHostLoadOwnsLoadingUi = true;
             queueCreateFoldersRender();
         })
         .catch(() => {
-            unmountDockerIsolatedViews();
             ensureDockerFolderReqForHostRender();
             dockerHostLoadOwnsLoadingUi = true;
             queueCreateFoldersRender();
         })
-        .finally(() => renderDockerRuntimeActionBar(resolveDockerPageViewMode()));
+        .finally(() => { if (!dockerRuntimePageDisposed) renderDockerRuntimeActionBar(resolveDockerPageViewMode()); });
 };
 
 const saveDockerRuntimeToolbarPrefs = async (patch, currentPrefs) => {
@@ -3837,12 +3726,9 @@ if (dockerRuntimeActionBarModule && typeof dockerRuntimeActionBarModule.createAp
     });
 }
 window.FolderViewPlusDockerRuntimeInternals = Object.assign(window.FolderViewPlusDockerRuntimeInternals || {}, {
-    buildDockerIsolatedViewDeps,
-    getDockerCommandViewApi,
     restoreDockerNativeHostList,
     fetchDockerBootstrapPrefs,
     ensureDockerBootstrapPrefs,
-    unmountDockerIsolatedViews,
     queueDockerRuntimeRenderForPageViewMode,
     summarizeDockerRuntimeToolbarState: () => dockerRuntimeActionBarApi?.summarize() || {},
     applyDockerRuntimeToolbarFilterState,
@@ -3850,14 +3736,16 @@ window.FolderViewPlusDockerRuntimeInternals = Object.assign(window.FolderViewPlu
     setDockerRuntimePageViewMode: (mode) => dockerRuntimeActionBarApi?.setPageViewMode(mode)
 });
 const syncDockerVisibleFoldersFromRuntimeCache = (changedNames = null) => {
-    const changedSet = changedNames instanceof Set
-        ? changedNames
-        : (Array.isArray(changedNames) ? new Set(changedNames.map((name) => String(name || '').trim()).filter(Boolean)) : null);
     const runtimeInfoApi = getDockerRuntimeInfoApi();
     const previewActionsApi = getDockerPreviewActionsApi();
     if (runtimeInfoApi?.membershipInputsChanged?.(dockerRuntimeInfoByName)) {
         return queueLoadlistRefresh({ suppressLoadingUi: true, reloadSource: 'plugin-config-revision' });
     }
+    const requested = Object.prototype.toString.call(changedNames) === '[object Set]' ? changedNames
+        : (Array.isArray(changedNames) ? new Set(changedNames.map(name => String(name || '').trim()).filter(Boolean)) : null);
+    const affectedIds = requested ? runtimeInfoApi?.lookupRuntimeFolders?.(requested) ?? null : null;
+    // An empty set still updates unassigned native rows. Unknown membership requires a full refresh.
+    const changedSet = affectedIds ? requested : null;
     if (runtimeInfoApi && previewActionsApi && typeof runtimeInfoApi.buildRuntimeContainerEntry === 'function' && typeof previewActionsApi.syncDockerRuntimeRows === 'function') {
         const runtimeRows = {};
         const names = changedSet ? Array.from(changedSet) : Object.keys(dockerRuntimeInfoByName || {});
@@ -3867,32 +3755,34 @@ const syncDockerVisibleFoldersFromRuntimeCache = (changedNames = null) => {
         previewActionsApi.syncDockerRuntimeRows(runtimeRows, changedSet);
     }
     let patchedFolderCount = 0;
-    Object.entries(globalFolders || {}).forEach(([id, folder]) => {
-        if (!folder || typeof folder !== 'object') {
-            return;
-        }
-        const runtimeContainers = folderHasChildren(id)
+    for (const id of affectedIds ?? Object.keys(globalFolders || {})) {
+        const folder = globalFolders[id];
+        if (!folder || typeof folder !== 'object') continue;
+        const parent = folderHasChildren(id);
+        const runtimeContainers = parent
             ? buildRuntimeContainerMapForFolder(id, true)
             : getFolderRuntimeContainers(folder);
-        if (changedSet && !Object.keys(runtimeContainers).some((name) => changedSet.has(name))) {
-            return;
-        }
         folder.runtimeContainers = runtimeContainers;
         syncDockerFolderMemberRows(id, runtimeContainers, changedSet);
-        if (folderHasChildren(id)) {
+        if (parent) {
             syncParentFolderVisualState(id, folder?.status?.expanded === true);
         } else {
             syncDockerLeafFolderPreviewActions(id, folder, runtimeContainers, changedSet);
         }
         updateFolderRowStatusFromContainers(id, folder, runtimeContainers);
         patchedFolderCount += 1;
-    });
+    }
     renderRuntimeHealthBadge(globalFolders, folderTypePrefs);
-    refreshDockerFolderQuickActionStates();
-    applyDockerFocusedFolderState();
-    dockerHiddenFoldersApi.applyVisibility();
-    applyDockerRuntimeToolbarFilterState();
-    renderDockerRuntimeActionBar(resolveDockerPageViewMode());
+    if (affectedIds) {
+        dockerRuntimeActionBarApi?.sync(resolveDockerPageViewMode(), affectedIds);
+        dockerQuickFinderApi?.refresh();
+    } else {
+        refreshDockerFolderQuickActionStates();
+        applyDockerFocusedFolderState();
+        dockerHiddenFoldersApi.applyVisibility();
+        applyDockerRuntimeToolbarFilterState();
+        renderDockerRuntimeActionBar(resolveDockerPageViewMode());
+    }
     refreshDockerPreviewTooltipContent(changedSet);
     dockerRuntimeStateStore.set({
         rowReconciliation: {
@@ -4523,6 +4413,7 @@ const startDockerListViewModeObserver = () => {
 };
 
 const queueDockerDeferredRuntimeInfoHydration = (generation, fullInfoSource = null) => {
+    if (generation !== dockerBootstrapGeneration) return;
     const hydrationStartedAt = (
         typeof performance !== 'undefined' && typeof performance.now === 'function'
             ? performance.now()
@@ -4538,29 +4429,19 @@ const queueDockerDeferredRuntimeInfoHydration = (generation, fullInfoSource = nu
     const suppliedRequest = typeof fullInfoSource === 'function'
         ? fullInfoSource()
         : fullInfoSource;
-    const requestPromise = suppliedRequest && typeof suppliedRequest.then === 'function'
-        ? suppliedRequest
-        : createDockerRuntimeRequest('/plugins/folderview.plus/server/read_info.php?type=docker', {
-            source: 'runtime-info-full',
-            label: 'Docker runtime details',
-            allowFallback: true,
-            fallbackValue: JSON.stringify({}),
-            fallbackTitle: 'Docker runtime details were partially unavailable',
-            fallbackMessage: 'FolderView Plus rendered the Docker page, but advanced Docker runtime details had to fall back after the initial folder view loaded.',
-            fallbackLead: 'Docker runtime detail hydration fell back to the lightweight state payload.'
-        });
-    const hydrationGeneration = generation;
-    Promise.resolve(requestPromise)
+    Promise.resolve(suppliedRequest ?? requestDockerRuntimeDetails(dockerRuntimeDiagnostics.createRequest))
         .then((payload) => {
-            if (hydrationGeneration !== dockerBootstrapGeneration) {
-                return;
-            }
-            const parsed = parseJsonPayloadSafe(payload);
-            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-                return;
-            }
+            if (generation !== dockerBootstrapGeneration) return;
+            const parsed = typeof payload === 'string' ? JSON.parse(payload) : payload;
+            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || parsed.ok === false
+                || parsed.kind === 'runtime_snapshot') throw new Error('Invalid Docker runtime details.');
             dockerRuntimePerformanceTelemetry?.begin?.('detailHydration');
             const hydration = getDockerRuntimeInfoApi().mergeDockerRuntimeDetailInfoMap(parsed, dockerRuntimeInfoByName, requestedInfo);
+            if (!hydration.diagnostics.enrichedCount) {
+                dockerRuntimePerformanceTelemetry?.end?.('detailHydration');
+                markDockerRuntimeLayoutPhase('full-info-skipped', { generation, ...hydration.diagnostics });
+                return;
+            }
             dockerRuntimeInfoByName = hydration.runtimeMap;
             markDockerFatalBannerStep('Docker runtime details hydrated');
             recordDockerFatalBannerAction('Docker runtime details hydrated');
@@ -4570,15 +4451,17 @@ const queueDockerDeferredRuntimeInfoHydration = (generation, fullInfoSource = nu
                     : Date.now()
             );
             markDockerRuntimeLayoutPhase('full-info-ready', {
-                generation: hydrationGeneration,
+                generation,
                 durationMs: Math.max(0, hydrationFinishedAt - hydrationStartedAt),
                 entityCount: Object.keys(dockerRuntimeInfoByName).length,
                 ...hydration.diagnostics
             });
-            syncDockerVisibleFoldersFromRuntimeCache();
+            syncDockerVisibleFoldersFromRuntimeCache(hydration.enrichedNames);
             dockerRuntimePerformanceTelemetry?.end?.('detailHydration');
             dockerRuntimePerformanceTelemetry?.mark?.('detailsHydrated');
-            const compareGeometry = () => compareDockerPreviewActionGeometry(actionGeometryBeforeHydration);
+            const compareGeometry = () => {
+                if (generation === dockerBootstrapGeneration) compareDockerPreviewActionGeometry(actionGeometryBeforeHydration);
+            };
             if (typeof window.requestAnimationFrame === 'function') {
                 window.requestAnimationFrame(compareGeometry);
             } else {
@@ -4586,9 +4469,7 @@ const queueDockerDeferredRuntimeInfoHydration = (generation, fullInfoSource = nu
             }
         })
         .catch(() => {
-            markDockerRuntimeLayoutPhase('full-info-failed', {
-                generation: hydrationGeneration
-            });
+            if (generation === dockerBootstrapGeneration) markDockerRuntimeLayoutPhase('full-info-failed', { generation });
         });
 };
 const bindDockerPostUpdateRenderReconcile = () => {
@@ -4659,8 +4540,8 @@ const createFolders = async () => {
     markDockerFatalBannerStep('Docker runtime request bundle resolved');
 
     // Parse the results
-    let folders = JSON.parse(prom[0]);
-    const savedOrder = Object.values(JSON.parse(prom[1]));
+    let folders = typeof prom[0] === 'string' ? JSON.parse(prom[0]) : prom[0];
+    const savedOrder = Object.values(typeof prom[1] === 'string' ? JSON.parse(prom[1]) : prom[1]);
     const containersStateInfo = parseJsonPayloadSafe(prom[2]);
     let containersInfo = normalizeDockerRuntimeInfoMap(containersStateInfo, dockerRuntimeInfoByName);
     dockerRuntimeInfoByName = (containersInfo && typeof containersInfo === 'object' && !Array.isArray(containersInfo))
@@ -4926,6 +4807,7 @@ const createFolders = async () => {
     });
     dockerRuntimePerformanceTelemetry?.sampleDom?.('folders-grouped');
     void getDockerApiIntegration()?.prepare?.({ refresh: true }).catch(() => {});
+    if (isCurrent()) void resumeDockerEditorOrder(prefsResponse?.metadata?.pendingDockerOrderRevision);
     } catch (error) {
     if (!isCurrent()) return false;
     reportDockerFatalRuntimeError(error, {
@@ -5019,6 +4901,7 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
     let started = 0;
     let paused = 0;
     let stopped = 0;
+    let unknown = 0;
     let autostart = 0;
     let autostartStarted = 0;
     let managed = 0;
@@ -5257,7 +5140,7 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
         let $targetForAppend; // Used for WebUI, Console, Logs icons
         const previewMode = Number(folder?.settings?.preview || 0);
         const previewStateMeta = getPreviewContainerStatusMeta(entry);
-        const previewStatusTitle = escapeHtml($.i18n(previewStateMeta.key));
+        const previewStatusTitle = escapeHtml(dockerStateLabel(previewStateMeta.key));
         const previewStatusMode = normalizePreviewStatusMode(folder.settings.preview_status);
 
         if (!compactMultiRowPreview && previewStatusMode !== 'none' && (previewMode === 3 || previewMode === 4) && $previewElementTarget.length) {
@@ -5433,6 +5316,7 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
                 if (FOLDER_VIEW_DEBUG_MODE) console.warn(`[FV3_DEBUG] createFolder (id: ${id}): Container ${container_name_in_folder} was MOVED FROM DOM but NOT FOUND IN liveOrderArray for splicing. This might indicate it was already spliced by a previous folder or logic error.`);
             }
 
+            const memberMeta = window.FolderViewPlusFoundationModules.runtimeMemberModel.dockerRuntimeStateMeta(ct);
             newFolder[container_name_in_folder] = {
                 id: ct.shortId,
                 name: ct.info.Name || container_name_in_folder,
@@ -5443,13 +5327,13 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
                     : null,
                 webuiHydrating: ct.info.State.WebUiHydrationPending === true,
                 shell: ct.info.Shell || '/bin/sh',
-                pause: ct.info.State.Paused,
-                state: ct.info.State.Running,
-                autostart: !(ct.info.State.Autostart === false),
-                update: ct.isRebuildReady !== true && ct.info.State.Updated === false && ct.info.State.manager === 'dockerman',
+                pause: memberMeta.paused,
+                state: memberMeta.key === 'unknown' ? null : memberMeta.active,
+                autostart: memberMeta.autostart,
+                update: memberMeta.update,
                 updated: ct.info.State.Updated,
                 isRebuildReady: ct.isRebuildReady,
-                managed: ct.info.State.manager === 'dockerman',
+                managed: memberMeta.managed,
                 manager: ct.info.State.manager
             };
             if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] createFolder (id: ${id}), container ${container_name_in_folder}: Stored in newFolder:`, JSON.parse(JSON.stringify(newFolder[container_name_in_folder])));
@@ -5789,21 +5673,15 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
             else buildMemberPreview(newFolder[container_name_in_folder], $containerTR, bindAdvancedPreviewContext);
             }
 
-            upToDate = upToDate && !newFolder[container_name_in_folder].update;
-            needsRebuild ||= ct.info.State.manager === 'dockerman' && ct.isRebuildReady === true;
-            if (newFolder[container_name_in_folder].state) {
-                if (newFolder[container_name_in_folder].pause) {
-                    paused += 1;
-                } else {
-                    started += 1;
-                }
-            } else {
-                stopped += 1;
-            }
-            const isDockerMan = ct.info.State.manager === 'dockerman';
-            autostart += (isDockerMan && !(ct.info.State.Autostart === false)) ? 1 : 0;
-            autostartStarted += (isDockerMan && !(ct.info.State.Autostart === false) && newFolder[container_name_in_folder].state) ? 1 : 0;
-            managed += newFolder[container_name_in_folder].managed ? 1 : 0;
+            upToDate = upToDate && !memberMeta.update;
+            needsRebuild ||= memberMeta.managed && memberMeta.isRebuildReady;
+            if (memberMeta.paused) paused += 1;
+            else if (memberMeta.active) started += 1;
+            else if (memberMeta.key === 'unknown') unknown += 1;
+            else stopped += 1;
+            autostart += memberMeta.managed && memberMeta.autostart ? 1 : 0;
+            autostartStarted += memberMeta.managed && memberMeta.autostart && memberMeta.active ? 1 : 0;
+            managed += memberMeta.managed ? 1 : 0;
             managerTypes.add(ct.info.State.manager);
             if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] createFolder (id: ${id}), container ${container_name_in_folder}: Updated folder aggregate states:`, { upToDate, started, autostart, autostartStarted, managed, managerTypes: Array.from(managerTypes) });
             folderEvents.dispatchEvent(new CustomEvent('docker-post-folder-preview', {detail: {
@@ -5867,17 +5745,12 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
     applyFolderDropdownStyle($folderRow, folder.settings);
     const $folderIcon = $folderRow.find(`i[id="load-folder-${id}"]`);
     const $folderState = $folderRow.find('span.folder-state');
-    $folderState.removeClass('fv-folder-state-started fv-folder-state-paused fv-folder-state-stopped');
-    if (started > 0) {
-        $folderIcon.attr('class', 'fa fa-play started folder-load-status');
-        $folderState.text(`${started}/${total} ${$.i18n('started')}`).addClass('fv-folder-state-started');
-    } else if (paused > 0) {
-        $folderIcon.attr('class', 'fa fa-pause paused folder-load-status');
-        $folderState.text(`${paused}/${total} ${$.i18n('paused')}`).addClass('fv-folder-state-paused');
-    } else {
-        $folderIcon.attr('class', 'fa fa-square stopped folder-load-status');
-        $folderState.text(`${stopped}/${total} ${$.i18n('stopped')}`).addClass('fv-folder-state-stopped');
-    }
+    $folderState.removeClass('fv-folder-state-started fv-folder-state-paused fv-folder-state-stopped fv-folder-state-unknown');
+    const aggregate = window.FolderViewPlusFoundationModules.runtimeMemberModel.aggregateFolderState({ started, paused, stopped, unknown });
+    $folderIcon.attr('class', `fa ${aggregate.icon} ${aggregate.key} folder-load-status`);
+    const stateLabel = aggregate.key === 'unknown' ? dockerT('common.runtime.1-2-unknown', '$1/$2 unknown', aggregate.count, total)
+        : `${aggregate.count}/${total} ${$.i18n(aggregate.key)}`;
+    $folderState.text(stateLabel).addClass(`fv-folder-state-${aggregate.key}`);
     folderBadgeApi.applyStatus($folderIcon, badgePrefs);
 
     if (!managerTypes.has('dockerman')) {
@@ -5893,7 +5766,7 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
     $folderRow.addClass(managed === 0 ? 'no-managed' : managed === total ? 'managed-full' : 'managed-partial');
     if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] createFolder (id: ${id}): Applied managed status class. Managed: ${managed}, Total: ${Object.values(folder.containers).length}.`);
 
-    folder.status = { upToDate, needsRebuild, started, paused, stopped, autostart, autostartStarted, managed, managerTypes: Array.from(managerTypes), expanded: false };
+    folder.status = { upToDate, needsRebuild, started, paused, stopped, unknown, autostart, autostartStarted, managed, managerTypes: Array.from(managerTypes), expanded: false };
     if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] createFolder (id: ${id}): Set final folder.status object:`, JSON.parse(JSON.stringify(folder.status)));
     if (FOLDER_VIEW_DEBUG_MODE) console.log(`[FV3_DEBUG] createFolder (id: ${id}): Dispatching docker-post-folder-creation event.`);
     folderEvents.dispatchEvent(new CustomEvent('docker-post-folder-creation', {detail: {
@@ -6095,8 +5968,13 @@ const saveDockerRuntimeAutostart = async (input, scope, folderId, targets, previ
             requestTraceId = response.traceId || '';
         });
         if (dockerRuntimePageDisposed) return;
-        if (result.ok) restoreSwitch(enabled);
-        const refreshed = await refreshDockerRuntimeStateInPlace({ apiFirst: false });
+        const refreshed = await refreshDockerRuntimeStateInPlace({ apiFirst: false,
+            acceptRuntime: result.ok ? runtime => targets.every(({ name, id }) => {
+                const fresh = Object.hasOwn(runtime, name) && runtime[name];
+                return fresh?.fullContainerId === id && fresh.manager === 'dockerman' && typeof fresh.autostart === 'boolean';
+            }) : undefined
+        }).catch(() => false);
+        if (dockerRuntimePageDisposed) return;
         if (result.ok) {
             const observed = refreshed && targets.every(target => {
                 const current = readDockerAutostartTarget(target.name, getDockerRuntimeContainerInfo(target.name));
@@ -6104,6 +5982,12 @@ const saveDockerRuntimeAutostart = async (input, scope, folderId, targets, previ
             });
             appendDockerBulkUpdateTrace('autostartUiVerification', { id: requestTraceId,
                 requestedCount: targets.length, outcome: refreshed ? (observed ? 'confirmed' : 'mismatch') : 'unavailable' });
+            if (observed) restoreSwitch(enabled);
+            else window.FolderViewPlusUI.alert({
+                title: $.i18n('exec-error'),
+                message: dockerT('common.runtime.autostart-unconfirmed', 'Autostart could not be confirmed. Check the native switches before trying again.'),
+                tone: 'warning'
+            });
             // Reload the native wait inputs along with the saved checkbox states.
             queueLoadlistRefresh({ suppressLoadingUi: true, reloadSource: 'plugin-action-followup' });
         }
@@ -6301,6 +6185,7 @@ const folderCustomAction = async (id, actionIndex) => {
             // The misspelled key is part of the persisted action format.
             const actionContainers = Array.isArray(act.conatiners) ? act.conatiners : (Array.isArray(act.containers) ? act.containers : []);
             const selectAction = (entry) => {
+                if (typeof entry.state !== 'boolean') return '';
                 if (act.action === 0 && act.modes === 0) return entry.state ? 'stop' : 'start';
                 if (act.action === 0 && act.modes === 1 && entry.state) return entry.pause ? 'resume' : 'pause';
                 if (act.action === 1) {
@@ -7182,7 +7067,6 @@ let folderobserverConfig = {
 };
 let folderReq = { render: [], fullInfo: null, generation: 0 };
 let folderTypePrefs = utils.normalizePrefs({});
-let dockerCommandViewApi = null;
 let dockerBootstrapPrefsPromise = null;
 let queuedLoadlistTimer = null;
 let queuedLoadlistOptions = null;
@@ -7407,6 +7291,7 @@ const refreshDockerRuntimeStateFromPhp = async (options = {}) => {
             fallbackReason = 'empty-runtime-payload';
             throw new Error('Docker runtime state payload was empty.');
         }
+        if (options.acceptRuntime?.(parsed) === false) return false;
         const configurationChanged = snapshot && !dockerRuntimeSnapshotConfigMatches(snapshot);
         if (configurationChanged && !preserveGroupedDom) {
             fallbackReason = 'configuration-changed';
@@ -7432,7 +7317,7 @@ const refreshDockerRuntimeStateFromPhp = async (options = {}) => {
                 structuralChanged: Object.keys(previousRuntimeInfo || {}).length !== Object.keys(nextRuntimeInfo).length,
                 hasChanges: true
             };
-        dockerRuntimeInfoByName = nextRuntimeInfo; dockerQuickFinderApi?.refresh();
+        dockerRuntimeInfoByName = nextRuntimeInfo;
         const nextSignature = buildDockerStateSignature(parsed, true);
         if (nextSignature) {
             lastLiveRefreshStateSignature = nextSignature;
@@ -7518,16 +7403,6 @@ const refreshDockerRuntimeStateInPlace = (options = {}) => {
     dockerRuntimeRefreshQueue = queued.then(() => undefined, () => undefined);
     return queued;
 };
-const readDockerHostOrderFromDom = () => {
-    const order = [];
-    document.querySelectorAll('#docker_list > tr.sortable').forEach((row) => {
-        if (row.classList.contains('folder')) return;
-        const name = readDockerContainerNameFromHostRow(row);
-        if (name) order.push(name);
-    });
-    return order;
-};
-
 const waitForDockerRenderFrame = () => new Promise((resolve) => {
     if (typeof window.requestAnimationFrame === 'function') {
         window.requestAnimationFrame(() => resolve());
@@ -7675,6 +7550,12 @@ function buildDockerFolderReq(options = {}) {
     const cacheBust = Date.now();
     const liveUpdateStatus = options?.liveUpdateStatus === true || isDockerHostUpdateSyncSuspended();
     const generation = ++dockerBootstrapGeneration;
+    const ready = window.FolderViewPlusFoundationModules?.editorSave?.ready;
+    const isCurrent = () => !dockerRuntimePageDisposed && generation === dockerBootstrapGeneration;
+    const createDockerRuntimeRequest = (url, options = {}) => {
+        const readDocker = () => isCurrent() ? dockerRuntimeDiagnostics.createRequest(url, options) : null;
+        return ready ? ready.then(readDocker, readDocker) : readDocker();
+    };
     appendDockerRequestBundleTrace('buildDockerFolderReq', {
         currentPage: String(location?.pathname || ''),
         generation,
@@ -7702,21 +7583,13 @@ function buildDockerFolderReq(options = {}) {
             fallbackValue: JSON.stringify({ ok: false, prefs: {} })
         })
     ];
-    const legacyFullInfoFactory = () => createDockerRuntimeRequest(buildDockerRuntimeInfoUrl('full', cacheBust), {
-        source: 'runtime-info-full',
-        label: 'Docker runtime details',
-        allowFallback: true,
-        fallbackValue: JSON.stringify({}),
-        fallbackTitle: 'Docker runtime details were partially unavailable',
-        fallbackMessage: 'FolderView Plus rendered the Docker page, but advanced Docker runtime details had to fall back after the initial folder view loaded.',
-        fallbackLead: 'Docker runtime detail hydration fell back to the lightweight state payload.'
-    });
+    const requestFullInfo = () => requestDockerRuntimeDetails(createDockerRuntimeRequest);
     if (!runtimeSnapshotApi || typeof runtimeSnapshotApi.createProjectedBundle !== 'function') {
         return {
             generation,
             consumed: false,
             render: legacyRenderFactories.map((factory) => factory()),
-            fullInfo: legacyFullInfoFactory
+            fullInfo: requestFullInfo
         };
     }
     const stateSnapshotRequest = createDockerRuntimeRequest(runtimeSnapshotApi.buildUrl('docker', 'state', {
@@ -7735,21 +7608,24 @@ function buildDockerFolderReq(options = {}) {
         render: runtimeSnapshotApi.createProjectedBundle(
             stateSnapshotRequest,
             ['folders', 'order', 'runtime', 'prefsResponse'],
-            { onSnapshot: (payload) => { snapshot = dockerRuntimeInfoModule.projectSnapshotOrder(payload); },
+            { objects: true, onSnapshot: (payload) => { snapshot = dockerRuntimeInfoModule.projectSnapshotOrder(payload); },
                 fallbackFactories: legacyRenderFactories }
         ),
-        fullInfo: () => runtimeSnapshotApi.projectRequest(
-            createDockerRuntimeRequest(runtimeSnapshotApi.buildUrl('docker', 'full', {
-                cacheBust: Date.now(),
-                forceRefresh: true
-            }), {
-                source: 'runtime-snapshot-full',
-                label: 'Docker runtime detail snapshot'
-            }),
-            'runtime',
-            legacyFullInfoFactory
-        )
+        fullInfo: requestFullInfo
     };
+}
+
+// The state snapshot already supplied configuration, order and revisions.
+async function requestDockerRuntimeDetails(request) {
+    return request(buildDockerRuntimeInfoUrl('full'), {
+        source: 'runtime-info-full',
+        label: 'Docker runtime details',
+        allowFallback: true,
+        fallbackValue: '{}',
+        fallbackTitle: 'Docker runtime details were partially unavailable',
+        fallbackMessage: 'FolderView Plus rendered the Docker page, but advanced Docker runtime details had to fall back after the initial folder view loaded.',
+        fallbackLead: 'Docker runtime detail hydration fell back to the lightweight state payload.'
+    });
 }
 
 // Prime requests for environments where loadlist isn't called first.
@@ -7833,6 +7709,7 @@ window.createFolderBtn = createFolderBtn;
 bindDockerFolderRowActions();
 // This is needed because unraid don't like the folder and the number are set incorrectly, this intercept the request and change the numbers to make the order appear right, this is important for the autostart and to draw the folders
 $.ajaxPrefilter((options, originalOptions, jqXHR) => {
+    if (dockerRuntimePageDisposed) return;
     if (options.url === "/plugins/dynamix.docker.manager/include/UserPrefs.php") {
         if (FOLDER_VIEW_DEBUG_MODE) console.log('[FV3_DEBUG] ajaxPrefilter (UserPrefs.php): Intercepted.', {...options});
         const data = new URLSearchParams(options.data);
@@ -7953,6 +7830,7 @@ window.addEventListener('pagehide', function releaseDockerPage(event) {
     clearTimeout(dockerRuntimePrivacyServerReconcileTimer);
     dockerFolderRowActionsController.destroy();
     dockerRuntimeColumnControllerApi.dispose();
+    rowCenteringTools.dispose?.();
     dockerDeferredPreviewController.destroy();
     dockerProviderHealthController?.dispose?.();
     runtimeHostAdapters?.release?.('docker', { window, restoreHooks: true });

@@ -143,43 +143,6 @@ export const registerAuditSettingsEditorRegressionCases = ({ test, baseUrl }) =>
         assert.deepEqual(result.afterAllDefaults, [['manual'], ['label']]);
     }, { skipAccessibility: true });
 
-    test('Audit Command View has coarse-pointer targets without enlarging native and desktop links', async ({ context }) => {
-        const render = async touch => {
-            const browserContext = await context.browser().newContext({ hasTouch: touch, viewport: { width: 390, height: 844 } });
-            try {
-                const page = await browserContext.newPage();
-                await page.goto(`${baseUrl}/localization`);
-                await page.addStyleTag({ url: `${baseUrl}/plugin/styles/docker.command-view.css` });
-                return await page.evaluate(() => {
-                    document.body.innerHTML = `
-                        <span class="folder-element-custom-btn"><a id="native" href="#" style="display:inline-flex;width:13px;height:13px">N</a></span>
-                        <div class="fv-docker-command-view">
-                            <button id="toolbar" class="fv-docker-command-button">Action</button>
-                            <button id="surface" class="fv-docker-command-member-surface">Member</button>
-                            <span class="fv-docker-command-member-actions">
-                                <span class="folder-element-custom-btn"><a id="command" href="#">C</a></span>
-                            </span>
-                        </div>`;
-                    const size = id => {
-                        const { width, height } = document.getElementById(id).getBoundingClientRect();
-                        return [width, height];
-                    };
-                    return { coarse: matchMedia('(any-pointer: coarse)').matches,
-                        native: size('native'), command: size('command'), toolbar: size('toolbar'), surface: size('surface') };
-                });
-            } finally {
-                await browserContext.close();
-            }
-        };
-        const desktop = await render(false);
-        const touch = await render(true);
-        assert.equal(desktop.coarse, false);
-        assert.equal(touch.coarse, true);
-        assert.deepEqual(desktop.command, [13, 13]);
-        assert.deepEqual(touch.native, desktop.native);
-        for (const target of [touch.command, touch.toolbar, touch.surface]) assert.ok(target.every(dimension => dimension >= 44));
-    }, { skipAccessibility: true });
-
     test('Audit Settings order commits from alpha, follows acknowledgment revisions and rejects a stale order', async ({ page }) => {
         const folders = Object.fromEntries(['alpha', 'bravo', 'charlie'].map(id => [id, { name: id, containers: [], settings: {}, actions: [] }]));
         const host = await createHideEmptySettingsHost(page, 'docker', { folders, prefs: { hideEmptyFolders: false } });
@@ -331,11 +294,12 @@ export const registerAuditSettingsEditorRegressionCases = ({ test, baseUrl }) =>
             await Promise.all([...diagnosticsReads, openAdvancedSection('diagnostics')]);
             await page.locator('#fv-diagnostics-title').waitFor();
             await openAdvancedSection('recovery');
-            await page.evaluate(() => {
-                window.swal = (_options, confirm) => { if (confirm) void confirm(true); };
-                window.swal.close = () => {};
-            });
             await page.locator('#fv-recovery-restore-latest').click();
+            const confirm = page.locator('.fv-ui-modal [data-fv-ui-action="modal-confirm"]');
+            await confirm.waitFor();
+            assert.match(await page.locator('.fv-ui-modal-body').innerText(), /Only a full restore is available/);
+            assert.deepEqual(restores, []);
+            await confirm.click();
             await page.waitForFunction(() => !isSettingsConfigurationUnavailable('docker'));
             assert.deepEqual(restores.map(({ expectedName, reviewHash }) => [expectedName, reviewHash]), [['fixture-recovery.json', 'a'.repeat(64)]]);
             assert.deepEqual(posts, []);

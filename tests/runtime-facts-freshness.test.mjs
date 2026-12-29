@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -9,6 +8,41 @@ const model = require(path.join(root, 'docker.runtime.container-model.js'));
 const healthModule = require(path.join(root, 'docker.runtime.provider-health.js'));
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; };
 const flush = () => new Promise(resolve => setImmediate(resolve));
+
+test('Docker, Dashboard and provider facts agree through unknown and recovered state updates', () => {
+    const info = require(path.join(root, 'docker.runtime.info.js'));
+    const dashboard = require(path.join(root, 'dashboard.runtime-surface.js'));
+    const actions = require(path.join(root, 'docker.runtime.actions.js')).createApi();
+    const id = 'a'.repeat(64);
+    let map = {};
+    const api = info.createApi({ window: {}, getDockerRuntimeInfoMap: () => map });
+    for (const [raw, key, active] of [
+        [{ info: { State: { Running: true, Restarting: true } } }, 'unknown', null],
+        [{ state: 'running', running: true }, 'started', true],
+        [{ running: false, state: 'unknown' }, 'unknown', null],
+        [{ info: { State: { Running: true, Paused: true } } }, 'paused', true],
+        [{}, 'unknown', null],
+        [{ state: 'exited' }, 'stopped', false]
+    ]) {
+        const source = { ...raw, id };
+        map = api.normalizeDockerRuntimeInfoMap({ item: source });
+        const row = api.buildRuntimeContainerEntry('item', { state: false, autostart: true });
+        assert.equal(row.state, active);
+        assert.equal(row.autostart, false);
+        for (const item of [source, map.item, row, model.normalizeContainer(source)]) {
+            assert.equal(dashboard.getRuntimeStateMeta('docker', item).key, key);
+        }
+        const counts = actions.summarizeFolderActionCounts({ item: row });
+        assert.equal(counts.startable, Number(key === 'stopped'));
+        assert.equal(counts.restartable, Number(key !== 'unknown'));
+    }
+    for (const [manager, isRebuildReady, update] of [['dockerman', false, true], ['dockerman', true, false], ['composeman', false, false]]) {
+        const source = { state: 'started', manager, Updated: false, isRebuildReady, autostart: true };
+        map = api.normalizeDockerRuntimeInfoMap({ item: source });
+        assert.equal(api.buildRuntimeContainerEntry('item').update, update);
+        assert.equal(dashboard.getRuntimeStateMeta('docker', source).update, update);
+    }
+});
 
 test('canonical container facts distinguish update availability from host Updated and preserve normalized decisions', () => {
     const fixtures = [
@@ -22,13 +56,9 @@ test('canonical container facts distinguish update availability from host Update
         [{ update: false, isUpdateAvailable: true }, false], [{}, false],
         [{ info: { State: { Updated: null } }, Updated: false }, true], [{ Updated: 'false' }, false]
     ];
-    const commandSource = fs.readFileSync(path.join(root, 'docker.runtime.command-view.js'), 'utf8');
-    const start = commandSource.indexOf('const containerHasUpdate ='), end = commandSource.indexOf('const getContainerStateMeta =', start);
-    const commandHasUpdate = new Function('containerModel', commandSource.slice(start, end) + '\nreturn containerHasUpdate;')(model);
     for (const [entry, expected] of fixtures) {
         const original = structuredClone(entry);
         assert.equal(model.normalizeContainer(entry).isUpdateAvailable, expected, JSON.stringify(entry));
-        assert.equal(commandHasUpdate(entry), expected, 'Command overview/cards must use the same meaning');
         assert.deepEqual(entry, original, 'normalizing facts cannot change source state');
     }
 });

@@ -3,8 +3,15 @@
         "catalog-version": "2026.08.10.1",
         "locale": "tr",
         "namespace": "editor",
-        "content-revision": "241d083fd1ec14e23abd41ecacd63af08d42fbe0dcc33a9253dca21fdffc27c1"
+        "content-revision": "331ab4db03ad73174b54a1f29639200e3038a995dc8cf38852236bc7117dbece"
     },
+    "editor.recovery.update": "Taslağınızı $1 revizyonundaki kayıtlı klasörle karşılaştırın. İnceledikten sonra kaydedilen klasörü değiştirmek için gönderin.",
+    "editor.recovery.create": "Bu taslak, $1 revizyonunda yeni bir klasör oluşturacaktır. Göndermeden önce inceleyin.",
+    "editor.recovery.keep": "Kayıtlı sürümü sakla",
+    "editor.recovery.unavailable": "Bu taslak veya orijinal klasörü kullanılamıyor. Kaydetmeyi kontrol etmek için sekmeye dönün. Hiçbir değişiklik yapılmadı.",
+    "editor.recovery.confirm-update": "$1 revizyonundaki kayıtlı klasör bu değişikliklerle değiştirilsin mi?",
+    "editor.recovery.confirm-create": "$1 revizyonunu kullanarak bu taslaktan yeni bir klasör oluşturulsun mu?",
+    "editor.recovery.review": "Taslağı incele",
     "editor.settings.information-about": "$1 hakkında bilgi",
     "editor.actions.add-custom": "Özel bir eylem ekle",
     "editor.actions.standard": "Standart",

@@ -1,24 +1,8 @@
 // @ts-check
 (function(root) {
     'use strict';
-    const vmRuntimeStateKind = value => {
-        const state = String(value || '').trim().toLowerCase();
-        if (state === 'running' || state === 'started') return 'started';
-        if (state === 'paused' || state === 'pmsuspended') return 'paused';
-        return ['stopped', 'shutoff', 'shut off', 'crashed'].includes(state) ? 'stopped' : 'unknown';
-    };
-    const vmRuntimeStateMeta = (entry = {}) => {
-        const raw = String(entry?.state || entry?.State || '').trim().toLowerCase();
-        const key = vmRuntimeStateKind(raw);
-        if (key === 'started') return { state: raw, key, icon: 'fa-play', className: key, colorClass: 'green-text', active: true, paused: false };
-        if (key === 'paused') return { state: raw, key, icon: 'fa-pause', className: key, colorClass: 'orange-text', active: true, paused: true };
-        if (key === 'stopped') return { state: raw, key, icon: 'fa-square', className: key, colorClass: 'red-text', active: false, paused: false };
-        return { state: 'unknown', key, icon: 'fa-question-circle', className: key, colorClass: '', active: false, paused: false };
-    };
-    const aggregateFolderState = counts => {
-        const key = ['started', 'paused', 'unknown'].find(key => counts[key] > 0) || 'stopped';
-        return { ...vmRuntimeStateMeta({ state: key }), count: counts[key] };
-    };
+    const runtimeState = typeof module === 'object' && module.exports
+        ? require('./folderviewplus.runtime-state.js') : root.FolderViewPlusFoundationModules.runtimeState;
     const dockerIdentityId = value => String(value || '').trim().toLowerCase().match(/^(?:sha256:)?([a-f0-9]{12}|[a-f0-9]{64})$/)?.[1] || '';
     const matchesDockerIdentityId = (saved, live, prefixCounts) => {
         const left = dockerIdentityId(saved), right = dockerIdentityId(live), prefix = left.slice(0, 12);
@@ -97,7 +81,7 @@
             composeService: String(identity.composeService || ''), templateFingerprint: String(identity.templateFingerprint || '')
         }]));
     const runtimeMemberModel = Object.freeze({ dockerIdentityId, dockerImageRepository, matchesDockerIdentityId, matchesSavedMemberIdentity, memberIdentityPrefixCounts,
-        runtimeMemberIdentityFacts, buildManualMatcher, getLiveManualNames, normalizeSavedIdentityMap, vmRuntimeStateKind, vmRuntimeStateMeta, aggregateFolderState });
+        runtimeMemberIdentityFacts, buildManualMatcher, getLiveManualNames, normalizeSavedIdentityMap, ...runtimeState });
     const labelValue = (labels, keys) => {
         for (const key of keys) if (typeof labels[key] === 'string' && labels[key].trim() !== '') return labels[key].trim();
         return '';

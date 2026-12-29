@@ -35,7 +35,7 @@ export const registerPageTitleCases = ({ test }) => {
             const text = '<img src=x onerror=alert(1)> ' + 'Long title '.repeat(12);
             host.prefs().pageTitle = { enabled: true, text, size: 48, font: 'serif', bold: false, italic: false, underline: true, strikethrough: true, color: 'theme' };
             try {
-                for (const mode of ['folderview', 'host', 'command']) {
+                for (const mode of ['folderview', 'host']) {
                     host.prefs().pageViewMode = mode;
                     await page.goto(`${host.baseUrl}/docker`);
                     await page.waitForFunction(mode => document.body.getAttribute('data-fvplus-docker-page-view') === mode && document.getElementById('fvplus-docker-page-title'), mode);
@@ -51,7 +51,7 @@ export const registerPageTitleCases = ({ test }) => {
                     assert.equal(theme.title, theme.control, 'theme-default title color follows the neighboring native-theme controls');
                     assert.equal(theme.name, theme.dark ? 'black' : 'white');
                     const geometry = await title.evaluate(node => {
-                        const a = node.getBoundingClientRect(), table = (document.getElementById('fvplus-docker-command-view-root') || document.getElementById('docker_containers')).getBoundingClientRect();
+                        const a = node.getBoundingClientRect(), table = document.getElementById('docker_containers').getBoundingClientRect();
                         return { left: a.left, right: a.right, bottom: a.bottom, tableTop: table.top, viewport: innerWidth };
                     });
                     assert.ok(geometry.left >= 0 && geometry.right <= geometry.viewport + 1);

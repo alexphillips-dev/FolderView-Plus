@@ -19,22 +19,25 @@ function commitConfigMetadataWrite(string $type, string $kind, string $targetPat
         $metadata['prefsStartupConflictCount'] = $prefsStartupConflictCount;
     }
     if ($authoritative) $metadata[$kind . 'LegacyMigrationClosed'] = true;
-    $metadata = normalizeConfigMetadata($metadata, $type);
+    $metadata = normalizeConfigMetadata($metadata, $type, true);
     writeJsonObjectAtomic(getConfigMetadataPath($type), $metadata);
     return $metadata;
 }
-function fvplusWriteConfigPayload(string $type, string $kind, string $path, array $payload, string $prefsMutationReceipt = '', bool $authoritative = true, int $prefsStartupConflictCount = 0, bool $recoveryWrite = false): void {
-    withConfigMutationLock(static function () use ($type, $kind, $path, $payload, $prefsMutationReceipt, $authoritative, $prefsStartupConflictCount, $recoveryWrite): void {
+function fvplusWriteConfigPayload(string $type, string $kind, string $path, array $payload, string $prefsMutationReceipt = '', bool $authoritative = true, int $prefsStartupConflictCount = 0, bool $recoveryWrite = false, bool $queueDockerOrder = false, ?array $editorReceipt = null): void {
+    withConfigMutationLock(static function () use ($type, $kind, $path, $payload, $prefsMutationReceipt, $authoritative, $prefsStartupConflictCount, $recoveryWrite, $queueDockerOrder, $editorReceipt): void {
         $metadataPath = getConfigMetadataPath($type);
         $before = array_map('fvplusTransactionCaptureFile', [$path, $metadataPath]);
         fvplusWithConfigWriteJournal($before, static function (array $mirrors) use (
             $type, $kind, $path, $payload, $metadataPath, $prefsMutationReceipt, $authoritative,
-            $prefsStartupConflictCount, $recoveryWrite, $before
+            $prefsStartupConflictCount, $recoveryWrite, $before, $queueDockerOrder, $editorReceipt
         ): void {
             $payloadCommitted = false;
             try {
                 // Reconcile in memory; a rejected write must not publish a new sidecar.
-                $metadata = readConfigMetadata($type, true, false);
+                $metadata = readConfigMetadata($type, true, false, true);
+                if ($editorReceipt) fvplusRecordEditorReceipt($metadata, $editorReceipt, $editorReceipt['order'], true);
+                if ($queueDockerOrder && $kind === 'folder' && $type === 'docker')
+                    $metadata['pendingDockerOrderRevision'] = $metadata['folderRevision'] + 1;
                 writeJsonObjectAtomic($path, $payload);
                 $payloadCommitted = true;
                 $metadata = commitConfigMetadataWrite($type, $kind, $path, $metadata, $prefsMutationReceipt, $authoritative, $prefsStartupConflictCount, $recoveryWrite);

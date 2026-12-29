@@ -37,21 +37,27 @@ test('Phase 6 preserves the complete public endpoint manifest', () => {
     assert.deepEqual(endpoints['bulk_folder_action.php'].requiredParameters, ['type', 'folderId']);
     assert.deepEqual(endpoints['delete.php'].requiredParameters, ['type', 'id', 'expectedRevision']);
     assert.deepEqual(endpoints['templates.php'].actions.apply.requiredParameters, ['type', 'templateId', 'folderId', 'expectedRevision']);
+    assert.deepEqual(endpoints['backup.php'].actions.preview_restore.requiredParameters, ['type', 'name', 'reviewHash']);
+    assert.deepEqual(endpoints['backup.php'].actions.restore_settings.requiredParameters, ['type', 'name', 'reviewHash', 'destinationHash', 'groups']);
+    assert.deepEqual(endpoints['environment_snapshot.php'].actions.apply.requiredParameters, ['payload', 'expectedDigest']);
     assert.deepEqual(endpoints['backup.php'].actions.delete.requiredParameters, ['type', 'name', 'backupSetHash']);
     assert.deepEqual(endpoints['backup.php'].actions.delete_all.requiredParameters, ['type', 'backupSetHash']);
     assert.deepEqual(endpoints['reorder.php'].requiredParameters, ['type', 'order', 'expectedRevision', 'expectedPrefsRevision']);
     assert.deepEqual(endpoints['rule_preview.php'].actions.validate_predicate.methods, ['POST']);
     assert.equal(endpoints['rule_preview.php'].actions.validate_predicate.access, 'read-only');
+    assert.equal(endpoints['rule_preview.php'].actions.preview_order.access, 'read-only');
+    assert.equal(endpoints['rule_preview.php'].actions.save_order.requestToken, 'mutation');
+    assert.deepEqual(endpoints['rule_preview.php'].actions.save_order.requiredParameters, ['type', 'order', 'expectedRevision', 'expectedRuleOrderDigest']);
     assert.equal(endpoints['rule_preview.php'].defaultAction, 'apply');
     assert.equal(endpoints['rule_preview.php'].methodContracts.GET.defaultAction, 'preview');
     assert.equal(
         crypto.createHash('sha256').update(manifestSource).digest('hex'),
-        'ba205c9b5aa23b39439913097a72d4bf792c7a07badb5187443d39b43d6e6fcb'
+        'b02856bb22661d99b2cd34bd4b4aa3e1a916ecd7455929d68243874908a01923'
     );
 });
 
 test('facades load every contracted PHP module without retaining extracted implementations', () => {
-    assert.equal(architecture.serverModuleContracts.length, 89);
+    assert.equal(architecture.serverModuleContracts.length, 94);
     for (const contract of architecture.serverModuleContracts) {
         const loader = fs.readFileSync(path.join(pluginRoot, contract.loadedBy), 'utf8');
         assert.match(loader, new RegExp(contract.file.replace('server/', '').replaceAll('.', '\\.')));
@@ -78,6 +84,14 @@ test('decomposition preserves every historical public PHP function name', () => 
         const additions = new Set(['fvplusFolderView3ResolveOrder', 'fvplusFolderView3GroupStyles', 'fvplus_localize_response_keys', 'fvplus_attach_response_translations', 'parseBatchManualOrder', 'assertBatchFolderOperationCount', 'assertBatchManualOrderRevision', 'applyBatchManualOrderPrefs', 'diagnosticsRuntimeConnectivity', 'diagnosticsBackupReadiness', 'diagnosticsBuildBackupReadinessCard', 'diagnosticsBuildRuntimeConnectivityCard', 'diagnosticsBuildSummaryOutcome']);
         additions.add('fvplusJsonKeyedMap'); additions.add('fvplusJsonTypeConfig');
         additions.add('fvplusAssertWebuiProfileLimits');
+        for (const name of ['fvplusEditorCreateId', 'fvplusCheckBackupReview', 'fvplusBackupSettingsPatches',
+            'fvplusBackupReviewInputs', 'fvplusPreviewBackupRestore', 'fvplusRestoreBackupSettings',
+            'fvplusEnvironmentReviewState', 'fvplusEnvironmentReviewRead', 'fvplusReviewFolderChanges',
+            'fvplusEnvironmentReviewFolders', 'fvplusEnvironmentReview']) additions.add(name);
+        additions.add('fvplusRecordEditorHistory');
+        additions.add('fvplusFinishEditorHistory');
+        for (const name of ['fvplusEditorOperationId', 'fvplusEditorOperationStatus', 'fvplusEditorRequestReceipt',
+            'fvplusNormalizeEditorReceipts', 'fvplusRecordEditorReceipt', 'fvplusReplayEditorReceipt']) additions.add(name);
         for (const name of ['folderSettingsTransferSchema', 'folderSettingsTransferCategory', 'normalizeFolderSettingsTransferCategories',
             'mergeFolderSettingsTransfer', 'applySelectiveFolderSettings']) additions.add(name);
         additions.add('fvplusTransactionCaptureFile');
@@ -106,6 +120,8 @@ test('decomposition preserves every historical public PHP function name', () => 
         for (const name of ['fvplusRulePatternIsPortable', 'serverRuleRegex', 'fvplusCompileRuleSet', 'fvplusEvaluateRules', 'fvplusBuildMembershipSnapshot', 'fvplusRuleFacts', 'fvplusRulesInputDigest']) additions.add(name);
         for (const name of ['fvplusRuleUsesLegacyRegex', 'fvplusTranslateRuleBackreferences', 'fvplusRegexBackreferencesArePortable']) additions.add(name);
         for (const name of ['fvplusLegacyRegexCaptureInfo', 'fvplusTranslateLegacyClassRanges', 'fvplusTranslateLegacyDecimalEscape']) additions.add(name);
+        for (const name of ['fvplusRulePlanInputs', 'fvplusSaveRuleOrder', 'fvplusRuleOrderRequest', 'fvplusRuleOwnerLocations',
+            'fvplusRuleMaintenance', 'fvplusRuleOutcome', 'fvplusReviewRuleDecisions']) additions.add(name);
         for (const name of ["fvplusApplyRulePreview", "fvplusBuildRulePreview", "fvplusReadRulePreviewSource", "fvplusValidateRuleChanges"]) additions.add(name);
         for (const name of ['fvplusTypeTransactionPaths', 'diagnosticsSupportBundleEventLabel',
             'diagnosticsSupportBundleRedactMissingIcons', 'fvplusCustomIconNameFromReference',

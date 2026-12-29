@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "it",
         "namespace": "common",
-        "content-revision": "6e100d415a2969bef5d1d68adc335d140bcb4e2414157d747a1026bbc4eaa2d8"
+        "content-revision": "5264c3eae4db5303df9f1ce864d421d064c778b903b1ff9cc1e3416dc211f894"
     },
     "common.unassigned-group.title": "Elementi non assegnati",
+    "common.runtime.autostart-unconfirmed": "Impossibile confermare l'avvio automatico. Controlla gli switch nativi prima di riprovare.",
     "runtime.action.requests-result": "$1 accettate · $2 non riuscite",
     "runtime.action.user-script-failed": "User Scripts non ha potuto avviare questa azione. Verifica che il plugin e lo script siano disponibili.",
     "common.labels.optional": "Opzionale",

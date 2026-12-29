@@ -21,6 +21,8 @@
         "read": {"methods": ["GET"], "access": "read-only", "requestToken": "none", "requiredParameters": ["type", "name"], "auditCategory": "backup.read"},
         "download_post": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": ["type", "name"], "responseType": "binary", "responseContentTypes": ["application/json"], "auditCategory": "backup.download"},
         "create": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": ["type"], "auditCategory": "backup.create"},
+        "preview_restore": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": ["type", "name", "reviewHash"], "auditCategory": "backup.read"},
+        "restore_settings": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": ["type", "name", "reviewHash", "destinationHash", "groups"], "auditCategory": "backup.restore", "rateLimit": {"windowSeconds": 60, "maxRequests": 6}},
         "restore": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": ["type", "name"], "auditCategory": "backup.restore", "rateLimit": {"windowSeconds": 60, "maxRequests": 6}},
         "restore_latest": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": ["type"], "auditCategory": "backup.restore", "rateLimit": {"windowSeconds": 60, "maxRequests": 6}},
         "preview_undo": {"methods": ["GET"], "access": "read-only", "requestToken": "none", "requiredParameters": ["type"], "auditCategory": "backup.read"},
@@ -102,7 +104,7 @@
         "detect_folderview3": {"methods": ["GET", "POST"], "access": "read-only", "requestToken": "none", "auditCategory": "environment.folderview3-detect"},
         "preview_folderview3": {"methods": ["POST"], "access": "read-only", "requestToken": "none", "auditCategory": "environment.folderview3-preview"},
         "apply_folderview3": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": ["expectedDigest", "sourceKind"], "auditCategory": "environment.folderview3-apply"},
-        "apply": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": ["payload"], "auditCategory": "environment.apply"}
+        "apply": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": ["payload", "expectedDigest"], "auditCategory": "environment.apply"}
       }
     },
     "migrate_legacy_regex.php": {
@@ -115,6 +117,8 @@
       "actions": {
         "preview": {"methods": ["GET"], "access": "read-only", "requestToken": "none", "requiredParameters": ["type"], "auditCategory": "rules.preview"},
         "apply": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": ["type", "expectedDigest"], "auditCategory": "rules.apply"},
+        "preview_order": {"methods": ["POST"], "access": "read-only", "requestToken": "none", "requiredParameters": ["type", "order"], "auditCategory": "rules.preview"},
+        "save_order": {"methods": ["POST"], "access": "mutation", "requestToken": "mutation", "requiredParameters": ["type", "order", "expectedRevision", "expectedRuleOrderDigest"], "auditCategory": "rules.order"},
         "validate_predicate": {"methods": ["POST"], "access": "read-only", "requestToken": "none", "maxRequestBytes": 65536, "requiredParameters": ["type"], "auditCategory": "rules.validate"}
       }
     },

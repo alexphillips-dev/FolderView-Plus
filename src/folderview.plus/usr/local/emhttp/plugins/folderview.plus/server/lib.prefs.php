@@ -476,7 +476,7 @@
 
     function normalizeRuntimePageViewMode($value): string {
         $normalized = strtolower(trim((string)$value));
-        if (in_array($normalized, ['folderview', 'host', 'command'], true)) {
+        if (in_array($normalized, ['folderview', 'host'], true)) {
             return $normalized;
         }
         return 'folderview';

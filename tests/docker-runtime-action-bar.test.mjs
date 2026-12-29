@@ -62,7 +62,7 @@ test('FolderView action bar exposes the complete folder and troubleshooting cont
 });
 
 test('runtime filters use live hierarchy and container state without replacing saved folder order', () => {
-    assert.match(actionBarJs, /const summarize = \(\) => \{/);
+    assert.match(actionBarJs, /const summarize = \(changedIds = null, previous = null\) => \{/);
     assert.match(dockerJs, /getScopedContainers: \(id\) => getScopedRuntimeContainersForFolder\(id, true\)/);
     assert.match(actionBarJs, /status\.upToDate === false/);
     assert.match(actionBarJs, /getFolderAncestors\(id\)\.forEach/);
@@ -88,9 +88,7 @@ test('view and empty-folder preference changes use the immediate conflict-safe s
 });
 
 test('view menu covers every supported mode and workspace routes remain targeted', () => {
-    for (const mode of ['folderview', 'host', 'command']) {
-        assert.match(actionBarJs, new RegExp(`value: '${mode}'`));
-    }
+    assert.deepEqual(actionBarModule.VIEW_OPTIONS.map(option => option.value), ['folderview', 'host']);
     assert.doesNotMatch(actionBarJs, /tree-explorer|Tree Explorer|docker\.views\.tree/);
     assert.doesNotMatch(actionBarJs, /value: 'orbit'|docker\.views\.orbit/);
     assert.match(actionBarJs, /fvMode=basic&fvSection=docker/);
@@ -113,6 +111,9 @@ test('switching Docker page views rebuilds native rows before FolderView renders
     });
 
     await api.setPageViewMode('host');
+    assert.equal(prefs.pageViewMode, 'host');
+    await api.setPageViewMode('unsupported');
+    assert.equal(prefs.pageViewMode, 'folderview', 'an unknown view should restore the default');
     await api.setPageViewMode('folderview');
 
     assert.equal(refreshes, 2, 'each view transition must request one native list rebuild');
@@ -197,6 +198,8 @@ test('extracted action bar computes live counters and hierarchy-aware row visibi
         Object.fromEntries(Object.entries(api.summarize()).filter(([key]) => key !== 'summaries')),
         { folders: 3, unassigned: 1, updates: 1, empty: 1, health: 0 }
     );
+    folders.root.status = { stopped: 1, unknown: 1, upToDate: true };
+    assert.equal(api.summarize().summaries.root.hasHealthIssue, false, 'an unknown member prevents all-stopped classification');
     api.setFilterMode('updates');
     assert.equal(rows[0].classList.has('fv-toolbar-filter-hidden'), false, 'ancestor folder remains visible as context');
     assert.equal(rows[1].classList.has('fv-toolbar-filter-hidden'), false, 'matching folder remains visible');
@@ -206,6 +209,48 @@ test('extracted action bar computes live counters and hierarchy-aware row visibi
     api.resetView();
     assert.equal(api.getFilterMode(), 'all', 'reset returns to the unfiltered view');
     assert.equal(rows.every((row) => !row.classList.has('fv-toolbar-filter-hidden')), true, 'reset restores every runtime row');
+});
+
+test('status patches reuse scoped counts and only reflow when active filter visibility changes', () => {
+    const classes = new Set();
+    const row = { classList: {
+        contains: key => classes.has(key), remove: key => classes.delete(key),
+        toggle: (key, on) => on ? classes.add(key) : classes.delete(key)
+    } };
+    const bar = { dataset: {}, classList: { toggle() {} }, setAttribute() {}, querySelectorAll: () => [] };
+    const reads = [];
+    let reflows = 0;
+    let folders = { a: { status: { started: 1 } }, b: { status: { stopped: 1 } } };
+    const api = actionBarModule.createApi({
+        window: { addEventListener() {} },
+        document: { addEventListener() {}, getElementById: () => bar, querySelectorAll: () => [row] },
+        utils: { normalizePrefs: value => value || {} },
+        getFolders: () => folders, readFolderIdFromRow: () => 'a',
+        getScopedContainers: id => { reads.push(id); return { member: {} }; },
+        scheduleWidthReflow: () => { reflows += 1; }
+    });
+    api.sync('folderview');
+    const changed = new Set(['a']);
+    folders.a.runtimeContainers = { member: {} };
+    folders.a.status.upToDate = false;
+    reads.length = 0;
+    api.sync('folderview', changed);
+    assert.deepEqual(reads, []);
+    assert.equal(reflows, 0);
+    assert.match(bar.innerHTML, /data-fvplus-docker-action="filter-updates"[^]*?fv-ui-badge">1<\/span>/);
+    api.setFilterMode('updates');
+    assert.equal(classes.has('fv-toolbar-filter-hidden'), false);
+    const before = reflows;
+    reads.length = 0;
+    folders.a.status.upToDate = true;
+    api.sync('folderview', changed);
+    assert.equal(classes.has('fv-toolbar-filter-hidden'), true);
+    api.sync('folderview', changed);
+    assert.equal(reflows, before + 1);
+    assert.deepEqual(reads, []);
+    folders = { ...folders, c: { status: {} } };
+    api.sync('folderview', changed);
+    assert.deepEqual(reads, ['a', 'b', 'c']);
 });
 
 test('hiding empty folders reconciles an active empty-only filter before rendering', () => {

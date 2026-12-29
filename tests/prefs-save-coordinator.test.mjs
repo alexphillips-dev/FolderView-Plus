@@ -534,6 +534,11 @@ test('preference coordinator broadcasts committed revisions to another tab', asy
 
     assert.equal(secondTab.getOptimisticPrefs('docker').dashboard.ports, false);
     assert.equal(secondTab.getSnapshot('docker').revision, 2);
+    const ordered = { autoRules: [{ id: 'last' }, { id: 'first' }], _metadata: { prefsRevision: 3 } };
+    firstTab.reconcile('docker', ordered, { restoreOutbox: false, notifyPeers: true });
+    firstTab.reconcile('docker', { _metadata: { prefsRevision: 2 } }, { notifyPeers: true });
+    assert.equal(secondTab.getSnapshot('docker').revision, 3);
+    assert.deepEqual(secondTab.getOptimisticPrefs('docker').autoRules, ordered.autoRules);
     assert.equal(secondTab.getDiagnostics().types.docker.requests, 0);
 });
 

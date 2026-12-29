@@ -30,7 +30,7 @@ const folderRecordArbitrary = fc.record({
 });
 
 test('fast-check: folder normalization preserves identifier and collection safety invariants', () => {
-    fc.assert(fc.property(
+    return fc.assert(fc.property(
         fc.dictionary(fc.string({ maxLength: 80 }), folderRecordArbitrary, { maxKeys: 50 }),
         (source) => {
             const normalized = utils.normalizeFolderMap(source);
@@ -54,7 +54,7 @@ test('fast-check: folder normalization preserves identifier and collection safet
 });
 
 test('fast-check: import parsing is total for arbitrary JSON and returns a bounded contract', () => {
-    fc.assert(fc.property(
+    return fc.assert(fc.property(
         fc.jsonValue(),
         fc.constantFrom('docker', 'vm'),
         (payload, expectedType) => {
@@ -74,7 +74,7 @@ test('fast-check: import parsing is total for arbitrary JSON and returns a bound
 });
 
 test('fast-check: cyclic folder graphs produce bounded descendant sets', () => {
-    fc.assert(fc.property(
+    return fc.assert(fc.property(
         fc.array(fc.integer({ min: -1, max: 40 }), { minLength: 1, maxLength: 40 }),
         fc.nat(),
         (parentIndexes, rootSeed) => {
@@ -95,7 +95,7 @@ test('fast-check: cyclic folder graphs produce bounded descendant sets', () => {
 });
 
 test('fast-check: Docker container normalization returns immutable bounded structures', () => {
-    fc.assert(fc.property(
+    return fc.assert(fc.property(
         fc.dictionary(fc.string({ maxLength: 40 }), fc.jsonValue(), { maxKeys: 50 }),
         fc.string({ maxLength: 40 }),
         (entry, source) => {
@@ -113,7 +113,7 @@ test('fast-check: Docker container normalization returns immutable bounded struc
 });
 
 test('fast-check: support-bundle comparison omits values behind sensitive keys', () => {
-    fc.assert(fc.property(
+    return fc.assert(fc.property(
         fc.stringMatching(/^[a-zA-Z0-9]{1,32}$/),
         fc.nat({ max: 10000 }),
         fc.nat({ max: 10000 }),

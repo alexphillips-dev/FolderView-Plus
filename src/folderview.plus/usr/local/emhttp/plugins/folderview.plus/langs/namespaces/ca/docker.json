@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ca",
         "namespace": "docker",
-        "content-revision": "4f37b84e5fa9a0a056c3c84615cc19dc9a23c6678f51c0dd270a0f3ded324402"
+        "content-revision": "8c8a8e8cfb4f78c2534815fc1348317dac9c80b3a9879abb7b2a3fd398dc6fd1"
     },
     "docker.folder.move-reload": "La configuració de la carpeta ha canviat. Actualitzeu abans de tornar a moure la carpeta.",
     "docker.folder.delete-branch-review": "Vols suprimir $1 carpetes d'aquesta branca? FolderView Plus desarà primer una còpia de seguretat.",
@@ -35,7 +35,6 @@
     "docker.update.status-unavailable": "Estat de l'actualització no disponible",
     "docker.views.folderview": "FolderView",
     "docker.views.host": "Llista d'amfitrions",
-    "docker.views.command": "Comandament",
     "docker.privacy.label": "Privadesa",
     "docker.privacy.options": "Opcions de privadesa",
     "docker.privacy.dialog-label": "Opcions de privadesa de Docker",

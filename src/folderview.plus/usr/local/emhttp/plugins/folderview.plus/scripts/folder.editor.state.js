@@ -12,6 +12,118 @@
         ? globalThis
         : (typeof window !== 'undefined' ? window : null);
 
+    const createComparison = ({ window: win, $, getInitialSnapshot, computeFormSnapshot,
+        sectionChangeLabels, sectionFieldNames, sectionMeta, onDiscard }) => {
+        const document = win?.document;
+        const parseSnapshotState = (raw) => {
+            const empty = { fields: {}, members: [], hiddenPreviewMembers: [], childFolders: [], actions: [] };
+            try {
+                const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+                if (!parsed || typeof parsed !== 'object') {
+                    return empty;
+                }
+                return {
+                    fields: parsed.fields && typeof parsed.fields === 'object' ? parsed.fields : {},
+                    members: Array.isArray(parsed.members) ? parsed.members : [],
+                    hiddenPreviewMembers: Array.isArray(parsed.hiddenPreviewMembers) ? parsed.hiddenPreviewMembers : [],
+                    childFolders: Array.isArray(parsed.childFolders) ? parsed.childFolders : [],
+                    actions: Array.isArray(parsed.actions) ? parsed.actions : []
+                };
+            } catch (_error) {
+                return empty;
+            }
+        };
+
+        const normalizeComparableValue = (value) => {
+            if (Array.isArray(value)) {
+                return value.map((entry) => normalizeComparableValue(entry));
+            }
+            if (value === undefined || value === null) {
+                return '';
+            }
+            if (typeof value === 'boolean') {
+                return value;
+            }
+            return String(value);
+        };
+
+        const areComparableValuesEqual = (left, right) => JSON.stringify(normalizeComparableValue(left)) === JSON.stringify(normalizeComparableValue(right));
+
+        const getSectionChangeItems = (sectionKey, baselineSnapshot = parseSnapshotState(getInitialSnapshot()), currentSnapshot = parseSnapshotState(computeFormSnapshot())) => {
+            if (sectionKey === 'members') {
+                return areComparableValuesEqual(baselineSnapshot.members, currentSnapshot.members)
+                    && areComparableValuesEqual(baselineSnapshot.hiddenPreviewMembers, currentSnapshot.hiddenPreviewMembers)
+                    && areComparableValuesEqual(baselineSnapshot.childFolders, currentSnapshot.childFolders)
+                    ? [] : ['Member assignment or ordering'];
+            }
+            if (sectionKey === 'actions') {
+                return areComparableValuesEqual(baselineSnapshot.actions, currentSnapshot.actions) ? [] : ['Custom folder actions'];
+            }
+            const fieldNames = sectionFieldNames[sectionKey] || [];
+            return fieldNames
+                .filter((fieldName) => !areComparableValuesEqual(baselineSnapshot.fields[fieldName], currentSnapshot.fields[fieldName]))
+                .map((fieldName) => sectionChangeLabels[fieldName] || fieldName);
+        };
+
+        const getAllChangedItems = (baselineSnapshot = parseSnapshotState(getInitialSnapshot()), currentSnapshot = parseSnapshotState(computeFormSnapshot())) => Object.keys(sectionMeta)
+            .flatMap((sectionKey) => getSectionChangeItems(sectionKey, baselineSnapshot, currentSnapshot));
+
+        const updateDraftComparison = () => {
+            const differences = document.getElementById('fvDraftDifferences');
+            if (!differences) return;
+            const saved = parseSnapshotState(getInitialSnapshot()), draft = parseSnapshotState(computeFormSnapshot());
+            const labels = getAllChangedItems(saved, draft);
+            const fields = new Map(Object.entries(sectionChangeLabels).map(([key, label]) => [label, key]));
+            differences.replaceChildren();
+            for (const label of labels) {
+                const item = document.createElement('li');
+                const key = fields.get(label);
+                let comparison = '';
+                // Avoid repeating URLs, member identities, regexes or custom command contents.
+                if (key && !['icon', 'folder_webui_url', 'webui_profiles', 'regex', 'parent_folder_id'].includes(key)) {
+                    const display = value => typeof value === 'boolean' ? (value ? $.i18n('on') : $.i18n('off')) : String(value || '—');
+                    comparison = ' · ' + display(saved.fields[key]) + ' → ' + display(draft.fields[key]);
+                }
+                item.textContent = label + comparison;
+                differences.append(item);
+            }
+            if (!labels.length) differences.textContent = surfaceT('legacy.surface.069d00767c0d027b', 'No pending changes');
+        };
+
+        const showDraftReview = review => {
+            const notice = document.createElement('section');
+            notice.id = 'fvEditorDraftReview';
+            notice.className = 'fv-folder-editor-bootstrap-banner';
+            const title = document.createElement('strong');
+            title.textContent = review.id
+                ? surfaceT('editor.recovery.update', 'Compare your draft with the saved folder at revision $1. Submit to replace the saved folder after review.', review.revision)
+                : surfaceT('editor.recovery.create', 'This draft would create a new folder at revision $1. Review it before submitting.', review.revision);
+            notice.append(title);
+            const differences = document.createElement('ul');
+            differences.id = 'fvDraftDifferences';
+            notice.append(differences);
+            const keep = document.createElement('button');
+            keep.type = 'button';
+            keep.className = 'fv-section-tool';
+            keep.textContent = review.id ? surfaceT('editor.recovery.keep', 'Keep saved version')
+                : surfaceT('common.runtime.reset-unsaved-changes', 'Reset unsaved changes');
+            keep.addEventListener('click', () => {
+                if (!win.confirm(surfaceT('common.runtime.reset-unsaved-changes', 'Reset unsaved changes'))) return;
+                if (!review.discard()) {
+                    win.alert(surfaceT('editor.recovery.unavailable', 'This draft or its original folder is unavailable. Return to the tab to check the save. No changes were made.'));
+                    return;
+                }
+                onDiscard();
+            });
+            notice.append(keep);
+            document.getElementById('fvEditorChrome').before(notice);
+            // Cross-folder actions would change the revision being compared.
+            $('.folder-btn-copy, .folder-btn-apply-settings, .fv-member-bulk-row').hide();
+        };
+
+        return Object.freeze({ parseSnapshotState, getSectionChangeItems, getAllChangedItems, showDraftReview, updateDraftComparison });
+    };
+
     const createApi = (deps = {}) => {
         const win = deps.window || fallbackWindow;
         const $ = deps.$ || win?.jQuery || win?.$;
@@ -37,6 +149,34 @@
             : (() => '');
         const escapeHtml = typeof deps.escapeHtml === 'function' ? deps.escapeHtml : ((value) => String(value ?? ''));
 
+        let attemptedUpdate = false, attemptedCreate = false;
+        const prepareUpdate = (copy = false, intent = false) => {
+            if (!getInitialSnapshot()) return;
+            const target = deps.getUpdateTarget?.();
+            if (!target) return;
+            if (target.id && !copy) {
+                if (attemptedUpdate && !intent) return;
+                attemptedUpdate = true;
+                void win?.FolderViewPlusRequest?.prepareFolderUpdate?.(target);
+            } else if (!attemptedCreate || intent) {
+                attemptedCreate = true;
+                const { type, expectedRevision } = target;
+                void win?.FolderViewPlusRequest?.prepareFolderCreate?.({ type, expectedRevision });
+            }
+        };
+        const copyButton = getForm()?.querySelector?.('.folder-btn-copy');
+        // Long editing sessions can outlive the speculative nonce. On explicit
+        // intent the request client reuses a live preparation or replaces an expired one.
+        const submitButton = getForm()?.querySelector?.('.folder-btn-submit');
+        const prepareCopy = () => prepareUpdate(true, true);
+        const prepareSubmit = () => {
+            if (attemptedUpdate || attemptedCreate) prepareUpdate(false, true);
+        };
+        for (const event of ['pointerenter', 'focus', 'touchstart']) {
+            copyButton?.addEventListener(event, prepareCopy, { passive: true });
+            submitButton?.addEventListener(event, prepareSubmit, { passive: true });
+        }
+
         const updateUnsavedIndicator = () => {
             if (!$) {
                 return false;
@@ -44,6 +184,7 @@
             const initialSnapshot = String(getInitialSnapshot() || '');
             const current = computeFormSnapshot();
             const dirty = Boolean(initialSnapshot) && current !== initialSnapshot;
+            if (dirty) prepareUpdate();
             const changedCount = dirty ? getAllChangedItems().length : 0;
             $('#unsavedIndicator').toggle(dirty);
             $('#fvActionBarDirty')
@@ -244,6 +385,7 @@
         };
 
         return Object.freeze({
+            prepareUpdate,
             updateUnsavedIndicator,
             markCleanState,
             updateSectionStateIndicators,
@@ -256,6 +398,7 @@
     };
 
     return Object.freeze({
-        createApi
+        createApi,
+        createComparison
     });
 }));

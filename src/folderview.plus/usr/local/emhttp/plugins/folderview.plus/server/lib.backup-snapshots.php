@@ -244,7 +244,7 @@ function getBackupSnapshotPath(string $type, string $name): string {
         return $entries;
     }
 
-    function readBackupSnapshot(string $type, string $name, ?string $reviewHash = null): array {
+    function readBackupSnapshot(string $type, string $name, ?string $reviewHash = null, ?array &$providedPrefs = null): array {
         $type = ensureType($type);
         $path = getBackupSnapshotPath($type, $name);
         $safeName = basename($path);
@@ -261,7 +261,8 @@ function getBackupSnapshotPath(string $type, string $name): string {
             throw new RuntimeException('Backup payload is not valid JSON.');
         }
         $folders = normalizeImportedFoldersPayload($decoded, $type);
-        $prefs = is_array($decoded['prefs'] ?? null) ? normalizeTypePrefs($decoded['prefs']) : null;
+        $providedPrefs = $decoded['prefs'] ?? null;
+        $prefs = $providedPrefs !== null ? normalizeTypePrefs($providedPrefs) : null;
         $templates = fvplusBackupTemplateRecords($decoded);
         $reason = (string)($decoded['reason'] ?? '');
         $preserveHierarchy = ($decoded['preserveHierarchy'] ?? false) === true

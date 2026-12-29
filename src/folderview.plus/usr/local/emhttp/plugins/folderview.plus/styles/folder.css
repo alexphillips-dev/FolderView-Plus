@@ -1380,6 +1380,62 @@ body[data-fvplus-host-theme="white"] .ui-multiselect-menu.multiselect-container,
     line-height: 1.45;
 }
 
+#fvFolderSaveStatus:not(:empty) {
+    position: fixed;
+    bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    gap: 0.65em;
+    padding: 0.8em 1.2em;
+    width: max-content;
+    max-width: 90vw;
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+    border-radius: 1em;
+    background: var(--fvplus-ui-card);
+    color: var(--fvplus-ui-text-primary);
+    border: 1px solid var(--fvplus-editor-accent, currentColor);
+    box-shadow: 0 4px 18px rgb(0 0 0 / 24%);
+    font-weight: 600;
+    pointer-events: none;
+}
+
+#fvFolderSaveStatus a {
+    color: inherit;
+    text-decoration: underline;
+    pointer-events: auto;
+}
+
+#fvFolderSaveStatus:not(:empty)::before {
+    content: "";
+    flex: none;
+    width: 0.85em;
+    height: 0.85em;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    #fvFolderSaveStatus:not(:empty):not([data-saved])::before {
+        animation: fv-folder-save-spin 0.8s linear infinite;
+    }
+}
+
+@keyframes fv-folder-save-spin {
+    to { transform: rotate(360deg); }
+}
+
+#fvFolderSaveStatus[data-saved]::before {
+    border-width: 0 0 2px 2px;
+    border-radius: 0;
+    height: 0.42em;
+    transform: rotate(-45deg);
+}
+
 #fvEditorActionBar {
     position: sticky;
     bottom: 10px;

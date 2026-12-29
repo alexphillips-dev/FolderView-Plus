@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "nl",
         "namespace": "common",
-        "content-revision": "e8aae48f1ba34709f5f7545b15092269bd2cbe1d39806db30dde62d2e33a3a76"
+        "content-revision": "16bdf110f3cd34c85a0df2c9558d81b7269af7531c4fd1aec05dedeb153e5f33"
     },
     "common.unassigned-group.title": "Niet-toegewezen items",
+    "common.runtime.autostart-unconfirmed": "Autostart kon niet worden bevestigd. Controleer de eigen schakelaars voordat u het opnieuw probeert.",
     "runtime.action.requests-result": "$1 geaccepteerd · $2 mislukt",
     "runtime.action.user-script-failed": "User Scripts kon deze actie niet starten. Controleer of de plug-in en het script beschikbaar zijn.",
     "common.labels.optional": "Optioneel",

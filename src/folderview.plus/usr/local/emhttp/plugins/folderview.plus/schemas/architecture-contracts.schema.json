@@ -9,6 +9,7 @@
     "fileLineBudgets": {
       "server/lib.theme-workspace-render.php": { "limit": 83, "target": 83, "history": [83] },
       "server/lib.config-read.php": { "limit": 22, "target": 22, "history": [22] },
+      "server/lib.editor-receipts.php": { "limit": 78, "target": 78, "history": [78] },
       "server/lib.config-journal.php": { "limit": 192, "target": 192, "history": [192] },
       "server/lib.recovery-checkpoints.php": { "limit": 37, "target": 37, "history": [37] },
       "server/lib.folder-branch-delete.php": { "limit": 47, "target": 47, "history": [47] },
@@ -16,6 +17,8 @@
       "server/lib.member-matching.php": { "limit": 90, "target": 90, "history": [90] },
       "server/lib.diagnostics-bundle-runtime.php": { "limit": 193, "target": 193, "history": [193] },
       "server/lib.config-json.php": {"limit": 17, "target": 17, "history": [17]},
+      "server/lib.rules-review.php": { "limit": 113, "target": 113, "history": [113] },
+      "server/lib.rules-order.php": { "limit": 69, "target": 69, "history": [69] },
       "server/lib.rules-apply.php": {"limit": 120, "target": 100, "history": [120]},
       "server/lib.rules-regex.php": {"limit": 84, "target": 84, "history": [84]},
       "server/lib.rules-backreferences.php": {"limit": 45, "target": 45, "history": [45]},
@@ -33,6 +36,7 @@
       "server/lib.folderview3-settings.php": {"limit": 110, "target": 110, "history": [110]},
       "server/lib.folderview3-presets.php": {"limit": 30, "target": 30, "history": [30]},
       "server/lib.folder-membership.php": {"limit": 50, "target": 50, "history": [50]},
+      "scripts/folderviewplus.runtime-state.js": {"limit": 49, "target": 49, "history": [49]},
       "scripts/folderviewplus.membership.js": {"limit": 145, "target": 145, "history": [145]},
       "scripts/folderviewplus.folderview3-model.js": {"limit": 90, "target": 90, "history": [90]},
       "server/lib.i18n.php": { "limit": 22, "target": 22, "history": [22] },
@@ -98,6 +102,7 @@
       "server/lib.custom-icon-references.php": { "limit": 115, "target": 110, "history": [115] },
       "server/lib.custom-icon-repair.php": { "limit": 65, "target": 60, "history": [65] },
       "server/lib.backup-snapshots.php": { "limit": 416, "target": 360, "history": [416] },
+      "server/lib.backup-review.php": { "limit": 144, "target": 144, "history": [144] },
       "server/lib.backup-restore.php": { "limit": 87, "target": 87, "history": [87] },
       "server/lib.backup-restore-selection.php": { "limit": 50, "target": 50, "history": [50] },
       "server/lib.custom-icon-actions.php": { "limit": 448, "target": 380, "history": [448] },
@@ -125,6 +130,7 @@
       "server/lib.docker-preview-summary.php": { "limit": 85, "target": 80, "history": [85] },
       "server/lib.docker-start-order-sequence.php": { "limit": 56, "target": 56, "history": [56] },
       "server/lib.docker-batch-wait-state.php": { "limit": 116, "target": 116, "history": [116] },
+      "server/lib.environment-review.php": { "limit": 133, "target": 133, "history": [133] },
       "server/lib.environment-snapshot.php": { "limit": 174, "target": 160, "history": [174] },
       "server/lib.environment-transaction.php": { "limit": 162, "target": 150, "history": [162] },
       "server/lib.recovery-native-transaction.php": { "limit": 99, "target": 99, "history": [99] },
@@ -157,6 +163,8 @@
       "scripts/dashboard.layout-quickrail.js": { "limit": 1134, "target": 600, "history": [1134] },
       "scripts/dashboard.capture-feedback.js": { "limit": 70, "target": 60, "history": [70] },
       "scripts/folderviewplus.settings-workspaces.js": { "limit": 1101, "target": 500, "history": [1101] },
+      "scripts/folderviewplus.rule-review.js": { "limit": 182, "target": 182, "history": [182] },
+      "scripts/folderviewplus.rule-tester.js": { "limit": 101, "target": 101, "history": [101] },
       "scripts/folderviewplus.rules-workspace.js": { "limit": 300, "target": 260, "history": [300] },
       "scripts/folderviewplus.folderview3-migration.js": { "limit": 354, "target": 320, "history": [354] },
       "scripts/folderviewplus.folderview3-apply.js": { "limit": 98, "target": 90, "history": [98] },
@@ -174,7 +182,6 @@
       "scripts/folderviewplus.settings-tree.js": { "limit": 862, "target": 500, "history": [862] },
       "scripts/folderviewplus.prefs-store.js": { "limit": 854, "target": 600, "history": [854] },
       "scripts/folder.editor.rules.js": { "limit": 788, "target": 500, "history": [830, 788] },
-      "scripts/docker.runtime.command-view.js": { "limit": 792, "target": 600, "history": [792] },
       "scripts/docker.runtime.column-controller.js": { "limit": 847, "target": 500, "history": [847] },
       "scripts/folderviewplus.request.js": { "limit": 757, "target": 600, "history": [757] },
       "scripts/folderviewplus.csp-events.js": { "limit": 300, "target": 240, "history": [300] },
@@ -225,8 +232,8 @@
   "consumerScopes": ["settings", "docker", "vm", "dashboard", "folder-editor", "plugin-pages", "server-endpoints", "scheduled-backup-cli"],
   "modulePolicy": {
     "legacyUncontractedBrowserScripts": {
-      "count": 96,
-      "sha256": "4975b2b3196fbade0722248292307f24effa2c8499d4cd403f38ef11e1bb6643"
+      "count": 95,
+      "sha256": "336ba16eae1bffe46219e3ead49c1e28461c683d2b63a099f67a49c2fa155a37"
     },
     "legacyUncontractedServerPhp": {
       "count": 40,
@@ -240,7 +247,7 @@
       "kind": "browser-entrypoint",
       "stateModel": "entrypoint-owned",
       "consumers": ["settings"],
-      "dependsOn": ["scripts/folderviewplus.csp-events.js", "scripts/folderviewplus.utils.js", "scripts/folderviewplus.request.js", "scripts/folderviewplus.prefs-store.js", "scripts/folderviewplus.settings-registry.js", "scripts/runtime.page-title.js", "scripts/folderviewplus.settings-search.js", "scripts/folderviewplus.settings-table.js", "scripts/folderviewplus.settings-health.js", "scripts/folderviewplus.start-order-model.js", "scripts/folderviewplus.start-order-view.js", "scripts/folderviewplus.start-order-workspace.js", "scripts/folderviewplus.rule-templates.js", "scripts/folderviewplus.folderview3-apply.js", "scripts/folderviewplus.folderview3-migration.js", "scripts/folderviewplus.wizard.js", "scripts/folderviewplus.import.js", "scripts/folderviewplus.actions-support.js"],
+      "dependsOn": ["scripts/folderviewplus.csp-events.js", "scripts/folderviewplus.utils.js", "scripts/folderviewplus.request.js", "scripts/folderviewplus.prefs-store.js", "scripts/folderviewplus.settings-registry.js", "scripts/runtime.page-title.js", "scripts/folderviewplus.settings-search.js", "scripts/folderviewplus.settings-table.js", "scripts/folderviewplus.settings-health.js", "scripts/folderviewplus.start-order-model.js", "scripts/folderviewplus.start-order-view.js", "scripts/folderviewplus.start-order-workspace.js", "scripts/folderviewplus.rule-tester.js", "scripts/folderviewplus.rules-workspace.js", "scripts/folderviewplus.rule-templates.js", "scripts/folderviewplus.folderview3-apply.js", "scripts/folderviewplus.folderview3-migration.js", "scripts/folderviewplus.wizard.js", "scripts/folderviewplus.import.js", "scripts/folderviewplus.actions-support.js"],
       "lifecycle": { "startup": "self-executing-bootstrap", "teardown": "pagehide-owned" },
       "compatibilityGlobals": ["FolderViewPlusRefreshCoreData"]
     },
@@ -321,6 +328,7 @@
         "server/lib.release-notes.php",
         "server/lib.update-channel.php",
         "server/lib.storage.php",
+        "server/lib.editor-receipts.php",
         "server/lib.config-read.php",
         "server/lib.config-journal.php",
         "server/lib.transaction-files.php",
@@ -569,7 +577,7 @@
       "owner": "server-durable-storage",
       "consumers": ["plugin-pages", "server-endpoints"],
       "stateModel": "request-scoped",
-      "dependsOn": ["server/lib.backup-lifecycle.php"],
+      "dependsOn": ["server/lib.backup-lifecycle.php", "server/lib.editor-receipts.php"],
       "compatibilityGlobals": [],
       "loadedBy": "server/lib.php",
       "functionInventory": { "count": 27, "sha256": "ef122df9088068e13413583c152b511f472d46ebd9097b0c2e2a68480f24b1e4" }
@@ -585,11 +593,21 @@
       "functionInventory": { "count": 3, "sha256": "2175590ba49679c14a1dc3b5f14ca7db5ab8cb30ba1950c2f24ce535642cf24c" }
     },
     {
+      "file": "server/lib.editor-receipts.php",
+      "owner": "server-editor-operation-receipts",
+      "consumers": ["server-endpoints"],
+      "stateModel": "request-scoped",
+      "dependsOn": ["server/lib.security.php"],
+      "compatibilityGlobals": [],
+      "loadedBy": "server/lib.php",
+      "functionInventory": { "count": 7, "sha256": "c39d5bc65fbcf6c4a941be8bd45b4377ef6974907b15e60a55d8ed6c9e2f00e4" }
+    },
+    {
       "file": "server/lib.config-write.php",
       "owner": "server-revisioned-configuration-commit",
       "consumers": ["plugin-pages", "server-endpoints"],
       "stateModel": "request-scoped",
-      "dependsOn": ["server/lib.storage.php", "server/lib.transaction-files.php"],
+      "dependsOn": ["server/lib.storage.php", "server/lib.transaction-files.php", "server/lib.editor-receipts.php"],
       "compatibilityGlobals": ["fvplus_durable_storage_snapshot"],
       "loadedBy": "server/lib.php",
       "functionInventory": { "count": 2, "sha256": "7582b5b8435a0763ef9d45e71d03012ff4cc460f10b7ecec9846be6cb3426dc4" }
@@ -625,11 +643,21 @@
       "functionInventory": { "count": 14, "sha256": "39d90c223c2c8dea654c08b161b916426abe1dcbada333e3d8b304da6846910b" }
     },
     {
+      "file": "server/lib.environment-review.php",
+      "owner": "server-environment-review",
+      "consumers": ["server-endpoints"],
+      "stateModel": "request-scoped",
+      "dependsOn": ["server/lib.environment-transaction.php", "server/lib.config-journal.php", "server/lib.runtime-info.php", "server/lib.member-identity.php", "server/lib.validation.php", "server/lib.prefs.php", "server/lib.theme-workspace.php", "server/lib.storage.php", "server/lib.docker-batch-wait-state.php"],
+      "compatibilityGlobals": [],
+      "loadedBy": "server/lib.environment-snapshot.php",
+      "functionInventory": { "count": 5, "sha256": "08ae0fd477604d431278bfc721e787cfb3eb2a8e1cda8c2265427d9fbe03819e" }
+    },
+    {
       "file": "server/lib.environment-snapshot.php",
       "owner": "server-environment-transfer",
       "consumers": ["server-endpoints"],
       "stateModel": "request-scoped",
-      "dependsOn": ["server/lib.theme-workspace.php", "server/lib.storage.php", "server/lib.validation.php"],
+      "dependsOn": ["server/lib.environment-review.php", "server/lib.theme-workspace.php", "server/lib.storage.php", "server/lib.validation.php"],
       "compatibilityGlobals": [],
       "loadedBy": "server/lib.php",
       "functionInventory": { "count": 6, "sha256": "0b0957a2d4232598fab90e3cad6c5ba8a73e9da16f92c9725726dbff65d4e560" }
@@ -782,11 +810,21 @@
       "functionInventory": { "count": 17, "sha256": "5fda8e12555b53c2ac4f3f267d233f777f37036d0ab60dc5136804cff30491b5" }
     },
     {
+      "file": "server/lib.backup-review.php",
+      "owner": "server-backup-review",
+      "consumers": ["server-endpoints"],
+      "stateModel": "request-scoped",
+      "dependsOn": ["server/lib.backup-snapshots.php", "server/lib.environment-review.php", "server/lib.environment-transaction.php", "server/lib.config-journal.php", "server/lib.storage.php", "server/lib.transaction-files.php", "server/lib.prefs.php", "server/lib.docker-batch-wait-state.php"],
+      "compatibilityGlobals": [],
+      "loadedBy": "server/lib.backup-restore.php",
+      "functionInventory": { "count": 5, "sha256": "eb95a334d41bfd243e24b87f5de0a71c834fa44755d48cd3f5843bdbca34de93" }
+    },
+    {
       "file": "server/lib.backup-restore.php",
       "owner": "server-backup-restore",
       "consumers": ["plugin-pages", "server-endpoints"],
       "stateModel": "request-scoped",
-      "dependsOn": ["server/lib.backup-snapshots.php", "server/lib.storage.php", "server/lib.transaction-files.php", "server/lib.prefs.php", "server/lib.environment-transaction.php", "server/lib.docker-order.php"],
+      "dependsOn": ["server/lib.backup-review.php", "server/lib.backup-snapshots.php", "server/lib.storage.php", "server/lib.transaction-files.php", "server/lib.prefs.php", "server/lib.environment-transaction.php", "server/lib.docker-order.php"],
       "compatibilityGlobals": [],
       "loadedBy": "server/lib.backup-snapshots.php",
       "functionInventory": { "count": 1, "sha256": "143b560b1b258609b164cf2e3052cc99108a2f9901b2be8323af7913f695e6e4" }
@@ -936,10 +974,10 @@
       "owner": "server-folder-mutations",
       "consumers": ["server-endpoints"],
       "stateModel": "request-scoped",
-      "dependsOn": ["server/lib.storage.php", "server/lib.config-write.php", "server/lib.backup-snapshots.php", "server/lib.environment-transaction.php", "server/lib.docker-order.php", "server/lib.webui-profiles.php", "server/lib.webui-profile-limits.php", "server/lib.folder-batch-order.php", "server/lib.folder-batch-operations.php", "server/lib.folder-settings-transfer.php"],
+      "dependsOn": ["server/lib.storage.php", "server/lib.config-write.php", "server/lib.editor-receipts.php", "server/lib.backup-snapshots.php", "server/lib.environment-transaction.php", "server/lib.docker-order.php", "server/lib.webui-profiles.php", "server/lib.webui-profile-limits.php", "server/lib.folder-batch-order.php", "server/lib.folder-batch-operations.php", "server/lib.folder-settings-transfer.php"],
       "compatibilityGlobals": [],
       "loadedBy": "server/lib.php",
-      "functionInventory": { "count": 8, "sha256": "9e71eaad8e5b2991174348d1c2f755f35aab204ac1e5de6d67bcd41fb90fe821" }
+      "functionInventory": { "count": 10, "sha256": "588f48309f60cc8205d279e724201409a06501d734ba685d918269a55603577e" }
     },
     {
       "file": "server/lib.custom-icon-storage.php",
@@ -1152,6 +1190,26 @@
       "functionInventory": { "count": 3, "sha256": "ad12e992dd95c0531d160367a216e55bb3c9620eebca74369d0885dc70ce7724" }
     },
     {
+      "file": "server/lib.rules-review.php",
+      "owner": "server-rules-review",
+      "consumers": ["server-endpoints"],
+      "stateModel": "request-scoped",
+      "dependsOn": ["server/lib.rules-engine.php", "server/lib.rules-regex.php", "server/lib.member-identity.php"],
+      "compatibilityGlobals": [],
+      "loadedBy": "server/lib.rules-apply.php",
+      "functionInventory": { "count": 4, "sha256": "3e023962b1f443b7f818b4e745f61900dcf7011871e8fdf5f08e0299b98f27ae" }
+    },
+    {
+      "file": "server/lib.rules-order.php",
+      "owner": "server-rules-order",
+      "consumers": ["server-endpoints"],
+      "stateModel": "request-scoped",
+      "dependsOn": ["server/lib.rules-engine.php", "server/lib.prefs.php", "server/lib.storage.php", "server/lib.runtime-info.php", "server/lib.docker-order.php", "server/lib.config-json.php", "server/lib.diagnostics.php"],
+      "compatibilityGlobals": [],
+      "loadedBy": "server/lib.rules-apply.php",
+      "functionInventory": { "count": 3, "sha256": "aa4e1b23d8e95c12ae0b0aef2ff141713b9861de103bd0cf369a8b8bd80369ca" }
+    },
+    {
       "file": "server/lib.rules-apply.php",
       "owner": "server-rule-preview-transaction",
       "consumers": [
@@ -1160,6 +1218,8 @@
       ],
       "stateModel": "request-scoped",
       "dependsOn": [
+        "server/lib.rules-order.php",
+        "server/lib.rules-review.php",
         "server/lib.rules-engine.php",
         "server/lib.folder-rules.php"
       ],
@@ -1281,7 +1341,8 @@
       "typeChecked": true,
       "exports": ["createApi"]
     },
-    {"file": "scripts/folderviewplus.membership.js", "owner": "shared-folder-membership-and-runtime-member-identity", "consumers": ["settings", "docker", "vm", "dashboard", "folder-editor"], "stateModel": "pure", "dependsOn": [], "compatibilityGlobals": ["FolderViewPlusFoundationModules"], "global": "FolderViewPlusFoundationModules", "loader": "commonjs", "typeChecked": false, "exports": ["runtimeMemberModel", "legacyMembership"]},
+    {"file": "scripts/folderviewplus.runtime-state.js", "owner": "shared-runtime-state", "consumers": ["settings", "docker", "vm", "dashboard", "folder-editor"], "stateModel": "pure", "dependsOn": [], "compatibilityGlobals": ["FolderViewPlusFoundationModules"], "global": "FolderViewPlusFoundationModules", "globalMember": "runtimeState", "loader": "commonjs", "typeChecked": false, "exports": ["vmRuntimeStateKind", "vmRuntimeStateMeta", "dockerRuntimeStateMeta", "aggregateFolderState"]},
+    {"file": "scripts/folderviewplus.membership.js", "owner": "shared-folder-membership-and-runtime-member-identity", "consumers": ["settings", "docker", "vm", "dashboard", "folder-editor"], "stateModel": "pure", "dependsOn": ["scripts/folderviewplus.runtime-state.js"], "compatibilityGlobals": ["FolderViewPlusFoundationModules"], "global": "FolderViewPlusFoundationModules", "loader": "commonjs", "typeChecked": false, "exports": ["runtimeMemberModel", "legacyMembership"]},
     {"file": "scripts/folderviewplus.folderview3-model.js", "owner": "folderView3Model", "consumers": ["settings"], "stateModel": "pure", "dependsOn": [], "compatibilityGlobals": ["FolderViewPlusFoundationModules"], "global": "FolderViewPlusFoundationModules", "globalMember": "folderView3Model", "loader": "commonjs", "typeChecked": false, "exports": ["normalizeDetection", "normalizeReport", "validateSource"]},
     {
       "file": "scripts/folderviewplus.bulk-assignment.view.js",
@@ -1307,7 +1368,7 @@
       "globalMember": "environment",
       "loader": "commonjs",
       "typeChecked": false,
-      "exports": ["exportSnapshot", "sortModeLabel"]
+      "exports": ["exportSnapshot", "sortModeLabel", "buildImportReview"]
     },
     {
       "file": "scripts/folderviewplus.download-status.js",
@@ -1321,6 +1382,19 @@
       "loader": "window",
       "typeChecked": false,
       "exports": ["render"]
+    },
+    {
+      "file": "scripts/folder.editor.save.js",
+      "owner": "folder-editor-background-save",
+      "consumers": ["folder-editor", "docker", "vm"],
+      "stateModel": "factory-owned",
+      "dependsOn": ["scripts/folderviewplus.request.js"],
+      "compatibilityGlobals": ["FolderViewPlusFoundationModules"],
+      "global": "FolderViewPlusFoundationModules",
+      "globalMember": "editorSave",
+      "loader": "commonjs",
+      "typeChecked": false,
+      "exports": ["createApi"]
     },
     {
       "file": "scripts/folder.editor.submit.js",
@@ -1463,11 +1537,35 @@
       "exports": ["normalizeFolderGroups", "normalizePreferenceText", "groupNamePattern"]
     },
     {
+      "file": "scripts/folderviewplus.rule-tester.js",
+      "owner": "settings-rule-tester",
+      "consumers": ["settings"],
+      "stateModel": "factory-owned",
+      "dependsOn": [],
+      "compatibilityGlobals": ["FolderViewPlusFoundationModules"],
+      "global": "FolderViewPlusFoundationModules",
+      "globalMember": "ruleTester",
+      "loader": "commonjs",
+      "exports": ["render"]
+    },
+    {
+      "file": "scripts/folderviewplus.rule-review.js",
+      "owner": "settings-rule-review",
+      "consumers": ["settings"],
+      "stateModel": "factory-owned",
+      "dependsOn": ["scripts/folderviewplus.ui.js"],
+      "compatibilityGlobals": ["FolderViewPlusFoundationModules"],
+      "global": "FolderViewPlusFoundationModules",
+      "globalMember": "ruleReview",
+      "loader": "commonjs",
+      "exports": ["createApi"]
+    },
+    {
       "file": "scripts/folderviewplus.rules-workspace.js",
       "owner": "settings-rules-workspace",
       "consumers": ["settings"],
       "stateModel": "factory-owned",
-      "dependsOn": ["scripts/folderviewplus.ui.js"],
+      "dependsOn": ["scripts/folderviewplus.ui.js", "scripts/folderviewplus.rule-review.js"],
       "compatibilityGlobals": ["FolderViewPlusFoundationModules"],
       "global": "FolderViewPlusFoundationModules",
       "globalMember": "rulesWorkspace",
@@ -1812,14 +1910,14 @@
       "owner": "settings-health",
       "consumers": ["settings"],
       "stateModel": "factory-owned",
-      "dependsOn": ["scripts/folderviewplus.utils.js"],
+      "dependsOn": ["scripts/folderviewplus.utils.js", "scripts/folderviewplus.membership.js"],
       "compatibilityGlobals": ["FolderViewPlusSettingsHealth", "FolderViewPlusSettingsHealthModuleLoaded"],
       "global": "FolderViewPlusSettingsHealth",
       "moduleLoaded": "FolderViewPlusSettingsHealthModuleLoaded",
       "loader": "commonjs",
       "exports": ["createApi", "HEALTH_PROFILE_PRESETS", "applyHealthProfilePreset", "syncHealthSummaryVisibility", "classifyDockerFolderHealth"],
       "apiFactory": "createApi",
-      "apiExports": ["normalizeHealthPrefs", "resolveFolderHealthPolicy", "evaluateDockerFolderHealth", "buildStatusSnapshot", "isDockerUpdateAvailable", "formatGiBFromKiB", "formatVmMemoryLabel", "collectVmFolderResources", "evaluateVmResourceBadge", "hasInvalidFolderRegex", "buildTypeHealthMetrics"]
+      "apiExports": ["normalizeHealthPrefs", "resolveFolderHealthPolicy", "evaluateDockerFolderHealth", "buildStatusSnapshot", "getFolderMemberStatus", "isDockerUpdateAvailable", "formatGiBFromKiB", "formatVmMemoryLabel", "collectVmFolderResources", "evaluateVmResourceBadge", "hasInvalidFolderRegex", "buildTypeHealthMetrics"]
     },
     {
       "file": "scripts/folderviewplus.settings-search.js",
@@ -1881,7 +1979,7 @@
       "exports": ["CONTRACTS", "normalizeType", "syncNativeSwitch", "createHostAdapter", "getOrCreate", "release"],
       "apiFactory": "createHostAdapter",
       "apiFactoryArgs": ["docker"],
-      "apiExports": ["ensureStructure", "observeRows", "disconnectObservers", "dispose", "getSnapshot"],
+      "apiExports": ["ensureStructure", "getAutostartControl", "getNameColumn", "observeRows", "disconnectObservers", "dispose", "getSnapshot"],
       "lifecycleFactories": [
         { "name": "createHostAdapter", "args": ["docker"], "exports": ["disconnectObservers", "dispose", "getSnapshot"] }
       ]
@@ -2000,7 +2098,7 @@
       "owner": "docker-runtime-model",
       "consumers": ["docker", "dashboard"],
       "stateModel": "pure",
-      "dependsOn": [],
+      "dependsOn": ["scripts/folderviewplus.membership.js"],
       "compatibilityGlobals": ["FolderViewPlusDockerContainerModel"],
       "global": "FolderViewPlusDockerContainerModel",
       "loader": "commonjs",
@@ -2582,7 +2680,7 @@
   ],
   "browserGlobals": {
     "namespacePrefixes": ["FolderViewPlus", "FolderViewDocker", "FolderViewIconPickerRuntime", "FolderViewIconPicker"],
-    "multiOwnerGlobals": ["FolderViewPlusDockerCommandViewModuleLoaded", "FolderViewPlusDockerHostCompatibilityController", "FolderViewPlusDockerHostCompatibilityDecision", "FolderViewPlusEnsureAccentControlPlacement", "FolderViewPlusFatalRuntimeContext", "FolderViewPlusFolderEditorRuntimeBootStage", "FolderViewPlusFolderEditorRuntimeLastError", "FolderViewPlusFolderEditorRuntimeLoaded", "FolderViewPlusFoundationModules", "FolderViewPlusMemberIdentityDiagnostics", "FolderViewPlusRefreshModernEditorChromeLayout", "FolderViewPlusReportFolderEditorBootstrap", "FolderViewPlusRevealModernEditorStage"],
+    "multiOwnerGlobals": ["FolderViewPlusDockerHostCompatibilityController", "FolderViewPlusDockerHostCompatibilityDecision", "FolderViewPlusEnsureAccentControlPlacement", "FolderViewPlusFatalRuntimeContext", "FolderViewPlusFolderEditorRuntimeBootStage", "FolderViewPlusFolderEditorRuntimeLastError", "FolderViewPlusFolderEditorRuntimeLoaded", "FolderViewPlusFoundationModules", "FolderViewPlusMemberIdentityDiagnostics", "FolderViewPlusRefreshModernEditorChromeLayout", "FolderViewPlusReportFolderEditorBootstrap", "FolderViewPlusRevealModernEditorStage"],
     "ambientFallbacks": ["CustomEvent", "EventSource", "IntersectionObserver", "WebSocket", "alert", "cancelAnimationFrame", "className", "fetch", "getComputedStyle", "hidden", "id", "innerHTML", "matchMedia", "name", "querySelectorAll", "requestAnimationFrame", "requestIdleCallback", "swal"],
     "hostCompatibilityGlobals": ["addDockerContainerContext", "addDockerFolderContext", "addVMContext", "addVMFolderContext", "ajaxVMDispatch", "ajaxVMDispatchconsole", "ajaxVMDispatchconsoleRV", "eventControl", "expandFolderDocker", "expandFolderVM", "folderi18n", "fvplusCpuCores", "listview", "listview_original", "loadlist", "loadlist_original", "openDocker", "openTerminal", "updateContainer"],
     "bridgeFiles": ["folderviewplus.activity-diagnostics.js", "folderviewplus.folder-editor.js", "folderviewplus.runtime-parity.js", "folderviewplus.settings-sections.js", "folderviewplus.setup-assistant.js", "folderviewplus.smart-detect-config.js", "folderviewplus.starter-templates.js"],

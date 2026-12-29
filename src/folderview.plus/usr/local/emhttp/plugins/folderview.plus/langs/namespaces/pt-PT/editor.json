@@ -3,8 +3,15 @@
         "catalog-version": "2026.08.10.1",
         "locale": "pt-PT",
         "namespace": "editor",
-        "content-revision": "845a65b415f84d38a3c4d33fbd25475e699ffe72ad81874c9bf1e92ae0649ce8"
+        "content-revision": "80d14ec19378cc13e2c315d0489efa10bffd3b06d7e21718add51672dbcd7055"
     },
+    "editor.recovery.update": "Compare seu rascunho com a pasta salva na revisão $1. Envie para substituir a pasta salva após revisão.",
+    "editor.recovery.create": "Este rascunho criaria uma nova pasta na revisão $1. Revise-o antes de enviar.",
+    "editor.recovery.keep": "Manter versão salva",
+    "editor.recovery.unavailable": "Este rascunho ou sua pasta original não estão disponíveis. Volte para a guia para verificar o salvamento. Nenhuma alteração foi feita.",
+    "editor.recovery.confirm-update": "Substituir a pasta salva na revisão $1 por essas alterações?",
+    "editor.recovery.confirm-create": "Criar uma nova pasta deste rascunho usando a revisão $1?",
+    "editor.recovery.review": "Revisar rascunho",
     "editor.settings.information-about": "Informações sobre $1",
     "editor.actions.add-custom": "Adicionar uma ação personalizada",
     "editor.actions.standard": "Padrão",

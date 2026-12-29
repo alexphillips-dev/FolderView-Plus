@@ -51,7 +51,7 @@ export const withFolderView3Host = async (page, baseUrl, run) => {
                 await input.dispose();
             }
         };
-        await run(call, explicitMemberNamesSource + editor.slice(editor.indexOf('    const includedMemberNames ='),
+        await run(call, explicitMemberNamesSource + editor.slice(editor.indexOf('    const nextHiddenPreviewMembers ='),
             editor.indexOf('    const memberIdentities =', editor.indexOf('const buildFolderPayloadFromForm'))), selectFile);
     } finally {
         await page.evaluate(() => {

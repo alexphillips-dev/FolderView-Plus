@@ -14,10 +14,11 @@ if ($request['operation'] === 'migrated') {
     $initial['memberIdentities'] = ['first' => $type === 'vm' ? ['kind' => 'vm', 'uuid' => 'fixture-uuid']
         : ['kind' => 'docker', 'containerId' => 'fixture-container-id']];
 }
-writeRawFolderMap($type, ['parent' => ['name' => 'Parent'], 'folder' => $initial,
+$sort = $request['sort'] ?? 'manual';
+writeRawFolderMap($type, ['parent' => ['name' => 'Parent', 'updatedAt' => $request['otherDate'] ?? '2026-03-01T00:00:00+00:00'], 'folder' => $initial,
     'child' => ['name' => 'Child', 'parentId' => 'folder']]);
-writeTypePrefs($type, ['sortMode' => 'manual', 'manualOrder' => ['parent', 'folder', 'child'],
-    'backupSchedule' => ['enabled' => false], 'dockerStartOrder' => ['mode' => 'unmanaged']]);
+writeTypePrefs($type, ['sortMode' => $sort, 'manualOrder' => ['parent', 'folder', 'child'],
+    'backupSchedule' => ['enabled' => false], 'dockerStartOrder' => ['mode' => $request['mode'] ?? 'unmanaged']]);
 $folders = readRawFolderMap($type);
 readTypePrefs($type);
 appendDiagnosticsHistoryEvent('fixture_seed', $type);
@@ -37,6 +38,7 @@ $revision = $metadata['folderRevision'];
 $operation = $request['operation'];
 if ($operation === 'stale') $revision--;
 if ($operation === 'appearance') $payload['settings']['preview_rows'] = 4;
+if ($operation === 'identity') $payload['memberIdentities'] = ['first' => ['kind' => 'docker', 'containerId' => str_repeat('a', 64)]];
 if ($operation === 'members') $payload['containers'] = ['second', 'first', 'third'];
 if ($operation === 'parent') $payload['parentId'] = 'child';
 if ($operation === 'normalized-parent') $payload['parentId'] = 'missing';
@@ -48,7 +50,9 @@ if (in_array($operation, ['noop', 'normalized-parent', 'migrated'], true)) {
 $error = ''; $result = null;
 try {
     $id = match ($operation) { 'create' => '', 'missing' => 'missing', default => 'folder' };
-    $result = withConfigMutationLock(static fn() => updateFolder($type, json_encode($payload), $id, $revision));
+    $result = withConfigMutationLock(static function () use ($type, $payload, $id, $revision, &$editorOrder) {
+        return updateFolder($type, json_encode($payload), $id, $revision, $editorOrder);
+    });
 } catch (Throwable $failure) { $error = get_class($failure); }
 putenv('FVPLUS_STORAGE_FAILURE_INJECTION'); putenv('FVPLUS_STORAGE_FAILURE_STAGE');
 $after = $capture();
@@ -57,6 +61,6 @@ $safeTimings = diagnosticsSupportBundleRedactEventDetails([
     'validationReadMs' => 12, 'folderPersistenceMs' => 34, 'manualOrderSyncMs' => 0,
     'privateNotes' => 'private-value'
 ], 'details', $redactor);
-echo json_encode(['error' => $error, 'result' => $result, 'beforeRevision' => $metadata['folderRevision'],
+echo json_encode(['error' => $error, 'result' => $result, 'editorOrder' => $editorOrder ?? null, 'beforeRevision' => $metadata['folderRevision'],
     'unchanged' => $before === $after, 'folders' => readRawFolderMap($type),
     'history' => readDiagnosticsHistoryEvents(10), 'safeTimings' => $safeTimings], JSON_THROW_ON_ERROR);

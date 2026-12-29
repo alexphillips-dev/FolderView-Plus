@@ -2,12 +2,29 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
+import { createRequire } from 'node:module';
 
 const repoRoot = path.resolve(process.cwd());
 const dockerJs = fs.readFileSync(
     path.join(repoRoot, 'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/docker.js'),
     'utf8'
 );
+
+test('Docker advanced preview actions require a known compatible state', () => {
+    const rules = createRequire(import.meta.url)('../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folderviewplus.membership.js').runtimeMemberModel;
+    const start = dockerJs.indexOf('<ul class="fa-ul">', dockerJs.indexOf('const buildDockerTooltipContent ='));
+    const template = dockerJs.slice(start, dockerJs.indexOf('</ul>', start));
+    for (const [state, actions] of [['unknown', ['logs', 'remove']], ['paused', ['resume', 'stop', 'restart', 'logs', 'remove']],
+        ['stopped', ['start', 'restart', 'logs', 'remove']], ['running', ['console', 'stop', 'pause', 'restart', 'logs', 'remove']]]) {
+        const html = vm.runInNewContext('`' + template + '`', {
+            runtimeMeta: rules.dockerRuntimeStateMeta({ state }), runtimeEntry: { info: {} }, $: { i18n: key => key },
+            safeTooltipWebUiUrl: '', safeTooltipTsWebUiUrl: '', safeShortId: 'item', safeContainerName: 'member',
+            safeImageShortId: 'image', shellValue: '', escapeHtml: value => value
+        });
+        assert.deepEqual([...html.matchAll(/data-action="(\w+)"/g)].map(match => match[1]), actions);
+    }
+});
 
 const extractArrowFunctionBody = (source, signature) => {
     const startIndex = source.indexOf(signature);

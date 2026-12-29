@@ -209,11 +209,10 @@ test('runtime refresh uses API-first reads and lightweight PHP fallback snapshot
     assert.match(dashboardJs, /const renderDashboardWidget = \(\{ type, isCurrent \}\) => createFolders\(type, \{ isCurrent \}\);/);
     assert.match(dockerJs, /if \(createFoldersQueued\) \{\s*createFoldersQueued = false;[\s\S]*?nextDockerRenderSuppressLoadingUi = true;\s*queueCreateFoldersRender\(\);\s*\}/s);
     assert.doesNotMatch(dockerJs, /if \(createFoldersQueued\) \{\s*createFoldersQueued = false;\s*queueLoadlistRefresh\(\);\s*\}/s);
-    assert.match(dockerJs, /const readDockerHostOrderFromDom = \(\) =>/);
     assert.match(dockerJs, /const queueDockerDeferredRuntimeInfoHydration = \(generation,\s*fullInfoSource = null\) =>/);
     assert.match(dockerJs, /let dockerHostLoadOwnsLoadingUi = false;/);
     assert.match(dockerJs, /const shouldSuppressDockerRuntimeLoadingUi = \(\) => dockerHostLoadOwnsLoadingUi \|\| nextDockerRenderSuppressLoadingUi \|\| activeDockerRenderSuppressLoadingUi;/);
-    assert.match(dockerJs, /dockerRuntimeInfoByName = hydration\.runtimeMap;[\s\S]*syncDockerVisibleFoldersFromRuntimeCache\(\);/);
+    assert.match(dockerJs, /dockerRuntimeInfoByName = hydration\.runtimeMap;[\s\S]*syncDockerVisibleFoldersFromRuntimeCache\(hydration\.enrichedNames\);/);
     assert.doesNotMatch(dockerJs, /const buildDockerWebuiSignature = \(source\) =>/);
     assert.doesNotMatch(dockerJs, /if \(previousWebuiSignature !== nextWebuiSignature\) \{\s*queueLoadlistRefresh\(\);\s*return;\s*\}/s);
     assert.doesNotMatch(dockerJs, /applyDockerPinnedFolderIds\(Array\.isArray\(response\?\.prefs\?\.pinnedFolderIds\) \? response\.prefs\.pinnedFolderIds : nextPinned\);\s*syncDockerPinnedFolderUi\(\);\s*queueLoadlistRefresh\(/s);
@@ -223,7 +222,8 @@ test('runtime refresh uses API-first reads and lightweight PHP fallback snapshot
     assert.match(dockerJs, /dockerHostLoadOwnsLoadingUi = false;\s*activeDockerRenderSuppressLoadingUi = false;/);
     assert.match(dockerJs, /function buildDockerFolderReq\(options = \{\}\) \{[\s\S]*const liveUpdateStatus = options\?\.liveUpdateStatus === true \|\| isDockerHostUpdateSyncSuspended\(\);/);
     assert.match(dockerJs, /runtimeSnapshotApi\.createProjectedBundle\([\s\S]*\['folders', 'order', 'runtime', 'prefsResponse'\]/);
-    assert.match(dockerJs, /runtimeSnapshotApi\.projectRequest\([\s\S]*'runtime'/);
+    assert.match(dockerJs, /fullInfo: requestFullInfo/);
+    assert.doesNotMatch(dockerJs, /runtimeSnapshotApi\.buildUrl\('docker', 'full'/);
     assert.match(dockerJs, /const normalizeUpdatedToken = \(value\) => \(entry\.isRebuildReady === true \? 'rb' : \(value === false \? 'u0' : \(value === true \? 'u1' : 'ux'\)\)\);/);
     assert.match(dockerJs, /const updated = normalizeUpdatedToken\(entry\.Updated\);/);
     assert.match(dockerJs, /const updated = normalizeUpdatedToken\(state\.Updated\);/);
@@ -468,7 +468,7 @@ test('docker runtime app column auto-sizes based on folder names and rebinds aft
     assert.match(dockerColumnControllerJs, /nameSelector:\s*'\.folder-appname'/);
     assert.match(dockerColumnControllerJs, /auxSelectors:\s*\['\.folder-state'\]/);
     assert.match(dockerColumnControllerJs, /tbody#docker_list tr\.folder,\s*tbody#docker_view tr\.folder/);
-    assert.match(dockerColumnControllerJs, /if \(index !== 1\) \{\s*return;\s*\}/);
+    assert.match(dockerColumnControllerJs, /applyWidth\(targets\.appHeader\)/);
     assert.match(dockerColumnControllerJs, /applyDockerRuntimeAppColumnInlineWidth\(effectiveWidth\);/);
     assert.doesNotMatch(dockerColumnControllerJs, /if \(!effectiveWidth\) \{[\s\S]*?removeProperty\('width'\)/);
     assert.match(dockerJs, /bindDockerRuntimeAppColumnResizer\(\);/);
@@ -557,7 +557,12 @@ test('settings/runtime scripts use batched localStorage writes', () => {
 test('settings health treats lightweight docker state strings as runtime states', () => {
     const match = settingsJs.match(/const getItemRuntimeStateKind = \(type, itemInfo\) => \{[\s\S]*?\n\};/);
     assert.ok(match, 'getItemRuntimeStateKind should be present in settings runtime');
-    const getItemRuntimeStateKind = Function(`${match[0]}\nreturn getItemRuntimeStateKind;`)();
+    const context = {};
+    vm.runInNewContext(fs.readFileSync(path.join(repoRoot, 'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folderviewplus.runtime-state.js'), 'utf8'), context);
+    vm.runInNewContext(fs.readFileSync(path.join(repoRoot, 'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folderviewplus.membership.js'), 'utf8'), context);
+    const getItemRuntimeStateKind = Function('window', match[0] + '\nreturn getItemRuntimeStateKind;')(context);
+    assert.equal(getItemRuntimeStateKind('docker', {}), 'unknown');
+    assert.equal(getItemRuntimeStateKind('vm', { state: 'unknown' }), 'unknown');
 
     assert.equal(getItemRuntimeStateKind('docker', { state: 'running', running: true, paused: false }), 'started');
     assert.equal(getItemRuntimeStateKind('docker', { state: 'paused', running: true, paused: true }), 'paused');
@@ -652,6 +657,6 @@ test('folder editor save confirms nonce-protected Docker order sync before navig
     const modernSubmitBlock = fs.readFileSync(path.join(path.dirname(folderEditorJsPath), 'folder.editor.submit.js'), 'utf8');
     assert.match(modernSubmitBlock, /const currentFolderId = String\(activeFolderEditorFolderId \|\| ''\)\.trim\(\);/);
     assert.match(modernSubmitBlock, /const syncSavedFolder = async \(options\) => \{[\s\S]*?await flushPostSaveTypeSync\(options\);/);
-    assert.match(modernSubmitBlock, /await syncSavedFolder\(\{\s*force:\s*saveAsCopy \|\| !currentFolderId,\s*folder,\s*folderId:\s*currentFolderId,\s*previousFolder\s*\}\);[\s\S]*?leave\(editingFolderDefaults \? '\/Settings\/FolderViewPlus' : undefined\);/);
+    assert.match(modernSubmitBlock, /await syncSavedFolder\(\{\s*force:\s*saveAsCopy \|\| !currentFolderId \|\| editorOrder === 'required',\s*folder,\s*folderId:\s*currentFolderId,\s*previousFolder\s*\}\);[\s\S]*?leave\(editingFolderDefaults \? '\/Settings\/FolderViewPlus' : undefined\);/);
     assert.doesNotMatch(modernSubmitBlock, /await securePost\('\/plugins\/folderview\.plus\/server\/sync_order\.php'/);
 });

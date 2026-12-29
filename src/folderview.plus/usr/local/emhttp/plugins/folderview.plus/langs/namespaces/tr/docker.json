@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "tr",
         "namespace": "docker",
-        "content-revision": "7328dd9e088b4944aebb84509dca119f8ad7f89e329597fd780370a29e56f315"
+        "content-revision": "5a1b296124d24b059c3b7cde12084ad4155807835a7eab5eda1be48fd3f9e8f4"
     },
     "docker.folder.move-reload": "Klasör yapılandırması değiştirildi. Klasörü tekrar taşımadan önce yenileyin.",
     "docker.folder.delete-branch-review": "Bu daldaki $1 klasörler silinsin mi? FolderView Plus önce bir yedeği kaydedecektir.",
@@ -35,7 +35,6 @@
     "docker.update.status-unavailable": "Güncelleme durumu kullanılamıyor",
     "docker.views.folderview": "Klasör Görünümü",
     "docker.views.host": "Ana bilgisayar listesi",
-    "docker.views.command": "Komut",
     "docker.privacy.label": "Gizlilik",
     "docker.privacy.options": "Gizlilik seçenekleri",
     "docker.privacy.dialog-label": "Docker gizlilik seçenekleri",

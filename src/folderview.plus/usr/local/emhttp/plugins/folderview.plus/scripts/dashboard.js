@@ -402,6 +402,12 @@ const appendDashboardDockerMemberQuickActions = ($containerEl, ct, settings = {}
         $actionBar.empty();
     }
 
+    const containerName = String(ct?.info?.Name || '').trim();
+    const currentMember = () => {
+        const live = dashboardRuntimeInfoByType.docker[containerName];
+        return live && matchesDashboardNativeTile('docker', $containerEl, live)
+            && getDashboardRuntimeStateMeta('docker', live).key === 'started' ? live : null;
+    };
     if (allowWebUiAction) {
         const $web = $(
             '<a class="fv-dashboard-member-action fv-dashboard-member-webui" target="_blank" rel="noopener noreferrer" title="WebUI" aria-label="WebUI">' +
@@ -410,14 +416,12 @@ const appendDashboardDockerMemberQuickActions = ($containerEl, ct, settings = {}
         );
         $web.on('click', (event) => {
             event.preventDefault();
-            openWebUiInNewTab($web.attr('href'));
+            const url = getSafeWebUiUrl(currentMember()?.info?.State?.WebUi);
+            if (url && url === $web.attr('href')) openWebUiInNewTab($web.attr('href'));
         });
         $actionBar.append($web);
-        dashboardRuntimeSurfaceApi.syncDockerWebUiAction($containerEl, ct, getSafeWebUiUrl);
     }
 
-    const containerName = String(ct?.info?.Name || '').trim();
-    const containerShell = String(ct?.info?.Shell || 'sh').trim() || 'sh';
     if (containerName && typeof window.openTerminal === 'function') {
         if (allowConsoleAction) {
             const $console = $(
@@ -427,6 +431,9 @@ const appendDashboardDockerMemberQuickActions = ($containerEl, ct, settings = {}
             );
             $console.on('click', (event) => {
                 event.preventDefault();
+                const live = currentMember();
+                if (!live) return;
+                const containerShell = String(live.info?.Shell || 'sh').trim() || 'sh';
                 window.openTerminal('docker', containerName, containerShell);
             });
             $actionBar.append($console);
@@ -446,6 +453,7 @@ const appendDashboardDockerMemberQuickActions = ($containerEl, ct, settings = {}
         }
     }
 
+    dashboardRuntimeSurfaceApi.syncDockerWebUiAction($containerEl, ct, getSafeWebUiUrl);
     if (!$actionBar.children().length) {
         $actionBar.remove();
     }
@@ -1806,19 +1814,19 @@ const renderFolderDocker = (folder, id, position, order, containersInfo, folders
 
             newFolder[container] = {};
             newFolder[container].id = ct.shortId;
-            newFolder[container].pause = ct.info.State.Paused;
-            newFolder[container].state = ct.info.State.Running;
-            newFolder[container].update = ct.info.State.Updated === false && ct.info.State.manager === 'dockerman';
-            newFolder[container].managed = ct.info.State.manager === 'dockerman';
+            const meta = getDashboardRuntimeStateMeta('docker', ct);
+            newFolder[container].pause = meta.paused;
+            newFolder[container].state = meta.key === 'unknown' ? null : meta.active;
+            newFolder[container].update = meta.update;
+            newFolder[container].managed = meta.managed;
             newFolder[container].manager = ct.info.State.manager;
 
             // Preview events expose cumulative counts.
             upToDate = upToDate && !newFolder[container].update;
-            started += newFolder[container].state ? 1 : 0;
-            paused += newFolder[container].state && newFolder[container].pause ? 1 : 0;
-            const isDockerMan = ct.info.State.manager === 'dockerman';
-            autostart += (isDockerMan && !(ct.info.State.Autostart === false)) ? 1 : 0;
-            autostartStarted += (isDockerMan && !(ct.info.State.Autostart === false) && newFolder[container].state) ? 1 : 0;
+            started += meta.key === 'started' ? 1 : 0;
+            paused += meta.paused ? 1 : 0;
+            autostart += meta.managed && meta.autostart ? 1 : 0;
+            autostartStarted += meta.managed && meta.autostart && meta.active ? 1 : 0;
             managed += newFolder[container].managed ? 1 : 0;
 
             folderEvents.dispatchEvent(new CustomEvent('docker-post-folder-preview', {detail: {
@@ -2338,6 +2346,10 @@ const normalizeDashboardRuntimeInfoMap = (type, source, previousMap = null) => {
         normalized[safeName] = {
             ...prior,
             ...entry,
+            isRebuildReady,
+            state: runtimeState.state,
+            running: runtimeState.key === 'unknown' ? null : runtimeState.active,
+            paused: runtimeState.paused,
             shortId: (entryId || String(entry.id || entry.shortId || '').replace(/^sha256:/i, '')).slice(0, 12),
             Labels: entry.Labels && typeof entry.Labels === 'object' ? { ...entry.Labels } : { ...(prior.Labels || {}) },
             image: String(entry.Image ?? entry.image ?? prior.image ?? prior.Image ?? ''),
@@ -2350,9 +2362,12 @@ const normalizeDashboardRuntimeInfoMap = (type, source, previousMap = null) => {
                     ...priorState,
                     ...sourceState,
                     ...dashboardRuntimeSurfaceModule.resolveDockerWebUi(entry, prior),
-                    Running: runtimeState.active,
+                    Running: runtimeState.key === 'unknown' ? null : runtimeState.active,
                     Paused: runtimeState.paused,
-                    Autostart: Object.prototype.hasOwnProperty.call(entry, 'autostart') ? entry.autostart === true : sourceState.Autostart === true,
+                    Restarting: sourceState.Restarting === true,
+                    Dead: sourceState.Dead === true,
+                    Status: sourceState.Status ?? entry.status ?? '',
+                    Autostart: runtimeState.autostart,
                     Updated: isRebuildReady === true ? null : (Object.hasOwn(entry, 'Updated') ? entry.Updated : sourceState.Updated),
                     manager: String(entry.manager || sourceState.manager || priorState.manager || '').trim()
                 }
@@ -2389,15 +2404,15 @@ const updateDashboardFolderRuntimeSummary = (type, id, folder, runtimeMap) => {
         else stopped += 1;
         const stateNode = entry?.info?.State || {};
         const manager = String(stateNode.manager || entry.manager || '').trim();
-        const isAutostart = resolvedType === 'vm' ? entry.autostart === true : manager === 'dockerman' && stateNode.Autostart === true;
+        const isAutostart = resolvedType === 'vm' ? entry.autostart === true : meta.managed && meta.autostart;
         if (isAutostart) {
             autostart += 1;
             if (meta.active) autostartStarted += 1;
         }
         if (resolvedType === 'docker') {
             if (manager) managerTypes.add(manager);
-            if (manager === 'dockerman') managed += 1;
-            if (manager === 'dockerman' && stateNode.Updated === false) upToDate = false;
+            if (meta.managed) managed += 1;
+            if (meta.update) upToDate = false;
         }
     });
     const total = entries.length;
@@ -2407,9 +2422,7 @@ const updateDashboardFolderRuntimeSummary = (type, id, folder, runtimeMap) => {
     const $header = $folderSurface.children('span.inner').first();
     const $statusIcon = $header.children(`i.folder-load-status-${resolvedType}`).first();
     const $statusText = $header.children(`span.folder-state-${resolvedType}`).first();
-    // Paused containers count as started. Paused VMs do not.
     const active = started + paused;
-    if (resolvedType === 'docker' && started > 0) started = active;
     const aggregate = window.FolderViewPlusFoundationModules.runtimeMemberModel.aggregateFolderState({ started, paused, stopped, unknown });
     const statusColors = resolveDashboardFolderStatusColors(folder?.settings || {});
     const statusColor = statusColors[aggregate.className] || '';
@@ -2434,7 +2447,7 @@ const updateDashboardFolderRuntimeSummary = (type, id, folder, runtimeMap) => {
         $header.children('.folder-appname-docker').toggleClass(folder?.settings?.preview_update ? 'orange-text' : 'blue-text', !upToDate);
     }
     const expanded = folder?.status?.expanded === true;
-    folder.status = { started: resolvedType === 'docker' ? active : started, active, paused, stopped, unknown, autostart, autostartStarted, managed, upToDate, managerTypes: Array.from(managerTypes), expanded };
+    folder.status = { started, active, paused, stopped, unknown, autostart, autostartStarted, managed, upToDate, managerTypes: Array.from(managerTypes), expanded };
 };
 
 const matchesDashboardNativeTile = (type, $tile, entry) => {
@@ -2595,7 +2608,8 @@ const captureDashboardRuntimeSurface = (request) => dashboardRuntimeSurfaceApi.c
 
 const resolveDashboardDockerLifecycleRuntime = (request = {}) => {
     const entry = resolveDashboardDockerLifecycleEntry(request);
-    return entry ? getDashboardRuntimeStateMeta('docker', entry) : null;
+    const meta = entry && getDashboardRuntimeStateMeta('docker', entry);
+    return meta?.key === 'unknown' ? null : meta;
 };
 
 const getDashboardDockerLifecycleStateSnapshot = (request = {}) => {
@@ -2611,7 +2625,7 @@ const isDashboardDockerLifecycleStateSettled = (request = {}) => {
     const action = String(request?.action || '').trim().toLowerCase();
     const state = resolveDashboardDockerLifecycleRuntime(request);
     if (!state) return false;
-    if (action === 'stop') return state.active !== true;
+    if (action === 'stop') return state.key === 'stopped';
     if (action === 'pause') return state.active === true && state.paused === true;
     if (action === 'start' || action === 'resume' || action === 'restart') {
         return state.active === true && state.paused !== true;

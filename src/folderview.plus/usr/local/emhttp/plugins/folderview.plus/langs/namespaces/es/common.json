@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "es",
         "namespace": "common",
-        "content-revision": "fd3490145ea7f95bc59847f02bbf6229eaa55375ef60ce4eb2d350d47930429b"
+        "content-revision": "fed332785cb02f95ca0011635e34ee8ac6d7522689e6b5f4c394e1a139b2cb6a"
     },
     "common.unassigned-group.title": "Elementos sin asignar",
+    "common.runtime.autostart-unconfirmed": "No se pudo confirmar el inicio automático. Verifique los interruptores nativos antes de volver a intentarlo.",
     "runtime.action.requests-result": "$1 aceptadas · $2 fallidas",
     "runtime.action.user-script-failed": "User Scripts no pudo iniciar esta acción. Comprueba que el complemento y el script estén disponibles.",
     "common.labels.optional": "Opcional",

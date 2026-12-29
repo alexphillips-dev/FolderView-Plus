@@ -1,0 +1,28 @@
+#fvplus-editor-save:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65em 1em;
+    margin: 0.75em;
+    padding: 0.9em 1em;
+    border: 1px solid currentColor;
+    border-inline-start: 4px solid var(--fvplus-ui-accent, currentColor);
+    border-radius: 0.65em;
+    background: var(--fvplus-ui-card, Canvas);
+    color: var(--fvplus-ui-text-primary, CanvasText);
+    overflow-wrap: anywhere;
+}
+#fvplus-editor-save > span {
+    max-width: 100%;
+    unicode-bidi: isolate;
+}
+#fvplus-editor-save button {
+    min-height: 44px;
+    max-width: 100%;
+    white-space: normal;
+    padding: 0.5em 1em;
+}
+#fvplus-editor-save button:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}

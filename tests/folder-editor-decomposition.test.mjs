@@ -89,6 +89,10 @@ test('member-list controller normalizes and reconciles direct child-folder order
     assert.deepEqual(memberListModule.normalizeChildFolderOrder([' second ', '', 'first', 'second']), ['second', 'first']);
     api.setChildFolderOrder(['second', 'first']);
     assert.deepEqual(api.getChildFolderOrderIds(), ['second', 'first', 'third']);
+    assert.deepEqual(api.getChildFolderOrder(), ['second', 'first'], 'implicit siblings stay implicit when saving');
+    api.setChildFolderOrder([]);
+    assert.deepEqual(api.getChildFolderOrderIds(), ['first', 'second', 'third']);
+    assert.deepEqual(api.getChildFolderOrder(), [], 'display order must not materialize as a reorder on cosmetic edits');
     assert.deepEqual(api.getDirectChildFolderEntries().map((entry) => [entry.id, entry.memberCount]), [
         ['first', 1],
         ['second', 2],

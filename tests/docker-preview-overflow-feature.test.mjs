@@ -50,8 +50,8 @@ test('folder editor exposes preview row limit control and persists the setting',
     assert.match(folderJs, /preview_rows:\s*normalizedPreviewRows,/);
     assert.match(folderJs, /previewRows:\s*normalizedPreviewRows,/);
     assert.match(folderJs, /preview_hide_nested_items:\s*e\.preview_hide_nested_items\.checked,/);
-    assert.match(folderJs, /child_folder_order:\s*getChildFolderOrderIds\(\),/);
-    assert.match(folderJs, /childFolderOrder:\s*getChildFolderOrderIds\(\),/);
+    assert.match(folderJs, /const childOrder = getChildFolderOrderIds\(\);/);
+    assert.match(folderJs, /child_folder_order:\s*childOrder,\s*childFolderOrder:\s*childOrder,/);
     assert.match(folderJs, /preview_child_folder_depth:\s*normalizedChildFolderPreviewDepth,/);
     assert.match(folderEditorSharedJs, /preview_hide_nested_items:\s*settings\.preview_hide_nested_items === true \|\| settings\.previewHideNestedItems === true/);
     assert.match(folderEditorSharedJs, /previewHideNestedItems:\s*settings\.preview_hide_nested_items === true \|\| settings\.previewHideNestedItems === true/);

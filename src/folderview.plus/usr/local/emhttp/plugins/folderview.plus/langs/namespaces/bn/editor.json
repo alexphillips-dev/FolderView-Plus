@@ -3,8 +3,15 @@
         "catalog-version": "2026.08.10.1",
         "locale": "bn",
         "namespace": "editor",
-        "content-revision": "6f7481a226daada00858fd7aafb3180e263774e0ef80ba364cb43cd6a9abb502"
+        "content-revision": "480184e5a295dd38da9413ce9e8902954856a5f0a4196cccb22aaf599c1a24df"
     },
+    "editor.recovery.update": "রিভিশন $1 এ সংরক্ষিত ফোল্ডারের সাথে আপনার খসড়া তুলনা করুন। পর্যালোচনার পরে সংরক্ষিত ফোল্ডারটি প্রতিস্থাপন করতে জমা দিন।",
+    "editor.recovery.create": "এই খসড়াটি সংশোধন $1 এ একটি নতুন ফোল্ডার তৈরি করবে৷ জমা দেওয়ার আগে এটি পর্যালোচনা করুন।",
+    "editor.recovery.keep": "সংরক্ষিত সংস্করণ রাখুন",
+    "editor.recovery.unavailable": "এই খসড়া বা এর আসল ফোল্ডারটি অনুপলব্ধ৷ সেভ চেক করতে ট্যাবে ফিরে যান। কোন পরিবর্তন করা হয়নি.",
+    "editor.recovery.confirm-update": "এই পরিবর্তনগুলির সাথে পুনর্বিবেচনা $1 এ সংরক্ষিত ফোল্ডারটি প্রতিস্থাপন করবেন?",
+    "editor.recovery.confirm-create": "পুনর্বিবেচনা $1 ব্যবহার করে এই খসড়া থেকে একটি নতুন ফোল্ডার তৈরি করবেন?",
+    "editor.recovery.review": "খসড়া পর্যালোচনা করুন",
     "editor.settings.information-about": "$1 সম্পর্কে তথ্য",
     "editor.actions.add-custom": "একটি কাস্টম কর্ম যোগ করুন",
     "editor.actions.standard": "স্ট্যান্ডার্ড",

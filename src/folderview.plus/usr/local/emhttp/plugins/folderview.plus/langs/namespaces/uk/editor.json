@@ -3,8 +3,15 @@
         "catalog-version": "2026.08.10.1",
         "locale": "uk",
         "namespace": "editor",
-        "content-revision": "151776a0358b106847a64268a85a2244b15091a5ef5692066c31631da3310784"
+        "content-revision": "f36745e51e6339369f6f2736faf658a088532e561eadfdee16b98d743102496d"
     },
+    "editor.recovery.update": "Порівняйте свою чернетку зі збереженою папкою у версії $1. Надіслати, щоб замінити збережену папку після перевірки.",
+    "editor.recovery.create": "Ця чернетка створить нову папку версії $1. Перегляньте його перед надсиланням.",
+    "editor.recovery.keep": "Зберегти збережену версію",
+    "editor.recovery.unavailable": "Ця чернетка або її вихідна папка недоступні. Поверніться на вкладку, щоб перевірити збереження. Жодних змін не внесено.",
+    "editor.recovery.confirm-update": "Замінити збережену папку версії $1 цими змінами?",
+    "editor.recovery.confirm-create": "Створити нову папку з цієї чернетки за допомогою версії $1?",
+    "editor.recovery.review": "Переглянути чернетку",
     "editor.settings.information-about": "Інформація про $1",
     "editor.actions.add-custom": "Додати користувацьку дію",
     "editor.actions.standard": "Стандартний",

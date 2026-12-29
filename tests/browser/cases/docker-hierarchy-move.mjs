@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createDockerHierarchyMoveHost } from '../helpers/docker-hierarchy-move-host.mjs';
+import { checkDockerMemberRestore, createDockerHierarchyMoveHost } from '../helpers/docker-hierarchy-move-host.mjs';
 
 export const registerDockerHierarchyMoveCases = ({ test }) => {
     test('Docker Move to root updates hierarchy immediately and restores it on save failure', async ({ page }) => {
@@ -17,16 +17,10 @@ export const registerDockerHierarchyMoveCases = ({ test }) => {
         try {
             await page.goto(host.url, { waitUntil: 'load' });
             await settle();
-            const isolatedUpdate = await page.evaluate(() => {
-                const row = document.querySelector('tr.folder-id-direct');
-                const native = row.querySelector('.folder-storage tr[id^="ct-"] td.updatecolumn'), original = native.innerHTML;
-                const hierarchy = window.FolderViewPlusDockerRuntimeHierarchy.createApi({ window, $: window.jQuery });
-                return [true, false].map(update => {
-                    hierarchy.updateFolderRowStatusFromContainers('direct', {}, { fixture: { managed: true, manager: 'dockerman', state: true, update } });
-                    return [native.innerHTML === original, !!row.querySelector(':scope > td.updatecolumn a.exec')];
-                });
-            });
-            assert.deepEqual(isolatedUpdate, [[true, true], [true, false]], 'folder updates preserve native member cells');
+            assert.deepEqual(await page.evaluate(checkDockerMemberRestore), {
+                states: [[true, true, true, true], [true, true, true, true], [true, false, false, true]],
+                filtered: true, stored: true, restored: true
+            }, 'unchanged controls keep their nodes, changed actions update and stored members regain visibility');
             await expand('parent');
             await row('branch').waitFor({ state: 'visible' });
             await expand('branch');

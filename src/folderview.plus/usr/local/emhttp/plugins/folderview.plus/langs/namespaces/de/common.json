@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "de",
         "namespace": "common",
-        "content-revision": "194d0d8f1f6ff8c54fb227806121556bcb8112db474cc46d949107dc2bbd5861"
+        "content-revision": "e41f34534f8af13abb65d81846a59019c6d1c1daa89c576ce37e00c35c728daa"
     },
     "common.unassigned-group.title": "Nicht zugeordnete Elemente",
+    "common.runtime.autostart-unconfirmed": "Autostart konnte nicht bestätigt werden. Überprüfen Sie die nativen Schalter, bevor Sie es erneut versuchen.",
     "runtime.action.requests-result": "$1 angenommen · $2 fehlgeschlagen",
     "runtime.action.user-script-failed": "User Scripts konnte diese Aktion nicht starten. Prüfe, ob das Plugin und das Skript verfügbar sind.",
     "common.labels.optional": "Optional",

@@ -13,6 +13,9 @@
     const NONCE_HEADER_NAME = 'X-FV-Nonce';
     const NONCE_PAYLOAD_KEY = '_fv_nonce';
     const NONCE_ENDPOINT = '/plugins/folderview.plus/server/security.php';
+    const FOLDER_UPDATE_ENDPOINT = '/plugins/folderview.plus/server/update.php';
+    const FOLDER_CREATE_ENDPOINT = '/plugins/folderview.plus/server/create.php';
+    const FOLDER_KEEPALIVE_BYTES = 60 * 1024;
     const requestDiagnostics = [];
     let securityPrefilterConfigured = false;
     const transport = window.FolderViewPlusFoundationModules.requestTransport.createApi({ window });
@@ -261,7 +264,48 @@
                 reasonCode: 'nonce-response-invalid', jqXHR: response?.jqXHR
             });
         }
-        return nonce;
+        return { nonce, details: payload };
+    };
+
+    // A speculative nonce must never delay a submit, outlive its page or be reused.
+    const preparedFolders = new Map();
+    const prepareFolder = async (url, { id, type, expectedRevision } = {}) => {
+        if (preparedFolders.has(url) || !['docker', 'vm'].includes(type)
+            || (url === FOLDER_UPDATE_ENDPOINT ? typeof id !== 'string' || !id.trim() : id !== undefined)
+            || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0) return;
+        const entry = { id, type, expectedRevision, started: Date.now() };
+        entry.discard = () => {
+            if (preparedFolders.get(url) !== entry) return;
+            preparedFolders.delete(url);
+            window.clearTimeout?.(entry.timer);
+            window.removeEventListener?.('pagehide', entry.discard);
+        };
+        try {
+            entry.token = getOptionalRequestToken();
+            if (!entry.token) return;
+            entry.csrf = transport.requireMutationContext(url);
+            preparedFolders.set(url, entry);
+            window.addEventListener?.('pagehide', entry.discard);
+            const { nonce, details } = await requestMutationNonce(url, {}, entry.token, null, newTraceId(), DEFAULT_TIMEOUT_MS);
+            if (preparedFolders.get(url) !== entry) return;
+            // Cap lifetime locally even if the server clock is ahead. Leave headroom for dispatch.
+            entry.expires = Math.min(Date.parse(details.expiresAt) - DEFAULT_TIMEOUT_MS, entry.started + 90000);
+            if (details.ok !== true || details.endpoint !== url.split('/').pop() || details.action !== ''
+                || !(entry.expires > Date.now())) return entry.discard();
+            entry.nonce = nonce;
+            entry.timer = window.setTimeout?.(entry.discard, entry.expires - Date.now());
+        } catch (_error) {
+            entry.discard();
+        }
+    };
+    const takeFolderNonce = (url, data, token, csrf) => {
+        const entry = preparedFolders.get(url);
+        entry?.discard();
+        const now = Date.now();
+        return entry?.nonce && now >= entry.started && now < entry.expires
+            && entry.token === token && entry.csrf === csrf && data.action === undefined
+            && entry.id === data.id && entry.type === data.type && entry.expectedRevision === data.expectedRevision
+            ? entry.nonce : '';
     };
 
     const shouldRetryError = (error) => {
@@ -402,10 +446,13 @@
             if (!transport.isSameOrigin(url)) throw Object.assign(new Error(), { reasonCode: 'origin-mismatch' });
             if (normalizedMethod === 'POST') {
                 if (!token) throw Object.assign(new Error('A mutation request token is required.'), { reasonCode: 'plugin-token-missing' });
-                transport.requireMutationContext(url);
+                const csrf = transport.requireMutationContext(url);
                 if (!readOnlyPost) {
                     phase = 'nonce';
-                    nonce = await requestMutationNonce(url, data, token, signal, traceId, safeTimeoutMs);
+                    if (preparedFolders.has(url) && parseMutationJson && !safeRetries && isPlainObject(data)) {
+                        nonce = takeFolderNonce(url, data, token, csrf);
+                    }
+                    if (!nonce) nonce = (await requestMutationNonce(url, data, token, signal, traceId, safeTimeoutMs)).nonce;
                 }
             }
         } catch (error) {
@@ -541,100 +588,18 @@
         return blob;
     };
 
-    const getText = async (url, {
-        data = undefined,
-        timeoutMs = DEFAULT_TIMEOUT_MS,
-        retries = null,
-        retryDelayMs = DEFAULT_RETRY_DELAY_MS,
-        headers = {},
-        tokenStorageKey = DEFAULT_TOKEN_STORAGE_KEY,
-        cache = undefined,
-        signal = null
-    } = {}) => {
-        const response = await request({
-            method: 'GET',
-            url,
-            data,
-            timeoutMs,
-            retries,
-            retryDelayMs,
-            headers,
-            tokenStorageKey,
-            cache,
-            signal
-        });
-        return response.data;
-    };
+    const get = (url, { data, timeoutMs, retries, retryDelayMs, headers, tokenStorageKey, cache, signal } = {}, json) =>
+        request({ method: 'GET', url, data, timeoutMs, retries, retryDelayMs, headers, tokenStorageKey, cache, signal,
+            ...(json ? { dataType: 'text', parseResponse: parseResponseJson } : {}) });
 
-    const postText = async (url, data = {}, {
-        timeoutMs = DEFAULT_TIMEOUT_MS,
-        retries = null,
-        retryDelayMs = DEFAULT_RETRY_DELAY_MS,
-        headers = {},
-        tokenStorageKey = DEFAULT_TOKEN_STORAGE_KEY,
-        signal = null
-    } = {}) => {
-        const response = await request({
-            method: 'POST',
-            url,
-            data,
-            timeoutMs,
-            retries,
-            retryDelayMs,
-            headers,
-            tokenStorageKey,
-            signal
-        });
-        return response.data;
-    };
+    const getText = async (url, options) => (await get(url, options, false)).data;
+    const getJson = async (url, options) => get(url, options, true);
 
-    const getJson = async (url, {
-        data = undefined,
-        timeoutMs = DEFAULT_TIMEOUT_MS,
-        retries = null,
-        retryDelayMs = DEFAULT_RETRY_DELAY_MS,
-        headers = {},
-        tokenStorageKey = DEFAULT_TOKEN_STORAGE_KEY,
-        cache = undefined,
-        signal = null
-    } = {}) => {
-        return request({
-            method: 'GET',
-            url,
-            data,
-            timeoutMs,
-            retries,
-            retryDelayMs,
-            headers,
-            tokenStorageKey,
-            cache,
-            signal,
-            dataType: 'text',
-            parseResponse: parseResponseJson
-        });
-    };
+    const post = (url, data, { timeoutMs, retries, retryDelayMs, headers, tokenStorageKey, signal } = {}, parseMutationJson) =>
+        request({ method: 'POST', url, data, timeoutMs, retries, retryDelayMs, headers, tokenStorageKey, signal, parseMutationJson });
 
-    const postJson = async (url, data = {}, {
-        timeoutMs = DEFAULT_TIMEOUT_MS,
-        retries = null,
-        retryDelayMs = DEFAULT_RETRY_DELAY_MS,
-        headers = {},
-        tokenStorageKey = DEFAULT_TOKEN_STORAGE_KEY,
-        signal = null
-    } = {}) => {
-        return request({
-            method: 'POST',
-            url,
-            data,
-            timeoutMs,
-            retries,
-            retryDelayMs,
-            headers,
-            tokenStorageKey,
-            signal,
-            parseMutationJson: true
-        });
-    };
+    const postText = async (url, data = {}, options) => (await post(url, data, options, false)).data;
+    const postJson = async (url, data = {}, options) => post(url, data, options, true);
 
     const postBlob = async (url, data = {}, {
         timeoutMs = DEFAULT_TIMEOUT_MS,
@@ -689,6 +654,7 @@
     const sendKeepalive = (url, data = {}, {
         headers = {},
         tokenStorageKey = DEFAULT_TOKEN_STORAGE_KEY,
+        maxEncodedBytes = 0,
         nonce = requestValue(data, NONCE_PAYLOAD_KEY) || ''
     } = {}) => {
         if (!url) {
@@ -712,17 +678,43 @@
             (typeof FormData !== 'undefined' && markedPayload instanceof FormData)
             || (typeof URLSearchParams !== 'undefined' && markedPayload instanceof URLSearchParams)
         ) ? markedPayload : new URLSearchParams(Object.entries(markedPayload || {}).map(([key, value]) => [key, String(value)]));
+        if (maxEncodedBytes) {
+            // URLSearchParams encodes the entire form as ASCII, including the host's CSRF field.
+            body.set('csrf_token', transport.requireMutationContext(url));
+            if (body.toString().length > maxEncodedBytes) return false;
+        }
         return transport.queueKeepalive(url, body, buildHeaders(headers, tokenStorageKey, token, traceId, nonce), (outcome) => {
-            recordDiagnostic({ method: 'POST', url, ...outcome,
-                durationMs: Date.now() - startedAt, attempts: 1, traceId, transactionId });
+            try {
+                recordDiagnostic({ method: 'POST', url, ...outcome,
+                    durationMs: Date.now() - startedAt, attempts: 1, traceId, transactionId });
+            } catch (_error) { /* An accepted beacon must never be repeated because diagnostics failed. */ }
         });
+    };
+
+    const sendPreparedFolderSave = (data) => {
+        try {
+            if (!isPlainObject(data)) return false;
+            const payload = { ...data };
+            const { id, content, editorOperationId, deferOrder } = payload;
+            if (typeof editorOperationId !== 'string' || !/^[a-f0-9]{32}$/.test(editorOperationId)
+                || typeof content !== 'string' || content.length > FOLDER_KEEPALIVE_BYTES || !isPlainObject(JSON.parse(content))
+                || (deferOrder !== undefined && (deferOrder !== '1' || payload.type !== 'docker'))
+                || Object.keys(payload).some(key => !['id', 'type', 'content', 'editorOperationId', 'expectedRevision', 'deferOrder'].includes(key))) return false;
+            if (id === undefined) delete payload.id;
+            if (deferOrder === undefined) delete payload.deferOrder;
+            const url = id === undefined ? FOLDER_CREATE_ENDPOINT : FOLDER_UPDATE_ENDPOINT;
+            const nonce = takeFolderNonce(url, payload, getOptionalRequestToken(), transport.requireMutationContext(url));
+            return !!nonce && sendKeepalive(url, payload, { nonce, maxEncodedBytes: FOLDER_KEEPALIVE_BYTES });
+        } catch (_error) {
+            return false;
+        }
     };
 
     const prepareKeepalive = async (url, data = {}, { timeoutMs = DEFAULT_TIMEOUT_MS } = {}) => {
         const token = getOptionalRequestToken();
         if (!token) throw Object.assign(new Error(), { reasonCode: 'plugin-token-missing' });
         transport.requireMutationContext(url);
-        const nonce = await requestMutationNonce(url, data, token, null, newTraceId(), timeoutMs);
+        const { nonce } = await requestMutationNonce(url, data, token, null, newTraceId(), timeoutMs);
         let used = false;
         return () => {
             if (used) return false;
@@ -736,14 +728,12 @@
         newTraceId,
         buildUrl,
         request,
-        getText,
-        postText,
-        getJson,
-        postJson,
-        postBlob,
-        uploadJson,
-        prepareKeepalive,
-        sendKeepalive,
+        getText, postText, getJson, postJson,
+        postBlob, uploadJson,
+        prepareFolderUpdate: target => prepareFolder(FOLDER_UPDATE_ENDPOINT, target),
+        prepareFolderCreate: target => prepareFolder(FOLDER_CREATE_ENDPOINT, target),
+        sendPreparedFolderSave,
+        prepareKeepalive, sendKeepalive,
         diagnostics: getDiagnostics,
         failureDiagnostics,
         clearDiagnostics

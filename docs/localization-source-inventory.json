@@ -1,6 +1,6 @@
 {
   "baseline": "d5dc0645",
-  "scope": "Second full localization audit: every JavaScript candidate classified; technical and user-data exclusions do not imply translated UI.",
+  "scope": "Second full localization audit: every JavaScript candidate classified; technical and user-data exclusions do not imply translated UI. Entries for retired Docker views have been omitted.",
   "columns": [
     "file",
     "line",
@@ -925,34 +925,6 @@
       "Unknown Host list restoration error",
       "ui-fallback",
       "legacy.surface.4901a5182e0dbb1a"
-    ],
-    [
-      "scripts/docker.js",
-      3777,
-      "Docker command view active",
-      "technical",
-      null
-    ],
-    [
-      "scripts/docker.js",
-      3778,
-      "Docker command view active",
-      "technical",
-      null
-    ],
-    [
-      "scripts/docker.js",
-      3785,
-      "Docker command view unavailable, falling back to host list",
-      "technical",
-      null
-    ],
-    [
-      "scripts/docker.js",
-      3786,
-      "Docker command view unavailable",
-      "technical",
-      null
     ],
     [
       "scripts/docker.js",
@@ -2122,90 +2094,6 @@
       "docker-runtime:bind",
       "technical",
       null
-    ],
-    [
-      "scripts/docker.runtime.command-view.js",
-      485,
-      "Unknown error.",
-      "ui-fallback",
-      "legacy.surface.8cc08731a42d6541"
-    ],
-    [
-      "scripts/docker.runtime.command-view.js",
-      531,
-      "AUDITVALUE direct",
-      "ui-template",
-      "legacy.surface.74e830a6bbbb7c62"
-    ],
-    [
-      "scripts/docker.runtime.command-view.js",
-      532,
-      "AUDITVALUE in branch",
-      "ui-template",
-      "legacy.surface.d8523aa747c7bd13"
-    ],
-    [
-      "scripts/docker.runtime.command-view.js",
-      533,
-      "AUDITVALUE child folders",
-      "ui-template",
-      "legacy.surface.5dd58bd5616f0e9d"
-    ],
-    [
-      "scripts/docker.runtime.command-view.js",
-      556,
-      "AUDITVALUE AUDITVALUE AUDITVALUE",
-      "user-data",
-      null
-    ],
-    [
-      "scripts/docker.runtime.command-view.js",
-      556,
-      "AUDITVALUE running",
-      "ui-template",
-      "legacy.surface.3341b9738de22a05"
-    ],
-    [
-      "scripts/docker.runtime.command-view.js",
-      556,
-      "AUDITVALUE paused",
-      "ui-template",
-      "legacy.surface.c631444bc849644e"
-    ],
-    [
-      "scripts/docker.runtime.command-view.js",
-      556,
-      "AUDITVALUE stopped",
-      "ui-template",
-      "legacy.surface.b5cc52af82e043f3"
-    ],
-    [
-      "scripts/docker.runtime.command-view.js",
-      556,
-      "AUDITVALUE updates",
-      "ui-template",
-      "legacy.surface.ba872cc31e9fb3ee"
-    ],
-    [
-      "scripts/docker.runtime.command-view.js",
-      560,
-      "Folder AUDITVALUE",
-      "user-data",
-      null
-    ],
-    [
-      "scripts/docker.runtime.command-view.js",
-      581,
-      "Update branch",
-      "ui-fallback",
-      "legacy.surface.da5aa44d6e6be650"
-    ],
-    [
-      "scripts/docker.runtime.command-view.js",
-      709,
-      "Docker command-view request bundle is unavailable.",
-      "ui-fallback",
-      "legacy.surface.ff1246e4ba231a25"
     ],
     [
       "scripts/docker.runtime.folder-grouping.js",

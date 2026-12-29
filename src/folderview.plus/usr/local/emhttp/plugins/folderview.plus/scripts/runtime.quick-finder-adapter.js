@@ -100,7 +100,7 @@
         };
         const getState = (item) => {
             const entry = item.entry;
-            if (type === 'docker') return entry.state === true ? (entry.pause === true ? 'paused' : 'running') : 'stopped';
+            if (type === 'docker') return memberModel.dockerRuntimeStateMeta(entry).state;
             const kind = memberModel.vmRuntimeStateKind(deps.getVmState?.(entry) ?? entry.state);
             return kind === 'started' ? 'running' : kind;
         };

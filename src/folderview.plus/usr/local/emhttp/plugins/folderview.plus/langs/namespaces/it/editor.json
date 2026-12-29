@@ -3,8 +3,15 @@
         "catalog-version": "2026.08.10.1",
         "locale": "it",
         "namespace": "editor",
-        "content-revision": "c436e1585c20e980158381e832dc16fdfc66f5eea117bb8cca8ef3e69c361427"
+        "content-revision": "429d78ff3ae1ded19fea6ca1d28bc08b8fcd7f02747a68a7fbc33121ffd28818"
     },
+    "editor.recovery.update": "Confronta la tua bozza con la cartella salvata alla revisione $1. Invia per sostituire la cartella salvata dopo la revisione.",
+    "editor.recovery.create": "Questa bozza creerebbe una nuova cartella alla revisione $1. Rivedilo prima di inviarlo.",
+    "editor.recovery.keep": "Mantieni la versione salvata",
+    "editor.recovery.unavailable": "Questa bozza o la sua cartella originale non sono disponibili. Torna alla scheda per controllare il salvataggio. Non è stata apportata alcuna modifica.",
+    "editor.recovery.confirm-update": "Sostituire la cartella salvata alla revisione $1 con queste modifiche?",
+    "editor.recovery.confirm-create": "Creare una nuova cartella da questa bozza utilizzando la revisione $1?",
+    "editor.recovery.review": "Bozza di revisione",
     "editor.settings.information-about": "Informazioni su $1",
     "editor.actions.add-custom": "Aggiungi un'azione personalizzata",
     "editor.actions.standard": "Standard",

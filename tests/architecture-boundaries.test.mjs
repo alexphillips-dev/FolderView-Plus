@@ -17,7 +17,7 @@ test('all FolderView Plus page and loader script graphs are contract-guarded', (
     assert.deepEqual(result.failures, []);
     assert.equal(result.pageCount, 5);
     assert.equal(result.sourceCount, 8);
-    assert.equal(result.referenceCount, 399);
+    assert.equal(result.referenceCount, 408);
 });
 
 test('the membership script preserves both foundation namespaces in browser and CommonJS', () => {
@@ -25,13 +25,14 @@ test('the membership script preserves both foundation namespaces in browser and 
     const commonjs = createRequire(import.meta.url)(filename);
     const registeredSibling = {};
     const browser = { FolderViewPlusFoundationModules: { registeredSibling } };
+    vm.runInNewContext(fs.readFileSync(path.join(pluginRoot, 'scripts/folderviewplus.runtime-state.js'), 'utf8'), { globalThis: browser });
     vm.runInNewContext(fs.readFileSync(filename, 'utf8'), { globalThis: browser });
 
     const expected = {
         runtimeMemberModel: [
             'dockerIdentityId', 'dockerImageRepository', 'matchesDockerIdentityId', 'matchesSavedMemberIdentity',
             'memberIdentityPrefixCounts', 'runtimeMemberIdentityFacts', 'buildManualMatcher',
-            'getLiveManualNames', 'normalizeSavedIdentityMap', 'vmRuntimeStateKind', 'vmRuntimeStateMeta', 'aggregateFolderState'
+            'getLiveManualNames', 'normalizeSavedIdentityMap', 'vmRuntimeStateKind', 'vmRuntimeStateMeta', 'dockerRuntimeStateMeta', 'aggregateFolderState'
         ],
         legacyMembership: ['build', 'reconcileCache', 'labelValue', 'effective', 'appendConflict']
     };
@@ -47,8 +48,8 @@ test('the membership script preserves both foundation namespaces in browser and 
 test('entrypoints and contracted modules declare ownership boundaries', () => {
     assert.equal(architecture.schemaVersion, 2);
     assert.equal(architecture.entrypointContracts.length, 11);
-    assert.equal(architecture.moduleContracts.length, 95);
-    assert.equal(architecture.serverModuleContracts.length, 89);
+    assert.equal(architecture.moduleContracts.length, 99);
+    assert.equal(architecture.serverModuleContracts.length, 94);
     const allowedConsumers = new Set(architecture.consumerScopes);
     for (const contract of [...architecture.entrypointContracts, ...architecture.moduleContracts, ...architecture.serverModuleContracts]) {
         assert.ok(contract.file, 'boundary contract must name its file');
@@ -203,8 +204,8 @@ test('file budgets have non-increasing audit histories and explicit reduction ta
 
 test('new browser and PHP modules cannot silently expand the legacy inventory', () => {
     assert.deepEqual(architecture.modulePolicy.legacyUncontractedBrowserScripts, {
-        count: 96,
-        sha256: '4975b2b3196fbade0722248292307f24effa2c8499d4cd403f38ef11e1bb6643'
+        count: 95,
+        sha256: '336ba16eae1bffe46219e3ead49c1e28461c683d2b63a099f67a49c2fa155a37'
     });
     assert.deepEqual(architecture.modulePolicy.legacyUncontractedServerPhp, {
         count: 40,

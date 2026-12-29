@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ja",
         "namespace": "docker",
-        "content-revision": "f7108a80388ed85c8e301471f384783d57d2a4375a0195d4d9449d34608795f0"
+        "content-revision": "ae884e45499904c3565d9d4429efc1d08bf0d879f03a3ddcc994f90ab0777b61"
     },
     "docker.folder.move-reload": "フォルダー構成が変更されました。フォルダーを再度移動する前に更新してください。",
     "docker.folder.delete-branch-review": "このブランチ内の $1 フォルダーを削除しますか? FolderView Plus は最初にバックアップを保存します。",
@@ -35,7 +35,6 @@
     "docker.update.status-unavailable": "更新ステータスが利用不可",
     "docker.views.folderview": "フォルダビュー",
     "docker.views.host": "ホストリスト",
-    "docker.views.command": "コマンド",
     "docker.privacy.label": "プライバシー",
     "docker.privacy.options": "プライバシーオプション",
     "docker.privacy.dialog-label": "Docker プライバシーオプション",

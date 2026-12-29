@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { nativeSwitchSource } from '../helpers/docker-native-switch.mjs';
 import { closeFilterViewHost as closeHost, createFilterViewSettingsHost, mountFilterViewVmHost } from '../helpers/filter-view-settings-host.mjs';
 
 export const mountAndOpenVmInfoFolder = async (page, host) => {
@@ -23,6 +24,39 @@ export const closeVmInfoFolder = async (toggle) => {
 };
 
 export const registerVmRuntimeRowRecoveryCases = ({ test }) => {
+    test('VM view preferences verify autostart with trailing cells and native details', async ({ page }) => {
+        const host = await createFilterViewSettingsHost(page);
+        host.folders['fixture-folder-0'].containers = [...host.names];
+        const writes = [];
+        try {
+            await mountFilterViewVmHost(page, host, { nativeDetails: true });
+            await page.addScriptTag({ content: nativeSwitchSource });
+            await page.exposeFunction('saveFixtureVmSwitch', (uuid, checked) => {
+                writes.push([uuid, checked]);
+                Object.values(host.runtime.vm).find(entry => entry.uuid === uuid).autostart = checked;
+            });
+            await page.evaluate(() => {
+                window.fixtureWarnings = [];
+                window.swal = options => window.fixtureWarnings.push(options.type);
+                window.jQuery('#kvm_list input.autostart[uuid]').each(function () {
+                    this.closest('tr').insertCell().textContent = 'Extra column';
+                    window.jQuery(this).switchButton({ labels_placement: 'right' }).on('change', () =>
+                        window.saveFixtureVmSwitch(this.getAttribute('uuid'), this.checked));
+                });
+            });
+            for (const desired of [true, false]) {
+                const result = await page.evaluate(async desired => {
+                    const target = document.getElementById('folder-fixture-folder-0-auto');
+                    target.checked = desired;
+                    await Promise.all([folderAutostart({ target }), folderAutostart({ target })]);
+                    return { checked: target.checked, warnings: window.fixtureWarnings };
+                }, desired);
+                assert.deepEqual(result, { checked: desired, warnings: [] });
+                assert.deepEqual(writes.splice(0).sort(), [['fixture-vm-0', desired], ['fixture-vm-1', desired]]);
+            }
+        } finally { await closeHost(page, host); }
+    }, { skipAccessibility: true });
+
     test('VM view preferences render empty folders without native sortable rows and restore the stock placeholder when hidden', async ({ page }) => {
         const host = await createFilterViewSettingsHost(page);
         const names = host.names.splice(0);

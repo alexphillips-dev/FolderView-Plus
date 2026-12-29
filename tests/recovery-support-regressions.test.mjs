@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 import vm from 'node:vm';
+import { environmentPreview } from './helpers/environment-review.mjs';
 
 const require = createRequire(import.meta.url);
 const root = 'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus';
@@ -10,7 +11,7 @@ const source = fs.readFileSync(`${root}/scripts/folderviewplus.js`, 'utf8');
 const workspaces = require(`../${root}/scripts/folderviewplus.settings-workspaces.js`);
 const preferenceStore = require(`../${root}/scripts/folderviewplus.prefs-store.js`);
 const noop = () => {};
-const summary = { exportedAt: '2026-09-18T05:18:26Z', pluginVersion: 'fixture', docker: { folderCount: 1 }, vm: { folderCount: 1 } };
+const summary = { exportedAt: '2026-09-18T05:18:26Z', pluginVersion: 'fixture', docker: { folderCount: 1 }, vm: { folderCount: 1 }, themeWorkspace: { managedThemeCount: 0 } };
 const snapshot = { kind: 'environment_snapshot', schemaVersion: 1, pluginVersion: 'fixture', exportedAt: summary.exportedAt,
     types: { docker: { folders: { one: { name: 'Docker fixture' } }, prefs: {} }, vm: { folders: { two: { name: 'VM fixture' } }, prefs: {} } }, themeWorkspace: {} };
 
@@ -66,7 +67,7 @@ test('production environment import previews, confirms, locks, applies and refre
     let confirm;
     const api = productionFactory({
         selectJsonFile: async () => ({ name: 'fixture.json', text: JSON.stringify(snapshot) }),
-        apiPostJson: async (_url, data) => { calls.push(data.action); return data.action === 'preview' ? { summary } : { import: { summary, verified: true } }; },
+        apiPostJson: async (_url, data) => { calls.push(data.action); return data.action === 'preview' ? environmentPreview(summary) : { import: { summary, verified: true } }; },
         swal: (_options, callback) => { if (callback) confirm = callback; },
         claimAdvancedOperationLock: (type, scope) => { calls.push(`lock:${type}:${scope}`); return true; },
         releaseAdvancedOperationLock: (type, scope) => calls.push(`unlock:${type}:${scope}`),
@@ -139,11 +140,10 @@ test('manual Global Rollback and portable import wait for both in-flight prefere
             const api = productionFactory({
                 selectJsonFile: async () => ({ name: 'fixture.json', text: JSON.stringify(snapshot) }),
                 swal: (_options, callback) => { if (callback) confirm = callback; },
-                apiPostJson: async (_url, { action }) => action === 'preview' ? { summary } : apply(),
+                apiPostJson: async (_url, { action }) => action === 'preview' ? environmentPreview(summary) : apply(),
                 flushRecoveryPreferenceSaves
             });
-            await api.importEnvironmentSnapshot();
-            restoring = confirm(true);
+            restoring = api.importEnvironmentSnapshot().then(() => confirm(true));
         }
         assert.deepEqual(completed, []);
         deferred.vm.release();

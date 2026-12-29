@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 
 const require = createRequire(import.meta.url);
 const lifecycleModule = require(path.resolve(
@@ -207,6 +209,59 @@ test('late same-VM completion reads actual host state without clearing another a
     assert.ok(callbacks.slice(0, 2).every(name => !Object.hasOwn(window, name)));
     api.dispose();
     assert.equal(Object.hasOwn(window, callbacks[2]), false);
+});
+
+test('a second lifecycle script load preserves the shared VM bridge', () => {
+    const source = readFileSync('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/vm.runtime.lifecycle.js', 'utf8');
+    const context = vm.createContext({ window: {} });
+    vm.runInContext(source, context);
+    const original = context.window.FolderViewPlusVmRuntimeLifecycle;
+    assert.equal(typeof original.createApi, 'function');
+    vm.runInContext(source, context);
+    assert.equal(context.window.FolderViewPlusVmRuntimeLifecycle, original);
+});
+
+test('VM lifecycle binds late hooks once and releases its single jQuery prefilter bridge on remount', () => {
+    const filters = [], calls = [], callbacks = [];
+    const $ = { ajaxPrefilter: handler => filters.push(handler) };
+    const window = { addVMContext() { calls.push('context'); } };
+    const create = () => lifecycleModule.createApi({ window, $, hostAdapter: createHookAdapter(window) });
+    const first = create();
+    first.bind().bind();
+    first.bindPageFilter(() => calls.push('first'));
+    window.ajaxVMDispatch = (_, callback) => callbacks.push(callback);
+    first.bind().bind();
+    assert.deepEqual(first.getSnapshot().boundHooks, ['addVMContext', 'ajaxVMDispatch']);
+    window.ajaxVMDispatch({ action: 'domain-start', uuid: 'sample' }, 'loadlist');
+    assert.equal(callbacks.length, 1);
+    assert.equal(first.getSnapshot().queuedRequestCount, 1);
+    filters[0]({}, {}, {});
+    first.dispose();
+    filters[0]({}, {}, {});
+    assert.equal(Object.hasOwn(window, callbacks[0]), false);
+    const second = create();
+    second.bind().bindPageFilter(() => calls.push('second'));
+    first.bind().dispose();
+    filters[0]({}, {}, {});
+    assert.deepEqual(calls, ['first', 'second']);
+    assert.equal(filters.length, 1);
+    second.dispose();
+});
+
+test('VM empty inventory uses the host header width and preserves unrelated rows', () => {
+    const rows = Array.from({ length: 5 }, () => ({
+        cells: [{ colSpan: 9, children: [], style: { textAlign: 'center' }, textContent: 'Aucun' }],
+        matches() { return false; }, classList: { toggle(_, hidden) { this.hidden = hidden; } }
+    }));
+    rows[1].id = 'detail';
+    rows[2].cells[0].colSpan = 2;
+    rows[3].cells[0].children.push({});
+    rows[4].matches = () => true;
+    const body = { rows, closest: () => ({ tHead: { rows: [{ cells: { length: 9 } }] } }) };
+    for (const hidden of [true, false]) {
+        lifecycleModule.syncEmptyPlaceholder(body, hidden);
+        assert.deepEqual(rows.map(row => row.classList.hidden), [hidden, undefined, undefined, undefined, undefined]);
+    }
 });
 
 test('native VM transport failure releases its callback and spinner and rereads the VM state', async () => {

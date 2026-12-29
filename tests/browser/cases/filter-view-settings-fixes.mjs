@@ -360,12 +360,11 @@ export const registerFilterViewSettingsFixes = ({ test }) => {
             });
             await page.waitForFunction(() => window.fixtureDockerBadges.refreshSettled());
             await page.locator('tr.folder-id-branch').waitFor({ state: 'visible' });
-            for (const mode of ['host', 'command', 'folderview', 'host', 'folderview']) {
+            for (const mode of ['host', 'folderview', 'host', 'folderview']) {
                 await save({ pageViewMode: mode });
                 await page.waitForFunction(mode => {
                     if (document.body.getAttribute('data-fvplus-docker-page-view') !== mode) return false;
                     if (mode === 'host') return !document.querySelector('#docker_list tr.folder') && document.querySelectorAll('#docker_list > tr.sortable').length === 2;
-                    if (mode === 'command') return !!document.querySelector('.fv-docker-command-view');
                     return !!document.querySelector('tr.folder-id-parent');
                 }, mode);
             }

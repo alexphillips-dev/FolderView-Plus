@@ -3,8 +3,15 @@
         "catalog-version": "2026.08.10.1",
         "locale": "nl",
         "namespace": "editor",
-        "content-revision": "e84621a07cea5bd5dcc5869ec96677ca85bfb8d3b1bd0f982a6c6410a03b06f3"
+        "content-revision": "7ba90f7432b95e3b17358617f731810a6a8bb04dd1f3a0e935072d67b5118420"
     },
+    "editor.recovery.update": "Vergelijk uw concept met de opgeslagen map in revisie $1. Verzenden om de opgeslagen map na beoordeling te vervangen.",
+    "editor.recovery.create": "Dit concept zou een nieuwe map creëren bij revisie $1. Controleer het voordat u het verzendt.",
+    "editor.recovery.keep": "Bewaar de opgeslagen versie",
+    "editor.recovery.unavailable": "Dit concept of de oorspronkelijke map is niet beschikbaar. Keer terug naar het tabblad om de opslag te controleren. Er zijn geen wijzigingen aangebracht.",
+    "editor.recovery.confirm-update": "De opgeslagen map bij revisie $1 vervangen door deze wijzigingen?",
+    "editor.recovery.confirm-create": "Een nieuwe map maken van dit concept met revisie $1?",
+    "editor.recovery.review": "Concept beoordelen",
     "editor.settings.information-about": "Informatie over $1",
     "editor.actions.add-custom": "Een aangepaste actie toevoegen",
     "editor.actions.standard": "Standaard",

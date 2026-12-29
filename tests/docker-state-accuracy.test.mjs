@@ -89,6 +89,30 @@ test('complete Docker runtime data distinguishes paused, missing namespace, know
     }
 });
 
+test('lightweight inventory preserves Docker transitions without offering lifecycle actions', () => {
+    const states = ['', 'unknown', 'restarting', 'removing', 'dead', 'exited', 'created'];
+    const docker = states.map((State, index) => ({
+        Id: String(index + 1).repeat(64), Names: ['/fixture-' + index], State, Image: 'fixture/image:latest'
+    }));
+    const { response, error } = loadState('state', { docker });
+    assert.equal(error, '');
+    const { dockerRuntimeStateKind, isRuntimeActionAllowed } = require(`${runtime}/folderviewplus.utils-rules.js`);
+    const normalized = infoModule.createApi({ window: {} }).normalizeDockerRuntimeInfoMap(response);
+    states.forEach((raw, index) => {
+        const name = 'fixture-' + index;
+        const expected = ['exited', 'created'].includes(raw) ? 'stopped' : 'unknown';
+        assert.equal(response[name].hostState, raw);
+        assert.equal(response[name].state, expected);
+        for (const entry of [response[name], normalized[name]]) {
+            const kind = dockerRuntimeStateKind(entry);
+            assert.equal(kind, expected, raw);
+            for (const action of ['start', 'stop', 'pause', 'resume']) {
+                assert.equal(isRuntimeActionAllowed('docker', action, kind), expected === 'stopped' && action === 'start');
+            }
+        }
+    });
+});
+
 test('missing Docker details block same-name recovery while keeping the remaining rows available', () => {
     const { response, error } = loadState('full', { missingDetail: 'ordinary' });
     assert.equal(error, '');

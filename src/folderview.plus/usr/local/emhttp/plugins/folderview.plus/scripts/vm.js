@@ -306,7 +306,6 @@ const reportVmBootstrapDependencyBanner = (missingModules) => vmRuntimeDiagnosti
 const reportVmFatalRuntimeError = (error, options = {}) => vmRuntimeDiagnostics.reportFatalError(error, options);
 const reportVmDegradedRuntimeState = (error, options = {}) => vmRuntimeDiagnostics.reportDegradedState(error, options);
 const inferVmFatalBannerCategory = (error, fallbackCategory = 'runtime-failed') => vmRuntimeDiagnostics.inferCategory(error, fallbackCategory);
-const createVmRuntimeRequest = (url, options = {}) => vmRuntimeDiagnostics.createRequest(url, options);
 const vmBootstrapMissingModules = [];
 if (typeof folderBadgeApi?.applyStatus !== 'function') vmBootstrapMissingModules.push('runtime.folder-badges.js');
 if (!window.FolderViewPlusUtils || typeof window.FolderViewPlusUtils.normalizePrefs !== 'function') {
@@ -875,6 +874,7 @@ const toggleVmFolderFocus = (folderId) => {
     vmFocusedFolderId = nextFocus;
     applyVmFocusedFolderState();
     scheduleVmRuntimeWidthReflow('focus-toggle', 24);
+    scheduleVmZebraRefresh(0);
 };
 const toggleVmFolderLock = (folderId) => {
     const id = String(folderId || '').trim();
@@ -1531,6 +1531,13 @@ const orderVmNestedFolderRows = (folders) => {
 
 const vmFolderRenderRecovery = window.FolderViewPlusFoundationModules.folderRenderRecovery.createForPage('vm', '#kvm_list', { deferred: vmDeferredPreviewController });
 
+// Required legacy reads must still fail on malformed JSON. Projected values are already decoded.
+const readVmBundleField = (value) => typeof value === 'string' ? JSON.parse(value) : value;
+const readVmBundleOrder = (value) => {
+    const order = readVmBundleField(value);
+    return Array.isArray(order) ? order : Object.values(order);
+};
+
 const createFolders = async (currentBundle) => {
     const prom = await Promise.all(currentBundle.requests);
     if (currentBundle !== folderReq || vmRuntimePageDisposed) return;
@@ -1553,12 +1560,12 @@ const createFolders = async (currentBundle) => {
     persistVmExpandedStateFromDom();
     const previousFolders = (globalFolders && typeof globalFolders === 'object') ? globalFolders : {};
     markVmFatalBannerStep('VM runtime request bundle resolved');
-    let folders = JSON.parse(prom[0]);
-    let unraidOrder = Object.values(JSON.parse(prom[1]));
-    const vmInfo = JSON.parse(prom[2]);
+    let folders = readVmBundleField(prom[0]);
+    let unraidOrder = readVmBundleOrder(prom[1]);
+    const vmInfo = readVmBundleField(prom[2]);
     vmRuntimeInfoByName = normalizeVmRuntimeInfoMap(vmInfo, vmRuntimeInfoByName);
     folders = reconcileVmMemberIdentities(folders, vmInfo);
-    let order = Object.values(JSON.parse(prom[3]));
+    let order = readVmBundleOrder(prom[3]);
     const renderedOrderKey = runtimeSnapshotApi?.buildRuntimeOrderKey?.({ order: unraidOrder, unraidOrder: order }) ?? null;
     const prefsResponse = parseJsonPayloadSafe(prom[4]);
     folderTypePrefs = applyVmPinnedFolderPrefsOverride(normalizeVmPrefsResponse(prefsResponse));
@@ -1668,14 +1675,7 @@ const createFolders = async (currentBundle) => {
     if (Object.keys(vmInfo).length === 0) {
         const vmList = document.getElementById('kvm_list');
         const hasVisibleFolders = Boolean(vmList?.querySelector(':scope > tr.folder'));
-        for (const row of vmList?.rows || []) {
-            // Unraid renders a full-width, centered cell when no VMs exist.
-            const cell = row.cells[0];
-            if (!row.id && row.cells.length === 1 && cell.colSpan === 8 && !cell.children.length
-                && cell.style.textAlign === 'center' && cell.style.paddingTop === '12px') {
-                row.classList.toggle('fv-vm-empty-inventory-hidden', hasVisibleFolders);
-            }
-        }
+        vmLifecycleModule.syncEmptyPlaceholder(vmList, hasVisibleFolders);
     }
 
     // All VM rows are still in their assigned folder storage before expansion restores them.
@@ -1775,7 +1775,7 @@ const queueCreateFoldersRender = () => {
     const bundle = folderReq;
     if (!bundle || bundle === vmRenderingBundle || vmRuntimePageDisposed) return;
     vmRenderingBundle = bundle;
-    showVmRuntimeLoadingRow();
+    if (!window.FolderViewPlusFoundationModules?.editorSave?.consumeEditorReturn?.()) showVmRuntimeLoadingRow();
     setVmFatalBannerPhase('bootstrap-data');
     Promise.resolve()
         .then(() => createFolders(bundle))
@@ -1788,6 +1788,7 @@ const queueCreateFoldersRender = () => {
             }
         })
         .finally(() => {
+            bundle.requests = [];
             if (bundle === vmRenderingBundle) vmRenderingBundle = null;
             if (bundle === folderReq) {
                 vmFullRenderPending = false;
@@ -2096,8 +2097,7 @@ const renderVmFolder = (folder, id, position, order, vmInfo, foldersDone, matchC
     $folderState.removeClass('fv-folder-state-started fv-folder-state-paused fv-folder-state-stopped fv-folder-state-unknown');
     const aggregate = vmMemberModel.aggregateFolderState({ started, paused, stopped, unknown });
     $folderIcon.attr('class', 'fa ' + aggregate.icon + ' ' + aggregate.key + ' folder-load-status');
-    const label = aggregate.key === 'unknown' ? translateVmText("common.runtime.1-2-unknown", "$1/$2 unknown", unknown, total)
-        : aggregate.count + '/' + total + ' ' + $.i18n(aggregate.key);
+    const label = vmFolderStatusLabel(aggregate, total);
     $folderState.text(label).addClass('fv-folder-state-' + aggregate.key);
     const badgePrefs = folderTypePrefs?.badges || {};
     folderBadgeApi.applyStatus($folderIcon, badgePrefs);
@@ -2133,23 +2133,25 @@ const renderVmFolder = (folder, id, position, order, vmInfo, foldersDone, matchC
     return remBefore;
 };
 
-/**
- * Match each VM switch to the folder switch.
- * @param {*} el element passed by the event caller
- */
-const folderAutostart = (el) => {
-    const status = el.target.checked;
-    const id = el.target.id.slice('folder-'.length, -'-auto'.length);
-    const containers = $(`tr[class~="folder-${id}-element"]`);
-    for (const container of containers) {
-        const el = $(container).children().last();
-        const input = el.children('.autostart')[0];
-        if (!input) continue;
-        const cstatus = input.checked;
-        if ((status && !cstatus) || (!status && cstatus)) {
-            el.children('.switch-button-background').click();
-        }
-    }
+const folderAutostart = ({ target }) => {
+    const id = target.id.slice('folder-'.length, -'-auto'.length);
+    const folder = globalFolders[id], desired = target.checked;
+    const current = () => !vmRuntimePageDisposed && target.isConnected && globalFolders[id] === folder;
+    if (!folder || !current()) return;
+    const restore = () => runtimeHostAdapters.syncNativeSwitch($(target), folder.status?.autostart > 0);
+    // The native widget finishes its visual update after firing change.
+    if (!ensureVmFolderUnlocked(id, 'Folder action')) return Promise.resolve().then(() => { if (current()) restore(); });
+    return vmSafeUiActionRunner.run(`vm-autostart:${id}`, () => runVmGuardedAction('vm-autostart', async () => {
+        const verified = await vmLifecycleApi.setFolderAutostart({
+            folder, desired, current: () => current() && !vmFullRenderPending && !isVmFolderLocked(id),
+            rows: () => Array.from(document.querySelectorAll('#kvm_list tr.folder-element'))
+                .filter(row => !isVmNativeDetailRow(row) && findVmFolderOwnerIdForRow(row) === id)
+        });
+        if (!current()) return;
+        restore();
+        if (!verified) throw new Error('VM autostart unconfirmed');
+    }, { userMessage: translateVmText('common.runtime.autostart-unconfirmed',
+        'Autostart could not be confirmed. Check the native switches before trying again.') }));
 };
 /**
  * Handle the dropdown expand button of folders
@@ -3071,6 +3073,7 @@ const resolveVmStrictPerformanceProfile = (prefs, folders, vmInfo) => {
 };
 
 const queueLoadlistRefresh = () => {
+    if (folderReq) folderReq.primed = false;
     if (vmRuntimePageDisposed || queuedLoadlistTimer) {
         return;
     }
@@ -3175,7 +3178,8 @@ const syncVmRuntimeStateSurface = ($surface, entry = {}) => {
             .removeAttr('aria-busy');
     }
     if ($state.length) {
-        $state.text(` ${label}`).removeClass('started paused stopped unknown').addClass(meta.className);
+        if ($state[0]?.textContent !== ` ${label}`) $state.text(` ${label}`);
+        $state.removeClass('started paused stopped unknown').addClass(meta.className);
     }
     $scope.toggleClass('autostart', entry?.autostart === true);
     if ($surface.is('tr')) runtimeHostAdapters?.syncNativeSwitch?.($surface.find('input.autostart[type="checkbox"]').first(), entry?.autostart);
@@ -3194,19 +3198,44 @@ const getVmRuntimeEntryByUuid = (uuid, fallbackName = '') => {
     )) || null;
 };
 
+// VM summaries count direct members. Query each affected row at update time so a
+// deferred preview built after the initial render is included without retaining nodes.
+const visitVmRuntimeFolders = (changedSet, visitPreview, visitFolder) => {
+    const ids = runtimeSnapshotApi?.lookupRuntimeFolders?.(globalFolders, changedSet);
+    const patchPreview = (_, node) => {
+        const name = node.getAttribute('data-fv-runtime-name');
+        if (changedSet.has(name)) visitPreview(node, name);
+    };
+    if (!ids) {
+        // Older runtimes and unresolved membership can still have rendered previews.
+        $('#kvm_list [data-fv-runtime-name]').each(patchPreview);
+        if (!visitFolder) return;
+        for (const [id, folder] of Object.entries(globalFolders || {})) {
+            if (Object.keys(folder?.containers || {}).some(name => changedSet.has(name))) visitFolder(id, folder);
+        }
+        return;
+    }
+    for (const id of ids) {
+        const folder = globalFolders[id];
+        if (!folder) continue;
+        const $row = $(`tr[class~="folder-id-${id}"]`);
+        $row.find('.folder-preview [data-fv-runtime-name]').each(patchPreview);
+        visitFolder?.(id, folder, $row);
+    }
+};
+
 const getVmLifecycleSurfaces = (request = {}) => {
+    if (vmRuntimePageDisposed) return [];
     const entry = getVmRuntimeEntryByUuid(request?.uuid);
     const name = String(entry?.name || '').trim();
     if (!name) return [];
     const surfaces = [];
     findVmRuntimeRowsByName(name).each((_, row) => surfaces.push(row));
-    $('[data-fv-runtime-name]').filter(function matchVmLifecyclePreview() {
-        return String($(this).attr('data-fv-runtime-name') || '').trim() === name;
-    }).each((_, node) => surfaces.push(node));
+    visitVmRuntimeFolders(new Set([name]), node => surfaces.push(node));
     return Array.from(new Set(surfaces));
 };
 
-const updateVmFolderRuntimeSummary = (id, folder) => {
+const updateVmFolderRuntimeSummary = (id, folder, $folderRow = $(`tr[class~="folder-id-${id}"]`)) => {
     const names = Object.keys(folder?.containers || {});
     const entries = names.map((name) => vmRuntimeInfoByName[name]).filter(Boolean);
     let started = 0;
@@ -3231,17 +3260,19 @@ const updateVmFolderRuntimeSummary = (id, folder) => {
         folder.containers[entry.name] = { ...current, id: entry.uuid || current.id || '', state: entry.state, autostart: entry.autostart === true };
     });
     const total = entries.length;
-    const $folderRow = $(`tr[class~="folder-id-${id}"]`);
     const $folderIcon = $folderRow.find(`i[id="load-folder-${id}"]`);
     const $folderState = $folderRow.find('span.folder-state');
     const aggregate = vmMemberModel.aggregateFolderState({ started, paused, stopped, unknown });
+    const healthChanged = vmMemberModel.aggregateFolderState(folder.status || {}).key !== aggregate.key;
+    const label = vmFolderStatusLabel(aggregate, total);
+    const labelChanged = $folderState[0]?.textContent !== label;
     const aggregateColorClass = aggregate.colorClass;
     $folderIcon.removeClass('fa-play fa-pause fa-square fa-question-circle fa-refresh fa-spin fa-spinner fa-circle-o-notch started paused stopped unknown green-text orange-text red-text')
         .addClass(`fa ${aggregate.icon} ${aggregate.className} ${aggregateColorClass} folder-load-status`)
         .removeAttr('aria-busy');
     folderBadgeApi.applyStatus($folderIcon, folderTypePrefs?.badges);
+    if (labelChanged) $folderState.text(label);
     $folderState.removeClass('fv-folder-state-started fv-folder-state-paused fv-folder-state-stopped fv-folder-state-unknown')
-        .text(aggregate.key === 'started' ? translateVmText("common.runtime.1-2-started", "$1/$2 Running", aggregate.count, total) : aggregate.key === 'paused' ? translateVmText("common.runtime.1-2-paused", "$1/$2 paused", aggregate.count, total) : aggregate.key === 'unknown' ? translateVmText("common.runtime.1-2-unknown", "$1/$2 unknown", aggregate.count, total) : translateVmText("common.runtime.1-2-stopped", "$1/$2 stopped", aggregate.count, total))
         .addClass(`fv-folder-state-${aggregate.className}`);
     $folderRow.removeClass('no-autostart autostart-off autostart-partial autostart-full');
     if (autostart === 0) $folderRow.addClass('no-autostart');
@@ -3251,11 +3282,18 @@ const updateVmFolderRuntimeSummary = (id, folder) => {
     runtimeHostAdapters?.syncNativeSwitch?.($(`[id="folder-${id}-auto"]`), autostart > 0);
     const expanded = folder?.status?.expanded === true;
     folder.status = { started, paused, stopped, unknown, autostart, autostartStarted, expanded };
+    return { healthChanged, labelChanged: labelChanged && !!$folderState.length && !$folderRow.is('.fv-nested-hidden, .fv-folder-focus-hidden') };
 };
 
+const vmFolderStatusLabel = (aggregate, total) => aggregate.key === 'started'
+    ? translateVmText("common.runtime.1-2-started", "$1/$2 Running", aggregate.count, total)
+    : aggregate.key === 'paused' ? translateVmText("common.runtime.1-2-paused", "$1/$2 paused", aggregate.count, total)
+    : aggregate.key === 'unknown' ? translateVmText("common.runtime.1-2-unknown", "$1/$2 unknown", aggregate.count, total)
+    : translateVmText("common.runtime.1-2-stopped", "$1/$2 stopped", aggregate.count, total);
+
 const syncVmRuntimeRows = (changedNames) => {
-    const changedSet = changedNames instanceof Set ? changedNames : new Set(Array.isArray(changedNames) ? changedNames : []);
-    if (!changedSet.size) return;
+    const changedSet = Object.prototype.toString.call(changedNames) === '[object Set]' ? changedNames : new Set(Array.isArray(changedNames) ? changedNames : []);
+    if (!changedSet.size || vmRuntimePageDisposed) return;
     const rows = changedSet.size > 1 ? vmQuickFinderAdapter.indexVmRows(document.querySelectorAll('#kvm_list tr')) : null;
     changedSet.forEach((name) => {
         const entry = vmRuntimeInfoByName[name];
@@ -3263,21 +3301,17 @@ const syncVmRuntimeRows = (changedNames) => {
         const $rows = rows ? $(rows(name, entry.uuid)) : findVmRuntimeRowsByName(name);
         $rows.each((_, row) => syncVmRuntimeStateSurface($(row), entry));
     });
-    $('#kvm_list [data-fv-runtime-name]').each((_, node) => {
-        const name = node.getAttribute('data-fv-runtime-name');
-        if (changedSet.has(name) && vmRuntimeInfoByName[name]) syncVmRuntimeStateSurface($(node), vmRuntimeInfoByName[name]);
-    });
-    let patchedFolders = 0;
-    Object.entries(globalFolders || {}).forEach(([id, folder]) => {
-        const names = Object.keys(folder?.containers || {});
-        if (!names.some((name) => changedSet.has(name))) return;
-        updateVmFolderRuntimeSummary(id, folder);
+    let patchedFolders = 0, healthChanged = false, labelChanged = false;
+    visitVmRuntimeFolders(changedSet, (node, name) => {
+        if (vmRuntimeInfoByName[name]) syncVmRuntimeStateSurface($(node), vmRuntimeInfoByName[name]);
+    }, (id, folder, $row) => {
+        const changes = updateVmFolderRuntimeSummary(id, folder, $row);
+        healthChanged ||= changes.healthChanged;
+        labelChanged ||= changes.labelChanged;
         patchedFolders += 1;
     });
-    if (patchedFolders) {
-        renderRuntimeHealthBadge(globalFolders, folderTypePrefs);
-        scheduleVmRuntimeWidthReflow('folder-status');
-    }
+    if (healthChanged && folderTypePrefs?.health?.runtimeBadgeEnabled) renderRuntimeHealthBadge(globalFolders, folderTypePrefs);
+    if (labelChanged) scheduleVmRuntimeWidthReflow('folder-status');
     vmRuntimeStateStore.set({
         rowReconciliation: {
             mode: 'incremental',
@@ -3286,7 +3320,6 @@ const syncVmRuntimeRows = (changedNames) => {
             capturedAt: new Date().toISOString()
         }
     });
-    scheduleVmZebraRefresh(0);
 };
 
 const refreshVmRuntimeStateInPlace = async (options = {}) => {
@@ -3311,6 +3344,7 @@ const refreshVmRuntimeStateInPlace = async (options = {}) => {
             if (!preserveGroupedDom) queueLoadlistRefresh();
             return false;
         }
+        if (options.acceptRuntime && !options.acceptRuntime(parsed, snapshot)) return false;
         const nextRuntimeInfo = normalizeVmRuntimeInfoMap(parsed, vmRuntimeInfoByName);
         const rowDiff = runtimeSnapshotApi && typeof runtimeSnapshotApi.diffRuntimeRows === 'function'
             ? runtimeSnapshotApi.diffRuntimeRows('vm', vmRuntimeInfoByName, nextRuntimeInfo)
@@ -3616,6 +3650,7 @@ const bindVmRuntimePreferenceSync = () => {
         if (snapshot?.type !== 'vm' || !snapshot?.prefs) {
             return;
         }
+        if (folderReq) folderReq.primed = false;
         const previousPrefs = lastAppliedRuntimePrefs;
         folderTypePrefs = applyVmPinnedFolderPrefsOverride(utils.normalizePrefs(snapshot.prefs));
         applyRuntimePrefs(folderTypePrefs);
@@ -3647,8 +3682,19 @@ window.getVmRuntimeStateSnapshot = () => vmRuntimeStateStore.getState();
 
 function buildVmFolderReq() {
     // Native reload owns the next commit of configuration, runtime data, and its token.
-    vmRuntimeRequestGeneration += 1;
+    const generation = ++vmRuntimeRequestGeneration;
     vmFullRenderPending = true;
+    const ready = window.FolderViewPlusFoundationModules?.editorSave?.ready;
+    const bundle = { requests: [], snapshot: null, generation, ready, primed: false };
+    const invalidatePrime = () => { bundle.primed = false; };
+    const createVmRuntimeRequest = (url, options = {}) => {
+        const readVm = () => vmRuntimePageDisposed || generation !== vmRuntimeRequestGeneration
+            ? null : vmRuntimeDiagnostics.createRequest(url, options);
+        const request = ready ? ready.then(readVm, readVm) : readVm();
+        // A settled snapshot or even a partial legacy result is no longer safe to adopt.
+        Promise.resolve(request).then(invalidatePrime, invalidatePrime);
+        return request;
+    };
     const cacheBust = Date.now();
     const legacyFactories = [
         () => createVmRuntimeRequest('/plugins/folderview.plus/server/read.php?type=vm', {
@@ -3675,40 +3721,56 @@ function buildVmFolderReq() {
         })
     ];
     if (!runtimeSnapshotApi || typeof runtimeSnapshotApi.createProjectedBundle !== 'function') {
-        return { requests: legacyFactories.map((factory) => factory()), snapshot: null };
+        bundle.requests = legacyFactories.map((factory) => factory());
+        return bundle;
     }
     const snapshotRequest = createVmRuntimeRequest(runtimeSnapshotApi.buildUrl('vm', 'full', {
-        cacheBust
+        cacheBust, vmPage: true
     }), {
         source: 'runtime-snapshot-full',
         label: 'VM runtime snapshot'
     });
-    const bundle = { requests: [], snapshot: null };
     bundle.requests = runtimeSnapshotApi.createProjectedBundle(
         snapshotRequest,
         ['folders', 'order', 'runtime', 'unraidOrder', 'prefsResponse'],
         {
-            onSnapshot: (snapshot) => {
-                bundle.snapshot = snapshot;
+            objects: true,
+            onSnapshot: ({ snapshotToken, revisions }) => {
+                bundle.snapshot = { snapshotToken, revisions };
             },
             fallbackFactories: legacyFactories
         }
     );
+    // A replacement native request can abandon a projection before createFolders awaits it.
+    // Observe failures here without consuming the renderer's rejection.
+    for (const request of bundle.requests) request.catch(invalidatePrime);
     return bundle;
 }
 
 // Prime requests for environments where loadlist isn't called first.
 folderReq = buildVmFolderReq();
+folderReq.primed = true;
 markVmFatalBannerStep('VM request bundle primed');
 
-// Route the Unraid host lifecycle through the same adapter contract as Docker.
-vmHostAdapter.wrapHook('loadlist', ({ args, invokeOriginal }) => {
+// Each native list request owns one bundle, even when the host bypasses loadlist.
+const beginVmNativeLoad = (explicit = false) => {
     vmUnassignedGroup?.preserveFocus?.();
     vmUnassignedGroup?.clear();
     vmUnassignedNames.clear();
+    const reuse = folderReq?.primed && !explicit && !loadedFolder && !vmNativeListRequest && !vmRenderingBundle
+        && vmFullRenderPending && folderReq.generation === vmRuntimeRequestGeneration
+        && folderReq.ready === window.FolderViewPlusFoundationModules?.editorSave?.ready;
     loadedFolder = false;
-    folderReq = buildVmFolderReq();
+    if (!reuse) folderReq = buildVmFolderReq();
+    folderReq.primed = false;
+    folderReq.awaitingNative = true;
     vmNativeListRequest?.abort();
+};
+
+// Route the Unraid host lifecycle through the same adapter contract as Docker.
+vmHostAdapter.wrapHook('loadlist', ({ args, invokeOriginal }) => {
+    if (vmRuntimePageDisposed) return;
+    beginVmNativeLoad(args.length > 0);
     if (typeof window.loadlist_original === 'function') {
         return invokeOriginal(...args);
     } else {
@@ -3797,7 +3859,10 @@ window.createFolderBtn = createFolderBtn;
 bindVmFolderRowActions(); ensureVmQuickFinder();
 
 
-$.ajaxPrefilter((options, originalOptions, jqXHR) => {
+vmLifecycleApi.bindPageFilter((options, originalOptions, jqXHR) => {
+    if (vmRuntimePageDisposed) return;
+    if (options.url === '/plugins/dynamix.vm.manager/include/VMajax.php'
+        || options.url === '/plugins/dynamix.vm.manager/include/UserPrefs.php') folderReq.primed = false;
     if (options.url === "/plugins/dynamix.vm.manager/include/UserPrefs.php") {
         const data = new URLSearchParams(options.data);
         const serializedNames = data.get('names');
@@ -3816,11 +3881,14 @@ $.ajaxPrefilter((options, originalOptions, jqXHR) => {
         data.set('index', names.map((_, index) => `${index};`).join(''));
         options.data = data.toString();
         $('.unhide').show();
-    } else if (options.url === "/plugins/dynamix.vm.manager/include/VMMachines.php" && !loadedFolder) {
+    } else if (options.url === "/plugins/dynamix.vm.manager/include/VMMachines.php") {
+        if (!folderReq.awaitingNative) beginVmNativeLoad();
         const bundle = folderReq;
+        bundle.awaitingNative = false;
         vmNativeListRequest = jqXHR;
         jqXHR.promise().then(() => {
             if (vmRuntimePageDisposed || bundle !== folderReq || loadedFolder) return;
+            vmLifecycleApi.bind();
             queueCreateFoldersRender();
             $('div.spinner.fixed').hide();
             loadedFolder = true;

@@ -9,7 +9,7 @@ export const exerciseDockerMembershipRefresh = async ({ page }) => {
         await new Promise(resolve => host.server.listen(0, '127.0.0.1', resolve));
         const origin = `http://127.0.0.1:${host.server.address().port}`;
         const hostPattern = `${origin}/fixture-host.js*`;
-        const snapshotPattern = `${origin}/plugins/folderview.plus/server/runtime_snapshot.php*`;
+        const snapshotPattern = `${origin}/plugins/folderview.plus/server/read_info.php*`;
         let detailResponses = 0;
         try {
             await page.route(hostPattern, async route => {
@@ -25,12 +25,9 @@ window.loadlist = () => {
             });
             await page.route(snapshotPattern, async route => {
                 const response = await route.fetch(), data = await response.json();
-                if (new URL(route.request().url()).searchParams.get('mode') === 'full') {
-                    detailResponses++;
-                    data.runtime = Object.fromEntries(Object.entries(data.runtime).reverse());
-                    await new Promise(resolve => setTimeout(resolve, 350));
-                }
-                await route.fulfill({ response, json: data });
+                detailResponses++;
+                await new Promise(resolve => setTimeout(resolve, 350));
+                await route.fulfill({ response, json: Object.fromEntries(Object.entries(data).reverse()) });
             });
             await page.goto(`${origin}/docker`, { waitUntil: 'load' });
             await page.waitForFunction(() => document.querySelectorAll('#docker_list tr.folder').length === 4);

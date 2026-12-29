@@ -55,7 +55,7 @@
     const APP_COLUMN_WIDTH_OPTIONS = ['compact', 'standard', 'wide'];
     const THEME_COMPATIBILITY_MODE_OPTIONS = ['auto', 'host', 'safe', 'highcontrast'];
     const PERFORMANCE_PROFILE_OPTIONS = ['standard', 'adaptive', 'maximum'];
-    const RUNTIME_PAGE_VIEW_MODE_OPTIONS = ['folderview', 'host', 'command'];
+    const RUNTIME_PAGE_VIEW_MODE_OPTIONS = ['folderview', 'host'];
     const PAGE_TITLE_FONTS = Object.freeze({
         inter: ['Inter', '100 900'], roboto: ['Roboto', '100 900'], 'open-sans': ['Open Sans', '300 800'],
         'source-sans-3': ['Source Sans 3', '200 900'], montserrat: ['Montserrat', '100 900'], nunito: ['Nunito', '200 1000'],

@@ -342,7 +342,6 @@ if (!empty($fvplusRuntimeConflicts)) {
                         <select id="docker-page-view-mode" data-fv-onchange="changeRuntimePref('docker', 'pageViewMode', this.value)">
                             <option value="folderview">FolderView</option>
                             <option value="host">No FolderView (host list only)</option>
-                            <option value="command">Command view</option>
                         </select>
                     </label>
                     <div class="fv-setting-inline-pair">
@@ -1053,7 +1052,7 @@ if (!empty($fvplusRuntimeConflicts)) {
             <div class="fv-rule-test-actions">
                 <button type="button" data-fv-onclick="runConflictInspector('docker')"><i class="fa fa-search"></i> Scan Docker conflicts</button>
             </div>
-            <pre id="docker-conflict-output" class="diagnostics-output compact-output">Scan Docker conflicts to review overlapping rules and blocked items.</pre>
+            <pre id="docker-conflict-output" tabindex="0" class="diagnostics-output compact-output">Scan Docker conflicts to review overlapping rules and blocked items.</pre>
         </div>
     </div>
 
@@ -1091,7 +1090,7 @@ if (!empty($fvplusRuntimeConflicts)) {
             <div class="fv-rule-test-actions">
                 <button type="button" data-fv-onclick="runConflictInspector('vm')"><i class="fa fa-search"></i> Scan VM conflicts</button>
             </div>
-            <pre id="vm-conflict-output" class="diagnostics-output compact-output">Scan VM conflicts to review overlapping rules and blocked items.</pre>
+            <pre id="vm-conflict-output" tabindex="0" class="diagnostics-output compact-output">Scan VM conflicts to review overlapping rules and blocked items.</pre>
         </div>
     </div>
 </div>
@@ -1626,8 +1625,10 @@ if (!empty($fvplusRuntimeConflicts)) {
 </div>
 <?php
 $fvplusSettingsFoundationAssets = [
-        '/plugins/folderview.plus/scripts/folderviewplus.utils-foundation.js', '/plugins/folderview.plus/scripts/folderviewplus.utils-normalization.js', '/plugins/folderview.plus/scripts/folderviewplus.utils-hierarchy.js', '/plugins/folderview.plus/scripts/folderviewplus.folder-groups-model.js', '/plugins/folderview.plus/scripts/folderviewplus.utils-prefs.js', '/plugins/folderview.plus/scripts/folderviewplus.utils-ordering.js', '/plugins/folderview.plus/scripts/folderviewplus.utils-child-order.js', '/plugins/folderview.plus/scripts/folderviewplus.utils-transfer.js', '/plugins/folderview.plus/scripts/folderviewplus.membership.js', '/plugins/folderview.plus/scripts/folderviewplus.rules-engine.js', '/plugins/folderview.plus/scripts/folderviewplus.utils-rules.js', '/plugins/folderview.plus/scripts/folderviewplus.rule-templates.js',
+        '/plugins/folderview.plus/scripts/folderviewplus.utils-foundation.js', '/plugins/folderview.plus/scripts/folderviewplus.utils-normalization.js', '/plugins/folderview.plus/scripts/folderviewplus.utils-hierarchy.js', '/plugins/folderview.plus/scripts/folderviewplus.folder-groups-model.js', '/plugins/folderview.plus/scripts/folderviewplus.utils-prefs.js', '/plugins/folderview.plus/scripts/folderviewplus.utils-ordering.js', '/plugins/folderview.plus/scripts/folderviewplus.utils-child-order.js', '/plugins/folderview.plus/scripts/folderviewplus.utils-transfer.js', '/plugins/folderview.plus/scripts/folderviewplus.runtime-state.js', '/plugins/folderview.plus/scripts/folderviewplus.membership.js', '/plugins/folderview.plus/scripts/folderviewplus.rules-engine.js', '/plugins/folderview.plus/scripts/folderviewplus.utils-rules.js', '/plugins/folderview.plus/scripts/folderviewplus.rule-templates.js',
         '/plugins/folderview.plus/scripts/folderviewplus.utils.js', '/plugins/folderview.plus/scripts/folderviewplus.rule-predicate-validation.js',
+        '/plugins/folderview.plus/scripts/folderviewplus.rule-review.js',
+        '/plugins/folderview.plus/scripts/folderviewplus.rule-tester.js',
         '/plugins/folderview.plus/scripts/folderviewplus.rules-workspace.js',
         '/plugins/folderview.plus/scripts/folderviewplus.ui.js',
         '/plugins/folderview.plus/scripts/folderviewplus.request-diagnostics.js', '/plugins/folderview.plus/scripts/folderviewplus.request-transport.js', '/plugins/folderview.plus/scripts/folderviewplus.request.js',

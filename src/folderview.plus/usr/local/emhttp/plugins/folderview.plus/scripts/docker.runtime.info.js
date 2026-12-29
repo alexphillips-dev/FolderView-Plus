@@ -81,6 +81,8 @@
         };
         let membershipSnapshot = null;
         const setMembershipSnapshot = (snapshot) => { membershipSnapshot = snapshot || null; };
+        const lookupRuntimeFolders = changedNames => deps.lookupRuntimeFolders?.(
+            getGlobalFolders(), changedNames, deps.getFolderAncestors) ?? null;
         const membershipInputsChanged = (infoByName) => Boolean(membershipSnapshot && deps.utils
             && deps.utils.getMembershipSignature({ ...membershipSnapshot.configuration, names: membershipSnapshot.names, infoByName }) !== membershipSnapshot.signature);
         let lastScopedRuntime = null, scopedFacts = new Map(), scopedPrefixes = new Map();
@@ -89,8 +91,7 @@
             let names;
             if (Array.isArray(folder.containers)) {
                 const id = Object.keys(getGlobalFolders()).find(key => getGlobalFolders()[key] === folder);
-                names = membershipSnapshot?.byFolder[id]?.liveMembers ?? (deps.readEffectiveFolderNames
-                    ? deps.readEffectiveFolderNames(folder) : memberModel.getLiveManualNames('docker', folder, runtime));
+                names = membershipSnapshot?.byFolder[id]?.liveMembers ?? memberModel.getLiveManualNames('docker', folder, runtime);
             } else names = readFolderContainerNames(folder.containers);
             if (!membershipSnapshot?.factsByName) return names;
             if (runtime !== lastScopedRuntime) {
@@ -406,8 +407,11 @@
                 for (const key of ['Updated', 'manager']) if (!Object.prototype.hasOwnProperty.call(state, key) && Object.prototype.hasOwnProperty.call(previousState, key)) carry[key] = previousState[key];
                 const rebuild = typeof source.isRebuildReady === 'boolean' ? source.isRebuildReady
                     : (source.isRebuildReady === null ? null : previous?.isRebuildReady);
-                return { ...source, isRebuildReady: rebuild,
-                    info: { ...source.info, Name: safeName || source.info.Name, State: { ...carry, ...state, ...(rebuild === true ? { Updated: null } : {}) } } };
+                const meta = memberModel.dockerRuntimeStateMeta(source);
+                return { ...source, isRebuildReady: rebuild, info: { ...source.info, Name: safeName || source.info.Name, State: {
+                    ...carry, ...state, Running: meta.key === 'unknown' ? null : meta.active, Paused: meta.paused,
+                    ...(rebuild === true ? { Updated: null } : {})
+                } } };
             }
             const labels = buildDockerRuntimeInfoFallbackLabels(source, previous);
             const previousInfo = previous?.info && typeof previous.info === 'object' ? previous.info : {};
@@ -415,9 +419,9 @@
             const previousConfig = previousInfo.Config && typeof previousInfo.Config === 'object' ? previousInfo.Config : {};
             const sourceInfo = source?.info && typeof source.info === 'object' ? source.info : {};
             const sourceState = sourceInfo.State && typeof sourceInfo.State === 'object' ? sourceInfo.State : {};
-            const stateKind = String(source.state || '').trim().toLowerCase();
-            const paused = source.paused === true || stateKind === 'paused';
-            const running = paused || source.running === true || stateKind === 'running';
+            const meta = memberModel.dockerRuntimeStateMeta(source);
+            const running = meta.key === 'unknown' ? null : meta.active;
+            const paused = meta.paused;
             const manager = String(source.manager || previousState.manager || '').trim();
             const labelWebUi = String(labels['net.unraid.docker.webui'] || '').trim();
             const labelTsWebUi = String(labels['net.unraid.docker.tailscale.webui'] || '').trim();
@@ -451,7 +455,7 @@
                 : (typeof hostUpdated === 'boolean'
                     ? hostUpdated
                     : (preservePreviousUpdated ? previousState.Updated : null));
-            const nextEntry = previous ? { ...previous } : {};
+            const nextEntry = { ...previous, state: meta.state, running, paused };
             nextEntry.isRebuildReady = rebuild;
             nextEntry.isRebuildReadyFromHost = hostUpdated === 'rebuild';
             nextEntry.shortId = sourceId.slice(0, 12) || String(source.id || source.shortId || '').trim();
@@ -475,8 +479,10 @@
                     ...previousState,
                     Running: running,
                     Paused: paused,
-                    Status: String(source.status || previousState.Status || '').trim(),
-                    Autostart: source.autostart === true,
+                    Status: String(source.status || '').trim(),
+                    Restarting: false,
+                    Dead: false,
+                    Autostart: meta.autostart,
                     Updated: resolvedUpdated,
                     manager,
                     WebUi: resolvedWebUi,
@@ -511,6 +517,7 @@
             const accepted = previousMap || getDockerRuntimeInfoMap();
             const details = source && typeof source === 'object' && !Array.isArray(source) ? source : {};
             const runtimeMap = { ...accepted };
+            const enrichedNames = [];
             const diagnostics = { acceptedCount: Object.keys(accepted).length, receivedCount: Object.keys(details).length,
                 enrichedCount: 0, missingCount: 0, unexpectedCount: 0, identityMismatchCount: 0,
                 invalidDetailCount: 0, imageConflictCount: 0, labelConflictCount: 0, preservedStateCount: 0 };
@@ -540,7 +547,7 @@
                 let preservedState = false;
                 for (const [field, value] of Object.entries(currentState)) {
                     if (!Object.prototype.hasOwnProperty.call(state, field)
-                        || ['Running', 'Paused', 'Status', 'Autostart', 'manager', 'Updated'].includes(field)
+                        || ['Running', 'Paused', 'Restarting', 'Dead', 'Status', 'Autostart', 'manager', 'Updated'].includes(field)
                         || (requestedState && value !== requestedState[field])) {
                         preservedState ||= state[field] !== value;
                         state[field] = value;
@@ -552,9 +559,10 @@
                     info: { ...current.info, ...detail.info, Id: current.info?.Id || currentId, Name: current.info?.Name || name,
                         Config: { ...current.info?.Config, ...detail.info.Config, Labels: labels(current), Image: image(current) },
                         State: state } };
-                diagnostics.enrichedCount++;
+                enrichedNames.push(name);
             }
-            return { runtimeMap, diagnostics };
+            diagnostics.enrichedCount = enrichedNames.length;
+            return { runtimeMap, diagnostics, enrichedNames };
         };
 
         const readFolderContainerNames = (containers) => {
@@ -598,8 +606,7 @@
             const runtimeState = runtime?.info?.State || {};
             const rebuild = typeof runtime?.isRebuildReady === 'boolean' ? runtime.isRebuildReady : source.isRebuildReady === true;
             const runtimeManager = String(runtimeState.manager || '').trim();
-            const hasRuntimeState = typeof runtimeState.Running === 'boolean';
-            const hasRuntimePause = typeof runtimeState.Paused === 'boolean';
+            const meta = memberModel.dockerRuntimeStateMeta(runtime || source);
             const hostUpdated = runtimeManager === 'dockerman' && !isHostUpdateSyncSuspended()
                 ? readDockerHostRowUpdatedState(key)
                 : null;
@@ -607,7 +614,7 @@
                 ? (runtimeState.Updated === false && runtimeManager === 'dockerman')
                 : (runtimeManager === 'dockerman'
                     ? (hostUpdated === false)
-                    : (source.update === true)));
+                    : (!runtimeManager && source.update === true && source.managed !== false)));
             const webui = resolvePreferredWebuiValue(runtimeState.WebUi, runtimeState.TSWebUi, source.webui);
             const webuiCapability = typeof runtimeState.WebUiCapability === 'boolean'
                 ? runtimeState.WebUiCapability
@@ -623,9 +630,9 @@
                 webuiCapability,
                 webuiHydrating: runtimeState.WebUiHydrationPending === true || source.webuiHydrating === true,
                 shell: source.shell || runtime?.info?.Shell || '/bin/sh',
-                pause: hasRuntimePause ? (runtimeState.Paused === true) : (source.pause === true),
-                state: hasRuntimeState ? (runtimeState.Running === true) : (source.state === true),
-                autostart: typeof runtimeState.Autostart === 'boolean' ? runtimeState.Autostart === true : (source.autostart === true),
+                pause: meta.paused,
+                state: meta.key === 'unknown' ? null : meta.active,
+                autostart: meta.autostart,
                 update: updateAvailable,
                 isRebuildReady: rebuild,
                 updated: rebuild ? null : (typeof runtimeState.Updated === 'boolean' ? runtimeState.Updated : hostUpdated),
@@ -641,7 +648,7 @@
             const runtime = folder.runtimeContainers;
             const containers = folder.containers;
             const names = readEffectiveFolderNames(folder);
-            if (!names.length && !membershipSnapshot && typeof deps.readEffectiveFolderNames !== 'function') {
+            if (!names.length && !membershipSnapshot) {
                 return (runtime && typeof runtime === 'object' && !Array.isArray(runtime)) ? runtime : {};
             }
             const sourceMap = (containers && typeof containers === 'object' && !Array.isArray(containers)) ? containers : {};
@@ -699,7 +706,7 @@
         };
 
         return Object.freeze({
-            setMembershipSnapshot, membershipInputsChanged,
+            setMembershipSnapshot, membershipInputsChanged, lookupRuntimeFolders,
             rememberRenderedSnapshotOrder, snapshotOrdersMatch,
             readDockerHostRowUpdatedState,
             getDockerHostRowContainerName,

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { mockRuleOrder } from './settings-rule-review.mjs';
 import { createProductionPerfFixture } from '../../../scripts/lib/production-perf-fixture.mjs';
 
 export const withRulesFixture = async (page, run) => {
@@ -7,7 +8,7 @@ export const withRulesFixture = async (page, run) => {
         id:`rule-${index}`, folderId:`fixture-folder-${index % 4}`, enabled:index !== 5,
         effect:index === 4 ? 'exclude' : 'include', kind:'name_regex', pattern, labelKey:'', labelValue:''
     }));
-    const state = {saved:{docker:{autoRules:initial}, vm:{autoRules:[]}}, revisions:{docker:1, vm:1}, writes:[], predicateChecks:[], fail:false, delay:null};
+    const state = {saved:{docker:{autoRules:initial}, vm:{autoRules:[]}}, revisions:{docker:1, vm:1}, writes:[], predicateChecks:[], orderChecks:[], fail:false, delay:null};
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     await page.route('**/server/prefs.php', async route => {
         const response = await route.fetch(), body = await response.json(), request = route.request();
@@ -29,6 +30,7 @@ export const withRulesFixture = async (page, run) => {
     await page.route('**/server/templates.php?*', route => route.fulfill({json:{ok:true, templates:[]}}));
     await page.route('**/server/rule_preview.php', route => {
         const payload = new URLSearchParams(route.request().postData() || '');
+        if (['preview_order', 'save_order'].includes(payload.get('action'))) return mockRuleOrder(route, state, payload);
         if (payload.get('action') !== 'validate_predicate') return route.fallback();
         state.predicateChecks.push(payload);
         if (state.predicateFailure) return route.fulfill({status:503, json:{ok:false, error:'Synthetic validation failure'}});
@@ -57,7 +59,9 @@ export const withRulesFixture = async (page, run) => {
         await page.goto(`http://127.0.0.1:${server.address().port}/settings`);
         await page.waitForFunction(() => !document.getElementById('fv-settings-root').classList.contains('fv-settings-bootstrap-pending'));
         await page.locator('[data-mode="advanced"]').click();
-        await page.locator('[data-fv-advanced-tab="rules"]').click();
+        const picker = page.locator('#fv-advanced-section-picker');
+        if (await picker.isVisible()) await picker.selectOption('rules');
+        else await page.locator('[data-fv-advanced-tab="rules"]').click();
         await page.waitForFunction(() => document.querySelectorAll('#docker-rules [data-fv-rule-id]').length === 6);
         await page.evaluate(() => { document.title = 'FolderView Plus Settings fixture'; });
         await page.evaluate(() => { if (matchMedia('(prefers-color-scheme: light)').matches) document.getElementById('fv-settings-root').dataset.fvThemeClass = 'light'; });

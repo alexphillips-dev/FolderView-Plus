@@ -1,7 +1,7 @@
 <?php
 namespace FolderBoundary {
-    function writeRawFolderMap(string $type, array $folders, bool $replaceHierarchy = false): array {
-        $written = \writeRawFolderMap($type, $folders, $replaceHierarchy);
+    function writeRawFolderMap(string $type, array $folders, bool $replaceHierarchy = false, bool $queueDockerOrder = false, ?array $editorReceipt = null): array {
+        $written = \writeRawFolderMap($type, $folders, $replaceHierarchy, $queueDockerOrder, $editorReceipt);
         $GLOBALS['folder_boundary']['written'] = true;
         if (($GLOBALS['folder_boundary']['stage'] ?? '') === 'folders') throw new \RuntimeException('Injected folder write failure.');
         return $written;
@@ -18,8 +18,8 @@ namespace FolderBoundary {
             throw new \RuntimeException('Injected native order failure.');
         }
     }
-    function readRawFolderMap(string $type, bool $requireVerified = false, bool $preserveHierarchy = false): array {
-        $value = \readRawFolderMap($type, $requireVerified, $preserveHierarchy);
+    function readRawFolderMap(string $type, bool $requireVerified = false, bool $preserveHierarchy = false, bool $initializeMissing = true): array {
+        $value = \readRawFolderMap($type, $requireVerified, $preserveHierarchy, $initializeMissing);
         return !empty($GLOBALS['folder_boundary']['written']) && ($GLOBALS['folder_boundary']['stage'] ?? '') === 'readback'
             ? ['tampered' => []] : $value;
     }
@@ -59,6 +59,9 @@ namespace {
         writeTypePrefs($type, $prefs);
         $previous = createBackupSnapshot($type)['name'];
     }
+    if ($request['operation'] === 'editor') {
+        writeTypePrefs($type, ['sortMode' => 'manual', 'manualOrder' => ['target', 'deleted-folder']]);
+    }
     file_put_contents(fvplusEnvironmentDockerAutostartPath(), "original-native 5\n");
     $paths = fvplusTypeTransactionPaths($type);
     if ($type === 'docker') $paths[] = dockerBatchWaitStatePath();
@@ -72,6 +75,8 @@ namespace {
     try {
         if ($request['operation'] === 'template') {
             $result = FolderBoundary\applyFolderTemplateToFolder($type, 'template', 'target', true);
+        } elseif ($request['operation'] === 'editor') {
+            $result = FolderBoundary\updateFolder($type, '{"name":"Changed"}', 'target', $metadata['folderRevision'], $order, true);
         } elseif ($request['operation'] === 'bulk') {
             $result = FolderBoundary\bulkAssignItemsToFolders($type, [['folderId' => 'target', 'items' => ['resource']]], ['resource' => []]);
         } else {

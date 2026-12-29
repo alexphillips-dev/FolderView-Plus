@@ -214,7 +214,8 @@ function buildRuntimeSnapshot(
     bool $preferLiveUpdateStatus = false,
     ?int $ttlSeconds = null,
     bool $forceRefresh = false,
-    bool $includeState = false
+    bool $includeState = false,
+    bool $vmPage = false
 ): array {
     $startedAt = microtime(true);
     $safeType = ensureType($type);
@@ -223,7 +224,10 @@ function buildRuntimeSnapshot(
     if ($safeMode === 'config') {
         $runtime = [];
     } elseif ($safeMode === 'full') {
-        $runtime = readInfoCached($safeType, 'full', $ttlSeconds, $forceRefresh);
+        // The VM tab omits health metrics. Never populate the shared full cache with that subset.
+        $runtime = $safeType === 'vm' && $vmPage
+            ? readInfo('vm', vmPage: true)
+            : readInfoCached($safeType, 'full', $ttlSeconds, $forceRefresh);
     } else {
         $runtime = $preferLiveUpdateStatus
             ? readInfoState($safeType, true)

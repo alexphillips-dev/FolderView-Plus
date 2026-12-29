@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "zh-Hans",
         "namespace": "common",
-        "content-revision": "842a7beec5c899cc64a3afeeee262d4c7c30e56db0e564842c560b7f95e1f509"
+        "content-revision": "491aa54ff62e8fa54aa2df5fff6e42a85a32b9dc746ca16c92cb824a5e128d6a"
     },
     "common.unassigned-group.title": "未分组的项目",
+    "common.runtime.autostart-unconfirmed": "无法确认自动启动。在重试之前检查本机开关。",
     "runtime.action.requests-result": "已接受 $1 项 · 失败 $2 项",
     "runtime.action.user-script-failed": "User Scripts 无法启动此操作。请检查插件和脚本是否可用。",
     "common.labels.optional": "可选",

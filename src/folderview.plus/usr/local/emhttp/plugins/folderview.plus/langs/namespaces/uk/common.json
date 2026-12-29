@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "uk",
         "namespace": "common",
-        "content-revision": "2719cf744b14f1b15dfd75e9858c156e203672af609e07f9607aaf6cfbd50cb2"
+        "content-revision": "51b42d06cbb4a5997618a9401d61f0ff977a4b77b33d6e1f0f04c41d14d9640b"
     },
     "common.unassigned-group.title": "Непризначені елементи",
+    "common.runtime.autostart-unconfirmed": "Не вдалося підтвердити автозапуск. Перш ніж спробувати знову, перевірте рідні перемикачі.",
     "runtime.action.requests-result": "Прийнято: $1 · Помилок: $2",
     "runtime.action.user-script-failed": "User Scripts не вдалося запустити цю дію. Перевірте, чи доступні плагін і скрипт.",
     "common.labels.optional": "Необов'язково",

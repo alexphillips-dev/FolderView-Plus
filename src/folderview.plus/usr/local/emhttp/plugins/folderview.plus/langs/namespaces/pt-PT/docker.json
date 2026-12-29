@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "pt-PT",
         "namespace": "docker",
-        "content-revision": "3202e614ba63592fd311dd7709c254d88b41a133f80a8baee2fa1f7ed00395b2"
+        "content-revision": "9b589fd5c4a3e6ab1fd4d6286004a48d5c99a52c9fce15ea6e44c121b22e0880"
     },
     "docker.folder.move-reload": "Configuração da pasta alterada. Atualize antes de mover a pasta novamente.",
     "docker.folder.delete-branch-review": "Eliminar $1 pastas neste ramo? O FolderView Plus guardará primeiro uma cópia de segurança.",
@@ -35,7 +35,6 @@
     "docker.update.status-unavailable": "Estado da atualização indisponível",
     "docker.views.folderview": "Visualização de pasta",
     "docker.views.host": "Lista de hosts",
-    "docker.views.command": "Comando",
     "docker.privacy.label": "Privacidade",
     "docker.privacy.options": "Opções de privacidade",
     "docker.privacy.dialog-label": "Docker opções de privacidade",

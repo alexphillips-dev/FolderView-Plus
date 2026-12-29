@@ -64,6 +64,19 @@ export const registerDashboardFolderPlacementCases = ({ test, baseUrl }) => {
         }
     });
 
+    test('Dashboard keeps unslotted ownership when cards are prepended in reverse order', async ({ page }) => {
+        const fixture = await install(page, baseUrl);
+        const initial = type => snapshot(type, {
+            first: folder('First', ['A']), second: { ...folder('Second', ['B']), regex: '^A$' }
+        }, ['A', 'B', 'C', 'D']);
+        await loadReadyDashboardWidgets(fixture, initial('docker'), initial('vm'));
+        for (const type of types) {
+            const widget = fixture.widget(type);
+            assert.deepEqual(await slots(widget), ['first', 'second', 'C', 'D']);
+            assert.deepEqual(await memberships(widget), [['A', 'first'], ['B', 'second']]);
+        }
+    });
+
     test('Dashboard Legacy round trip preserves native and folder positions alongside quick controls', async ({ page }) => {
         const fixture = await install(page, baseUrl);
         const initial = type => snapshot(type, { b: folder('B folder', ['C']) }, ['A', 'B', 'folder-b', 'C', 'D']);

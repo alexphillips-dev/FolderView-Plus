@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ru",
         "namespace": "common",
-        "content-revision": "4b80885fa17f063a03fac77d059adadc1a896d493d90b99c5fd78496bc49dac9"
+        "content-revision": "3cc5d4109a7c9439eabb1ddd42848f0951cf756dccbd329a8fbde6ac8aefefa6"
     },
     "common.unassigned-group.title": "Неназначенные элементы",
+    "common.runtime.autostart-unconfirmed": "Автозапуск не удалось подтвердить. Прежде чем повторить попытку, проверьте встроенные переключатели.",
     "runtime.action.requests-result": "Принято: $1 · Ошибок: $2",
     "runtime.action.user-script-failed": "User Scripts не удалось запустить это действие. Проверьте, доступны ли плагин и скрипт.",
     "common.labels.optional": "Необязательно",

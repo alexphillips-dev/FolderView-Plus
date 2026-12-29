@@ -36,6 +36,10 @@ $fvplusRuntimePreflightHasFatal = runtimePreflightHasFatal($fvplusRuntimePreflig
 <script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.fatal-banner.js')?>"></script>
 <div id="fvplus-docker-runtime-banner-host" aria-live="polite"></div>
 <?php emitRuntimePreflightBannerBootstrap($fvplusRuntimePreflight, 'Docker'); ?>
+<script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.request-diagnostics.js')?>"></script><script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.request-transport.js')?>"></script><script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.request.js')?>"></script>
+<link rel="stylesheet" href="<?php fvplus_asset('/plugins/folderview.plus/styles/editor-save.css')?>">
+<div id="fvplus-editor-save" data-type="docker" hidden></div>
+<script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folder.editor.save.js')?>"></script>
 <?php if ($fvplusRuntimePreflightHasFatal) { return; } ?>
 <script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/include/customEvents.js')?>"></script>
 
@@ -51,11 +55,11 @@ $fvplusRuntimePreflightHasFatal = runtimePreflightHasFatal($fvplusRuntimePreflig
 <script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.utils-ordering.js')?>"></script>
 <script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.utils-child-order.js')?>"></script>
 <script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.utils-transfer.js')?>"></script>
+<script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.runtime-state.js')?>"></script>
 <script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.membership.js')?>"></script>
 <script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.rules-engine.js')?>"></script>
 <script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.utils-rules.js')?>"></script>
 <script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.utils.js')?>"></script>
-<script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.request-diagnostics.js')?>"></script><script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.request-transport.js')?>"></script><script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.request.js')?>"></script>
 <script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/runtime.performance-telemetry.js')?>"></script>
 <script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.runtime-snapshot.js')?>"></script>
 <script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folder.webui-profile-limits.js')?>"></script>
@@ -118,7 +122,6 @@ $fvplusRuntimePreflightHasFatal = runtimePreflightHasFatal($fvplusRuntimePreflig
 <script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/docker.runtime.layout-diagnostics.js')?>"></script>
 <script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/docker.runtime.diagnostics.js')?>"></script>
 <script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/docker.runtime.reconcile.js')?>"></script>
-<script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/docker.runtime.command-view.js')?>"></script>
 <script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/docker.runtime.hidden-folders.js')?>"></script>
 <script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/docker.runtime.action-bar.js')?>"></script>
 <?php emitJsonBootstrapMeta('fvplus-docker-bootstrap', [
@@ -140,7 +143,6 @@ require_once('/usr/local/emhttp/plugins/folderview.plus/scripts/custom.php');
 <link rel="stylesheet" media="not all" data-fvplus-docker-legacy-style="true" href="<?php fvplus_asset('/plugins/folderview.plus/styles/csp.utilities.css')?>">
 <link rel="stylesheet" media="not all" data-fvplus-docker-legacy-style="true" href="<?php fvplus_asset('/plugins/folderview.plus/styles/runtime.shared.css')?>">
 <link rel="stylesheet" media="not all" data-fvplus-docker-legacy-style="true" href="<?php fvplus_asset('/plugins/folderview.plus/styles/runtime.quick-finder.css')?>">
-<link rel="stylesheet" media="not all" data-fvplus-docker-legacy-style="true" href="<?php fvplus_asset('/plugins/folderview.plus/styles/docker.command-view.css')?>">
 <link rel="stylesheet" media="not all" data-fvplus-docker-legacy-style="true" href="<?php fvplus_asset('/plugins/folderview.plus/styles/docker.css')?>">
 <?php
 $fvplusDockerLegacyConditionalAssets = true;

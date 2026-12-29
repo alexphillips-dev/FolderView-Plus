@@ -3,8 +3,15 @@
         "catalog-version": "2026.08.10.1",
         "locale": "es",
         "namespace": "editor",
-        "content-revision": "df35e4bf22ea0e7e2615b4c1e8e02d64f846b173798fe2402d165766c03b638b"
+        "content-revision": "e8e2904d2a562e90b5d53fcdd45f7870ad377b1f904f853dbcc3b5b3140484c2"
     },
+    "editor.recovery.update": "Compare su borrador con la carpeta guardada en la revisión $1. Enviar para reemplazar la carpeta guardada después de la revisión.",
+    "editor.recovery.create": "Este borrador crearía una nueva carpeta en la revisión $1. Revíselo antes de enviarlo.",
+    "editor.recovery.keep": "Mantener la versión guardada",
+    "editor.recovery.unavailable": "Este borrador o su carpeta original no está disponible. Regrese a la pestaña para verificar el guardado. No se realizaron cambios.",
+    "editor.recovery.confirm-update": "¿Reemplazar la carpeta guardada en la revisión $1 con estos cambios?",
+    "editor.recovery.confirm-create": "¿Crear una nueva carpeta a partir de este borrador usando la revisión $1?",
+    "editor.recovery.review": "Revisar borrador",
     "editor.settings.information-about": "Información sobre $1",
     "editor.actions.add-custom": "Agregar una acción personalizada",
     "editor.actions.standard": "Estándar",

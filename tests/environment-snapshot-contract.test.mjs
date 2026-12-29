@@ -23,7 +23,9 @@ test('environment snapshot helpers export folders, prefs, and theme workspace to
 });
 
 test('environment snapshot import routes through the atomic rollback and verification transaction', () => {
-    assert.match(libPhp, /function importEnvironmentSnapshotPayload\(array \$snapshot, string \$sourceName = ''\): array/);
+    assert.match(libPhp, /function importEnvironmentSnapshotPayload\(array \$snapshot, string \$sourceName = '', \?string \$expectedDigest/);
+    assert.match(libPhp, /\$options\['beforeWrite'\][\s\S]*hash_equals\(fvplusEnvironmentReviewState/);
+    assert.match(endpointPhp, /importEnvironmentSnapshotPayload\([\s\S]*\$_POST\['expectedDigest'\][\s\S]*: '', \$sourceHash\)/);
     assert.match(libPhp, /applyEnvironmentSnapshotTransaction\(\$normalized, \$sourceName/);
     assert.match(libPhp, /createGlobalRollbackSnapshot\('before-' \. \$reason, \[\], false,/);
     assert.match(libPhp, /createBackupSnapshot\(\$type, 'transaction-' \. \$reason, false\)/);

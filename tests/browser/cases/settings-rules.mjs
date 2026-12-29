@@ -2,6 +2,7 @@ import {registerRulesPreviewCase} from './settings-rules-preview.mjs'; import as
 import { registerSettingsGlobalExclusionCase } from './settings-global-exclusion.mjs';
 import fs from 'node:fs/promises';
 import { withRulesFixture } from '../helpers/settings-rules-fixture.mjs';
+import { verifyRuleHealth } from '../helpers/settings-rule-review.mjs';
 import {verifyWorkspaceControls} from '../helpers/settings-workspace-controls.mjs';
 import {registerSettingsPredicateValidationCase} from './settings-rule-predicate-validation.mjs';
 const waitWrites = async (page, state, count) => {
@@ -14,6 +15,10 @@ export const registerSettingsRulesCases = ({test}) => {
 registerSettingsGlobalExclusionCase({test, withRulesFixture});
 
 registerSettingsPredicateValidationCase({test, withRulesFixture});
+
+test('Rules health distinguishes shadowed and excluded matches from missing targets and expires after edits', async ({page}) => {
+    await withRulesFixture(page, state => verifyRuleHealth(page, state));
+});
 
 test('Rules workspace creates, edits, filters and reorders through guarded production saves', async ({page}) => {
     await withRulesFixture(page, async state => {
@@ -51,8 +56,26 @@ test('Rules workspace creates, edits, filters and reorders through guarded produ
         assert.equal(state.saved.docker.autoRules[5].id, 'rule-5');
         assert.equal(state.saved.docker.autoRules[5].enabled, false, 'editing must retain status and priority');
         assert.equal(state.saved.docker.autoRules[5].pattern, '^vm-');
+        const dialog = page.locator('.fv-rule-order-review');
+        const save = dialog.locator('[data-fv-ui-action="order-save"]');
+        await row('rule-1').locator('[data-rule-menu]').click();
+        await page.locator('[data-rule-menu-action="up"]').click();
+        await dialog.waitFor();
+        assert.equal(state.saved.docker.autoRules[0].id, 'rule-0');
+        assert.equal(await dialog.locator('img, script').count(), 0);
+        assert.match(await dialog.innerText(), /Before <script>.*Exclude/);
+        await page.setViewportSize({width:390, height:760});
+        assert.ok(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1
+            && node.getBoundingClientRect().right <= innerWidth));
+        await page.setViewportSize({width:1180, height:900});
+        await page.keyboard.press('Escape');
+        await dialog.waitFor({state:'detached'});
+        assert.equal(state.saved.docker.autoRules[0].id, 'rule-0');
         await row('rule-1').locator('[data-rule-drag]').focus();
         await page.keyboard.press('ArrowUp');
+        await save.waitFor();
+        assert.equal(state.saved.docker.autoRules[0].id, 'rule-0');
+        await save.click();
         await page.waitForFunction(() => document.querySelector('#docker-rules [data-fv-rule-id]').dataset.fvRuleId === 'rule-1');
         const moveDeadline = Date.now() + 5000;
         while (state.saved.docker.autoRules[0].id !== 'rule-1' && Date.now() < moveDeadline) await page.waitForTimeout(20);
@@ -62,10 +85,15 @@ test('Rules workspace creates, edits, filters and reorders through guarded produ
         const transfer = await page.evaluateHandle(() => new DataTransfer());
         await row('rule-1').locator('[data-rule-drag]').dispatchEvent('dragstart', {dataTransfer:transfer});
         await row('rule-3').dispatchEvent('drop', {dataTransfer:transfer, clientY:0});
+        await save.waitFor();
+        assert.equal(state.saved.docker.autoRules[0].id, 'rule-1');
+        await save.click();
         await page.waitForFunction(() => document.querySelector('#docker-rules [data-fv-rule-id]').dataset.fvRuleId === 'rule-0');
         const dragDeadline = Date.now() + 5000;
         while (state.saved.docker.autoRules.slice(0,4).map(rule => rule.id).join(',') !== 'rule-0,rule-2,rule-1,rule-3' && Date.now() < dragDeadline) await page.waitForTimeout(20);
         assert.deepEqual(state.saved.docker.autoRules.slice(0,4).map(rule => rule.id), ['rule-0','rule-2','rule-1','rule-3']);
+        assert.equal(state.orderChecks.length, 3);
+        assert.equal(state.writes.filter(({payload}) => payload.get('action') === 'save_order').length, 2);
         await page.waitForFunction(() => !diagnosticsPrefsCoordinator.getSnapshot('docker').pending && pendingTableRenderFrameByType.docker === null);
         await row('rule-0').locator('input').focus();
         await page.bringToFront();

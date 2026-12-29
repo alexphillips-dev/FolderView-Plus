@@ -60,7 +60,7 @@
         "performanceProfile": { "types": ["docker", "vm"], "kind": "enum", "default": "standard", "values": ["standard", "adaptive", "maximum"], "liveApply": true },
         "lazyPreviewEnabled": { "types": ["docker", "vm"], "kind": "boolean", "default": false, "liveApply": true },
         "lazyPreviewThreshold": { "types": ["docker", "vm"], "kind": "integer", "default": 30, "min": 10, "max": 200, "liveApply": true },
-        "pageViewMode": { "types": ["docker"], "kind": "enum", "default": "folderview", "values": ["folderview", "host", "command"], "liveApply": true },
+        "pageViewMode": { "types": ["docker"], "kind": "enum", "default": "folderview", "values": ["folderview", "host"], "liveApply": true },
         "themeCompatibilityMode": { "types": ["docker", "vm"], "kind": "enum", "default": "auto", "values": ["auto", "host", "safe", "highcontrast"], "liveApply": true }
       }
     },

@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { createRequire } from 'node:module';
+import { createHash } from 'node:crypto';
 
 const server = process.env.FVPLUS_TRANSACTION_BOUNDARY_SERVER || path.resolve('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/server');
 const fixture = process.env.FVPLUS_TRANSACTION_BOUNDARY_FIXTURE || path.resolve('tests/fixtures/transaction-boundaries.php');
@@ -269,6 +270,51 @@ test('public environment boundaries reject incomplete and unsupported envelopes 
     } finally { harness.cleanup(); }
 });
 
+test('portable environment review rejects a missing token, a swapped upload and a changed destination before backups', () => {
+    const harness = setup();
+    const call = (action, fields = {}) => harness.run('recovery-request', JSON.stringify([
+        'environment_snapshot.php', action === 'export' ? 'GET' : 'POST', { action, ...fields }
+    ]));
+    try {
+        harness.run('seed-export');
+        const target = call('export')[1].snapshot;
+        // Denied mutations still update the request guard and audit log.
+        const root = harness.env.FVPLUS_TEST_CONFIG_DIR;
+        const state = () => Object.fromEntries(fs.readdirSync(root, { recursive: true })
+            .filter(file => !/^(?:recovery-request-state|api-error\.log|request\.token|security\.audit)/.test(file)
+                && fs.statSync(path.join(root, file)).isFile())
+            .map(file => [file, createHash('sha256').update(fs.readFileSync(path.join(root, file))).digest('hex')]));
+        const before = state();
+        target.types.vm.folders.initial.name = 'private-name';
+        target.types.vm.prefs.autoRules = [{ folderId: 'initial', kind: 'name_regex', pattern: '^private-value', enabled: true }];
+        const payload = JSON.stringify(target);
+        const [status, preview] = call('preview', { payload });
+        assert.equal(status, 200);
+        assert.match(preview.digest, /^[0-9a-f]{64}$/);
+        assert.equal(preview.review.vm.changed, 1);
+        assert.deepEqual(preview.review.vm.details[0].fields, ['name']);
+        assert.equal(preview.review.vm.incomingRules, 1);
+        assert.equal(preview.review.vm.rulesChanged, true);
+        assert.doesNotMatch(JSON.stringify(preview.review), /private-name|private-value/);
+        assert.deepEqual(state(), before, 'preview must not write folders, preferences, backup or workspace data');
+        const expectedDigest = preview.digest;
+        assert.equal(call('apply', { payload })[0], 400);
+        assert.equal(call('apply', { payload, expectedDigest: ['malformed'] })[0], 409);
+        assert.equal(call('apply', { payload: payload.replace('private-name', 'swapped'), expectedDigest })[0], 409);
+        assert.deepEqual(state(), before);
+        fs.writeFileSync(harness.env.FVPLUS_TEST_DOCKER_AUTOSTART_FILE, 'native-edit 15\n');
+        const edited = state();
+        assert.equal(call('apply', { payload, expectedDigest })[0], 409);
+        assert.deepEqual(state(), edited);
+        const fresh = call('preview', { payload })[1];
+        assert.notEqual(fresh.digest, expectedDigest);
+        const applied = call('apply', { payload, expectedDigest: fresh.digest });
+        assert.equal(applied[0], 200, applied[1].error);
+        assert.equal(applied[1].import.verified, true);
+        assert.equal(call('apply', { payload, expectedDigest: fresh.digest })[0], 409, 'no replay after a verified write');
+    } finally { harness.cleanup(); }
+});
+
 test('guarded Recovery fences an in-flight preference save and preserves normal revision conflicts', async () => {
     const harness = setup();
     const require = createRequire(import.meta.url);
@@ -305,8 +351,10 @@ test('guarded Recovery fences an in-flight preference save and preserves normal 
         await started;
         const target = unwrap(call('environment_snapshot.php', 'GET', { action: 'export' })).snapshot;
         target.types.vm.prefs.backupSchedule.retention = 30;
+        const payload = JSON.stringify(target);
+        const preview = unwrap(call('environment_snapshot.php', 'POST', { action: 'preview', payload }));
         assert.equal(unwrap(call('environment_snapshot.php', 'POST', {
-            action: 'apply', payload: JSON.stringify(target)
+            action: 'apply', payload, expectedDigest: preview.digest
         })).import.verified, true);
         const recovered = readPrefs('vm');
         assert.equal(recovered.metadata.prefsRecoveryRevision, recovered.metadata.prefsRevision);

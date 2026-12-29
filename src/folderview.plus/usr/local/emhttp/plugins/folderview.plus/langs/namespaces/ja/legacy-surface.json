@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ja",
         "namespace": "legacy-surface",
-        "content-revision": "9fd19d05630415647b377cece406e7e0af6aa30099a4fd82c760b6e55dea8559"
+        "content-revision": "f049ae4f3e9479a63b57690c3fc54d29b8721741d6681359a092a24aa1f14d8a"
     },
     "legacy.surface.0008eb7acd3f7a56": "一括移動は利用できません",
     "legacy.surface.0012950979762d8c": "復元、ダウンロード、または削除するスナップショットを選択します。",
@@ -2753,7 +2753,6 @@
     "legacy.surface.efefc76eb7b960af": "バックアップ履歴",
     "legacy.surface.f001c47be3fa1414": "オプションのステップ",
     "legacy.surface.f034004b5893e59f": "設定の切り替え",
-    "legacy.surface.f03ebf0453a5a10a": "現在プレビューできる $1 はありません。",
     "legacy.surface.f054bbc09408c30f": "ゲームサーバー",
     "legacy.surface.f0636dab915c3d68": "手動バックアップを作成するか、スケジュールされたバックアップを有効にして復元ポイントを準備しておきます。",
     "legacy.surface.f065273f9498239e": "一括割り当てリクエスト API は使用できません。",

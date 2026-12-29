@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "zh-Hans",
         "namespace": "legacy-surface",
-        "content-revision": "308b17ea9cefbfee2e08ae7856548137ef0521e90422922cd46d62ffe7d7d880"
+        "content-revision": "3edf3bdfc981e9d41897a5aa7343f830abde017aedc8f54ea2d14dc3ae27ed35"
     },
     "legacy.surface.0008eb7acd3f7a56": "无法批量移动",
     "legacy.surface.0012950979762d8c": "选择要恢复、下载或删除的快照。",
@@ -2753,7 +2753,6 @@
     "legacy.surface.efefc76eb7b960af": "备份历史记录",
     "legacy.surface.f001c47be3fa1414": "可选步骤",
     "legacy.surface.f034004b5893e59f": "切换设置",
-    "legacy.surface.f03ebf0453a5a10a": "目前没有 $1 可供预览。",
     "legacy.surface.f054bbc09408c30f": "游戏服务器",
     "legacy.surface.f0636dab915c3d68": "创建手动备份或启用计划备份以保持还原点准备就绪。",
     "legacy.surface.f065273f9498239e": "批量分配请求 API 不可用。",

@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "da",
         "namespace": "legacy-surface",
-        "content-revision": "29e7ba7249b379b00e562fed690401e755374bc5bcf0663fd045dedf0751f1ab"
+        "content-revision": "4d16a50e5898279f829a076dade9495a19a66b8643377d514d5c8c0993a7a34a"
     },
     "legacy.surface.0008eb7acd3f7a56": "Masseflytning er ikke tilgængelig",
     "legacy.surface.0012950979762d8c": "Vælg en sikkerhedskopi, du vil gendanne, downloade eller slette.",
@@ -2753,7 +2753,6 @@
     "legacy.surface.efefc76eb7b960af": "Backup historie",
     "legacy.surface.f001c47be3fa1414": "Valgfrit trin",
     "legacy.surface.f034004b5893e59f": "Skift indstilling",
-    "legacy.surface.f03ebf0453a5a10a": "Ingen $1 er tilgængelige til forhåndsvisning lige nu.",
     "legacy.surface.f054bbc09408c30f": "Spilservere",
     "legacy.surface.f0636dab915c3d68": "Opret en manuel sikkerhedskopi eller aktiver planlagte sikkerhedskopier for at holde et gendannelsespunkt klar.",
     "legacy.surface.f065273f9498239e": "Massetildelingsanmodnings-API er ikke tilgængelig.",

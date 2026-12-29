@@ -226,6 +226,7 @@
     { "file": "tests/browser/cases/settings-rules.mjs", "limit": 230, "owner": "production Settings rule saves, matching and responsive workspace", "requiredImports": ["./settings-rule-predicate-validation.mjs", "../helpers/settings-rules-fixture.mjs"] },
     { "file": "tests/browser/cases/settings-rule-predicate-validation.mjs", "limit": 46, "owner": "Authoritative rule validation, transport retry, and cached Settings lifecycle" },
     { "file": "tests/browser/helpers/settings-rules-fixture.mjs", "limit": 76, "owner": "Fixture host and guarded request routes for Rules browser cases" },
+    { "file": "tests/browser/helpers/settings-rule-review.mjs", "limit": 58, "owner": "Rule health and guarded priority review fixtures" },
     { "file": "tests/browser/cases/settings-global-exclusion.mjs", "limit": 40, "owner": "global exclusion create and edit through the production Rules workspace" },
     { "file": "tests/browser/helpers/settings-workspace-controls.mjs", "limit": 50, "owner": "shared source tab parity, icon centering and Rules page expansion" },
     { "file": "tests/browser/cases/settings-alerts-health.mjs", "limit": 100, "owner": "fixture Settings alerts and health details" },
@@ -423,6 +424,7 @@
         "tests/browser/helpers/folderview3-host.mjs",
         "tests/browser/helpers/settings-workspace-controls.mjs",
         "tests/browser/helpers/settings-rules-fixture.mjs",
+        "tests/browser/helpers/settings-rule-review.mjs",
         "tests/browser/helpers/quick-finder-toolbar.mjs",
         "tests/browser/helpers/quick-finder-privacy.mjs",
         "tests/browser/helpers/quick-finder-sizing.mjs",
@@ -455,10 +457,10 @@
         "tests/browser/helpers/icon-pack-filters.mjs",
         "tests/browser/helpers/host-theme.mjs"
       ],
-      "testCount": 286,
-      "assertionCount": 3019,
+      "testCount": 288,
+      "assertionCount": 3052,
       "pageEvaluateCount": 1049,
-      "orderedTitleSha256": "8676e996c019e89b5c9cd8664c042b20bdabc32c6a36521c44381a560159a7e1"
+      "orderedTitleSha256": "00ea3fd26aa0010301af3fa23d7aa558616b0d02e8dad0f2c4b587add32c516c"
     }
   }
 }

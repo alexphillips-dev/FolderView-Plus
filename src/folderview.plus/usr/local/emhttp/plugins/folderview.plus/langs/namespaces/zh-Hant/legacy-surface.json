@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "zh-Hant",
         "namespace": "legacy-surface",
-        "content-revision": "1196f3ebcf9878e09c6adf8264f573288d73dd30b1db4fd41567f64246633206"
+        "content-revision": "b5f386b3dbab4c60127309c33d7fdad40a8a053419752b4eb86dfd60beaab4b5"
     },
     "legacy.surface.0008eb7acd3f7a56": "無法大量移動",
     "legacy.surface.0012950979762d8c": "選擇要還原、下載或刪除的快照。",
@@ -2753,7 +2753,6 @@
     "legacy.surface.efefc76eb7b960af": "備份歷史記錄",
     "legacy.surface.f001c47be3fa1414": "可選步驟",
     "legacy.surface.f034004b5893e59f": "切換設定",
-    "legacy.surface.f03ebf0453a5a10a": "目前沒有 $1 可供預覽。",
     "legacy.surface.f054bbc09408c30f": "遊戲伺服器",
     "legacy.surface.f0636dab915c3d68": "建立手動備份或啟用排程備份以保持還原點準備就緒。",
     "legacy.surface.f065273f9498239e": "批次分配請求 API 不可用。",

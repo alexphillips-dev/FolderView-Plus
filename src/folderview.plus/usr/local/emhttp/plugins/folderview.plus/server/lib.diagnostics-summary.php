@@ -1,19 +1,26 @@
 <?php require_once __DIR__ . '/lib.webui-profiles.php';
-function diagnosticsStateKindForDockerItem(array $item): string {
-        $state = is_array($item['info']['State'] ?? null) ? $item['info']['State'] : [];
-        $running = (bool)($state['Running'] ?? false);
-        $paused = (bool)($state['Paused'] ?? false);
-        if ($running && !$paused) {
-            return 'started';
-        }
-        if ($running && $paused) {
-            return 'paused';
-        }
-        return 'stopped';
+    function diagnosticsStateKindForDockerItem(array $item): string {
+        $state = $item['info']['State'] ?? $item['State'] ?? [];
+        if (!is_array($state)) $state = [];
+        $status = is_string($state['Status'] ?? null) ? strtolower(trim($state['Status'])) : '';
+        $raw = $item['state'] ?? null;
+        $text = is_string($raw) ? strtolower(trim($raw)) : $status;
+        // Docker also supplies Running=false during transitions. That is not authorization to start.
+        if (($state['Restarting'] ?? null) === true || ($state['Dead'] ?? null) === true
+            || in_array($status, ['unknown', 'dead', 'restarting', 'removing'], true)
+            || in_array($text, ['unknown', 'dead', 'restarting', 'removing'], true)) return 'unknown';
+        $paused = ($state['Paused'] ?? $item['pause'] ?? $item['paused'] ?? false) === true;
+        if (is_bool($state['Running'] ?? null)) $raw = $state['Running'];
+        if (is_bool($raw)) return !$raw ? 'stopped' : ($paused ? 'paused' : 'started');
+        if ($text !== '' && !in_array($text, ['started', 'running', 'stopped', 'paused', 'exited', 'created'], true)) return 'unknown';
+        if ($paused || $text === 'paused') return 'paused';
+        if (is_bool($item['running'] ?? null)) return $item['running'] ? 'started' : 'stopped';
+        return $text === '' ? 'unknown' : (in_array($text, ['running', 'started'], true) ? 'started' : 'stopped');
     }
 
     function diagnosticsStateKindForVmItem(array $item): string {
-        $state = strtolower(trim((string)($item['state'] ?? '')));
+        $value = ($item['state'] ?? '') ?: ($item['State'] ?? '');
+        $state = is_string($value) ? strtolower(trim($value)) : '';
         if (in_array($state, ['running', 'started'], true)) {
             return 'started';
         }
@@ -45,7 +52,7 @@ function diagnosticsStateKindForDockerItem(array $item): string {
                     : '';
         }
 
-        $depthById = [];
+        $depthById = $branchMembers = [];
         $rootFolderCount = 0;
         $nestedFolderCount = 0;
         $maxDepth = 0;
@@ -54,6 +61,9 @@ function diagnosticsStateKindForDockerItem(array $item): string {
             $depth = 0;
             $cursor = $safeFolderId;
             $seen = [$safeFolderId => true];
+            $live = $membership['byFolder'][$folderId]['liveMembers'] ?? [];
+            $names = array_fill_keys($live, true);
+            $branchMembers[$cursor] = ($branchMembers[$cursor] ?? []) + $names;
             while (($parentById[$cursor] ?? '') !== '') {
                 $parentId = (string)$parentById[$cursor];
                 if (isset($seen[$parentId])) {
@@ -62,6 +72,7 @@ function diagnosticsStateKindForDockerItem(array $item): string {
                 $seen[$parentId] = true;
                 $depth++;
                 $cursor = $parentId;
+                $branchMembers[$cursor] = ($branchMembers[$cursor] ?? []) + $names;
             }
             $depthById[$safeFolderId] = $depth;
             if ($depth > 0) {
@@ -78,9 +89,7 @@ function diagnosticsStateKindForDockerItem(array $item): string {
         $folderStatusTotals = ['running' => 0, 'paused' => 0, 'stopped' => 0];
         $memberTotals = ['started' => 0, 'paused' => 0, 'stopped' => 0, 'total' => 0];
         $entityStateCounts = ['started' => 0, 'paused' => 0, 'stopped' => 0];
-        if ($type === 'vm') {
-            $folderStatusTotals['unknown'] = $memberTotals['unknown'] = $entityStateCounts['unknown'] = 0;
-        }
+        $folderStatusTotals['unknown'] = $memberTotals['unknown'] = $entityStateCounts['unknown'] = 0;
         $sanitized = normalizeDiagnosticsPrivacyMode($privacyMode) !== 'full';
         $updateCounts = ['available' => 0, 'upToDate' => 0, 'unknown' => 0, 'total' => 0];
         $assignedItemSet = []; $webuiProfileDiagnostics = fvplusMergeWebuiProfileDiagnostics([], []);
@@ -109,7 +118,7 @@ function diagnosticsStateKindForDockerItem(array $item): string {
 
         foreach ($folders as $folderId => $folder) {
             $safeFolderId = (string)$folderId;
-            $members = $membership['byFolder'][$folderId]['members'] ?? [];
+            $members = $membership['byFolder'][$folderId]['liveMembers'] ?? [];
             if ($type === 'docker') {
                 $webuiProfileDiagnostics = fvplusMergeWebuiProfileDiagnostics($webuiProfileDiagnostics, fvplusBuildWebuiProfileDiagnostics($folder['settings'] ?? [], $members));
             }
@@ -181,7 +190,7 @@ function diagnosticsStateKindForDockerItem(array $item): string {
             $memberTotals['started'] += $started;
             $memberTotals['paused'] += $paused;
             $memberTotals['stopped'] += $stopped;
-            if ($type === 'vm') $memberTotals['unknown'] += $unknown;
+            $memberTotals['unknown'] += $unknown;
             $memberTotals['total'] += $total;
 
             $snapshotFolders[$safeFolderId] = [
@@ -192,11 +201,13 @@ function diagnosticsStateKindForDockerItem(array $item): string {
                 'depth' => (int)($depthById[$safeFolderId] ?? 0),
                 'members' => [
                     'total' => $total,
+                    'branchTotal' => count($branchMembers[$safeFolderId]),
                     'started' => $started,
                     'paused' => $paused,
                     'stopped' => $stopped,
+                    'unknown' => $unknown,
                     'items' => normalizeDiagnosticsPrivacyMode($privacyMode) === 'full' ? array_slice($members, 0, 40) : []
-                ] + ($type === 'vm' ? ['unknown' => $unknown] : []),
+                ],
                 'status' => [
                     'kind' => $statusKind,
                     'text' => $statusText,

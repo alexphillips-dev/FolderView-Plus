@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "uk",
         "namespace": "legacy-surface",
-        "content-revision": "7a2243faeb72d1f9f27e0c072c5a14b686b63d139b10160bc230d0a4413a1ee8"
+        "content-revision": "5689a53c5cb3b7fc62dbcc8573c77a8f16493ee10bd7c8eba8fc1f781cec054a"
     },
     "legacy.surface.0008eb7acd3f7a56": "Масове переміщення недоступне",
     "legacy.surface.0012950979762d8c": "Виберіть знімок для відновлення, завантаження чи видалення.",
@@ -2753,7 +2753,6 @@
     "legacy.surface.efefc76eb7b960af": "Історія резервного копіювання",
     "legacy.surface.f001c47be3fa1414": "Необов'язковий крок",
     "legacy.surface.f034004b5893e59f": "Перемкнути налаштування",
-    "legacy.surface.f03ebf0453a5a10a": "Наразі немає доступних для попереднього перегляду параметрів $1.",
     "legacy.surface.f054bbc09408c30f": "Ігрові сервери",
     "legacy.surface.f0636dab915c3d68": "Створіть резервну копію вручну або ввімкніть резервне копіювання за розкладом, щоб точка відновлення була готовою.",
     "legacy.surface.f065273f9498239e": "API запиту масового призначення недоступний.",

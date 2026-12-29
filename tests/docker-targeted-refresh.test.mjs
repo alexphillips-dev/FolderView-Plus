@@ -21,7 +21,7 @@ function fixture(unrendered = false) {
         child: { name: 'Child', parentId: 'parent', containers: unrendered ? [] : { member: {} }, regex: '^member$' },
         other: { name: 'Other', containers: unrendered ? ['sibling'] : { sibling: {} } }
     };
-    const maps = [], statuses = [], full = [], events = {}, window = {};
+    const maps = [], statuses = [], full = [], events = {}, window = { FolderViewPlusFoundationModules: require(root + 'folderviewplus.membership.js') };
     vm.runInNewContext(read('folderviewplus.runtime-snapshot.js'), { window, Set });
     const context = vm.createContext({
         window, document: {}, $: null, utils, dockerRuntimeInfoModule, dockerFolderGroupingModule: null,

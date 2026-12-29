@@ -183,6 +183,7 @@ test('VM folder Resume verifies UUID and native state before choosing Resume or 
 const loadClientApi = () => {
     const context = {
         window: {
+            FolderViewPlusFoundationModules: createRequire(import.meta.url)('../' + runtimeSnapshotClientPath.replace('runtime-snapshot', 'membership')),
             FolderViewPlusRequest: {
                 buildUrl: (url, query) => `${url}?${new URLSearchParams(query).toString()}`
             }
@@ -716,6 +717,9 @@ test('runtime row diff isolates state changes and distinguishes structural chang
     assert.deepEqual(Array.from(stateDiff.unchanged), ['db']);
     assert.equal(stateDiff.structuralChanged, false);
     assert.equal(stateDiff.hasChanges, true);
+    const unknown = { app: { info: { State: { Running: null } } } };
+    assert.equal(api.diffRuntimeRows('docker', unknown, { app: { running: false, state: 'unknown' } }).hasChanges, false);
+    assert.deepEqual(Array.from(api.diffRuntimeRows('docker', unknown, { app: { running: false, state: 'stopped' } }).changed), ['app']);
 
     const structuralDiff = api.diffRuntimeRows('vm', {
         media: { uuid: 'vm-1', state: 'running', autostart: true }

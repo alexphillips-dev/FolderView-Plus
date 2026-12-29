@@ -1,11 +1,12 @@
 (function(root, factory) {
-    const api = factory();
+    const api = factory(typeof module === 'object' && module.exports
+        ? require('./folderviewplus.rule-review.js') : root.FolderViewPlusFoundationModules?.ruleReview);
     if (typeof module === 'object' && module.exports) module.exports = api;
     if (root) {
         const modules = root.FolderViewPlusFoundationModules = root.FolderViewPlusFoundationModules || {};
         modules.rulesWorkspace = api;
     }
-}(typeof globalThis !== 'undefined' ? globalThis : this, function() {
+}(typeof globalThis !== 'undefined' ? globalThis : this, function(ruleReview) {
     'use strict';
     const escapeLiteral = value => String(value || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const normalizeBuilderRule = ({ type, folderId, effect, kind, pattern, labelKey, labelValue, editingRule }) => {
@@ -160,6 +161,10 @@
             value(type, 'pattern').scrollIntoView({ block: 'center', behavior: 'auto' });
             value(type, 'pattern').focus({ preventScroll: true });
         };
+        const review = ruleReview?.createApi?.({ ...deps, on, controller, saving }) || {
+            syncMaintenance() {}, clearMaintenance() {}, setMaintenance() {},
+            reviewOrder() { throw new Error(translate('settings.operations.preview-unavailable', 'Unable to preview this action.')); }
+        };
         const runMove = async (type, id, target, after, direction) => {
             if (busy) return;
             busy = true;
@@ -253,6 +258,7 @@
             if (!drag || !row || row.dataset.ruleType !== drag.type) return;
             event.preventDefault();
             const source = drag; drag = null;
+            root.querySelectorAll('.is-dragging[data-fv-rule-id]').forEach(item => item.classList.remove('is-dragging'));
             const rect = row.getBoundingClientRect();
             void runMove(source.type, source.id, row.dataset.fvRuleId, event.clientY > rect.top + rect.height / 2);
         });
@@ -275,7 +281,8 @@
             dispose();
         });
         return { sync, reset, edit, matchesEditBaseline: (type, rule) => editBaselines.get(type) === editSignature(rule),
-            updateSuggestions, closeMenu, dispose, hydrateIcons, checkPredicate, setSaving, isSaving: type => saving.has(type) };
+            updateSuggestions, closeMenu, dispose, hydrateIcons, checkPredicate, setSaving, isSaving: type => saving.has(type),
+            ...review };
     };
     return { escapeLiteral, normalizeBuilderRule, describeCondition, reorderRules, createApi };
 }));

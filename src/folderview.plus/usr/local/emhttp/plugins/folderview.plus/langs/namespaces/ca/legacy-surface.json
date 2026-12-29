@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ca",
         "namespace": "legacy-surface",
-        "content-revision": "73a4c266f6beeab8dcc08451663efe74bcd2446f887fc29f3db8ee2b0ed92652"
+        "content-revision": "0ab5f17a5c408a361c7fa9402eb037e51bdde2137f7b2ec72bef035eb5ee4427"
     },
     "legacy.surface.0008eb7acd3f7a56": "El moviment massiu no està disponible",
     "legacy.surface.0012950979762d8c": "Trieu una instantània per restaurar, baixar o suprimir.",
@@ -2753,7 +2753,6 @@
     "legacy.surface.efefc76eb7b960af": "Historial de còpies de seguretat",
     "legacy.surface.f001c47be3fa1414": "Pas opcional",
     "legacy.surface.f034004b5893e59f": "Canvia la configuració",
-    "legacy.surface.f03ebf0453a5a10a": "No hi ha cap $1 disponible per a la previsualització ara mateix.",
     "legacy.surface.f054bbc09408c30f": "Servidors de jocs",
     "legacy.surface.f0636dab915c3d68": "Creeu una còpia de seguretat manual o activeu còpies de seguretat programades per mantenir a punt un punt de restauració.",
     "legacy.surface.f065273f9498239e": "L'API de sol·licitud d'assignació massiva no està disponible.",

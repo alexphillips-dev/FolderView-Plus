@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ar",
         "namespace": "legacy-surface",
-        "content-revision": "e8f07e10a2b1b0c1761f1bd5f19293b1a23f5c5fe15a4a99fb3c27bd41498744"
+        "content-revision": "0c9d682dff0db6b841a9d2191ead1d8a0f5291760622ee2973a52b687e0a2fd0"
     },
     "legacy.surface.0008eb7acd3f7a56": "النقل المجمع غير متاح",
     "legacy.surface.0012950979762d8c": "اختر لقطة لاستعادتها أو تنزيلها أو حذفها.",
@@ -2753,7 +2753,6 @@
     "legacy.surface.efefc76eb7b960af": "تاريخ النسخ الاحتياطي",
     "legacy.surface.f001c47be3fa1414": "خطوة اختيارية",
     "legacy.surface.f034004b5893e59f": "تبديل الإعداد",
-    "legacy.surface.f03ebf0453a5a10a": "لا يوجد $1 متاح للمعاينة الآن.",
     "legacy.surface.f054bbc09408c30f": "خوادم اللعبة",
     "legacy.surface.f0636dab915c3d68": "قم بإنشاء نسخة احتياطية يدوية أو قم بتمكين النسخ الاحتياطية المجدولة للحفاظ على نقطة الاستعادة جاهزة.",
     "legacy.surface.f065273f9498239e": "واجهة برمجة تطبيقات طلب التعيين المجمع غير متاحة.",

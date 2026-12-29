@@ -45,16 +45,19 @@ test('Phase 6 preserves the complete public endpoint manifest', () => {
     assert.deepEqual(endpoints['reorder.php'].requiredParameters, ['type', 'order', 'expectedRevision', 'expectedPrefsRevision']);
     assert.deepEqual(endpoints['rule_preview.php'].actions.validate_predicate.methods, ['POST']);
     assert.equal(endpoints['rule_preview.php'].actions.validate_predicate.access, 'read-only');
+    assert.equal(endpoints['rule_preview.php'].actions.preview_order.access, 'read-only');
+    assert.equal(endpoints['rule_preview.php'].actions.save_order.requestToken, 'mutation');
+    assert.deepEqual(endpoints['rule_preview.php'].actions.save_order.requiredParameters, ['type', 'order', 'expectedRevision', 'expectedRuleOrderDigest']);
     assert.equal(endpoints['rule_preview.php'].defaultAction, 'apply');
     assert.equal(endpoints['rule_preview.php'].methodContracts.GET.defaultAction, 'preview');
     assert.equal(
         crypto.createHash('sha256').update(manifestSource).digest('hex'),
-        '4a1ec2f081c3ccee7d2f2c744a1984d18eb4fc505b05cc9dbc667f92a2611009'
+        'b02856bb22661d99b2cd34bd4b4aa3e1a916ecd7455929d68243874908a01923'
     );
 });
 
 test('facades load every contracted PHP module without retaining extracted implementations', () => {
-    assert.equal(architecture.serverModuleContracts.length, 92);
+    assert.equal(architecture.serverModuleContracts.length, 94);
     for (const contract of architecture.serverModuleContracts) {
         const loader = fs.readFileSync(path.join(pluginRoot, contract.loadedBy), 'utf8');
         assert.match(loader, new RegExp(contract.file.replace('server/', '').replaceAll('.', '\\.')));
@@ -117,6 +120,8 @@ test('decomposition preserves every historical public PHP function name', () => 
         for (const name of ['fvplusRulePatternIsPortable', 'serverRuleRegex', 'fvplusCompileRuleSet', 'fvplusEvaluateRules', 'fvplusBuildMembershipSnapshot', 'fvplusRuleFacts', 'fvplusRulesInputDigest']) additions.add(name);
         for (const name of ['fvplusRuleUsesLegacyRegex', 'fvplusTranslateRuleBackreferences', 'fvplusRegexBackreferencesArePortable']) additions.add(name);
         for (const name of ['fvplusLegacyRegexCaptureInfo', 'fvplusTranslateLegacyClassRanges', 'fvplusTranslateLegacyDecimalEscape']) additions.add(name);
+        for (const name of ['fvplusRulePlanInputs', 'fvplusSaveRuleOrder', 'fvplusRuleOrderRequest', 'fvplusRuleOwnerLocations',
+            'fvplusRuleMaintenance', 'fvplusRuleOutcome', 'fvplusReviewRuleDecisions']) additions.add(name);
         for (const name of ["fvplusApplyRulePreview", "fvplusBuildRulePreview", "fvplusReadRulePreviewSource", "fvplusValidateRuleChanges"]) additions.add(name);
         for (const name of ['fvplusTypeTransactionPaths', 'diagnosticsSupportBundleEventLabel',
             'diagnosticsSupportBundleRedactMissingIcons', 'fvplusCustomIconNameFromReference',

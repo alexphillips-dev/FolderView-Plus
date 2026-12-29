@@ -66,10 +66,17 @@
         return firstValue >= 0x2000 && firstValue <= 0x3fff && !normalized.startsWith('2001:db8:');
     };
 
+    const externalUrl = value => {
+        try {
+            const url = new URL(value, window.location?.href);
+            return (url.protocol === 'http:' || url.protocol === 'https:') && url.host !== window.location?.host;
+        } catch (_error) { return false; }
+    };
     const categoriesForText = (text) => {
         const value = String(text || '').trim();
         if (!value) return [];
         const categories = [];
+        if (value.match(/\bhttps?:\/\/[^\s<>"']+/gi)?.some(externalUrl)) categories.push('externalUrls');
         if (/\/(?:mnt|boot|var\/lib|srv)\/[\w .@+/:=-]+/i.test(value)) categories.push('volumePaths');
         if (/(?:\.qcow2?|\.img|\.raw|\.vmdk|\.vhdx?)\b/i.test(value)) categories.push('vmDiskPaths');
         if (/\b(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\b/i.test(value)) categories.push('macAddresses');
@@ -104,12 +111,8 @@
             const categories = categoriesForText(node.nodeValue);
             if (categories.length) decorateElement(node.parentElement, categories);
         }
-        document.querySelectorAll('a[href^="http://"], a[href^="https://"]').forEach((anchor) => {
-            try {
-                if (new URL(anchor.href, window.location.href).host !== window.location.host) {
-                    anchor.classList.add(CATEGORY_CLASSES.externalUrls);
-                }
-            } catch (_error) { /* Ignore malformed links. */ }
+        document.querySelectorAll('a[href]').forEach((anchor) => {
+            if (externalUrl(anchor.href)) anchor.classList.add(CATEGORY_CLASSES.externalUrls);
         });
     };
 

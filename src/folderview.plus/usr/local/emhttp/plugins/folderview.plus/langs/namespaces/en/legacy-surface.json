@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "en",
         "namespace": "legacy-surface",
-        "content-revision": "48481e982259aff876e127310aa347b4b849da8d99e8bea0012ba18d113311b3"
+        "content-revision": "cb4d8928e286ec6fef895fbc38f3cd454464fc10978c43ad3283d6ddd9d83f4b"
     },
     "legacy.surface.b33225f01af4dcb4": "- Attach the v2 support bundle export if available.",
     "legacy.surface.c6d9cdf6691c809b": "- Bootstrap banner: $1 / $2",
@@ -1631,7 +1631,6 @@
     "legacy.surface.0914a50b88414bf9": "newly assigned",
     "legacy.surface.c08ac736a5e29c29": "Next page",
     "legacy.surface.1ea442a134b2a184": "No",
-    "legacy.surface.f03ebf0453a5a10a": "No $1 are available to preview right now.",
     "legacy.surface.8b50dc18b346f351": "No $1 folder defaults saved yet.",
     "legacy.surface.e224db16c0b979d0": "No $1 folders are available to save as manual order.",
     "legacy.surface.cd74bcea5e3ffae8": "No action selected",

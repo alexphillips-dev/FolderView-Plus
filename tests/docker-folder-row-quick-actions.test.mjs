@@ -195,7 +195,7 @@ test('docker hydration refreshes existing preview actions in place instead of re
     assert.match(dockerPreviewActionsScript, /const syncDockerPreviewStatus = \(\$target,\s*entry = \{\}\) =>/);
     assert.match(dockerPreviewActionsScript, /syncDockerPreviewStateSurface\(\$target,\s*statusMeta,\s*localizedLabel\);/);
     assert.match(dockerPreviewActionsScript, /\$compactStatus\.attr\('title', localizedLabel\);/);
-    assert.match(dockerPreviewActionsScript, /const dockerRuntimeIconClassList = 'fa-play fa-pause fa-square fa-refresh fa-spin';/);
+    assert.match(dockerPreviewActionsScript, /const dockerRuntimeIconClassList = 'fa-play fa-pause fa-square fa-question-circle fa-refresh fa-spin';/);
     assert.match(dockerPreviewActionsScript, /removeClass\(`\$\{dockerRuntimeIconClassList\} \$\{dockerRuntimeStateClassList\}`\)/);
     assert.match(dockerPreviewActionsScript, /\$stateLabel\.text\(` \$\{localizedLabel\}`\);/);
     assert.match(dockerPreviewActionsScript, /if \(previewStatusMode === 'symbol'\) \{[\s\S]*\$outer\.find\('\.fv-preview-icon-status'\)\.removeClass\('fv-preview-status-hidden'\);[\s\S]*\} else \{[\s\S]*\$outer\.find\('\.fv-preview-icon-status'\)\.remove\(\);/);
@@ -225,7 +225,7 @@ test('docker incremental lifecycle sync removes pending spinner classes from eve
     assert.equal(iconNormalizationCalls.length, 3);
     assert.match(
         dockerPreviewActionsScript,
-        /const dockerRuntimeIconClassList = 'fa-play fa-pause fa-square fa-refresh fa-spin';/
+        /const dockerRuntimeIconClassList = 'fa-play fa-pause fa-square fa-question-circle fa-refresh fa-spin';/
     );
     assert.match(
         dockerPreviewActionsScript,

@@ -12,10 +12,10 @@
         "reviewed": true,
         "source-revision": "2026.08.10.1",
         "status": "complete",
-        "translated-messages": 4788,
-        "total-source-messages": 4788,
+        "translated-messages": 4824,
+        "total-source-messages": 4824,
         "content-revision": "62144855c462b5e0a9c2b471145b5440445186bba847785db5155a2df088c8f0",
-        "locale-content-revision": "31235ea31f73521cd8801d8950e75a9ddaf11bfbede7fd5e78a6a6e8e81b94c3"
+        "locale-content-revision": "b385c172337ba5a448571c0aaf4596008524999f976dc182f218e2e9a51ea1b3"
     },
     "add-folder": "Lägg till mapp",
     "up-to-date": "uppdaterad",

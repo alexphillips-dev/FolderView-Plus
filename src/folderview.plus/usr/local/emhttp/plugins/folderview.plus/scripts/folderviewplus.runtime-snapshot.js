@@ -175,13 +175,7 @@
         const info = source.info && typeof source.info === 'object' ? source.info : {};
         const stateNode = info.State && typeof info.State === 'object' ? info.State : {};
         const labels = source.Labels && typeof source.Labels === 'object' ? source.Labels : {};
-        const running = Object.prototype.hasOwnProperty.call(source, 'running')
-            ? normalizeRuntimeBoolean(source.running)
-            : normalizeRuntimeBoolean(stateNode.Running);
-        const paused = Object.prototype.hasOwnProperty.call(source, 'paused')
-            ? normalizeRuntimeBoolean(source.paused)
-            : normalizeRuntimeBoolean(stateNode.Paused);
-        const state = String(source.state || '').trim().toLowerCase() || (running ? (paused ? 'paused' : 'running') : 'stopped');
+        const { state, active: running, paused, autostart } = window.FolderViewPlusFoundationModules.runtimeMemberModel.dockerRuntimeStateMeta(source);
         const identity = String(source.id || source.shortId || source.Id || '').replace(/^sha256:/i, '').slice(0, 12);
         const updated = Object.prototype.hasOwnProperty.call(source, 'Updated') ? source.Updated : stateNode.Updated;
         const folderLabel = String(
@@ -197,7 +191,7 @@
             state,
             running,
             paused,
-            normalizeRuntimeBoolean(Object.prototype.hasOwnProperty.call(source, 'autostart') ? source.autostart : stateNode.Autostart),
+            autostart,
             typeof updated === 'boolean' ? updated : null,
             typeof source.isRebuildReady === 'boolean' ? source.isRebuildReady : null,
             String(source.manager || stateNode.manager || '').trim(),

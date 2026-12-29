@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "hr",
         "namespace": "legacy-surface",
-        "content-revision": "d4d90b8e65d07943ebf57dcefd2a779fe5e30d20f038a6f186c9b2bc5091f9ba"
+        "content-revision": "a7c9809af88355c85cc0eecfdc7077a29f8106a2acd376fe517460bd723bfe01"
     },
     "legacy.surface.0008eb7acd3f7a56": "Skupno premještanje nije dostupno",
     "legacy.surface.0012950979762d8c": "Odaberite snimku za vraćanje, preuzimanje ili brisanje.",
@@ -2753,7 +2753,6 @@
     "legacy.surface.efefc76eb7b960af": "Povijest sigurnosnog kopiranja",
     "legacy.surface.f001c47be3fa1414": "Izborni korak",
     "legacy.surface.f034004b5893e59f": "Prebaci postavku",
-    "legacy.surface.f03ebf0453a5a10a": "Nijedan $1 trenutno nije dostupan za pregled.",
     "legacy.surface.f054bbc09408c30f": "Poslužitelji za igre",
     "legacy.surface.f0636dab915c3d68": "Napravite ručnu sigurnosnu kopiju ili omogućite planirane sigurnosne kopije kako bi točka vraćanja bila spremna.",
     "legacy.surface.f065273f9498239e": "API zahtjeva za skupnu dodjelu nije dostupan.",

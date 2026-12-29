@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "pt-PT",
         "namespace": "legacy-surface",
-        "content-revision": "fdf333a9cafcc23420f37167d2d6fe59aaaf2f1030ec422a3ec2296a62a491ab"
+        "content-revision": "8bada3c178344d3f564728e7d5e5d74cc8fc0bc7229c61e78adbe75bdda42f92"
     },
     "legacy.surface.0008eb7acd3f7a56": "Movimentação em massa indisponível",
     "legacy.surface.0012950979762d8c": "Escolha um instantâneo para restaurar, transferir ou eliminar.",
@@ -2753,7 +2753,6 @@
     "legacy.surface.efefc76eb7b960af": "Histórico de cópias de segurança",
     "legacy.surface.f001c47be3fa1414": "Etapa opcional",
     "legacy.surface.f034004b5893e59f": "Alternar configuração",
-    "legacy.surface.f03ebf0453a5a10a": "Nenhum $1 está disponível para visualização no momento.",
     "legacy.surface.f054bbc09408c30f": "Servidores de jogos",
     "legacy.surface.f0636dab915c3d68": "Crie uma cópia de segurança manual ou ative as cópias agendadas para ter um ponto de restauro disponível.",
     "legacy.surface.f065273f9498239e": "API de solicitação de atribuição em massa indisponível.",

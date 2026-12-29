@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "cs",
         "namespace": "legacy-surface",
-        "content-revision": "3bff6cebfa25499d41627e50d4dae21cd6add5be55dc2f381c72558a9eedec40"
+        "content-revision": "0ed173658b1fa868bce964b0c9d202a3cfe420f241510eb70a49144a4da6355c"
     },
     "legacy.surface.0008eb7acd3f7a56": "Hromadný přesun není k dispozici",
     "legacy.surface.0012950979762d8c": "Vyberte snímek, který chcete obnovit, stáhnout nebo odstranit.",
@@ -2753,7 +2753,6 @@
     "legacy.surface.efefc76eb7b960af": "Historie zálohování",
     "legacy.surface.f001c47be3fa1414": "Volitelný krok",
     "legacy.surface.f034004b5893e59f": "Přepnout nastavení",
-    "legacy.surface.f03ebf0453a5a10a": "Žádné $1 nejsou momentálně k dispozici k náhledu.",
     "legacy.surface.f054bbc09408c30f": "Herní servery",
     "legacy.surface.f0636dab915c3d68": "Vytvořte ruční zálohu nebo povolte plánované zálohování, aby byl bod obnovení připraven.",
     "legacy.surface.f065273f9498239e": "Rozhraní API žádosti o hromadné přiřazení není k dispozici.",

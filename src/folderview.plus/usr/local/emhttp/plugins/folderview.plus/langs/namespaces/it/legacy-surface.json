@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "it",
         "namespace": "legacy-surface",
-        "content-revision": "d83f036e37bfcf92046931700256873ae7a496b4d22b5471ab7c7c60c068da82"
+        "content-revision": "f50a602957e67762b4e2728b9f9920d107bbe1f569000605f87d6ba5e84bd930"
     },
     "legacy.surface.0008eb7acd3f7a56": "Spostamento collettivo non disponibile",
     "legacy.surface.0012950979762d8c": "Scegli uno snapshot da ripristinare, scaricare o eliminare.",
@@ -2753,7 +2753,6 @@
     "legacy.surface.efefc76eb7b960af": "Cronologia del backup",
     "legacy.surface.f001c47be3fa1414": "Passaggio facoltativo",
     "legacy.surface.f034004b5893e59f": "Cambia impostazione",
-    "legacy.surface.f03ebf0453a5a10a": "Al momento non è disponibile alcun $1 per l'anteprima.",
     "legacy.surface.f054bbc09408c30f": "Server di gioco",
     "legacy.surface.f0636dab915c3d68": "Crea un backup manuale o abilita i backup pianificati per mantenere pronto un punto di ripristino.",
     "legacy.surface.f065273f9498239e": "API di richiesta di assegnazione collettiva non disponibile.",

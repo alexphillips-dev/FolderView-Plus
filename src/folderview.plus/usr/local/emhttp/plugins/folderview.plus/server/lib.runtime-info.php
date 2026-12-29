@@ -80,7 +80,8 @@ function getDockerTemplateCachePath(): string {
                 $paused = $stateRaw === 'paused'
                     || (($stateRaw === '' || $stateRaw === 'running') && preg_match('/^Up\b.*\(Paused\)/i', $statusRaw));
                 $running = $stateRaw === 'running' || $paused;
-                $stateKind = $running ? ($paused ? 'paused' : 'running') : 'stopped';
+                $stateKind = $running ? ($paused ? 'paused' : 'running')
+                    : (in_array($stateRaw, ['exited', 'created', 'stopped'], true) ? 'stopped' : 'unknown');
                 $manager = getNormalizedDockerManagerFromLabels($labels);
                 $containerImage = DockerUtil::ensureImageTag(trim((string)($container['Image'] ?? '')));
                 $containerId = (string)($container['Id'] ?? '');

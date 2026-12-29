@@ -1,12 +1,12 @@
 // @ts-check
 (function(root, factory) {
     if (typeof module === 'object' && module.exports) {
-        module.exports = factory();
+        module.exports = factory(require('./folderviewplus.membership.js').runtimeMemberModel);
         return;
     }
-    root.FolderViewPlusDockerPreviewActions = factory();
+    root.FolderViewPlusDockerPreviewActions = factory(root.FolderViewPlusFoundationModules?.runtimeMemberModel);
     root.FolderViewPlusDockerPreviewActionsModuleLoaded = true;
-}(typeof globalThis !== 'undefined' ? globalThis : this, function() {
+}(typeof globalThis !== 'undefined' ? globalThis : this, function(memberModel) {
     const fallbackWindow = typeof globalThis !== 'undefined'
         ? globalThis
         : (typeof window !== 'undefined' ? window : null);
@@ -273,8 +273,8 @@
         const previewContextDiagnostics = createPreviewContextDiagnostics(win);
         const debug = deps.debug === true;
         const webuiLinkRel = String(deps.webuiLinkRel || 'noopener noreferrer').trim() || 'noopener noreferrer';
-        const dockerRuntimeStateClassList = 'started paused stopped fv-preview-status-started fv-preview-status-paused fv-preview-status-stopped green-text orange-text red-text';
-        const dockerRuntimeIconClassList = 'fa-play fa-pause fa-square fa-refresh fa-spin';
+        const dockerRuntimeStateClassList = 'started paused stopped unknown fv-preview-status-started fv-preview-status-paused fv-preview-status-stopped fv-preview-status-unknown green-text orange-text red-text';
+        const dockerRuntimeIconClassList = 'fa-play fa-pause fa-square fa-question-circle fa-refresh fa-spin';
         const dockerPreviewActionIconClassList = 'fa-globe fa-terminal fa-bars fa-refresh fa-spin fa-spinner fa-circle-o-notch';
         const dockerPreviewQuickActionSelector = [
             '.folder-element-custom-btn',
@@ -613,22 +613,20 @@
             if (!$target || !$target.length) {
                 return '';
             }
-            const $statusIcon = $target.find('i.started, i.paused, i.stopped').first();
+            const $statusIcon = $target.find('i.started, i.paused, i.stopped, i.unknown').first();
             if (!$statusIcon.length) {
                 return '';
             }
-            const stateClass = $statusIcon.hasClass('paused')
-                ? 'fv-preview-status-paused'
-                : ($statusIcon.hasClass('stopped') ? 'fv-preview-status-stopped' : 'fv-preview-status-started');
+            const stateClass = 'fv-preview-status-' + (['paused', 'stopped', 'unknown'].find(key => $statusIcon.hasClass(key)) || 'started');
             const $status = $target.find('.fv-preview-status-compact').first();
             if (!$status.length) {
                 return '';
             }
             $status
-                .removeClass('fv-preview-status-started fv-preview-status-paused fv-preview-status-stopped')
+                .removeClass('fv-preview-status-started fv-preview-status-paused fv-preview-status-stopped fv-preview-status-unknown')
                 .addClass(stateClass)
                 .find('i.fa, span.state')
-                .removeClass('fv-preview-status-started fv-preview-status-paused fv-preview-status-stopped')
+                .removeClass('fv-preview-status-started fv-preview-status-paused fv-preview-status-stopped fv-preview-status-unknown')
                 .addClass(stateClass);
             return stateClass;
         };
@@ -1030,33 +1028,8 @@
         };
 
         const getDockerPreviewStatusMeta = (entry = {}) => {
-            const running = entry?.state === true;
-            const paused = running && entry?.pause === true;
-            if (running && paused) {
-                return {
-                    key: 'paused',
-                    icon: 'fa-pause',
-                    compactClassName: 'fv-preview-status-paused',
-                    legacyStateClass: 'paused',
-                    legacyToneClass: 'orange-text'
-                };
-            }
-            if (running) {
-                return {
-                    key: 'started',
-                    icon: 'fa-play',
-                    compactClassName: 'fv-preview-status-started',
-                    legacyStateClass: 'started',
-                    legacyToneClass: 'green-text'
-                };
-            }
-            return {
-                key: 'stopped',
-                icon: 'fa-square',
-                compactClassName: 'fv-preview-status-stopped',
-                legacyStateClass: 'stopped',
-                legacyToneClass: 'red-text'
-            };
+            const { key, icon, colorClass } = memberModel.dockerRuntimeStateMeta(entry);
+            return { key, icon, compactClassName: `fv-preview-status-${key}`, legacyStateClass: key, legacyToneClass: colorClass };
         };
         const normalizePreviewStatusMode = (value) => {
             const normalized = String(value || '').trim().toLowerCase();
@@ -1173,9 +1146,8 @@
             }
             win.FolderViewPlusRuntimeHostAdapters?.syncNativeSwitch?.($row.find('input.autostart[type="checkbox"]').first(), entry?.autostart);
             const statusMeta = getDockerPreviewStatusMeta(entry);
-            const localizedLabel = typeof jq?.i18n === 'function'
-                ? String(jq.i18n(statusMeta.key) || statusMeta.key).trim()
-                : statusMeta.key;
+            const localizedLabel = statusMeta.key === 'unknown' ? win?.FolderViewPlusI18n?.t?.('common.runtime.unknown', 'Unknown') || 'Unknown'
+                : String(jq?.i18n?.(statusMeta.key) || statusMeta.key).trim();
             const $outer = $row.find('td.ct-name > span.outer').first();
             const $hand = $outer.children('span.hand').first();
             const $inner = $outer.children('span.inner').first();
@@ -1280,9 +1252,8 @@
                 return;
             }
             const statusMeta = getDockerPreviewStatusMeta(entry);
-            const localizedLabel = typeof jq?.i18n === 'function'
-                ? String(jq.i18n(statusMeta.key) || statusMeta.key).trim()
-                : statusMeta.key;
+            const localizedLabel = statusMeta.key === 'unknown' ? win?.FolderViewPlusI18n?.t?.('common.runtime.unknown', 'Unknown') || 'Unknown'
+                : String(jq?.i18n?.(statusMeta.key) || statusMeta.key).trim();
             syncDockerPreviewStateSurface($target, statusMeta, localizedLabel);
             if ($compactStatus.length) {
                 $compactStatus.attr('title', localizedLabel);

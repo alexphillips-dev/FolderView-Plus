@@ -150,7 +150,7 @@ test('docker extracted helper modules export createApi entry points with safe gl
     assert.match(dockerRuntimeInfoJs, /const createApi = \(deps = \{\}\) =>/);
     assert.match(dockerPreviewActionsJs, /^\/\/ @ts-check/m);
     assert.match(dockerPreviewActionsJs, /const fallbackWindow = typeof globalThis !== 'undefined'/);
-    assert.match(dockerPreviewActionsJs, /root\.FolderViewPlusDockerPreviewActions = factory\(\);/);
+    assert.match(dockerPreviewActionsJs, /root\.FolderViewPlusDockerPreviewActions = factory\(root\.FolderViewPlusFoundationModules\?\.runtimeMemberModel\);/);
     assert.match(dockerPreviewActionsJs, /root\.FolderViewPlusDockerPreviewActionsModuleLoaded = true;/);
     assert.match(dockerPreviewActionsJs, /const createApi = \(deps = \{\}\) =>/);
     assert.match(dockerChildFolderPreviewMenuJs, /^\/\/ @ts-check/m);
@@ -159,7 +159,7 @@ test('docker extracted helper modules export createApi entry points with safe gl
     assert.match(dockerChildFolderPreviewMenuJs, /const createApi = \(deps = \{\}\) =>/);
     assert.match(dockerRuntimeHierarchyJs, /^\/\/ @ts-check/m);
     assert.match(dockerRuntimeHierarchyJs, /const fallbackWindow = typeof globalThis !== 'undefined'/);
-    assert.match(dockerRuntimeHierarchyJs, /root\.FolderViewPlusDockerRuntimeHierarchy = factory\(root\.FolderViewPlusUtils \|\| root\.FolderViewPlusFoundationModules\?\.utilityHierarchy\);/);
+    assert.match(dockerRuntimeHierarchyJs, /root\.FolderViewPlusDockerRuntimeHierarchy = factory\(root\.FolderViewPlusUtils \|\| root\.FolderViewPlusFoundationModules\?\.utilityHierarchy, root\.FolderViewPlusFoundationModules\?\.runtimeMemberModel\);/);
     assert.match(dockerRuntimeHierarchyJs, /root\.FolderViewPlusDockerRuntimeHierarchyModuleLoaded = true;/);
     assert.match(dockerRuntimeHierarchyJs, /const createApi = \(deps = \{\}\) =>/);
     assert.match(dockerRuntimeActionsJs, /^\/\/ @ts-check/m);

@@ -29,25 +29,20 @@
                 return null;
             }
             const memberSnapshot = getEffectiveMemberSnapshot(resolvedType, folders);
-            const members = Array.isArray(memberSnapshot[folderId]?.members) ? memberSnapshot[folderId].members : [];
             const infoByName = getInfoByType(resolvedType) || {};
-            const countsByState = { started: 0, paused: 0, stopped: 0 };
-            for (const member of members) {
-                const runtimeState = getItemRuntimeStateKind(resolvedType, infoByName[member] || {});
-                if (runtimeState === 'started') {
-                    countsByState.started += 1;
-                } else if (runtimeState === 'paused') {
-                    countsByState.paused += 1;
-                } else {
-                    countsByState.stopped += 1;
-                }
-            }
-            let updateCount = 0;
-            if (resolvedType === 'docker') {
+            const entry = memberSnapshot[folderId];
+            const status = deps.getFolderMemberStatus?.(resolvedType, entry, infoByName);
+            const members = status?.members ?? entry?.liveMembers ?? entry?.members ?? [];
+            const countsByState = status?.countsByState || { started: 0, paused: 0, stopped: 0 };
+            let updateCount = status?.dockerUpdateNames.length || 0;
+            if (!status) {
+                // Standalone callers may provide only the original callbacks.
                 for (const member of members) {
-                    if (isDockerUpdateAvailable(infoByName[member] || {})) {
-                        updateCount += 1;
-                    }
+                    const item = infoByName[member] || {};
+                    const state = getItemRuntimeStateKind(resolvedType, item);
+                    const key = ['started', 'paused', 'stopped'].includes(state) ? state : 'unknown';
+                    countsByState[key] = (countsByState[key] || 0) + 1;
+                    if (resolvedType === 'docker' && isDockerUpdateAvailable(item)) updateCount++;
                 }
             }
             return {
@@ -100,7 +95,7 @@
                     <div><dt>Members</dt><dd>${details.members.length}</dd></div>
                     <div><dt>Updates</dt><dd>${details.updateCount}</dd></div>
                 </dl>
-                <div class="fv-health-details-runtime">${escapeHtml(translate('legacy.surface.4af78f5cb7bc5532', '$1 started, $2 paused, $3 stopped', details.countsByState.started, details.countsByState.paused, details.countsByState.stopped))}</div>
+                <div class="fv-health-details-runtime">${escapeHtml(translate('legacy.surface.4af78f5cb7bc5532', '$1 started, $2 paused, $3 stopped', details.countsByState.started, details.countsByState.paused, details.countsByState.stopped))}${details.countsByState.unknown ? ' · ' + escapeHtml(translate('common.runtime.unknown', 'Unknown')) + ' ' + Number(details.countsByState.unknown) : ''}</div>
                 <div class="fv-health-details-policy">
                     <div>${escapeHtml(translate('legacy.surface.ee9ed7a51cff434e', 'Policy: $1 | updates $2 | all-stopped $3', health.policy.profile, health.policy.updatesMode, health.policy.allStoppedMode))}</div>
                     <div>${escapeHtml(translate('legacy.surface.7f7bdce0e22a9f0a', 'Thresholds: warn $1% ($2), critical $3% ($4)', health.policy.warnThreshold, health.policy.warnSource, health.policy.criticalThreshold, health.policy.criticalSource))}</div>

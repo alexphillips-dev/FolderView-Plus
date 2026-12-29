@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "es",
         "namespace": "legacy-surface",
-        "content-revision": "7f3caee77ab9ab2b99e126863e67216f9806fb092c1bfdbefad333a2de9f64f6"
+        "content-revision": "d7bc424b65ff9d681a029fec7cc9b76d3faace2934ba15197c4b2025b0eb15f0"
     },
     "legacy.surface.0008eb7acd3f7a56": "Movimiento masivo no disponible",
     "legacy.surface.0012950979762d8c": "Elija una instantánea para restaurar, descargar o eliminar.",
@@ -2753,7 +2753,6 @@
     "legacy.surface.efefc76eb7b960af": "Historial de copias de seguridad",
     "legacy.surface.f001c47be3fa1414": "Paso opcional",
     "legacy.surface.f034004b5893e59f": "Alternar configuración",
-    "legacy.surface.f03ebf0453a5a10a": "No hay $1 disponibles para obtener una vista previa en este momento.",
     "legacy.surface.f054bbc09408c30f": "Servidores de juegos",
     "legacy.surface.f0636dab915c3d68": "Cree una copia de seguridad manual o habilite las copias de seguridad programadas para mantener listo un punto de restauración.",
     "legacy.surface.f065273f9498239e": "API de solicitud de asignación masiva no disponible.",

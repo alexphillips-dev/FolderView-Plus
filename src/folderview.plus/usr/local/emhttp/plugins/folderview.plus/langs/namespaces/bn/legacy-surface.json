@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "bn",
         "namespace": "legacy-surface",
-        "content-revision": "ed5ed506eed561e7fcf565c1fe392429ab0d2f2caca34677ca9bc57d1091dcad"
+        "content-revision": "58ba60ee3be4ba0c37b5526a105e576e767e3b610326e0d18a252172ef51c6a1"
     },
     "legacy.surface.0008eb7acd3f7a56": "বাল্ক সরানো অনুপলব্ধ",
     "legacy.surface.0012950979762d8c": "পুনরুদ্ধার করতে, ডাউনলোড করতে বা মুছতে একটি স্ন্যাপশট বেছে নিন।",
@@ -2753,7 +2753,6 @@
     "legacy.surface.efefc76eb7b960af": "ব্যাকআপ ইতিহাস",
     "legacy.surface.f001c47be3fa1414": "ঐচ্ছিক পদক্ষেপ",
     "legacy.surface.f034004b5893e59f": "টগল সেটিং",
-    "legacy.surface.f03ebf0453a5a10a": "কোনো $1 এই মুহূর্তে পূর্বরূপ দেখার জন্য উপলব্ধ নেই৷",
     "legacy.surface.f054bbc09408c30f": "গেম সার্ভার",
     "legacy.surface.f0636dab915c3d68": "একটি পুনরুদ্ধার পয়েন্ট প্রস্তুত রাখতে একটি ম্যানুয়াল ব্যাকআপ তৈরি করুন বা নির্ধারিত ব্যাকআপগুলি সক্ষম করুন৷",
     "legacy.surface.f065273f9498239e": "বাল্ক অ্যাসাইনমেন্ট অনুরোধ API অনুপলব্ধ.",

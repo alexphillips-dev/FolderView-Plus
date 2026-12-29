@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "nl",
         "namespace": "legacy-surface",
-        "content-revision": "33671a492e64be580046b3d2a27173d2c5afb9fbf80a9de273b2e00efd9bb464"
+        "content-revision": "0634fca3e810913f466b6ee2858598f2adf92a045a60b40bc6a6a8d8676f45ca"
     },
     "legacy.surface.0008eb7acd3f7a56": "Bulkverplaatsing niet beschikbaar",
     "legacy.surface.0012950979762d8c": "Kies een momentopname om te herstellen, downloaden of verwijderen.",
@@ -2753,7 +2753,6 @@
     "legacy.surface.efefc76eb7b960af": "Back-upgeschiedenis",
     "legacy.surface.f001c47be3fa1414": "Optionele stap",
     "legacy.surface.f034004b5893e59f": "Schakel instelling",
-    "legacy.surface.f03ebf0453a5a10a": "Er zijn momenteel geen $1 beschikbaar om te bekijken.",
     "legacy.surface.f054bbc09408c30f": "Gameservers",
     "legacy.surface.f0636dab915c3d68": "Maak een handmatige back-up of schakel geplande back-ups in om een herstelpunt paraat te houden.",
     "legacy.surface.f065273f9498239e": "API voor bulktoewijzingsverzoek niet beschikbaar.",

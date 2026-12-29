@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "tr",
         "namespace": "legacy-surface",
-        "content-revision": "6182993c3a69c37db3d7ee3dc538217054313cbd45b0551e2fef4461dd44ffa9"
+        "content-revision": "19bf226f0dc183e668b82147de8011d3154cd66347b30ceac40647c4f32f6602"
     },
     "legacy.surface.0008eb7acd3f7a56": "Toplu taşıma kullanılamıyor",
     "legacy.surface.0012950979762d8c": "Geri yüklemek, indirmek veya silmek için bir anlık görüntü seçin.",
@@ -2753,7 +2753,6 @@
     "legacy.surface.efefc76eb7b960af": "Yedekleme geçmişi",
     "legacy.surface.f001c47be3fa1414": "İsteğe bağlı adım",
     "legacy.surface.f034004b5893e59f": "Ayarı değiştir",
-    "legacy.surface.f03ebf0453a5a10a": "Şu anda önizlenebilecek $1 yok.",
     "legacy.surface.f054bbc09408c30f": "Oyun Sunucuları",
     "legacy.surface.f0636dab915c3d68": "Bir geri yükleme noktasını hazır tutmak için manuel bir yedekleme oluşturun veya planlanmış yedeklemeleri etkinleştirin.",
     "legacy.surface.f065273f9498239e": "Toplu atama isteği API'si kullanılamıyor.",

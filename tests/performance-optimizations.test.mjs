@@ -557,7 +557,12 @@ test('settings/runtime scripts use batched localStorage writes', () => {
 test('settings health treats lightweight docker state strings as runtime states', () => {
     const match = settingsJs.match(/const getItemRuntimeStateKind = \(type, itemInfo\) => \{[\s\S]*?\n\};/);
     assert.ok(match, 'getItemRuntimeStateKind should be present in settings runtime');
-    const getItemRuntimeStateKind = Function(`${match[0]}\nreturn getItemRuntimeStateKind;`)();
+    const context = {};
+    vm.runInNewContext(fs.readFileSync(path.join(repoRoot, 'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folderviewplus.runtime-state.js'), 'utf8'), context);
+    vm.runInNewContext(fs.readFileSync(path.join(repoRoot, 'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folderviewplus.membership.js'), 'utf8'), context);
+    const getItemRuntimeStateKind = Function('window', match[0] + '\nreturn getItemRuntimeStateKind;')(context);
+    assert.equal(getItemRuntimeStateKind('docker', {}), 'unknown');
+    assert.equal(getItemRuntimeStateKind('vm', { state: 'unknown' }), 'unknown');
 
     assert.equal(getItemRuntimeStateKind('docker', { state: 'running', running: true, paused: false }), 'started');
     assert.equal(getItemRuntimeStateKind('docker', { state: 'paused', running: true, paused: true }), 'paused');

@@ -131,11 +131,11 @@
                 const started = Math.max(0, Number(status.started) || 0);
                 const paused = Math.max(0, Number(status.paused) || 0);
                 const stopped = Math.max(0, Number(status.stopped) || 0);
-                const total = Math.max(memberCount, started + paused + stopped);
+                const total = Math.max(memberCount, started + paused + stopped + Math.max(0, Number(status.unknown) || 0));
                 const hasUpdates = status.upToDate === false;
                 const policy = getFolderHealthPolicy(folder, healthPrefs);
                 const stoppedPercent = total > 0 ? Math.round((stopped / total) * 100) : 0;
-                const allStopped = total > 0 && started === 0 && paused === 0 && stopped > 0;
+                const allStopped = total > 0 && stopped === total;
                 const hasHealthIssue = total > 0 && (
                     paused > 0
                     || stoppedPercent >= policy.warnThreshold

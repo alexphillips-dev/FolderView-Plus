@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ko",
         "namespace": "legacy-surface",
-        "content-revision": "316f9c8e49b2de8420734119b481edff172154e44c6c91333277ca40c658d6a8"
+        "content-revision": "7b74b8640ff5f7ac337a003080a3a13bd861658683a2d47de764a52aedad5495"
     },
     "legacy.surface.0008eb7acd3f7a56": "대량이동 불가",
     "legacy.surface.0012950979762d8c": "복원, 다운로드 또는 삭제할 스냅샷을 선택하세요.",
@@ -2753,7 +2753,6 @@
     "legacy.surface.efefc76eb7b960af": "백업 내역",
     "legacy.surface.f001c47be3fa1414": "선택적 단계",
     "legacy.surface.f034004b5893e59f": "토글 설정",
-    "legacy.surface.f03ebf0453a5a10a": "지금은 미리 볼 수 있는 $1이 없습니다.",
     "legacy.surface.f054bbc09408c30f": "게임 서버",
     "legacy.surface.f0636dab915c3d68": "수동 백업을 생성하거나 예약된 백업을 활성화하여 복원 지점을 준비된 상태로 유지하세요.",
     "legacy.surface.f065273f9498239e": "대량 할당 요청 API를 사용할 수 없습니다.",

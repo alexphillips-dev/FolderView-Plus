@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ru",
         "namespace": "legacy-surface",
-        "content-revision": "904a50193db2fb7b6e5f22409dae237d1f2d2695a67a05a97a8c4753bfbe90ae"
+        "content-revision": "2b15ec577b3c2764a7ab5740ac4e247aba488b94f56af298f8beb790ad51f31f"
     },
     "legacy.surface.0008eb7acd3f7a56": "Массовое перемещение недоступно.",
     "legacy.surface.0012950979762d8c": "Выберите снимок для восстановления, загрузки или удаления.",
@@ -2753,7 +2753,6 @@
     "legacy.surface.efefc76eb7b960af": "История резервного копирования",
     "legacy.surface.f001c47be3fa1414": "Необязательный шаг",
     "legacy.surface.f034004b5893e59f": "Переключить настройку",
-    "legacy.surface.f03ebf0453a5a10a": "В данный момент для предварительного просмотра нет $1.",
     "legacy.surface.f054bbc09408c30f": "Игровые серверы",
     "legacy.surface.f0636dab915c3d68": "Создайте резервную копию вручную или включите резервное копирование по расписанию, чтобы поддерживать точку восстановления.",
     "legacy.surface.f065273f9498239e": "API запроса массового назначения недоступен.",

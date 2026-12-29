@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "nb",
         "namespace": "legacy-surface",
-        "content-revision": "116a5038ae74e6409a2c5311205a8ba8c925ce160e9b88df9aeac929be71af8d"
+        "content-revision": "bb1cddc4d5abd4a5576cd69fb83eaead48d0a3f9f4e3df912d1b6553e8ce506c"
     },
     "legacy.surface.0008eb7acd3f7a56": "Masseflytting er ikke tilgjengelig",
     "legacy.surface.0012950979762d8c": "Velg et øyeblikksbilde for å gjenopprette, laste ned eller slette.",
@@ -2753,7 +2753,6 @@
     "legacy.surface.efefc76eb7b960af": "Sikkerhetskopieringshistorikk",
     "legacy.surface.f001c47be3fa1414": "Valgfritt trinn",
     "legacy.surface.f034004b5893e59f": "Bytt innstilling",
-    "legacy.surface.f03ebf0453a5a10a": "Ingen $1 er tilgjengelig for forhåndsvisning akkurat nå.",
     "legacy.surface.f054bbc09408c30f": "Spillservere",
     "legacy.surface.f0636dab915c3d68": "Lag en manuell sikkerhetskopi eller aktiver planlagte sikkerhetskopier for å holde et gjenopprettingspunkt klart.",
     "legacy.surface.f065273f9498239e": "Massetildelingsforespørsel-API er utilgjengelig.",

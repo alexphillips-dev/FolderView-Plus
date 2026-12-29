@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "hu",
         "namespace": "legacy-surface",
-        "content-revision": "917077a1f5f32881641fda81a56f6367fa2e60f75bbf3862bf46d570e0d2260f"
+        "content-revision": "df25c6613fe1af05c8fc0399f39a3d8b2f59af56340346da1b3d4d4a3055be4f"
     },
     "legacy.surface.0008eb7acd3f7a56": "Tömeges áthelyezés nem érhető el",
     "legacy.surface.0012950979762d8c": "Válasszon egy pillanatképet a visszaállításhoz, letöltéshez vagy törléshez.",
@@ -2753,7 +2753,6 @@
     "legacy.surface.efefc76eb7b960af": "Biztonsági mentés előzményei",
     "legacy.surface.f001c47be3fa1414": "Választható lépés",
     "legacy.surface.f034004b5893e59f": "Beállítás váltása",
-    "legacy.surface.f03ebf0453a5a10a": "Jelenleg egyetlen $1 sem érhető el az előnézethez.",
     "legacy.surface.f054bbc09408c30f": "Játékszerverek",
     "legacy.surface.f0636dab915c3d68": "Készítsen manuális biztonsági másolatot, vagy engedélyezze az ütemezett biztonsági mentéseket, hogy készen álljon a visszaállítási pontra.",
     "legacy.surface.f065273f9498239e": "A tömeges hozzárendelési kérelem API nem érhető el.",

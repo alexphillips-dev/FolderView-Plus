@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "lv",
         "namespace": "legacy-surface",
-        "content-revision": "ab8e6d3286871f10612346ff75ac7d6dc60ee39d7927b4882071e38db5031355"
+        "content-revision": "6871c5928384b7470f8cfbc91f65b00d25a8ed712fa7a0055bf07f937b799c50"
     },
     "legacy.surface.0008eb7acd3f7a56": "Lielapjoma pārvietošana nav pieejama",
     "legacy.surface.0012950979762d8c": "Izvēlieties momentuzņēmumu, ko atjaunot, lejupielādēt vai dzēst.",
@@ -2753,7 +2753,6 @@
     "legacy.surface.efefc76eb7b960af": "Dublējuma vēsture",
     "legacy.surface.f001c47be3fa1414": "Izvēles solis",
     "legacy.surface.f034004b5893e59f": "Pārslēgt iestatījumu",
-    "legacy.surface.f03ebf0453a5a10a": "Pašlaik priekšskatīšanai nav pieejams neviens $1.",
     "legacy.surface.f054bbc09408c30f": "Spēļu serveri",
     "legacy.surface.f0636dab915c3d68": "Izveidojiet manuālu dublējumu vai iespējojiet plānotos dublējumus, lai atjaunošanas punkts būtu gatavs.",
     "legacy.surface.f065273f9498239e": "Lielapjoma piešķiršanas pieprasījuma API nav pieejams.",

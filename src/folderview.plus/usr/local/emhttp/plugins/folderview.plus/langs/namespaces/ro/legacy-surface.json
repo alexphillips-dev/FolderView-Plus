@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ro",
         "namespace": "legacy-surface",
-        "content-revision": "8991069e87a8ab8298a8e13d843ced9e7f689e889f0802985c8e5ed3c5ae5b70"
+        "content-revision": "3ebe0d0f8618d45ab99f26903420854a614104b06edc899181f0ec9abccc65e5"
     },
     "legacy.surface.0008eb7acd3f7a56": "Mutare în bloc indisponibilă",
     "legacy.surface.0012950979762d8c": "Alegeți un instantaneu pentru a restaura, descărca sau șterge.",
@@ -2753,7 +2753,6 @@
     "legacy.surface.efefc76eb7b960af": "Istoricul backupului",
     "legacy.surface.f001c47be3fa1414": "Pas optional",
     "legacy.surface.f034004b5893e59f": "Comutați setarea",
-    "legacy.surface.f03ebf0453a5a10a": "Niciun $1 nu este disponibil pentru previzualizare în acest moment.",
     "legacy.surface.f054bbc09408c30f": "Servere de jocuri",
     "legacy.surface.f0636dab915c3d68": "Creați o copie de rezervă manuală sau activați copiile de siguranță programate pentru a menține pregătit un punct de restaurare.",
     "legacy.surface.f065273f9498239e": "API-ul pentru solicitare de atribuire în bloc nu este disponibil.",

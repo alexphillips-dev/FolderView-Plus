@@ -338,6 +338,7 @@ test('simulator refuses missing previews and local changes during confirmation',
         const preview = { digest: 'a'.repeat(64), clientSignature: signature, ready: true, assignments: [{}],
             rows: [{ result: 'assigned', folderId: 'media', item: 'media-fixture', apply: true }] };
         const apply = loadFunction('folderviewplus.js', 'applyRuleSimulatorAssignments', 'toggleTemplateSelection', {
+            clearRulePreview() {},
             lastRulePreviewRowsByType: { docker: missing ? null : preview }, rulePreviewInputSignature: () => signature,
             surfaceT: (_, fallback) => fallback, swal: (_, callback) => { signature = 'changed'; pending = callback(true); },
             ensureRuntimeConflictActionAllowed: () => true, withAdvancedOperationLock: async (_, __, ___, callback) => callback(),
@@ -353,12 +354,13 @@ test('an older or locally invalidated server preview cannot replace the reviewed
     let signature = 'first', complete;
     const cache = { docker: null }, rendered = [];
     const run = loadFunction('folderviewplus.js', 'runRuleSimulator', 'applyRuleSimulatorAssignments', {
+        clearRulePreview: type => { cache[type] = null; }, diagnosticsPrefsCoordinator: null, getRulesWorkspaceApi: () => ({ setMaintenance() {} }),
         rulePreviewInputSignature: () => signature, lastRulePreviewRowsByType: cache,
         apiGetJson: () => new Promise(resolve => { complete = resolve; }),
         renderRulePreviewRows: (_, rows) => rendered.push(rows), trackDiagnosticsEvent: async () => {},
         showError: () => {}, surfaceT: (_, fallback) => fallback
     });
-    const pending = run('docker'); signature = 'changed';
+    const pending = run('docker'); await Promise.resolve(); signature = 'changed';
     complete({ ok: true, preview: { rows: [], digest: 'a'.repeat(64) } }); await pending;
     assert.equal(rendered.length, 0);
     assert.equal(cache.docker, null);
@@ -374,6 +376,71 @@ test('diagnostics applies FV3 ownership instead of reporting a false effective c
     assert.equal(result.snapshot.folders.A.members.total, 1);
     assert.equal(result.snapshot.folders.B.members.total, 0);
     assert.equal(result.integrity.duplicateAssignments.effective.count, 0);
+});
+
+for (const type of ['docker', 'vm']) test(type + ' rows, quick details, branch totals, display buckets and PHP diagnostics share live membership', () => {
+    const health = require(path.join(plugin, 'scripts/folderviewplus.settings-health.js'));
+    const member = require(path.join(plugin, 'scripts/folderviewplus.membership.js')).runtimeMemberModel;
+    const saved = type === 'docker' ? { containerId: 'a'.repeat(64) } : { uuid: '11111111-1111-4111-8111-111111111111' };
+    const folders = {
+        root: { name: 'Root', containers: ['gone', 'replaced'], memberIdentities: { replaced: saved } },
+        child: { name: 'Child', parentId: 'root', containers: ['shared', 'transition'] },
+        leaf: { name: 'Leaf', parentId: 'child', containers: [], regex: '^shared$' }
+    };
+    const info = {
+        shared: { state: 'running' },
+        transition: type === 'docker' ? { state: 'restarting', running: false } : { state: 'shutdown' },
+        replaced: { state: 'running', id: 'b'.repeat(64), uuid: '22222222-2222-4222-8222-222222222222', update: true },
+        rule: { state: 'paused' }
+    };
+    const rules = [rule({ folderId: 'leaf', pattern: '^rule$' })];
+    const cache = utils.buildFolderMatchCache({ type, folders, infoByName: info, rules, displayFolderIds: [] });
+    const membership = utils.getMembershipSnapshotFromCache(cache);
+    assert.deepEqual(membership.byFolder.root.liveMembers, []);
+    assert.deepEqual(membership.byFolder.root.manualMembers, ['gone', 'replaced']);
+    assert.deepEqual(membership.byFolder.leaf.liveMembers, ['shared', 'rule']);
+    assert.deepEqual(cache.leaf.regex, [], 'an already owned row must not move to the first rendered folder');
+    assert.deepEqual(cache.child.explicit, ['shared', 'transition']);
+    assert.deepEqual(cache.leaf.rules, ['rule']);
+    const rows = new Map();
+    const api = health.createApi({ utils, getItemRuntimeStateKind: (kind, entry) =>
+        (kind === 'docker' ? member.dockerRuntimeStateMeta : member.vmRuntimeStateMeta)(entry).key });
+    const hierarchy = { descendantsById: { root: ['child', 'leaf'], child: ['leaf'] } };
+    const status = api.buildStatusSnapshot(type, folders, membership.byFolder, info, rows, hierarchy);
+    const { snapshot } = runPhp({ operation: 'diagnostics', type, folders, info, rules });
+    assert.equal(snapshot.assignedItems, 3);
+    assert.equal(snapshot.unassignedItems, 1);
+    assert.equal(snapshot.summary.memberTotals.unknown, 1);
+    assert.equal(rows.get('root').totalMemberCount, 3);
+    assert.deepEqual(rows.get('root').dockerUpdateNames, []);
+    assert.deepEqual(rows.get('child').namesByState.unknown, ['transition']);
+    for (const id of Object.keys(folders)) {
+        const direct = api.getFolderMemberStatus(type, membership.byFolder[id], info);
+        const server = snapshot.folders[id].members;
+        assert.equal(rows.get(id).totalMemberCount, utils.getMembershipBranchMembers(membership, id).length);
+        assert.equal(server.branchTotal, rows.get(id).totalMemberCount);
+        assert.equal(status[id].total, server.total);
+        assert.deepEqual(direct.countsByState, rows.get(id).countsByState);
+        for (const key of ['started', 'paused', 'stopped', 'unknown']) assert.equal(status[id][key], server[key]);
+    }
+    api.buildStatusSnapshot(type, folders, membership.byFolder, info, rows, hierarchy, false);
+    assert.equal(rows.get('root').members.length, 2, 'configuration-only loading preserves references');
+    assert.equal(rows.get('root').countsByState.started, 0);
+});
+
+test('Docker transition records cannot be counted as actionable stopped members', () => {
+    const states = [{}, { state: 'unknown', info: { State: { Running: false } } },
+        { info: { State: { Running: false, Status: 'removing' } } }, { info: { State: { Running: true, Restarting: true } } },
+        { info: { State: { Running: null } } }, { state: 'dead', running: false }];
+    const info = Object.fromEntries(states.map((entry, n) => ['item' + n, entry]));
+    const folders = { root: { name: 'Root', containers: Object.keys(info) } };
+    const { snapshot } = runPhp({ operation: 'diagnostics', type: 'docker', info, folders, rules: [] });
+    assert.equal(snapshot.stateCounts.unknown, states.length);
+    assert.equal(snapshot.folders.root.status.kind, 'unknown');
+    assert.equal(snapshot.folders.root.members.unknown, states.length);
+    assert.equal(snapshot.summary.folderTotalsByStatus.unknown, 1);
+    const plan = utils.planFolderRuntimeAction({ type: 'docker', folderId: 'root', folder: folders.root, folders, infoByName: info, action: 'start' });
+    assert.deepEqual(plan.eligible, []);
 });
 
 test('action planning includes rule matches only while the rule applies', () => {

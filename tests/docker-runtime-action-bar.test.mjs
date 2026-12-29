@@ -198,6 +198,8 @@ test('extracted action bar computes live counters and hierarchy-aware row visibi
         Object.fromEntries(Object.entries(api.summarize()).filter(([key]) => key !== 'summaries')),
         { folders: 3, unassigned: 1, updates: 1, empty: 1, health: 0 }
     );
+    folders.root.status = { stopped: 1, unknown: 1, upToDate: true };
+    assert.equal(api.summarize().summaries.root.hasHealthIssue, false, 'an unknown member prevents all-stopped classification');
     api.setFilterMode('updates');
     assert.equal(rows[0].classList.has('fv-toolbar-filter-hidden'), false, 'ancestor folder remains visible as context');
     assert.equal(rows[1].classList.has('fv-toolbar-filter-hidden'), false, 'matching folder remains visible');

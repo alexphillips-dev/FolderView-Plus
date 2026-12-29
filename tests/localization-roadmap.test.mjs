@@ -93,7 +93,7 @@ test('catalog report exposes honest legacy and namespace coverage for every regi
     assert.ok(report.sourceMessageCount > 1900);
     assert.equal(report.namespaceCount, 10);
     assert.equal(report.extraction.candidateCount, 0);
-    assert.ok(report.extraction.autoBoundMessageCount >= 2924, 'retain the remaining audited conditional surfaces');
+    assert.ok(report.extraction.autoBoundMessageCount >= 2923, 'retain the remaining audited surfaces after moving the empty Rule Tester message to Settings');
     assert.ok(report.sourceMessageCount >= 4770, 'retain legacy and semantic theme messages together');
     assert.equal(report.extraction.catalogMessageCount, report.sourceMessageCount);
     assert.equal(Object.keys(report.locales).length, 27);

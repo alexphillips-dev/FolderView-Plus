@@ -7196,15 +7196,6 @@
     ]
   },
   {
-    "phrase": "No $1 are available to preview right now.",
-    "locations": [
-      {
-        "file": "scripts/folderviewplus.js",
-        "anchor": "are available to preview right now."
-      }
-    ]
-  },
-  {
     "phrase": "No $1 folder defaults saved yet.",
     "locations": [
       {

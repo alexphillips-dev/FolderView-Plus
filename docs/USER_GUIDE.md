@@ -178,7 +178,10 @@ Advanced Auto-Rules are the primary automation system. Rules are evaluated in th
 3. Open **Advanced options** for raw regular expressions or Docker label keys. Label rules support Contains, Starts with, and Exact; an empty Exact value matches any value for that key.
 4. Use **Scan suggestions** to find patterns in existing folders and members, then save only the checked suggestions.
 5. Search the rules table, select rows for bulk enable, disable, delete or export, and use each row's **Actions** menu to edit or move it. Drag the handle to reorder, or focus it and use the Up/Down arrow keys.
-6. Open **Rule Tester** to test one item, inspect conflicts and preview all assignments. Apply previewed assignments only after reviewing the plan.
+   Review the changed priorities and affected items before selecting **Save order**. Cancel keeps the existing order. Changing priority leaves manual assignments in place.
+6. Choose **Check rules** to see matches and first matches. Review rules with missing folders, duplicate conditions, invalid conditions or no current matches. Earlier matching rules can prevent a later rule from winning.
+7. Open **Rule Tester** and preview all assignments. Select **Why is this here?** on a container or VM to inspect its folder path, membership sources and matching rules in priority order. The arrow shows current and proposed manual folders. Labels and folder regexes can still include the item elsewhere.
+8. Filter the results to inspect new assignments, moves, conflicts, blocked items or unmatched items. **Apply assignments** covers every proposed change, including those hidden by a filter. Review the total before confirming.
 
 Legacy folder regex remains compatible for imports and existing installations, but new automation should use Advanced Auto-Rules. See [Migration Guide](MIGRATION_GUIDE.md) before converting legacy regex rules.
 

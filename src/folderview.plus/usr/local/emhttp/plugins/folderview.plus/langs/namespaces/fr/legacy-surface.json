@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "fr",
         "namespace": "legacy-surface",
-        "content-revision": "cf902d556ac5705b8a0e5566dddea341672f7bff0b42058065104509e357a02a"
+        "content-revision": "d06c48250fc08419dd38eadf925d2c4c7b757289270c509700c7b3b87b64ffe1"
     },
     "legacy.surface.0008eb7acd3f7a56": "Déplacement groupé indisponible",
     "legacy.surface.0012950979762d8c": "Choisissez un instantané à restaurer, télécharger ou supprimer.",
@@ -2753,7 +2753,6 @@
     "legacy.surface.efefc76eb7b960af": "Historique de sauvegarde",
     "legacy.surface.f001c47be3fa1414": "Étape facultative",
     "legacy.surface.f034004b5893e59f": "Basculer le réglage",
-    "legacy.surface.f03ebf0453a5a10a": "Aucun $1 n'est disponible en aperçu pour le moment.",
     "legacy.surface.f054bbc09408c30f": "Serveurs de jeux",
     "legacy.surface.f0636dab915c3d68": "Créez une sauvegarde manuelle ou activez les sauvegardes planifiées pour garder un point de restauration prêt.",
     "legacy.surface.f065273f9498239e": "API de demande d'attribution groupée indisponible.",

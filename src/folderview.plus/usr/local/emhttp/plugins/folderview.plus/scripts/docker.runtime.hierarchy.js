@@ -1,12 +1,12 @@
 // @ts-check
 (function(root, factory) {
     if (typeof module === 'object' && module.exports) {
-        module.exports = factory(require('./folderviewplus.utils.js'));
+        module.exports = factory(require('./folderviewplus.utils.js'), require('./folderviewplus.membership.js').runtimeMemberModel);
         return;
     }
-    root.FolderViewPlusDockerRuntimeHierarchy = factory(root.FolderViewPlusUtils || root.FolderViewPlusFoundationModules?.utilityHierarchy);
+    root.FolderViewPlusDockerRuntimeHierarchy = factory(root.FolderViewPlusUtils || root.FolderViewPlusFoundationModules?.utilityHierarchy, root.FolderViewPlusFoundationModules?.runtimeMemberModel);
     root.FolderViewPlusDockerRuntimeHierarchyModuleLoaded = true;
-}(typeof globalThis !== 'undefined' ? globalThis : this, function(sharedUtils) {
+}(typeof globalThis !== 'undefined' ? globalThis : this, function(sharedUtils, memberModel) {
     const fallbackWindow = typeof globalThis !== 'undefined'
         ? globalThis
         : (typeof window !== 'undefined' ? window : null);
@@ -357,42 +357,27 @@
             let started = 0;
             let paused = 0;
             let stopped = 0;
+            let unknown = 0;
             let autostart = 0;
             let autostartStarted = 0;
             let managed = 0;
             const managerTypes = new Set();
 
             for (const entry of containerEntries) {
-                const state = entry?.state === true;
-                const isPaused = entry?.pause === true;
-                const isManaged = entry?.managed === true;
-                const hasUpdate = entry?.update === true && entry?.isRebuildReady !== true;
+                const meta = memberModel.dockerRuntimeStateMeta(entry);
                 const manager = String(entry?.manager || '').trim();
-                const isAutostart = entry?.autostart === true;
-
-                upToDate = upToDate && !hasUpdate;
-                needsRebuild ||= isManaged && entry?.isRebuildReady === true;
-                if (state) {
-                    if (isPaused) {
-                        paused += 1;
-                    } else {
-                        started += 1;
-                    }
-                } else {
-                    stopped += 1;
-                }
-                if (isAutostart) {
+                upToDate = upToDate && !meta.update;
+                needsRebuild ||= meta.managed && meta.isRebuildReady;
+                if (meta.paused) paused += 1;
+                else if (meta.active) started += 1;
+                else if (meta.key === 'unknown') unknown += 1;
+                else stopped += 1;
+                if (meta.managed && meta.autostart) {
                     autostart += 1;
-                    if (state) {
-                        autostartStarted += 1;
-                    }
+                    if (meta.active) autostartStarted += 1;
                 }
-                if (isManaged) {
-                    managed += 1;
-                }
-                if (manager) {
-                    managerTypes.add(manager);
-                }
+                if (meta.managed) managed += 1;
+                if (manager) managerTypes.add(manager);
             }
 
             const total = containerEntries.length;
@@ -403,11 +388,11 @@
             const $updateColumn = $folderRow.children('td.updatecolumn');
             const $folderIcon = $folderRow.find(`i[id="load-folder-${id}"]`);
             const $folderState = $folderRow.children('td.folder-name').find('span.folder-state');
-            $folderState.removeClass('fv-folder-state-started fv-folder-state-paused fv-folder-state-stopped');
-            const key = started > 0 ? 'started' : paused > 0 ? 'paused' : 'stopped';
-            const icon = started > 0 ? 'play' : paused > 0 ? 'pause' : 'square';
-            const label = `${started || paused || stopped}/${total} ${jq.i18n(key)}`;
-            $folderIcon.attr('class', `fa fa-${icon} ${key} folder-load-status`);
+            $folderState.removeClass('fv-folder-state-started fv-folder-state-paused fv-folder-state-stopped fv-folder-state-unknown');
+            const { key, icon, count } = memberModel.aggregateFolderState({ started, paused, stopped, unknown });
+            const label = key === 'unknown' ? translate('common.runtime.1-2-unknown', '$1/$2 unknown', count, total)
+                : `${count}/${total} ${jq.i18n(key)}`;
+            $folderIcon.attr('class', `fa ${icon} ${key} folder-load-status`);
             if ($folderState[0]?.textContent !== label) $folderState.text(label);
             $folderState.addClass(`fv-folder-state-${key}`);
             deps.applyFolderStatusBadgeVisibility?.($folderIcon);
@@ -417,7 +402,7 @@
             }
 
             const expanded = folder?.status?.expanded === true;
-            folder.status = { upToDate, needsRebuild, started, paused, stopped, autostart, autostartStarted, managed, managerTypes: Array.from(managerTypes), expanded };
+            folder.status = { upToDate, needsRebuild, started, paused, stopped, unknown, autostart, autostartStarted, managed, managerTypes: Array.from(managerTypes), expanded };
             win.FolderViewPlusDockerFolderFeedback?.getApi?.(win)?.decorateStatus(id, folder, runtimeContainers, folderHasChildren(id));
         };
 

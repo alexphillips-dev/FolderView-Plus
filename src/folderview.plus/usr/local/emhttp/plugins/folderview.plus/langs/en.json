@@ -10,10 +10,10 @@
         "reviewed": true,
         "source-revision": "2026.08.10.1",
         "status": "source",
-        "translated-messages": 4788,
-        "total-source-messages": 4788,
+        "translated-messages": 4824,
+        "total-source-messages": 4824,
         "content-revision": "1c9c558fc512ece73f567c38d87e99e6224c9cd10aab7145894263f9a4ed9c9a",
-        "locale-content-revision": "2e375b75f475df868707a2e97c5ab18650db9cfcafdb075639c373d72afc0dce"
+        "locale-content-revision": "43f0e184cce3ee02e7c9226de10f2a09db0a25d75125b48f7149fab60b1653e8"
     },
     "add-folder": "Add Folder",
     "up-to-date": "up-to-date",

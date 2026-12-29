@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "de",
         "namespace": "legacy-surface",
-        "content-revision": "df23d4d52f55f013e9416e08b3a932c25a65bd8ba16a2911e26f57b5516d7313"
+        "content-revision": "c38c3f4b5edc62402742cc1a6dc49e74fffc54cea596292ee9df22aa2bc1dcd1"
     },
     "legacy.surface.0008eb7acd3f7a56": "Massenverschiebung nicht verfügbar",
     "legacy.surface.0012950979762d8c": "Wählen Sie einen Snapshot zum Wiederherstellen, Herunterladen oder Löschen aus.",
@@ -2753,7 +2753,6 @@
     "legacy.surface.efefc76eb7b960af": "Backup-Verlauf",
     "legacy.surface.f001c47be3fa1414": "Optionaler Schritt",
     "legacy.surface.f034004b5893e59f": "Einstellung umschalten",
-    "legacy.surface.f03ebf0453a5a10a": "Derzeit sind keine $1 zur Vorschau verfügbar.",
     "legacy.surface.f054bbc09408c30f": "Gameserver",
     "legacy.surface.f0636dab915c3d68": "Erstellen Sie eine manuelle Sicherung oder aktivieren Sie geplante Sicherungen, um einen Wiederherstellungspunkt bereitzuhalten.",
     "legacy.surface.f065273f9498239e": "API für Massenzuweisungsanfragen nicht verfügbar.",

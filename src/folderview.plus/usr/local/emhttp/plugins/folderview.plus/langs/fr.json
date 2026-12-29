@@ -12,10 +12,10 @@
         "reviewed": true,
         "source-revision": "2026.08.10.1",
         "status": "complete",
-        "translated-messages": 4788,
-        "total-source-messages": 4788,
+        "translated-messages": 4824,
+        "total-source-messages": 4824,
         "content-revision": "d98e07def610661b244b0211fe2bbab31513c2a02e43354719481c6d1e5743a8",
-        "locale-content-revision": "b1b08a8efa5e524201e7692e2ca173518c0f828b8fd9db14a8f6e1dd26d7a6d9"
+        "locale-content-revision": "27ac89ab5259a6956fb25882f5900fdd3e0e25455a4d4645f4188bf1bd1a31a1"
     },
     "add-folder": "Ajouter un dossier",
     "up-to-date": "à jour",

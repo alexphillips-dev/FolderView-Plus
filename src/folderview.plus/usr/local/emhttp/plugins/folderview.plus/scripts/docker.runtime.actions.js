@@ -256,7 +256,7 @@
                 const isPaused = entry?.pause === true;
                 const isManaged = entry?.managed === true;
                 const hasUpdate = entry?.update === true;
-                if (!isRunning) {
+                if (entry?.state === false) {
                     startable += 1;
                 }
                 if (isRunning) {
@@ -268,7 +268,7 @@
                 if (isRunning && isPaused) {
                     resumable += 1;
                 }
-                restartable += 1;
+                if (typeof entry?.state === 'boolean') restartable += 1;
                 if (isManaged) {
                     managed += 1;
                     if (hasUpdate) {

@@ -102,7 +102,21 @@ configuration without migration, recovery, metadata repair or backups. Missing,
 corrupt or noncanonical configuration requires Settings initialization first.
 The response binds the plan to configuration bytes and current matching facts.
 
-POST accepts the reviewed digest, rather than browser-supplied assignments.
+The preview identifies stored manual locations separately from live, identity-checked
+locations and their ancestor paths. It evaluates every matching rule for the
+explanation. Only the first eligible match decides the outcome. A conflict can
+mean multiple owners or competing decisions. Zero matches and rules that never
+win describe this inventory only.
+
+Menu, keyboard and drag reordering request a read-only `preview_order` with
+the complete list of saved rule IDs in the proposed order. The server compares
+the winners and effective locations before and after that move. On confirmation,
+`save_order` rechecks the preference revision, inventory and order digest under
+the configuration lock. Saving changes priority and leaves manual assignments
+intact. A changed plan needs a fresh preview. The order digest cannot authorize
+assignment changes.
+
+The assignment POST accepts only the reviewed digest as its plan.
 Under the existing configuration lock it reads complete inventory again,
 recomputes the plan and rejects changed inputs before creating a backup or
 running the existing bulk assignment transaction. A no-op plan creates no backup.

@@ -54,6 +54,13 @@ test('health metrics and direct folder scoring use the same live policy owner', 
     assert.equal(api.evaluateDockerFolderHealth(folders.fixture, 1, { stopped: 1 }, 0).severity, 'warn');
 });
 
+test('a transition cannot make a partial stop look like a fully stopped or healthy folder', () => {
+    const api = health.createApi({ utils });
+    const result = api.evaluateDockerFolderHealth({}, 2, { stopped: 1, unknown: 1 }, 0);
+    assert.equal(result.text, 'Unknown');
+    assert.deepEqual(result.reasons.map(reason => reason.code), ['UNKNOWN_MEMBERS']);
+});
+
 test('Settings health facades delegate to one policy owner and preserve injected factory callbacks', () => {
     const main = fs.readFileSync(path.join(scripts, 'folderviewplus.js'), 'utf8');
     const calls = [];

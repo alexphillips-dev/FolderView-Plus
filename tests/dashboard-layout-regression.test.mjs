@@ -338,7 +338,7 @@ test('Dashboard Started only reconciles folder members without a full widget rel
 test('dashboard advanced preview module is loaded before dashboard runtime and exposes attach api', () => {
     assert.match(dashboardPage, /chart\.min\.js[\s\S]*chartjs-plugin-streaming\.min\.js[\s\S]*dashboard\.advanced-preview\.js[\s\S]*dashboard\.js/);
     assert.match(dashboardPage, /docker\.runtime\.preview-data\.js[\s\S]*dashboard\.advanced-preview\.js/);
-    assert.match(dashboardAdvancedPreviewScript, /root\.FolderViewPlusDashboardAdvancedPreview = factory\(root\.FolderViewPlusFoundationModules\.dockerPreviewData\)/);
+    assert.match(dashboardAdvancedPreviewScript, /root\.FolderViewPlusDashboardAdvancedPreview = factory\(root\.FolderViewPlusFoundationModules\.dockerPreviewData, root\.FolderViewPlusFoundationModules\?\.runtimeMemberModel\)/);
     assert.match(dashboardPage, /runtime\.privacy\.js[\s\S]*runtime\.preview-summary\.js[\s\S]*dashboard\.advanced-preview\.js/);
     assert.match(dashboardAdvancedPreviewScript, /const attachAdvancedPreview = \(\{ triggerEl, ct, getCurrentEntry, settings = \{\}, cpus = 1 \} = \{\}\) =>/);
     assert.match(dashboardAdvancedPreviewScript, /const parseStatsMessage = \(event, ct, cpus = 1\) =>/);
@@ -524,9 +524,10 @@ test('dashboard status and diagnostics include paused state and sanitized render
     assert.match(dashboardScript, /runtimeDebugDownload\?\.bind\('dashboard'\)/);
     assert.doesNotMatch(dashboardScript, /downloadDashboardRenderDebug|debug original order/);
     assert.match(dashboardScript, /let paused = 0;/);
-    assert.match(dashboardScript, /paused \+= newFolder\[container\]\.state && newFolder\[container\]\.pause \? 1 : 0;/);
+    assert.match(dashboardScript, /started \+= meta\.key === 'started' \? 1 : 0;\s*paused \+= meta\.paused \? 1 : 0;/);
     assert.match(dashboardScript, /const meta = getDashboardRuntimeStateMeta\('vm', ct\);\s*if \(meta.key === 'started'\) started \+= 1;\s*if \(meta.paused\) paused \+= 1;/);
     assert.match(dashboardScript, /updateDashboardFolderRuntimeSummary\('docker', id, folder, containersInfo\)/);
     assert.match(dashboardScript, /aggregateFolderState\(\{ started, paused, stopped, unknown \}\)/);
-    assert.match(dashboardScript, /folder\.status = \{ started: [^}]*active, paused, stopped, unknown/);
+    assert.match(dashboardScript, /folder\.status = \{ started, active, paused, stopped, unknown/);
+    assert.doesNotMatch(dashboardScript, /started = active;/);
 });

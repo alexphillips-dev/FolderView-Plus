@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "pl",
         "namespace": "legacy-surface",
-        "content-revision": "4287bec6112bd9ad2015935bc74a05b7a3c502e54c944f696810f4d96b2a988d"
+        "content-revision": "f588c77479b2e8f70516b27751d59453f238dbfd71d5cc125ab570df40a08e38"
     },
     "legacy.surface.0008eb7acd3f7a56": "Przenoszenie zbiorcze niedostępne",
     "legacy.surface.0012950979762d8c": "Wybierz migawkę, którą chcesz przywrócić, pobrać lub usunąć.",
@@ -2753,7 +2753,6 @@
     "legacy.surface.efefc76eb7b960af": "Historia kopii zapasowych",
     "legacy.surface.f001c47be3fa1414": "Krok opcjonalny",
     "legacy.surface.f034004b5893e59f": "Przełącz ustawienie",
-    "legacy.surface.f03ebf0453a5a10a": "Żadne $1 nie są obecnie dostępne do podglądu.",
     "legacy.surface.f054bbc09408c30f": "Serwery gier",
     "legacy.surface.f0636dab915c3d68": "Utwórz ręczną kopię zapasową lub włącz zaplanowane kopie zapasowe, aby punkt przywracania był gotowy.",
     "legacy.surface.f065273f9498239e": "Interfejs API żądania przypisania zbiorczego jest niedostępny.",

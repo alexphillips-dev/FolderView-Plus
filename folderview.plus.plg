@@ -6,9 +6,9 @@
 <!ENTITY launch "Settings/FolderViewPlus">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/dev/folderview.plus.plg">
-<!ENTITY version "2026.12.29.06">
-<!ENTITY md5 "0d4377002c1fdcfa198019f88339c6b9">
-<!ENTITY sha256 "803eba0aa7051c95490338c576998bbcc274ade67130c9568f0da4bcdb3251ae">
+<!ENTITY version "2026.12.29.07">
+<!ENTITY md5 "e54238c32e21b969f97595fd338d62d6">
+<!ENTITY sha256 "baf3683559b9c70b18e1d9aba7d0aec39f18436e7882b1c93625405572035a56">
 <!ENTITY iconPackVersion "1.0.0">
 <!ENTITY iconPackMd5 "a149c36b41339949bb5c1eecad550704">
 <!ENTITY iconPackSha256 "992f6c3544a8a3c1db80b861472fdd8b3d499f20f81796ed71405a10beb750bd">
@@ -17,6 +17,14 @@
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="folder-icon.png" support="https://forums.unraid.net/topic/197631-plugin-folderview-plus/" min="7.0.0">
     <CHANGES>
+
+###2026.12.29.07
+- Fix: Docker, VMs, Dashboard, Settings and Quick Finder now use consistent live membership and status checks. Overlapping folders show each runtime item once, and unknown states no longer offer a misleading Start action.
+- Fix: Privacy mode covers plain-text web addresses as well as external links on supported runtime pages.
+- UX: Select Why is this here? in Rule Tester to review folder paths, matching rules and proposed manual assignments. Filters help isolate moves and conflicts before applying the complete plan.
+- UX: Check rules for missing destinations, duplicates and rules with no winning matches. Review the effect of changing priority before saving or canceling.
+
+
 
 ###2026.12.29.06
 - Fix: Docker and VM folder switches verify autostart changes against fresh host data. If a switch is missing, ambiguous or unconfirmed, check the native controls before retrying.

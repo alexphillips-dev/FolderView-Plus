@@ -314,6 +314,7 @@ checkSettingsDependency(
 checkSettingsDependency(
     'folderviewplus.membership.js',
     typeof window.FolderViewPlusFoundationModules?.runtimeMemberModel?.vmRuntimeStateKind !== 'function'
+    || typeof window.FolderViewPlusFoundationModules?.runtimeMemberModel?.dockerRuntimeStateMeta !== 'function'
     || typeof window.FolderViewPlusFoundationModules?.legacyMembership?.build !== 'function',
     'membership helpers unavailable', 'membership helpers ready'
 );
@@ -3027,27 +3028,8 @@ const getStatusFilterLabel = (mode) => {
 };
 
 const getItemRuntimeStateKind = (type, itemInfo) => {
-    const source = itemInfo && typeof itemInfo === 'object' ? itemInfo : {};
-    if (type === 'vm') {
-        return window.FolderViewPlusFoundationModules.runtimeMemberModel.vmRuntimeStateKind(source.state || source.State);
-    }
-    const nested = source?.info?.State || source?.State || {};
-    const rawState = String(source?.state || source?.State || '').trim().toLowerCase();
-    const running = typeof nested?.Running === 'boolean'
-        ? nested.Running
-        : (typeof source?.running === 'boolean' ? source.running : rawState === 'running');
-    const paused = typeof nested?.Paused === 'boolean'
-        ? nested.Paused
-        : (typeof source?.paused === 'boolean'
-            ? source.paused
-            : (typeof source?.pause === 'boolean' ? source.pause : rawState === 'paused'));
-    if (running && paused) {
-        return 'paused';
-    }
-    if (running) {
-        return 'started';
-    }
-    return 'stopped';
+    const model = window.FolderViewPlusFoundationModules.runtimeMemberModel;
+    return type === 'vm' ? model.vmRuntimeStateMeta(itemInfo).key : model.dockerRuntimeStateMeta(itemInfo).key;
 };
 
 const valueIsTruthy = (value) => {
@@ -3069,7 +3051,7 @@ const deriveFolderStatusKey = (countsByState, totalMembers) => {
     const started = Number(countsByState?.started || 0);
     const paused = Number(countsByState?.paused || 0);
     const stopped = Number(countsByState?.stopped || 0);
-    const nonZeroKinds = [started, paused, stopped].filter((value) => value > 0).length;
+    const nonZeroKinds = [started, paused, stopped, total - started - paused - stopped].filter((value) => value > 0).length;
     if (nonZeroKinds > 1) {
         return 'mixed';
     }
@@ -3175,7 +3157,7 @@ const folderMatchesStatusFilter = (statusFilterMode, countsByState, totalMembers
         return stopped > 0;
     }
     if (mode === 'mixed') {
-        return [started, paused, stopped].filter((value) => value > 0).length > 1;
+        return deriveFolderStatusKey(countsByState, total) === 'mixed';
     }
     if (mode === 'unknown') return started + paused + stopped < total;
     return true;
@@ -3209,7 +3191,7 @@ const folderMatchesQuickFilter = ({
         return total > 0
             && Number(countsByState?.started || 0) <= 0
             && Number(countsByState?.paused || 0) <= 0
-            && Number(countsByState?.stopped || 0) > 0;
+            && Number(countsByState?.stopped || 0) === total;
     }
     if (normalizedMode === 'has-updates') {
         return resolvedType === 'docker' && Number(updateCount) > 0;
@@ -3240,6 +3222,7 @@ const getRowDetailsApi = (() => {
             getEffectiveMemberSnapshot: (type, folders) => getEffectiveMemberSnapshot(type, folders),
             getInfoByType: (type) => infoByType[type === 'vm' ? 'vm' : 'docker'] || {},
             getItemRuntimeStateKind,
+            getFolderMemberStatus: (...args) => getSettingsHealthApi().getFolderMemberStatus(...args),
             isDockerUpdateAvailable,
             normalizeHealthPrefs,
             evaluateDockerFolderHealth,
@@ -5972,7 +5955,7 @@ const buildRowsHtml = (type, folders, statusContext) => {
         const allStopped = members.length > 0 && countsByState.stopped === members.length;
         const pausedOnly = members.length > 0
             && countsByState.started === 0
-            && countsByState.paused > 0
+            && countsByState.paused === members.length
             && countsByState.stopped === 0;
         const stoppedAttention = statusPrefs.attentionAccent === true
             && countsByState.stopped > 0
@@ -6012,6 +5995,7 @@ const buildRowsHtml = (type, folders, statusContext) => {
             summarizeStatusMembers('Started items', namesByState.started),
             summarizeStatusMembers('Paused items', namesByState.paused),
             summarizeStatusMembers('Stopped items', namesByState.stopped),
+            summarizeStatusMembers(statusLabelForKey('unknown'), namesByState.unknown),
             `Stopped percentage: ${stoppedPercent}%`,
             statusThresholdLabel,
             statusChipHint
@@ -6043,6 +6027,9 @@ const buildRowsHtml = (type, folders, statusContext) => {
                 label: 'Stopped'
             }
         ].filter((entry) => includeZeroBreakdown ? true : entry.count > 0);
+        if (countsByState.unknown > 0) breakdownEntries.push({
+            key: 'unknown', count: countsByState.unknown, icon: 'fa-question-circle', label: statusLabelForKey('unknown')
+        });
         if (!breakdownEntries.length && members.length <= 0) {
             breakdownEntries.push({
                 key: 'empty',
@@ -6381,12 +6368,15 @@ const persistManualOrder = async (type, order, { refresh = true, expectedRevisio
     return { order: persistedOrder, metadata, dockerOrderSync };
 };
 
-const reportFolderReorderDockerSync = (type, outcome) => {
+const reportFolderReorderDockerSync = (type, outcome, ruleOrder = false) => {
     if (type !== 'docker') return;
     dockerStartOrderSyncOutcome = outcome || 'failed';
     renderDockerStartOrderSyncOutcome();
     if (outcome === 'queued' || dockerStartOrderSyncOutcome === 'failed') {
-        const message = outcome === 'queued'
+        const message = ruleOrder ? (outcome === 'queued'
+            ? surfaceT('settings.rules.sync-queued', 'Rule priority saved. Docker start order sync is queued.')
+            : surfaceT('settings.rules.sync-failed', 'Rule priority saved. Docker start order sync failed.'))
+            : outcome === 'queued'
             ? surfaceT('settings.order.saved-sync-queued', 'Folder order saved. Docker start order sync is queued.')
             : surfaceT('settings.order.saved-sync-failed', 'Folder order saved. Docker start order sync failed.');
         addActivityEntry(message, 'warning');
@@ -6886,6 +6876,15 @@ const getRulesWorkspaceApi = (() => {
         window, document, ui: window.FolderViewPlusUI, translate: surfaceT,
         createPredicateValidator: () => window.FolderViewPlusFoundationModules.rulePredicateValidation.create(requestClient, 180),
         getRules: type => prefsByType[type]?.autoRules || [], onDraftChange: updateRuleLiveMatch,
+        requestClient, apiPostJson, getFolderMap, onCheck: type => runRuleSimulator(type),
+        inputSignature: type => rulePreviewInputSignature(type),
+        getRevision: type => prefsByType[type]?._metadata?.prefsRevision,
+        flushPreferences: type => diagnosticsPrefsCoordinator?.flush(type),
+        reloadPreferences: type => diagnosticsPrefsCoordinator?.hydrateFromServer(type, {
+            restoreOutbox: false, replay: false, notifyPeers: true
+        }),
+        canReorder: (type, label) => type === activeRulesWorkspaceType && settingsUiState.mode === 'advanced'
+            && settingsUiState.advancedTab === 'rules' && !isSettingsConfigurationUnavailable(type) && ensureRuntimeConflictActionAllowed(label),
         onMove: moveAutoRule, onReorder: reorderAutoRule,
         onAction: (type, id, action) => action === 'delete' ? deleteAutoRule(type, id) : toggleAutoRule(type, id)
     });
@@ -6920,7 +6919,7 @@ const getAutoRuleProblems = (type, rule) => {
     const labelKey = String(rule?.labelKey || '').trim();
     const labelValue = String(rule?.labelValue || '').trim();
 
-    if (folderId ? !Object.prototype.hasOwnProperty.call(folders || {}, folderId) : rule?.effect !== 'exclude') {
+    if (rule?.effect !== 'exclude' && (!folderId || !Object.prototype.hasOwnProperty.call(folders || {}, folderId))) {
         issues.push('Missing folder');
     }
     if (RULE_REGEX_KINDS.includes(kind)) {
@@ -7282,43 +7281,15 @@ const saveSelectedSmartRuleSuggestions = async (type) => {
 };
 
 const renderRulePreviewRows = (type, rows) => {
-    const resolvedType = type === 'vm' ? 'vm' : 'docker';
-    const root = $(`#${resolvedType}-rule-sim-output`);
-    if (!root.length) {
-        return;
-    }
-    const safeRows = Array.isArray(rows) ? rows : [];
-    const assigned = safeRows.filter((row) => row.result === 'assigned').length;
-    const blocked = safeRows.filter((row) => row.result === 'blocked').length;
-    const unassigned = safeRows.filter((row) => row.result === 'unassigned').length;
-    if (!safeRows.length) {
-        root.html(`<div class="fv-rule-preview-empty">No ${resolvedType === 'docker' ? 'containers' : 'VMs'} are available to preview right now.</div>`);
-        return;
-    }
-    root.html(`
-        <div class="fv-rule-preview-summary">
-            <span>${escapeHtml(String(assigned))} assigned</span>
-            <span>${escapeHtml(String(blocked))} blocked</span>
-            <span>${escapeHtml(String(unassigned))} unassigned</span>
-            <span>${escapeHtml(String(safeRows.length))} total</span>
-        </div>
-        <div class="fv-rule-preview-table" role="table" aria-label="${resolvedType === 'docker' ? 'Docker' : 'VM'} rule preview">
-            ${safeRows.map((row) => `
-                <div class="fv-rule-preview-row is-${escapeHtml(row.result)}" role="row">
-                    <span role="cell" class="fv-rule-preview-result">${escapeHtml(row.result)}</span>
-                    <strong role="cell">${escapeHtml(row.item)}</strong>
-                    <span role="cell">${escapeHtml(row.folder)}</span>
-                    <small role="cell">${escapeHtml(row.rule)}</small>
-                </div>
-            `).join('')}
-        </div>
-    `);
+    const root = document.getElementById(type + '-rule-sim-output');
+    if (root) window.FolderViewPlusFoundationModules.ruleTester.render(root, rows, prefsByType[type]?.autoRules || [], surfaceT, ruleDescription);
 };
 
 const renderRulesOverview = (type, rules, filteredRules) => {
+    getRulesWorkspaceApi().syncMaintenance(type);
     const counts = { total: rules.length, active: rules.filter(rule => rule.enabled !== false).length,
         exclude: rules.filter(rule => rule.effect === 'exclude').length,
-        folders: new Set(rules.map(rule => rule.folderId).filter(Boolean)).size };
+        folders: new Set(rules.filter(rule => rule.effect !== 'exclude').map(rule => rule.folderId).filter(Boolean)).size };
     Object.entries(counts).forEach(([key, count]) => {
         const node = document.getElementById(`${type}-rules-${key}`);
         if (node) node.textContent = String(count);
@@ -7348,7 +7319,7 @@ const buildRuleRowHtml = (type, rule, globalIndex, isSelected) => {
     const match = condition.field === 'label' ? `${condition.labelKey}${condition.value ? ` = ${condition.value}` : ''}` : condition.value;
     const issues = getAutoRuleProblems(type, rule);
     const svg = window.FolderViewPlusUI.svgIcon;
-    const folderLabel = !rule.folderId && rule.effect === 'exclude' ? surfaceT('legacy.surface.226fd0e51f770b0b', 'All folders') : folderNameForId(type, rule.folderId);
+    const folderLabel = rule.effect === 'exclude' ? surfaceT('legacy.surface.226fd0e51f770b0b', 'All folders') : folderNameForId(type, rule.folderId);
     return `<tr data-fv-rule-id="${escapeHtml(rule.id)}" data-rule-type="${type}" class="${isSelected ? 'is-selected' : ''}${issues.length ? ' is-invalid' : ''}">
         <td class="fv-rule-select"><input type="checkbox" ${isSelected ? 'checked' : ''} data-fv-onchange="toggleRuleSelection('${type}','${escapeHtml(rule.id)}',this.checked)" aria-label="${escapeHtml(surfaceT('settings.rules.select-rule', 'Select rule $1', globalIndex + 1))}"><button type="button" draggable="true" data-rule-drag aria-label="${escapeHtml(surfaceT('settings.rules.move-rule', 'Move rule $1. Use Up or Down arrow keys.', globalIndex + 1))}">${svg('grip')}</button></td>
         <td>${globalIndex + 1}</td><td><span class="fv-rule-folder">${svg('folder')}${escapeHtml(folderLabel)}</span></td>
@@ -7360,7 +7331,14 @@ const buildRuleRowHtml = (type, rule, globalIndex, isSelected) => {
 };
 
 const renderedRulesTableMarkup = new WeakMap();
+const clearRulePreview = type => {
+    lastRulePreviewRowsByType[type] = null;
+    document.getElementById(type + '-rule-sim-output')?.replaceChildren();
+    getRulesWorkspaceApi().clearMaintenance(type);
+};
 const renderRulesTable = (type) => {
+    const prior = lastRulePreviewRowsByType[type];
+    if (prior && prior.clientSignature !== rulePreviewInputSignature(type)) clearRulePreview(type);
     getRulesWorkspaceApi().hydrateIcons();
     const rulesBody = $(`#${type}-rules`);
     const rulesNode = rulesBody[0];
@@ -8180,9 +8158,9 @@ const renderTable = (type) => {
         ? statusSnapshotByType[type]
         : {};
     const rowData = new Map();
-    const nextStatusSnapshot = buildStatusSnapshot(type, ordered, memberSnapshot, infoByType[type] || {}, rowData);
     const runtimeState = runtimeHydrationStateByType[type] || 'pending';
     const runtimeReady = runtimeState === 'ready';
+    const nextStatusSnapshot = buildStatusSnapshot(type, ordered, memberSnapshot, infoByType[type] || {}, rowData, hierarchyMeta, runtimeReady);
     const healthMetrics = runtimeReady
         ? buildTypeHealthMetrics(type, ordered, memberSnapshot, prefsByType[type], rowData, membership)
         : null;
@@ -9700,7 +9678,19 @@ const reorderAutoRule = async (type, ruleId, targetId, after = false) => {
     if (!rules) return;
     const orderedRules = ruleTemplatesModule?.isExplicitCatchAll ? [...rules.filter(rule => !ruleTemplatesModule.isExplicitCatchAll(rule)), ...rules.filter(ruleTemplatesModule.isExplicitCatchAll)] : rules;
     try {
-        prefsByType[type] = await postPrefs(type, { ...prefsByType[type], autoRules: orderedRules });
+        const saved = await getRulesWorkspaceApi().reviewOrder(type, orderedRules, ruleId);
+        if (!saved) return;
+        const confirmed = utils.normalizePrefs({ ...saved.prefs, _metadata: saved.metadata });
+        if (diagnosticsPrefsCoordinator) {
+            prefsByType[type] = diagnosticsPrefsCoordinator.reconcile(type, confirmed, { restoreOutbox: false, notifyPeers: true });
+        } else if (saved.metadata.prefsRevision >= readSettingsPrefsRevision(prefsByType[type])) {
+            prefsByType[type] = confirmed;
+        }
+        clearRulePreview(type);
+        if (type === 'docker' && saved.dockerOrderSync) {
+            reportFolderReorderDockerSync(type, saved.dockerOrderSync, true);
+        }
+        if (!diagnosticsPrefsCoordinator) renderTable(type);
         renderRulesTable(type);
     } catch (error) {
         showError(surfaceT("common.repair.rule-reorder-failed-a25aec", "Rule reorder failed"), error);
@@ -10572,8 +10562,11 @@ const rulePreviewInputSignature = (type) => utils.getMembershipSignature({
 const runRuleSimulator = async (type) => {
     const resolvedType = type === 'vm' ? 'vm' : 'docker';
     const pending = { clientSignature: rulePreviewInputSignature(resolvedType) };
+    clearRulePreview(resolvedType);
     lastRulePreviewRowsByType[resolvedType] = pending;
     try {
+        await diagnosticsPrefsCoordinator?.flush(resolvedType);
+        if (lastRulePreviewRowsByType[resolvedType] !== pending) return;
         const response = await apiGetJson('/plugins/folderview.plus/server/rule_preview.php?type=' + resolvedType);
         if (lastRulePreviewRowsByType[resolvedType] !== pending) return;
         if (pending.clientSignature !== rulePreviewInputSignature(resolvedType)) {
@@ -10581,16 +10574,20 @@ const runRuleSimulator = async (type) => {
         }
         if (!response?.ok || !response?.preview || !Array.isArray(response.preview.rows)) throw new Error(response?.error || 'Rule preview assignment transaction failed.');
         const preview = response.preview;
-        const rows = preview.rows.map((row) => ({ ...row, folder: row.folderName || '-', rule: row.matchedRule ? ruleDescription(row.matchedRule) : '-' }));
-        lastRulePreviewRowsByType[resolvedType] = { ...preview, rows, clientSignature: pending.clientSignature };
+        if (preview.prefsRevision != null && preview.prefsRevision !== readSettingsPrefsRevision(prefsByType[resolvedType])) {
+            throw new Error(surfaceT("common.server.rules-preview-changed", "The preview changed. Run the preview again before applying."));
+        }
+        const rows = preview.rows;
         renderRulePreviewRows(resolvedType, rows);
+        getRulesWorkspaceApi().setMaintenance(resolvedType, preview, pending.clientSignature);
+        lastRulePreviewRowsByType[resolvedType] = { ...preview, rows, clientSignature: pending.clientSignature };
         await trackDiagnosticsEvent({ eventType: 'rule_simulator', type: resolvedType, details: {
             total: rows.length, assigned: rows.filter((row) => row.result === 'assigned').length,
             blocked: rows.filter((row) => row.result === 'blocked').length, unassigned: rows.filter((row) => row.result === 'unassigned').length
         } });
     } catch (error) {
         if (lastRulePreviewRowsByType[resolvedType] !== pending) return;
-        lastRulePreviewRowsByType[resolvedType] = null;
+        clearRulePreview(resolvedType);
         showError(surfaceT("common.repair.rule-preview-assignment-failed-7eb267", "Rule preview assignment failed"), error);
     }
 };
@@ -10635,7 +10632,7 @@ const applyRuleSimulatorAssignments = (type) => {
                 await trackDiagnosticsEvent({ eventType: 'rule_preview_apply', type: resolvedType, details: { folderCount, itemCount: targetRows.length, assignedCount, skippedInvalidCount, failedCount: 0 } });
                 await offerUndoAction(resolvedType, backup, 'Rule preview assignment');
             } catch (error) {
-                lastRulePreviewRowsByType[resolvedType] = null;
+                if (lastRulePreviewRowsByType[resolvedType] === preview) clearRulePreview(resolvedType);
                 showError(surfaceT("common.repair.rule-preview-assignment-failed-7eb267", "Rule preview assignment failed"), error);
             }
         });

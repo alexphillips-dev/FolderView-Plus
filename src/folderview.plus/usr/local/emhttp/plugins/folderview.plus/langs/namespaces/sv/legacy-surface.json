@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "sv",
         "namespace": "legacy-surface",
-        "content-revision": "b37c28eddf72162e886214765b7ae7693ef3c401b2faebe5dd1263d7980c562d"
+        "content-revision": "3d79f0f5cbaab8b166101f5724fc16c5a53d8670902dde2e73643ce669b18194"
     },
     "legacy.surface.0008eb7acd3f7a56": "Bulkflyttning är inte tillgänglig",
     "legacy.surface.0012950979762d8c": "Välj en ögonblicksbild att återställa, ladda ner eller radera.",
@@ -2753,7 +2753,6 @@
     "legacy.surface.efefc76eb7b960af": "Backup historik",
     "legacy.surface.f001c47be3fa1414": "Valfritt steg",
     "legacy.surface.f034004b5893e59f": "Växla inställning",
-    "legacy.surface.f03ebf0453a5a10a": "Inga $1 är tillgängliga att förhandsgranska just nu.",
     "legacy.surface.f054bbc09408c30f": "Spelservrar",
     "legacy.surface.f0636dab915c3d68": "Skapa en manuell säkerhetskopia eller aktivera schemalagda säkerhetskopior för att hålla en återställningspunkt redo.",
     "legacy.surface.f065273f9498239e": "API för masstilldelningsbegäran är inte tillgängligt.",

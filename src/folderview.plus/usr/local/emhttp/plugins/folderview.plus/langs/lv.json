@@ -12,10 +12,10 @@
         "reviewed": true,
         "source-revision": "2026.08.10.1",
         "status": "complete",
-        "translated-messages": 4788,
-        "total-source-messages": 4788,
+        "translated-messages": 4824,
+        "total-source-messages": 4824,
         "content-revision": "97b6319fd042467e6b37ebd46d298391cf29fdda33cd082502a2b584a1cc9d4d",
-        "locale-content-revision": "8cdf4b5dd03cc2c17164070f071ed42bbf518a9802b14a9674c3290630b5f1b9"
+        "locale-content-revision": "d9ea9140c49015c2f15a11fb7b79979d399731a7f1f56257539a2b76921dc16d"
     },
     "add-folder": "Pievienot mapi",
     "up-to-date": "aktuāls",

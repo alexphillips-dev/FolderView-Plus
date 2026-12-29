@@ -19,7 +19,12 @@ test('Rules simulator reviews authoritative rows and applies only the reviewed d
             }
             return route.fulfill({json:{ok:true, preview:{digest, ready:true, issues:[],
                 assignments:applied ? [] : [{folderId:'fixture-folder-0', items:['server-reviewed-item']}],
-                rows:[{item:'server-reviewed-item', result:'assigned', folderId:'fixture-folder-0', folderName:'Authoritative destination', matchedRule:null, apply:!applied}]}}});
+                rows:[{item:'server-reviewed-item', result:'assigned', folderId:'fixture-folder-0', folderName:'Authoritative destination',
+                    matchedRule:null, change: applied ? 'unchanged' : 'move', apply:!applied, conflict:true,
+                    currentOwners:[{folderName:applied ? 'Authoritative destination' : 'Before'}], proposedOwners:[{folderName:'Authoritative destination'}],
+                    effectiveOwners:[{folderName:'<img src=bad>', ancestors:[{folderName:'Parent'}], sources:['manual','regex','label','rule']}],
+                    matches:[{index:0,ruleId:'rule-0',reason:'winner'},{index:1,ruleId:'rule-1',reason:'lower-priority'}]},
+                    {item:'excluded', result:'blocked', change:'blocked', apply:false}]}}});
         });
         await page.route('**/server/diagnostics.php*', route => route.fulfill({json:{ok:true}}));
         await page.route('**/server/backup.php*', route => route.fulfill({json:{ok:true, backups:[]}}));
@@ -32,6 +37,20 @@ test('Rules simulator reviews authoritative rows and applies only the reviewed d
         await page.locator('[data-fv-onclick="runRuleSimulator(\'docker\')"]').click();
         await page.waitForFunction(() => document.querySelector('#docker-rule-sim-output').textContent.includes('server-reviewed-item'));
         assert.match(await page.locator('#docker-rule-sim-output').textContent(), /Authoritative destination/);
+        const output = page.locator('#docker-rule-sim-output'), filter = output.locator('select');
+        await filter.selectOption('conflict');
+        const item = output.locator('article:visible');
+        assert.match(await item.innerText(), /Before → Authoritative destination/);
+        await item.locator('summary').press('Enter');
+        await item.locator('li').first().waitFor();
+        assert.match(await item.innerText(), /Parent › <img src=bad> · Manual assignment, Folder regex, Folder label, Automatic rule/);
+        assert.match(await item.innerText(), /#2 · Lower priority/);
+        assert.equal(await output.locator('img').count(), 0);
+        await filter.selectOption('unmatched');
+        assert.equal(await item.count(), 0);
+        await filter.selectOption('blocked');
+        assert.match(await item.innerText(), /excluded/);
+        assert.match(await output.innerText(), /Total changes: 1/);
         await page.locator('[data-fv-onclick="applyRuleSimulatorAssignments(\'docker\')"]').click();
         assert.match(await page.evaluate(() => window.fixturePreviewConfirmations.at(-1).text), /Existing manual assignments/);
         await page.evaluate(() => window.fixturePreviewConfirm(true));

@@ -239,33 +239,26 @@
         });
     };
 
-    // Regrouping replaces the rendered map. Command view keeps saved arrays, so
-    // its resolved membership snapshot also participates in invalidation.
+    // Regrouping replaces the rendered map, invalidating its member index.
     const folderIndexes = new WeakMap();
-    const lookupRuntimeFolders = (folders, changedNames, membershipSnapshot = null, getAncestors = null) => {
+    const lookupRuntimeFolders = (folders, changedNames, getAncestors = null) => {
         if (!folders || typeof folders !== 'object' || !changedNames) return null;
-        let index = folderIndexes.get(folders);
-        if (!index || index.snapshot !== membershipSnapshot) {
-            const byName = new Map();
+        let byName = folderIndexes.get(folders);
+        if (!byName) {
+            byName = new Map();
             for (const [id, folder] of Object.entries(folders)) {
                 const members = folder?.containers;
-                if (!members || typeof members !== 'object') return null;
-                const names = Array.isArray(members)
-                    ? membershipSnapshot?.byFolder?.[id]?.liveMembers
-                    : Object.keys(members);
-                // Unresolved legacy membership requires the existing full scan.
-                if (!Array.isArray(names)) return null;
-                for (const name of names) {
+                if (!members || typeof members !== 'object' || Array.isArray(members)) return null;
+                for (const name of Object.keys(members)) {
                     if (!byName.has(name)) byName.set(name, []);
                     byName.get(name).push(id);
                 }
             }
-            index = { snapshot: membershipSnapshot, byName };
-            folderIndexes.set(folders, index);
+            folderIndexes.set(folders, byName);
         }
         const affected = new Set();
         for (const name of changedNames) {
-            for (const id of index.byName.get(name) || []) affected.add(id);
+            for (const id of byName.get(name) || []) affected.add(id);
         }
         // Use the page's current, normalized hierarchy, including optimistic moves.
         if (getAncestors) {

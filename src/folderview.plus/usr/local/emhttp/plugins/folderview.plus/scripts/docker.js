@@ -82,7 +82,6 @@ const dockerRuntimeActionsModule = window.FolderViewPlusDockerRuntimeActions || 
 const dockerHostGuardsModule = window.FolderViewPlusDockerHostGuards || null;
 const dockerRuntimeDiagnosticsModule = window.FolderViewPlusDockerRuntimeDiagnostics || null;
 const dockerRuntimeReconcileModule = window.FolderViewPlusDockerRuntimeReconcile || null;
-const dockerCommandViewModule = window.FolderViewPlusDockerCommandView || null;
 const dockerRuntimeColumnControllerModule = window.FolderViewPlusFoundationModules?.dockerColumnController || null;
 const dockerT = (key, fallback = '', ...params) => (
     window.FolderViewPlusI18n?.t(key, fallback, ...params) || fallback || key
@@ -988,101 +987,6 @@ const resumeDockerEditorOrder = dockerRuntimeActionsModule?.createEditorOrderSyn
     confirm: (options) => window.FolderViewPlusUI.confirm(options),
     isPageCurrent: () => !dockerRuntimePageDisposed
 }) || (() => {});
-const buildDockerIsolatedViewDeps = () => ({
-    resumeDockerEditorOrder,
-    window,
-    document,
-    $,
-    utils,
-    grouping: dockerFolderGroupingModule,
-    escapeHtml: (value) => escapeHtml(value),
-    parseJsonPayloadSafe: (payload) => parseJsonPayloadSafe(payload),
-    normalizeDockerRuntimeInfoMap,
-    mergeDockerRuntimeDetailInfoMap: (details, accepted) => getDockerRuntimeInfoApi().mergeDockerRuntimeDetailInfoMap(details, accepted),
-    reorderFolderSlotsInBaseOrder: (baseOrder, folders, prefs, containersInfo) => reorderFolderSlotsInBaseOrder(baseOrder, folders, prefs, containersInfo),
-    buildFolderDepthById: (folders) => buildFolderDepthById(folders),
-    buildFolderHierarchy: (folders) => buildFolderHierarchy(folders),
-    buildFolderMatchCache: (orderSnapshot, containersInfo, folders, prefs) =>
-        buildDockerFolderMatchCache(orderSnapshot, containersInfo, folders, prefs),
-    readDockerHostOrderFromDom: () => readDockerHostOrderFromDom(),
-    resolveRequestBundle: (options = {}) => {
-        if (
-            options?.forceRefresh !== true
-            && folderReq
-            && folderReq.consumed !== true
-            && Array.isArray(folderReq.render)
-            && folderReq.render.length > 0
-        ) {
-            folderReq.consumed = true;
-            return folderReq;
-        }
-        folderReq = buildDockerFolderReq({
-            liveUpdateStatus: isDockerHostUpdateSyncSuspended()
-        });
-        folderReq.consumed = true;
-        return folderReq;
-    },
-    setRuntimeState: (snapshot = {}) => {
-        const folders = snapshot?.folders && typeof snapshot.folders === 'object' ? snapshot.folders : {};
-        globalFolders = folders;
-        getDockerRuntimeInfoApi().setMembershipSnapshot(utils.getMembershipSnapshotFromCache(snapshot.matchCache));
-        dockerFolderHierarchy = snapshot?.hierarchy && typeof snapshot.hierarchy === 'object'
-            ? snapshot.hierarchy
-            : buildFolderHierarchy(folders);
-        dockerRuntimeInfoByName = snapshot?.runtimeInfoByName && typeof snapshot.runtimeInfoByName === 'object'
-            ? snapshot.runtimeInfoByName
-            : {};
-        folderTypePrefs = applyDockerPinnedFolderPrefsOverride(
-            dockerPrefsCoordinator
-                ? dockerPrefsCoordinator.reconcile('docker', snapshot?.prefs || {})
-                : (snapshot?.prefs || {})
-        );
-        lastAppliedRuntimePrefs = folderTypePrefs;
-        dockerRuntimeLastRenderGeneration = Number(snapshot?.generation || dockerRuntimeLastRenderGeneration || 0);
-        lastLiveRefreshStateSignature = String(snapshot?.stateSignature || lastLiveRefreshStateSignature || '');
-        lastLiveRefreshStateEntityCount = Object.keys(dockerRuntimeInfoByName || {}).length;
-        resolveDockerStrictPerformanceProfile(folderTypePrefs, globalFolders, dockerRuntimeInfoByName);
-        dockerRuntimeStateStore.set({
-            pinnedFolderIds: Array.isArray(folderTypePrefs?.pinnedFolderIds) ? [...folderTypePrefs.pinnedFolderIds] : []
-        });
-        applyRuntimePrefs(folderTypePrefs);
-        queueDockerRuntimePrivacyServerReconcile(folderTypePrefs);
-    },
-    getScopedRuntimeContainersForFolder: (folderId, includeDescendants = true) =>
-        getScopedRuntimeContainersForFolder(folderId, includeDescendants),
-    summarizeFolderActionCounts: (containersMap) => summarizeFolderActionCounts(containersMap),
-    buildStateSignature: (source, fromStateMode = false) => buildDockerStateSignature(source, fromStateMode),
-    readPinnedFolderIds: (prefs = {}) => Array.isArray(prefs?.pinnedFolderIds) ? prefs.pinnedFolderIds : [],
-    isFolderLocked: (folderId) => isDockerFolderLocked(folderId),
-    createFolderBtn: () => createFolderBtn(),
-    editFolder: (id, options = {}) => editFolder(id, options),
-    actionFolder: (id, action, options = {}) => actionFolder(id, action, options),
-    updateFolder: (id, options = {}) => updateFolder(id, options),
-    forceUpdateFolder: (id, options = {}) => forceUpdateFolder(id, options),
-    getSafeWebuiUrl: (value) => getSafeWebuiUrl(value),
-    openFolderWebuisFromMenu: (id, runningOnly = true, includeDescendants = false, profileId = '') =>
-        openFolderWebuisFromMenu(id, runningOnly, includeDescendants, profileId),
-    openWebuiInNewTab: (url) => openWebuiInNewTab(url),
-    openWebuiPopupWindow: (url, targetName = '_blank') => openWebuiPopupWindow(url, targetName),
-    openTerminal: (type, containerName, shellValue) => openTerminal(type, containerName, shellValue),
-    appendDockerPreviewActionButtons: ($target, settings = {}, containerName = '', shellValue = '/bin/sh', webuiUrl = '', options = {}) =>
-        appendDockerPreviewActionButtons($target, settings, containerName, shellValue, webuiUrl, options),
-    toggleFolderPin: (folderId) => toggleDockerFolderPin(folderId),
-    toggleFolderLock: (folderId) => toggleDockerFolderLock(folderId),
-    queueLoadlistRefresh: (options = {}) => queueLoadlistRefresh(options),
-    debugEnabled: FOLDER_VIEW_DEBUG_MODE
-});
-const getDockerCommandViewApi = () => {
-    if (
-        !dockerCommandViewApi
-        && dockerCommandViewModule
-        && window.FolderViewPlusDockerCommandViewModuleLoaded === true
-        && typeof dockerCommandViewModule.createApi === 'function'
-    ) {
-        dockerCommandViewApi = dockerCommandViewModule.createApi(buildDockerIsolatedViewDeps());
-    }
-    return dockerCommandViewApi;
-};
 const buildDockerDiagnosticsCorrelationContext = () => ({
     currentPage: String(location?.pathname || ''),
     listViewMode: readDockerListViewMode(),
@@ -3435,7 +3339,7 @@ const scheduleDockerPostRenderPolish = (folderIds = []) => {
 const normalizeDockerPageViewMode = (value) => (
     typeof utils.normalizeRuntimePageViewMode === 'function'
         ? utils.normalizeRuntimePageViewMode(value)
-        : (['host', 'command'].includes(String(value || '').trim().toLowerCase()) ? String(value || '').trim().toLowerCase() : 'folderview')
+        : (String(value || '').trim().toLowerCase() === 'host' ? 'host' : 'folderview')
 );
 
 const resolveDockerPageViewMode = (prefs = folderTypePrefs) => normalizeDockerPageViewMode(
@@ -3544,13 +3448,6 @@ const resolveDockerBootstrapPrefsFromRequestBundle = async (requestBundle) => {
         return nextPrefs;
     } catch (_error) {
         return ensureDockerBootstrapPrefs();
-    }
-};
-
-const unmountDockerCommandView = () => {
-    const commandViewApi = getDockerCommandViewApi();
-    if (commandViewApi && typeof commandViewApi.unmount === 'function') {
-        commandViewApi.unmount();
     }
 };
 
@@ -3695,12 +3592,6 @@ const restoreDockerNativeHostList = async (requestBundle = null) => {
     };
 };
 
-const unmountDockerIsolatedViews = (exceptMode = '') => {
-    if (exceptMode !== 'command') {
-        unmountDockerCommandView();
-    }
-};
-
 const queueDockerRuntimeRenderForPageViewMode = (options = {}) => {
     const widthBootstrapGeneration = beginDockerRuntimeWidthBootstrap();
     dockerRuntimeWidthState.pendingRenderGeneration = widthBootstrapGeneration;
@@ -3727,7 +3618,6 @@ const queueDockerRuntimeRenderForPageViewMode = (options = {}) => {
             if (dockerRuntimePageDisposed || requestBundle.generation !== dockerBootstrapGeneration) return releaseWidthBootstrap();
             const mode = resolveDockerPageViewMode(prefs);
             if (mode === 'host') {
-                unmountDockerIsolatedViews();
                 requestBundle.consumed = true;
                 releaseWidthBootstrap();
                 markDockerFatalBannerStep('Docker host list mode active');
@@ -3745,28 +3635,11 @@ const queueDockerRuntimeRenderForPageViewMode = (options = {}) => {
                         hideDockerRuntimeLoadingOverlay();
                         hideDockerRuntimeLoadingRow();
                     });
-            } else if (mode === 'command') {
-                clearDockerUnassignedGroup();
-                unmountDockerIsolatedViews('command');
-                releaseWidthBootstrap();
-                markDockerFatalBannerStep('Docker command view active');
-                recordDockerFatalBannerAction('Docker command view active');
-                const commandViewApi = getDockerCommandViewApi();
-                if (commandViewApi && typeof commandViewApi.mount === 'function') {
-                    return commandViewApi.mount({
-                        suppressLoadingUi: isDockerHostUpdateSyncSuspended()
-                    });
-                }
-                markDockerFatalBannerStep('Docker command view unavailable, falling back to host list');
-                recordDockerFatalBannerAction('Docker command view unavailable');
-                return;
             }
-            unmountDockerIsolatedViews();
             dockerHostLoadOwnsLoadingUi = true;
             queueCreateFoldersRender();
         })
         .catch(() => {
-            unmountDockerIsolatedViews();
             ensureDockerFolderReqForHostRender();
             dockerHostLoadOwnsLoadingUi = true;
             queueCreateFoldersRender();
@@ -3852,12 +3725,9 @@ if (dockerRuntimeActionBarModule && typeof dockerRuntimeActionBarModule.createAp
     });
 }
 window.FolderViewPlusDockerRuntimeInternals = Object.assign(window.FolderViewPlusDockerRuntimeInternals || {}, {
-    buildDockerIsolatedViewDeps,
-    getDockerCommandViewApi,
     restoreDockerNativeHostList,
     fetchDockerBootstrapPrefs,
     ensureDockerBootstrapPrefs,
-    unmountDockerIsolatedViews,
     queueDockerRuntimeRenderForPageViewMode,
     summarizeDockerRuntimeToolbarState: () => dockerRuntimeActionBarApi?.summarize() || {},
     applyDockerRuntimeToolbarFilterState,
@@ -7193,7 +7063,6 @@ let folderobserverConfig = {
 };
 let folderReq = { render: [], fullInfo: null, generation: 0 };
 let folderTypePrefs = utils.normalizePrefs({});
-let dockerCommandViewApi = null;
 let dockerBootstrapPrefsPromise = null;
 let queuedLoadlistTimer = null;
 let queuedLoadlistOptions = null;
@@ -7529,16 +7398,6 @@ const refreshDockerRuntimeStateInPlace = (options = {}) => {
     dockerRuntimeRefreshQueue = queued.then(() => undefined, () => undefined);
     return queued;
 };
-const readDockerHostOrderFromDom = () => {
-    const order = [];
-    document.querySelectorAll('#docker_list > tr.sortable').forEach((row) => {
-        if (row.classList.contains('folder')) return;
-        const name = readDockerContainerNameFromHostRow(row);
-        if (name) order.push(name);
-    });
-    return order;
-};
-
 const waitForDockerRenderFrame = () => new Promise((resolve) => {
     if (typeof window.requestAnimationFrame === 'function') {
         window.requestAnimationFrame(() => resolve());
@@ -7722,7 +7581,7 @@ function buildDockerFolderReq(options = {}) {
     const requestFullInfo = () => requestDockerRuntimeDetails(createDockerRuntimeRequest);
     if (!runtimeSnapshotApi || typeof runtimeSnapshotApi.createProjectedBundle !== 'function') {
         return {
-            generation, isCurrent,
+            generation,
             consumed: false,
             render: legacyRenderFactories.map((factory) => factory()),
             fullInfo: requestFullInfo
@@ -7738,7 +7597,7 @@ function buildDockerFolderReq(options = {}) {
     });
     let snapshot = null;
     return {
-        generation, isCurrent,
+        generation,
         consumed: false,
         getSnapshot: () => snapshot,
         render: runtimeSnapshotApi.createProjectedBundle(

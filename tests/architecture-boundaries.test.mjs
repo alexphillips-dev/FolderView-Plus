@@ -17,7 +17,7 @@ test('all FolderView Plus page and loader script graphs are contract-guarded', (
     assert.deepEqual(result.failures, []);
     assert.equal(result.pageCount, 5);
     assert.equal(result.sourceCount, 8);
-    assert.equal(result.referenceCount, 402);
+    assert.equal(result.referenceCount, 401);
 });
 
 test('the membership script preserves both foundation namespaces in browser and CommonJS', () => {
@@ -203,8 +203,8 @@ test('file budgets have non-increasing audit histories and explicit reduction ta
 
 test('new browser and PHP modules cannot silently expand the legacy inventory', () => {
     assert.deepEqual(architecture.modulePolicy.legacyUncontractedBrowserScripts, {
-        count: 96,
-        sha256: '4975b2b3196fbade0722248292307f24effa2c8499d4cd403f38ef11e1bb6643'
+        count: 95,
+        sha256: '336ba16eae1bffe46219e3ead49c1e28461c683d2b63a099f67a49c2fa155a37'
     });
     assert.deepEqual(architecture.modulePolicy.legacyUncontractedServerPhp, {
         count: 40,

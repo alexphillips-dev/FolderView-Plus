@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ar",
         "namespace": "docker",
-        "content-revision": "9a7f8190ae49cd842995b8d616a88e049e725ac6b2a70d4e15bd85ae24d2286d"
+        "content-revision": "7f5182f4147aca8b8ce06b0e69f8aa3ebe6157f849dd32c0acc2af6711906897"
     },
     "docker.folder.move-reload": "تم تغيير تكوين المجلد. قم بالتحديث قبل نقل المجلد مرة أخرى.",
     "docker.folder.delete-branch-review": "هل تريد حذف مجلدات $1 في هذا الفرع؟ سيقوم FolderView Plus بحفظ نسخة احتياطية أولاً.",
@@ -35,7 +35,6 @@
     "docker.update.status-unavailable": "حالة التحديث غير متاحة",
     "docker.views.folderview": "عرض المجلد",
     "docker.views.host": "قائمة المضيفين",
-    "docker.views.command": "القيادة",
     "docker.privacy.label": "الخصوصية",
     "docker.privacy.options": "خيارات الخصوصية",
     "docker.privacy.dialog-label": "خيارات خصوصية Docker",

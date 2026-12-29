@@ -87,11 +87,10 @@ Expanding a folder shows its native Unraid rows. Collapsing it returns to the co
 
 ## Runtime page views
 
-The Docker page View menu provides three supported modes:
+The Docker page View menu offers two views.
 
 - **FolderView** groups native rows into the saved folder hierarchy.
 - **Host list** restores Unraid's normal Docker table without FolderView grouping.
-- **Command** presents a folder-oriented command surface while retaining access to native container actions.
 
 Changing views does not delete folder configuration. Use `Reset view` to clear temporary toolbar filters and return to the normal unfiltered state.
 

@@ -774,11 +774,6 @@ test('normalizePrefs supports theme compatibility mode and sanitizes invalid val
     });
     assert.equal(hostListMode.pageViewMode, 'host');
 
-    const commandViewMode = utils.normalizePrefs({
-        pageViewMode: 'COMMAND'
-    });
-    assert.equal(commandViewMode.pageViewMode, 'command');
-
     const removedTreeExplorerMode = utils.normalizePrefs({
         pageViewMode: 'TREE-EXPLORER'
     });

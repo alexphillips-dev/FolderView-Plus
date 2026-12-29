@@ -15,11 +15,11 @@ const memberId = 'a'.repeat(64);
 const state = { member: { id: memberId, running: true }, sibling: { id: 'b'.repeat(64), running: false },
     outside: { id: 'c'.repeat(64), running: true } };
 
-function fixture(command = false) {
+function fixture(unrendered = false) {
     const folders = {
-        parent: { name: 'Parent', containers: command ? [] : {}, status: { expanded: true } },
-        child: { name: 'Child', parentId: 'parent', containers: command ? [] : { member: {} }, regex: '^member$' },
-        other: { name: 'Other', containers: command ? ['sibling'] : { sibling: {} } }
+        parent: { name: 'Parent', containers: unrendered ? [] : {}, status: { expanded: true } },
+        child: { name: 'Child', parentId: 'parent', containers: unrendered ? [] : { member: {} }, regex: '^member$' },
+        other: { name: 'Other', containers: unrendered ? ['sibling'] : { sibling: {} } }
     };
     const maps = [], statuses = [], full = [], events = {}, window = {};
     vm.runInNewContext(read('folderviewplus.runtime-snapshot.js'), { window, Set });
@@ -86,8 +86,8 @@ test('Unassigned Docker changes patch native rows without refreshing any folder'
 });
 
 test('Unresolved saved arrays and explicit full refreshes retain the full Docker reconciliation path', () => {
-    for (const [command, names] of [[true, ['member']], [false, null]]) {
-        const { context, maps, full, events } = fixture(command);
+    for (const [unrendered, names] of [[true, ['member']], [false, null]]) {
+        const { context, maps, full, events } = fixture(unrendered);
         context.sync(names);
         assert.deepEqual(maps, ['Parent', 'Child', 'Other']);
         assert.deepEqual(events.rows, Object.keys(state));
@@ -96,8 +96,9 @@ test('Unresolved saved arrays and explicit full refreshes retain the full Docker
     }
 });
 
-test('Command membership includes rule matches and still requests regrouping on an identity change', () => {
-    const { context, api, folders, maps, events } = fixture(true);
+test('Docker requests regrouping on an identity change even after a targeted refresh', () => {
+    const { context, api, maps, events } = fixture();
+    const folders = { child: { name: 'Child', containers: ['member'] } };
     api.setMembershipSnapshot(utils.buildMembershipSnapshot({ type: 'docker', folders,
         infoByName: context.dockerRuntimeInfoByName, names: Object.keys(state) }));
     context.sync(['member']);

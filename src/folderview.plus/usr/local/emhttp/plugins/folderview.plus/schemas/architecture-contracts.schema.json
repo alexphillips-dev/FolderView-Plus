@@ -175,7 +175,6 @@
       "scripts/folderviewplus.settings-tree.js": { "limit": 862, "target": 500, "history": [862] },
       "scripts/folderviewplus.prefs-store.js": { "limit": 854, "target": 600, "history": [854] },
       "scripts/folder.editor.rules.js": { "limit": 788, "target": 500, "history": [830, 788] },
-      "scripts/docker.runtime.command-view.js": { "limit": 792, "target": 600, "history": [792] },
       "scripts/docker.runtime.column-controller.js": { "limit": 847, "target": 500, "history": [847] },
       "scripts/folderviewplus.request.js": { "limit": 757, "target": 600, "history": [757] },
       "scripts/folderviewplus.csp-events.js": { "limit": 300, "target": 240, "history": [300] },
@@ -226,8 +225,8 @@
   "consumerScopes": ["settings", "docker", "vm", "dashboard", "folder-editor", "plugin-pages", "server-endpoints", "scheduled-backup-cli"],
   "modulePolicy": {
     "legacyUncontractedBrowserScripts": {
-      "count": 96,
-      "sha256": "4975b2b3196fbade0722248292307f24effa2c8499d4cd403f38ef11e1bb6643"
+      "count": 95,
+      "sha256": "336ba16eae1bffe46219e3ead49c1e28461c683d2b63a099f67a49c2fa155a37"
     },
     "legacyUncontractedServerPhp": {
       "count": 40,
@@ -2607,7 +2606,7 @@
   ],
   "browserGlobals": {
     "namespacePrefixes": ["FolderViewPlus", "FolderViewDocker", "FolderViewIconPickerRuntime", "FolderViewIconPicker"],
-    "multiOwnerGlobals": ["FolderViewPlusDockerCommandViewModuleLoaded", "FolderViewPlusDockerHostCompatibilityController", "FolderViewPlusDockerHostCompatibilityDecision", "FolderViewPlusEnsureAccentControlPlacement", "FolderViewPlusFatalRuntimeContext", "FolderViewPlusFolderEditorRuntimeBootStage", "FolderViewPlusFolderEditorRuntimeLastError", "FolderViewPlusFolderEditorRuntimeLoaded", "FolderViewPlusFoundationModules", "FolderViewPlusMemberIdentityDiagnostics", "FolderViewPlusRefreshModernEditorChromeLayout", "FolderViewPlusReportFolderEditorBootstrap", "FolderViewPlusRevealModernEditorStage"],
+    "multiOwnerGlobals": ["FolderViewPlusDockerHostCompatibilityController", "FolderViewPlusDockerHostCompatibilityDecision", "FolderViewPlusEnsureAccentControlPlacement", "FolderViewPlusFatalRuntimeContext", "FolderViewPlusFolderEditorRuntimeBootStage", "FolderViewPlusFolderEditorRuntimeLastError", "FolderViewPlusFolderEditorRuntimeLoaded", "FolderViewPlusFoundationModules", "FolderViewPlusMemberIdentityDiagnostics", "FolderViewPlusRefreshModernEditorChromeLayout", "FolderViewPlusReportFolderEditorBootstrap", "FolderViewPlusRevealModernEditorStage"],
     "ambientFallbacks": ["CustomEvent", "EventSource", "IntersectionObserver", "WebSocket", "alert", "cancelAnimationFrame", "className", "fetch", "getComputedStyle", "hidden", "id", "innerHTML", "matchMedia", "name", "querySelectorAll", "requestAnimationFrame", "requestIdleCallback", "swal"],
     "hostCompatibilityGlobals": ["addDockerContainerContext", "addDockerFolderContext", "addVMContext", "addVMFolderContext", "ajaxVMDispatch", "ajaxVMDispatchconsole", "ajaxVMDispatchconsoleRV", "eventControl", "expandFolderDocker", "expandFolderVM", "folderi18n", "fvplusCpuCores", "listview", "listview_original", "loadlist", "loadlist_original", "openDocker", "openTerminal", "updateContainer"],
     "bridgeFiles": ["folderviewplus.activity-diagnostics.js", "folderviewplus.folder-editor.js", "folderviewplus.runtime-parity.js", "folderviewplus.settings-sections.js", "folderviewplus.setup-assistant.js", "folderviewplus.smart-detect-config.js", "folderviewplus.starter-templates.js"],

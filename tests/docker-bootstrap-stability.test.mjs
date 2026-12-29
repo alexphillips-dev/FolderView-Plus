@@ -14,9 +14,6 @@ const dockerCss = fs.readFileSync(
     path.join(repoRoot, 'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/styles/docker.css'),
     'utf8'
 );
-const isolatedViewSources = [
-    'docker.runtime.command-view.js'
-].map((file) => fs.readFileSync(path.join(scriptsRoot, file), 'utf8'));
 
 test('Aurora header suppression is active before the Docker dependency stack and runtime', () => {
     const page = fs.readFileSync(path.join(repoRoot, 'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/folderview.plus.Docker.page'), 'utf8');
@@ -51,9 +48,6 @@ test('full Docker runtime details begin only after the lightweight folder render
     assert.doesNotMatch(dockerJs, /runtimeSnapshotApi\.buildUrl\('docker', 'full'/);
     assert.match(dockerJs, /const suppliedRequest = typeof fullInfoSource === 'function'[\s\S]*fullInfoSource\(\)/);
     assert.match(dockerJs, /scheduleDockerPostRenderPolish\(Object\.keys\(globalFolders\)\);[\s\S]*queueDockerDeferredRuntimeInfoHydration/);
-    for (const source of isolatedViewSources) {
-        assert.match(source, /const fullInfoRequest = typeof requestBundle\.fullInfo === 'function'[\s\S]*requestBundle\.fullInfo\(\)/);
-    }
 });
 
 test('Docker folder construction suppresses intermediate width measurements and performs one stabilized pass', () => {

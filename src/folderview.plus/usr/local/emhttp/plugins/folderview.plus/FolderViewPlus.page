@@ -342,7 +342,6 @@ if (!empty($fvplusRuntimeConflicts)) {
                         <select id="docker-page-view-mode" data-fv-onchange="changeRuntimePref('docker', 'pageViewMode', this.value)">
                             <option value="folderview">FolderView</option>
                             <option value="host">No FolderView (host list only)</option>
-                            <option value="command">Command view</option>
                         </select>
                     </label>
                     <div class="fv-setting-inline-pair">

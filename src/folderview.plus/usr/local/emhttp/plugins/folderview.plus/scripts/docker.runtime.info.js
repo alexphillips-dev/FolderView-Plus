@@ -82,7 +82,7 @@
         let membershipSnapshot = null;
         const setMembershipSnapshot = (snapshot) => { membershipSnapshot = snapshot || null; };
         const lookupRuntimeFolders = changedNames => deps.lookupRuntimeFolders?.(
-            getGlobalFolders(), changedNames, membershipSnapshot, deps.getFolderAncestors) ?? null;
+            getGlobalFolders(), changedNames, deps.getFolderAncestors) ?? null;
         const membershipInputsChanged = (infoByName) => Boolean(membershipSnapshot && deps.utils
             && deps.utils.getMembershipSignature({ ...membershipSnapshot.configuration, names: membershipSnapshot.names, infoByName }) !== membershipSnapshot.signature);
         let lastScopedRuntime = null, scopedFacts = new Map(), scopedPrefixes = new Map();
@@ -91,8 +91,7 @@
             let names;
             if (Array.isArray(folder.containers)) {
                 const id = Object.keys(getGlobalFolders()).find(key => getGlobalFolders()[key] === folder);
-                names = membershipSnapshot?.byFolder[id]?.liveMembers ?? (deps.readEffectiveFolderNames
-                    ? deps.readEffectiveFolderNames(folder) : memberModel.getLiveManualNames('docker', folder, runtime));
+                names = membershipSnapshot?.byFolder[id]?.liveMembers ?? memberModel.getLiveManualNames('docker', folder, runtime);
             } else names = readFolderContainerNames(folder.containers);
             if (!membershipSnapshot?.factsByName) return names;
             if (runtime !== lastScopedRuntime) {
@@ -645,7 +644,7 @@
             const runtime = folder.runtimeContainers;
             const containers = folder.containers;
             const names = readEffectiveFolderNames(folder);
-            if (!names.length && !membershipSnapshot && typeof deps.readEffectiveFolderNames !== 'function') {
+            if (!names.length && !membershipSnapshot) {
                 return (runtime && typeof runtime === 'object' && !Array.isArray(runtime)) ? runtime : {};
             }
             const sourceMap = (containers && typeof containers === 'object' && !Array.isArray(containers)) ? containers : {};

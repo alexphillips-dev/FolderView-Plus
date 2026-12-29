@@ -6555,7 +6555,7 @@ const renderRuntimeControls = (type) => {
     $(`#${type}-page-view-mode`).val(
         typeof utils.normalizeRuntimePageViewMode === 'function'
             ? utils.normalizeRuntimePageViewMode(prefs.pageViewMode)
-            : (['host', 'command'].includes(String(prefs.pageViewMode || '').trim().toLowerCase()) ? String(prefs.pageViewMode || '').trim().toLowerCase() : 'folderview')
+            : (String(prefs.pageViewMode || '').trim().toLowerCase() === 'host' ? 'host' : 'folderview')
     );
     $(`#${type}-theme-compat-mode`).val(resolveThemeCompatibilityMode(prefs.themeCompatibilityMode));
     syncRuntimeDependentFields(type);

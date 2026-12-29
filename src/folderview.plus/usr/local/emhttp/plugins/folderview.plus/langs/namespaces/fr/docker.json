@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "fr",
         "namespace": "docker",
-        "content-revision": "380a80a68e477f0eb59db3c57431ad5b3cfc336355c2bb3921fa0496488cca5e"
+        "content-revision": "b9ad7c05dca6f2a4d386488ae9e53bb0687bddd9acc67c4bad969d65dbed2053"
     },
     "docker.folder.move-reload": "La configuration du dossier a été modifiée. Actualisez avant de déplacer à nouveau le dossier.",
     "docker.folder.delete-branch-review": "Supprimer $1 dossiers dans cette branche ? FolderView Plus créera d'abord une sauvegarde.",
@@ -35,7 +35,6 @@
     "docker.update.status-unavailable": "Statut de mise à jour indisponible",
     "docker.views.folderview": "Vue Dossier",
     "docker.views.host": "Liste des hôtes",
-    "docker.views.command": "Commande",
     "docker.privacy.label": "Confidentialité",
     "docker.privacy.options": "Options de confidentialité",
     "docker.privacy.dialog-label": "Docker options de confidentialité",

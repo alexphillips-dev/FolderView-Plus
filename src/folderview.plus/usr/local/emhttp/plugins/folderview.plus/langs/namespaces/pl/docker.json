@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "pl",
         "namespace": "docker",
-        "content-revision": "d77450b6cf32a55d62dc25731edd6878a37d498ae5e3155556c5fbbbaf81e9d2"
+        "content-revision": "6782bebb3c9292732a59f0c73616d6e33f5de15e96bd575b9a7129a5446b7d7c"
     },
     "docker.folder.move-reload": "Konfiguracja folderu została zmieniona. Odśwież przed ponownym przeniesieniem folderu.",
     "docker.folder.delete-branch-review": "Usunąć foldery $1 w tej gałęzi? FolderView Plus najpierw zapisze kopię zapasową.",
@@ -35,7 +35,6 @@
     "docker.update.status-unavailable": "Stan aktualizacji jest niedostępny",
     "docker.views.folderview": "Widok folderów",
     "docker.views.host": "Lista hostów",
-    "docker.views.command": "Polecenie",
     "docker.privacy.label": "Prywatność",
     "docker.privacy.options": "Opcje prywatności",
     "docker.privacy.dialog-label": "Docker opcje prywatności",

@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ru",
         "namespace": "docker",
-        "content-revision": "cbb5e6d117b1db1684b6ab7a66cbaefeb2f4ed0b164a8bbf9d90352ff4047325"
+        "content-revision": "a7cf0832217306f90cd35fcbf8748609d93907a42c74c120b0dbe246c33a9554"
     },
     "docker.folder.move-reload": "Конфигурация папки изменена. Обновите перед повторным перемещением папки.",
     "docker.folder.delete-branch-review": "Удалить папки $1 в этой ветке? FolderView Plus сначала сохранит резервную копию.",
@@ -35,7 +35,6 @@
     "docker.update.status-unavailable": "Статус обновления недоступен",
     "docker.views.folderview": "Просмотр папки",
     "docker.views.host": "Список хостов",
-    "docker.views.command": "Команда",
     "docker.privacy.label": "Конфиденциальность",
     "docker.privacy.options": "Настройки конфиденциальности",
     "docker.privacy.dialog-label": "Docker настройки конфиденциальности",

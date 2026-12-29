@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "hu",
         "namespace": "docker",
-        "content-revision": "b4725a74fb47af6e938f9191db081ee625bead9ef331a66190c8dfcf9ca9524d"
+        "content-revision": "7672a7482f12fbc36126148c48449f9727fc9116a0cbf4ee6470fce9fb7bb858"
     },
     "docker.folder.move-reload": "A mappa konfigurációja megváltozott. Frissítsen, mielőtt újra áthelyezi a mappát.",
     "docker.folder.delete-branch-review": "Törli a $1 mappát ebben az ágban? A FolderView Plus először biztonsági másolatot készít.",
@@ -35,7 +35,6 @@
     "docker.update.status-unavailable": "A frissítés állapota nem érhető el",
     "docker.views.folderview": "Mappanézet",
     "docker.views.host": "Gazdalista",
-    "docker.views.command": "Parancs",
     "docker.privacy.label": "Adatvédelem",
     "docker.privacy.options": "Adatvédelmi lehetőségek",
     "docker.privacy.dialog-label": "Docker adatvédelmi beállítások",

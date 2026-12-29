@@ -365,8 +365,8 @@ test('Docker native host view resumes from the rendered bundle and ignores late,
         appendChild() { events.push('rendered'); }
     }
     const restore = vm.runInNewContext([
-        dockerJs.slice(dockerJs.indexOf('const resumeDockerEditorOrder ='), dockerJs.indexOf('const buildDockerIsolatedViewDeps =')),
-        dockerJs.slice(dockerJs.indexOf('const normalizeDockerNativeHostOrder ='), dockerJs.indexOf('const unmountDockerIsolatedViews =')),
+        dockerJs.slice(dockerJs.indexOf('const resumeDockerEditorOrder ='), dockerJs.indexOf('const buildDockerDiagnosticsCorrelationContext =')),
+        dockerJs.slice(dockerJs.indexOf('const normalizeDockerNativeHostOrder ='), dockerJs.indexOf('const queueDockerRuntimeRenderForPageViewMode =')),
         'restoreDockerNativeHostList'
     ].join('\n'), {
         HTMLElement, document: { querySelector: () => new HTMLElement(), createDocumentFragment: () => ({}),

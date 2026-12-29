@@ -98,7 +98,6 @@
     { "file": "tests/browser/helpers/folder-editor-webui-layout.mjs", "limit": 100, "owner": "Identity card layout and native Folder WebUI switch alignment with retained disabled URL values" },
     { "file": "tests/browser/helpers/aurora-docker-header-bootstrap.mjs", "limit": 65, "owner": "Aurora header visibility before the main Docker runtime and sampled paint callbacks" },
     { "file": "tests/browser/helpers/docker-folder-status-width.mjs", "limit": 80, "owner": "Docker folder status text width across native and Aurora styles without dropdown overlap" },
-    { "file": "tests/browser/cases/engine-runtime-facts.mjs", "limit": 50, "owner": "canonical update facts in Command overview and member cards" },
     { "file": "tests/browser/helpers/docker-config-fixture-state.mjs", "limit": 50, "owner": "shared Docker fixture configuration snapshots and atomic revision guards" },
     { "file": "tests/browser/helpers/docker-hierarchy-move-interactions.mjs", "limit": 50, "owner": "native hierarchy menu and interaction fixture adapters" },
     { "file": "tests/browser/cases/engine-identity.mjs", "limit": 69, "owner": "production preview identity and native action regression" },
@@ -376,8 +375,7 @@
         "tests/browser/cases/settings-appearance-validation.mjs",
         "tests/browser/cases/settings-appearance-alpha.mjs",
         "tests/browser/cases/settings-appearance-scroll.mjs",
-        "tests/browser/cases/engine-identity.mjs",
-        "tests/browser/cases/engine-runtime-facts.mjs"
+        "tests/browser/cases/engine-identity.mjs"
       ],
       "supportFiles": [
         "tests/browser/helpers/folder-hover-motion.mjs",
@@ -457,10 +455,10 @@
         "tests/browser/helpers/icon-pack-filters.mjs",
         "tests/browser/helpers/host-theme.mjs"
       ],
-      "testCount": 286,
-      "assertionCount": 3020,
-      "pageEvaluateCount": 1048,
-      "orderedTitleSha256": "f1771aa08770f46266f16f07f7207a09b0f54a5f35fc8b2fcce1cb848835302c"
+      "testCount": 285,
+      "assertionCount": 3012,
+      "pageEvaluateCount": 1047,
+      "orderedTitleSha256": "95de2f78d6ba9bce52100c46d97b80d4b55e4a0e715d92dca1280c3bbbc86652"
     }
   }
 }

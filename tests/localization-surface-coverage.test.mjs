@@ -39,8 +39,7 @@ test('every detected legacy UI phrase is represented by one stable generated key
     ];
     const retiredNotices = [...retiredImportNotices, ...retiredCheckpointNotices, ...retiredStartupNotices,
         ...retiredDiagnosticsAndIconNotices, ...retiredRecoveryNotices, 'Docker runtime detail snapshot'];
-    assert.ok(surface.byPhrase.size >= 2993 - retiredNotices.length - retiredEditorNotices.length - promotedRuntimeKeys.length - 2,
-        'retain the audited surfaces after replacing legacy runtime messages and result badges');
+    assert.ok(surface.byPhrase.size >= 2924, 'retain the remaining audited conditional surfaces');
     for (const phrase of retiredNotices) assert.equal(surface.byPhrase.has(phrase), false, phrase);
     for (const key of retiredEditorNotices) assert.equal(english[key], undefined, key);
     const settings = readJson(path.join(namespacesRoot, 'en/settings.json'));

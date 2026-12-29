@@ -12,10 +12,10 @@
         "reviewed": true,
         "source-revision": "2026.08.10.1",
         "status": "complete",
-        "translated-messages": 4802,
-        "total-source-messages": 4802,
+        "translated-messages": 4770,
+        "total-source-messages": 4770,
         "content-revision": "d586184c058f54b024f7d4ee2830865f09c7b3cb5b6920ff4dcb12a0461f995f",
-        "locale-content-revision": "a4763f5c8b3dadf9a9ac71e737256ffc64c4f5e627ac0cc7419c1ba6f7e3f0f8"
+        "locale-content-revision": "b3b965a701644edd4c34c9829294d431fe7b55facbfe3d4c115684d29f7ff297"
     },
     "add-folder": "Додати папку",
     "up-to-date": "актуально",

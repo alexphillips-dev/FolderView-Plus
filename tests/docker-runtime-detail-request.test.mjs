@@ -83,24 +83,16 @@ test('Docker details cannot replace the current inventory on invalid, empty or m
     }
 });
 
-test('Docker folder and command views discard delayed details when the request generation changes', async () => {
-    for (const command of [false, true]) {
-        const gate = Promise.withResolvers();
-        const { context, requests, effects, bundle } = fixture(gate.promise);
-        let mounted;
-        if (command) {
-            const realm = { HTMLElement: class {} };
-            vm.runInNewContext(read('docker.runtime.command-view.js'), realm);
-            mounted = realm.FolderViewPlusDockerCommandView.createApi({
-                resolveRequestBundle: () => bundle, setRuntimeState: () => effects.push('commit')
-            }).mount();
-        } else context.hydrate(bundle.generation, bundle.fullInfo);
-        await flush();
-        assert.equal(requests.at(-1).source, 'runtime-info-full');
-        context.buildDockerFolderReq();
-        gate.resolve(details);
-        await flush();
-        if (command) assert.equal((await mounted).stale, true);
-        assert.deepEqual(effects, []);
-    }
+test('Docker folders discard delayed details when the request generation changes', async () => {
+    const gate = Promise.withResolvers();
+    const { context, requests, effects, bundle } = fixture(gate.promise);
+    const accepted = context.dockerRuntimeInfoByName;
+    context.hydrate(bundle.generation, bundle.fullInfo);
+    await flush();
+    assert.equal(requests.at(-1).source, 'runtime-info-full');
+    context.buildDockerFolderReq();
+    gate.resolve(details);
+    await flush();
+    assert.equal(context.dockerRuntimeInfoByName, accepted);
+    assert.deepEqual(effects, []);
 });

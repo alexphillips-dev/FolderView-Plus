@@ -88,9 +88,7 @@ test('view and empty-folder preference changes use the immediate conflict-safe s
 });
 
 test('view menu covers every supported mode and workspace routes remain targeted', () => {
-    for (const mode of ['folderview', 'host', 'command']) {
-        assert.match(actionBarJs, new RegExp(`value: '${mode}'`));
-    }
+    assert.deepEqual(actionBarModule.VIEW_OPTIONS.map(option => option.value), ['folderview', 'host']);
     assert.doesNotMatch(actionBarJs, /tree-explorer|Tree Explorer|docker\.views\.tree/);
     assert.doesNotMatch(actionBarJs, /value: 'orbit'|docker\.views\.orbit/);
     assert.match(actionBarJs, /fvMode=basic&fvSection=docker/);
@@ -113,6 +111,9 @@ test('switching Docker page views rebuilds native rows before FolderView renders
     });
 
     await api.setPageViewMode('host');
+    assert.equal(prefs.pageViewMode, 'host');
+    await api.setPageViewMode('unsupported');
+    assert.equal(prefs.pageViewMode, 'folderview', 'an unknown view should restore the default');
     await api.setPageViewMode('folderview');
 
     assert.equal(refreshes, 2, 'each view transition must request one native list rebuild');

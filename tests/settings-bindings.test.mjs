@@ -193,7 +193,8 @@ test('settings page exposes theme fallback controls and runtime self-heal action
     assert.match(page, /id="docker-page-view-mode"/);
     assert.doesNotMatch(page, /id="vm-page-view-mode"/);
     assert.match(page, /Docker page view/);
-    assert.match(page, /<option value="command">Command view<\/option>/);
+    const viewMenu = page.match(/<select id="docker-page-view-mode"[^>]*>([\s\S]*?)<\/select>/)?.[1] || '';
+    assert.deepEqual([...viewMenu.matchAll(/<option value="([^"]+)"/g)].map(match => match[1]), ['folderview', 'host']);
     assert.doesNotMatch(page, /<option value="tree-explorer">/);
     assert.doesNotMatch(page, /<option value="orbit">/);
     const dockerSortRowStart = page.indexOf('<div class="sort-row fv-view-settings-toolbar">');
@@ -225,7 +226,7 @@ test('settings page exposes theme fallback controls and runtime self-heal action
     assert.doesNotMatch(script, /runtimePrefsSaveStateByType/);
     assert.doesNotMatch(script, /requestRevision !== runtimeSaveState\.revision/);
     assert.match(script, /else if \(key === 'themeCompatibilityMode'\) \{/);
-    assert.match(libPrefsPhp, /function normalizeRuntimePageViewMode\(\$value\): string \{[\s\S]*\['folderview', 'host', 'command'\]/);
+    assert.match(libPrefsPhp, /function normalizeRuntimePageViewMode\(\$value\): string \{[\s\S]*\['folderview', 'host'\]/);
 });
 
 test('settings runtime honors explicit launch overrides for advanced rules workspace deep links', () => {

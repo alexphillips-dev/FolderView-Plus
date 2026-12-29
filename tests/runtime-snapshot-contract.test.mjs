@@ -576,25 +576,14 @@ test('runtime folder lookup follows rendered membership, multiple owners, hierar
     let parent = 'left';
     const ancestors = id => id === 'leaf' ? [parent, 'missing', id] : [];
     assert.deepEqual([...lookup(folders, new Set(['Guest']))], ['leaf', 'other']);
-    assert.deepEqual([...lookup(folders, ['__proto__'], null, ancestors)], ['leaf', 'left']);
+    assert.deepEqual([...lookup(folders, ['__proto__'], ancestors)], ['leaf', 'left']);
     parent = 'right';
-    assert.deepEqual([...lookup(folders, ['Guest', '__proto__'], null, ancestors)], ['leaf', 'other', 'right']);
+    assert.deepEqual([...lookup(folders, ['Guest', '__proto__'], ancestors)], ['leaf', 'other', 'right']);
     assert.deepEqual([...lookup(folders, ['unassigned'])], []);
     assert.equal(reads, 1, 'unchanged render should reuse the membership index');
     assert.deepEqual([...lookup({ left: { containers: { Guest: {} } } }, ['Guest'])], ['left']);
     assert.equal(lookup(folders, null), null);
-});
-
-test('command view indexes resolved rule members and falls back for incomplete snapshots', () => {
-    const { lookupRuntimeFolders: lookup } = loadClientApi();
-    const saved = { folder: { containers: ['stale'] } };
-    const snapshot = name => ({ byFolder: { folder: { liveMembers: [name] } } });
-    const first = snapshot('automatic');
-    assert.equal(lookup(saved, ['stale']), null);
-    assert.deepEqual([...lookup(saved, ['stale'], first)], []);
-    assert.deepEqual([...lookup(saved, ['automatic'], first)], ['folder']);
-    assert.deepEqual([...lookup(saved, ['automatic'], snapshot('changed'))], []);
-    assert.equal(lookup(saved, ['automatic'], { byFolder: {} }), null);
+    assert.equal(lookup({ saved: { containers: ['Guest'] } }, ['Guest']), null, 'unrendered folders require full reconciliation');
 });
 
 test('client projects one snapshot into legacy renderer inputs and falls back per field', async () => {

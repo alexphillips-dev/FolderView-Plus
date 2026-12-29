@@ -12,10 +12,10 @@
         "reviewed": true,
         "source-revision": "2026.08.10.1",
         "status": "complete",
-        "translated-messages": 4802,
-        "total-source-messages": 4802,
+        "translated-messages": 4770,
+        "total-source-messages": 4770,
         "content-revision": "ad99e117c6f3bd7d1ac35f012fd31b6eceabc3b19db401ac5c4b1f947b4af6d7",
-        "locale-content-revision": "b27a6549d2d4c372cc3015a1f2726cf5f250881e28d01260c3c7b0d95666c3b9"
+        "locale-content-revision": "5f213c01a09b84f1bcaa368515981ca849081f179b3ed3c5869e73def0c047d1"
     },
     "add-folder": "ফোল্ডার যোগ করুন",
     "up-to-date": "আপ টু ডেট",

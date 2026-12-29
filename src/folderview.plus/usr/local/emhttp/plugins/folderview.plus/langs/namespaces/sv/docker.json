@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "sv",
         "namespace": "docker",
-        "content-revision": "cd1fead066123135d1e05aae04ad36bd1dc1e4f30e0814eef2248173ed981671"
+        "content-revision": "c2001ec02340898f08aaf86593a6c49cadd97a57d5f3f612afe97fc7477454b0"
     },
     "docker.folder.move-reload": "Mappkonfigurationen har ändrats. Uppdatera innan du flyttar mappen igen.",
     "docker.folder.delete-branch-review": "Ta bort $1 mappar i den här grenen? FolderView Plus sparar först en säkerhetskopia.",
@@ -35,7 +35,6 @@
     "docker.update.status-unavailable": "Uppdateringsstatus är inte tillgänglig",
     "docker.views.folderview": "Mappvy",
     "docker.views.host": "Värdlista",
-    "docker.views.command": "Kommandon",
     "docker.privacy.label": "Sekretess",
     "docker.privacy.options": "Sekretessalternativ",
     "docker.privacy.dialog-label": "Docker sekretessalternativ",

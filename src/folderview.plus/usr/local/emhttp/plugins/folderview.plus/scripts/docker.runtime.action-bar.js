@@ -15,8 +15,7 @@
     });
     const VIEW_OPTIONS = Object.freeze([
         Object.freeze({ value: 'folderview', label: 'FolderView', i18nKey: 'docker.views.folderview', icon: 'fa-folder-open' }),
-        Object.freeze({ value: 'host', label: 'Host list', i18nKey: 'docker.views.host', icon: 'fa-list' }),
-        Object.freeze({ value: 'command', label: 'Command', i18nKey: 'docker.views.command', icon: 'fa-terminal' })
+        Object.freeze({ value: 'host', label: 'Host list', i18nKey: 'docker.views.host', icon: 'fa-list' })
     ]);
 
     const createApi = (deps = {}) => {
@@ -27,7 +26,7 @@
         const escapeHtml = typeof deps.escapeHtml === 'function' ? deps.escapeHtml : ((value) => String(value || ''));
         const normalizePageViewMode = typeof deps.normalizePageViewMode === 'function'
             ? deps.normalizePageViewMode
-            : ((value) => ['host', 'command'].includes(String(value || '')) ? String(value) : 'folderview');
+            : ((value) => String(value || '').trim().toLowerCase() === 'host' ? 'host' : 'folderview');
         const resolvePageViewMode = typeof deps.resolvePageViewMode === 'function'
             ? deps.resolvePageViewMode
             : ((prefs) => normalizePageViewMode(prefs?.pageViewMode));

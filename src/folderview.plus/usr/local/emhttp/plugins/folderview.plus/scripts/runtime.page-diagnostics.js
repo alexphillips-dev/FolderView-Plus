@@ -15,7 +15,7 @@
     const TTL_MS = 30 * 60 * 1000;
     const SURFACES = Object.freeze(['docker', 'vm', 'dashboard']);
     const TRIGGERS = Object.freeze(['manual', 'visual-capture', 'runtime-error', 'support-request']);
-    const VARIANTS = Object.freeze(['default', 'docker', 'vm', 'folderview', 'host', 'command']);
+    const VARIANTS = Object.freeze(['default', 'docker', 'vm', 'folderview', 'host']);
 
     const normalizeEnum = (value, allowed, fallback) => {
         const normalized = String(value || '').trim().toLowerCase();

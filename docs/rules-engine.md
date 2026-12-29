@@ -116,9 +116,8 @@ FolderView3 effective ownership. Native label/regex membership stays additive;
 materializing a rule does not promise exclusive effective ownership.
 
 Docker, VM and Dashboard caches adapt the shared snapshot to existing rendering
-buckets. Docker action scope owns the accepted snapshot generation; stale Command
-renders cannot replace it. Authoritative label maps replace prior labels, and
-image/compose/label changes trigger the existing coalesced membership refresh.
+buckets. Docker actions use the latest accepted membership snapshot.
+Authoritative label maps replace prior labels, and image/compose/label changes trigger the existing coalesced membership refresh.
 Docker startup order uses the same display projection while retaining its
 separate native autostart persistence and concurrency checks.
 

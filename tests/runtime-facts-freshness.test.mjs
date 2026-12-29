@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -22,13 +21,9 @@ test('canonical container facts distinguish update availability from host Update
         [{ update: false, isUpdateAvailable: true }, false], [{}, false],
         [{ info: { State: { Updated: null } }, Updated: false }, true], [{ Updated: 'false' }, false]
     ];
-    const commandSource = fs.readFileSync(path.join(root, 'docker.runtime.command-view.js'), 'utf8');
-    const start = commandSource.indexOf('const containerHasUpdate ='), end = commandSource.indexOf('const getContainerStateMeta =', start);
-    const commandHasUpdate = new Function('containerModel', commandSource.slice(start, end) + '\nreturn containerHasUpdate;')(model);
     for (const [entry, expected] of fixtures) {
         const original = structuredClone(entry);
         assert.equal(model.normalizeContainer(entry).isUpdateAvailable, expected, JSON.stringify(entry));
-        assert.equal(commandHasUpdate(entry), expected, 'Command overview/cards must use the same meaning');
         assert.deepEqual(entry, original, 'normalizing facts cannot change source state');
     }
 });

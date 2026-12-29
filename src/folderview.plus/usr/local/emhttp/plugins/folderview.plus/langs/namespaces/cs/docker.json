@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "cs",
         "namespace": "docker",
-        "content-revision": "d25d2069b1b1bf14c2d1cc67447791d74434afbbf21592664942e88ffd6efbea"
+        "content-revision": "c8dddae87a126d859e6b79f271d4e8a3b46e6712e3fd176dde0d2ffac986f763"
     },
     "docker.folder.move-reload": "Konfigurace složky se změnila. Před opětovným přesunem složky aktualizujte.",
     "docker.folder.delete-branch-review": "Smazat $1 složky v této větvi? FolderView Plus nejprve uloží zálohu.",
@@ -35,7 +35,6 @@
     "docker.update.status-unavailable": "Stav aktualizace není k dispozici",
     "docker.views.folderview": "FolderView",
     "docker.views.host": "Seznam hostitelů",
-    "docker.views.command": "Příkaz",
     "docker.privacy.label": "soukromí",
     "docker.privacy.options": "Možnosti ochrany osobních údajů",
     "docker.privacy.dialog-label": "Docker možnosti ochrany osobních údajů",

@@ -6,9 +6,9 @@
 <!ENTITY launch "Settings/FolderViewPlus">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/dev/folderview.plus.plg">
-<!ENTITY version "2026.12.29.04">
-<!ENTITY md5 "7bbd091ef8966411120da6bbb3e9a4a0">
-<!ENTITY sha256 "4b1dabd3e2ad39c7902b914d1174771c1221acffbbefa1c6503819874ed87533">
+<!ENTITY version "2026.12.29.05">
+<!ENTITY md5 "5e4d4fa5ca820d4818f5777cde1f2069">
+<!ENTITY sha256 "e52ed4c12d494722b3f34687302ff5dd0ad7ce81ba026784ff7b6fc84d5e8df7">
 <!ENTITY iconPackVersion "1.0.0">
 <!ENTITY iconPackMd5 "a149c36b41339949bb5c1eecad550704">
 <!ENTITY iconPackSha256 "992f6c3544a8a3c1db80b861472fdd8b3d499f20f81796ed71405a10beb750bd">
@@ -17,6 +17,11 @@
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="folder-icon.png" support="https://forums.unraid.net/topic/197631-plugin-folderview-plus/" min="7.0.0">
     <CHANGES>
+
+###2026.12.29.05
+- UX: The Docker View menu and Settings now offer FolderView and Host list only. If your previous or imported view is no longer available, Docker opens in FolderView with your saved folders and assignments intact.
+
+
 
 ###2026.12.29.04
 - UX: Submitting a Docker or VM folder returns to the tab without flashing “Applying changes” or “Saved”. The plugin checks the save quietly and still shows recovery options if it cannot confirm your changes.

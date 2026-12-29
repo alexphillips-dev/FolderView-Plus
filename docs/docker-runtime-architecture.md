@@ -28,9 +28,9 @@ This document tracks the staged modularization of `docker.js` while preserving U
   - Queues structural host refresh only for verified configuration revisions. The Docker entrypoint owns awaited PHP fallback and native reconciliation.
 - `scripts/docker.runtime.container-model.js`
   - Normalizes GraphQL, PHP runtime, and DOM fallback records into one immutable container contract.
-  - Resolves exact identity aliases before unique ID prefixes and rejects ambiguous aliases. Command summaries and cards share its update-availability meaning.
+  - Resolves exact identity aliases before unique ID prefixes and rejects ambiguous aliases.
 - `scripts/docker.runtime.folder-grouping.js`
-  - Owns canonical native-row identity and reusable row indexes for grouping, preview actions, and Command hydration. Ambiguous aliases and disconnected or conflicting rows cannot select an action target.
+  - Owns canonical native-row identity and reusable row indexes for grouping and preview actions. Ambiguous aliases and disconnected or conflicting rows cannot select an action target.
 - `scripts/docker.runtime.provider-health.js`
   - Owns bounded provider-health refresh, aggregate severity derivation, caching, and disposal outside the legacy runtime monolith.
 - `scripts/docker.runtime.layout-geometry.js`

@@ -376,21 +376,14 @@ test('diagnostics applies FV3 ownership instead of reporting a false effective c
     assert.equal(result.integrity.duplicateAssignments.effective.count, 0);
 });
 
-test('Command runtime scope includes an automatically populated folder through the shared resolver', () => {
-    const runtimeInfo = require(path.join(plugin, 'scripts/docker.runtime.info.js'));
+test('action planning includes rule matches only while the rule applies', () => {
     const folders = { media: { name: 'Media', containers: [] } };
-    let rules = [rule()];
-    const info = { 'media-fixture': { id: 'fixture', info: { State: { Running: true }, Config: { Labels: {} } } } };
-    const api = runtimeInfo.createApi({
-        window: {}, getGlobalFolders: () => folders, getDockerRuntimeInfoMap: () => info,
-        readEffectiveFolderNames: folder => utils.getEffectiveFolderMembers({
-            type: 'docker', folderId: 'media', folder, folders, infoByName: info, rules
-        }).members
-    });
-    assert.deepEqual(Object.keys(api.getScopedRuntimeContainersForFolder('media', true)), ['media-fixture']);
-    assert.deepEqual(utils.planFolderRuntimeAction({ type: 'docker', folderId: 'media', folder: folders.media, folders, infoByName: info, rules: [rule()], action: 'stop' }).eligible.map(item => item.name), ['media-fixture']);
-    rules = [];
-    assert.deepEqual(Object.keys(api.getScopedRuntimeContainersForFolder('media', true)), []);
+    const infoByName = { 'media-fixture': { id: 'fixture', info: { State: { Running: true }, Config: { Labels: {} } } } };
+    const eligible = rules => utils.planFolderRuntimeAction({
+        type: 'docker', folderId: 'media', folder: folders.media, folders, infoByName, rules, action: 'stop'
+    }).eligible.map(item => item.name);
+    assert.deepEqual(eligible([rule()]), ['media-fixture']);
+    assert.deepEqual(eligible([]), []);
 });
 
 test('snapshot preserves provenance, missing references, effective overlap and distinct display ownership', () => {

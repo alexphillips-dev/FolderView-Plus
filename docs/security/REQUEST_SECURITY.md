@@ -18,11 +18,15 @@ a string. Native uploads send both the `csrf_token` POST field and the
 with earlier supported Unraid versions. The browser supplies the multipart
 boundary. Progress, cancellation, timeout, and plugin authorization still apply.
 
-Docker folder changes await confirmed persistence before leaving the editor.
-Changes that require Docker order synchronization also await its nonce-protected
-response. Submitting an unchanged existing folder exits without issuing a save;
-appearance-only changes can skip order synchronization. Beacon acceptance is
-only a queued request, never proof of success.
+Eligible Docker and VM saves use a prepared request and return to the tab
+while it verifies the server receipt. A queued beacon alone cannot confirm
+persistence. If verification fails, the tab offers recovery options. Larger
+changes and saves without a prepared request finish in the editor. Submitting
+an unchanged folder exits without issuing a save.
+
+Appearance-only edits can skip Docker order synchronization. When a saved
+change leaves order synchronization pending, the Docker tab resumes it with
+a separate nonce-protected request. A later visit can finish interrupted work.
 The synchronous keepalive helper requires a previously issued nonce, sends the
 CSRF field in the beacon body, and retains it with the header in a fetch fallback.
 Custom icons use form-encoded URL-safe Base64 instead of multipart. The 16 MiB

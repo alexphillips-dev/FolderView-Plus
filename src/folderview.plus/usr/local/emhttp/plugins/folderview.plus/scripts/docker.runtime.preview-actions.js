@@ -1120,7 +1120,8 @@
                 $iconStatus.find('i.fa').first()
                     .removeClass(dockerRuntimeIconClassList)
                     .addClass(`fa ${statusMeta.icon}`);
-                $iconStatus.find('span.state').first().text(` ${localizedLabel}`);
+                const $label = $iconStatus.find('span.state').first();
+                if ($label[0]?.textContent !== ` ${localizedLabel}`) $label.text(` ${localizedLabel}`);
             }
         };
 

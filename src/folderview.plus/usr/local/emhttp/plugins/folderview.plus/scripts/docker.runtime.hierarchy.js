@@ -302,11 +302,15 @@
         };
 
         const renderFolderUpdateColumn = (id, $updateColumn, managerTypes, upToDate, managed, needsRebuild = false) => {
-            if (!$updateColumn?.length || !jq) {
-                return;
-            }
+            if (!$updateColumn?.length || !jq) return;
+            // Keep focus and avoid a table mutation when the available actions did not change.
+            const cell = $updateColumn[0];
+            const next = cell.cloneNode(false);
+            populateUpdateColumn(id, jq(next), managerTypes, upToDate, managed, needsRebuild);
+            if (!cell.isEqualNode(next)) $updateColumn.empty().append(jq(next).contents());
+        };
+        const populateUpdateColumn = (id, $updateColumn, managerTypes, upToDate, managed, needsRebuild) => {
             const state = resolveFolderUpdateColumnState(managerTypes, upToDate, managed, { needsRebuild });
-            $updateColumn.empty();
             if (needsRebuild) {
                 $updateColumn.append(jq('<div class="orange-text folder-update-text"><i class="fa fa-recycle fa-fw"></i></div>')
                     .append(jq('<span>').text(translate("docker.update.rebuild-ready", "Rebuild ready"))));
@@ -400,16 +404,12 @@
             const $folderIcon = $folderRow.find(`i[id="load-folder-${id}"]`);
             const $folderState = $folderRow.children('td.folder-name').find('span.folder-state');
             $folderState.removeClass('fv-folder-state-started fv-folder-state-paused fv-folder-state-stopped');
-            if (started > 0) {
-                $folderIcon.attr('class', 'fa fa-play started folder-load-status');
-                $folderState.text(`${started}/${total} ${jq.i18n('started')}`).addClass('fv-folder-state-started');
-            } else if (paused > 0) {
-                $folderIcon.attr('class', 'fa fa-pause paused folder-load-status');
-                $folderState.text(`${paused}/${total} ${jq.i18n('paused')}`).addClass('fv-folder-state-paused');
-            } else {
-                $folderIcon.attr('class', 'fa fa-square stopped folder-load-status');
-                $folderState.text(`${stopped}/${total} ${jq.i18n('stopped')}`).addClass('fv-folder-state-stopped');
-            }
+            const key = started > 0 ? 'started' : paused > 0 ? 'paused' : 'stopped';
+            const icon = started > 0 ? 'play' : paused > 0 ? 'pause' : 'square';
+            const label = `${started || paused || stopped}/${total} ${jq.i18n(key)}`;
+            $folderIcon.attr('class', `fa fa-${icon} ${key} folder-load-status`);
+            if ($folderState[0]?.textContent !== label) $folderState.text(label);
+            $folderState.addClass(`fv-folder-state-${key}`);
             deps.applyFolderStatusBadgeVisibility?.($folderIcon);
 
             if ($updateColumn.length && folder?.settings?.update_column !== true) {

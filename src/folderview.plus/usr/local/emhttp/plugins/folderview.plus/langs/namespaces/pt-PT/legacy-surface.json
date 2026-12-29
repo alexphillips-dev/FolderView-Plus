@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "pt-PT",
         "namespace": "legacy-surface",
-        "content-revision": "ef204dfca0d2fc11aba486cc45b53583779aefdd26bacc2ef6da027ae34cfecc"
+        "content-revision": "5834845b5eae6d0e6c0410c17e01f77d4e23b181e41dbcac2b82689d6c9df1e7"
     },
     "legacy.surface.0008eb7acd3f7a56": "Movimentação em massa indisponível",
     "legacy.surface.0012950979762d8c": "Escolha um instantâneo para restaurar, transferir ou eliminar.",
@@ -892,7 +892,6 @@
     "legacy.surface.4ced6655e966099b": "Padrão Regex (exemplo: linuxserver/)",
     "legacy.surface.4cfaa6abfc98f269": "Dominante",
     "legacy.surface.4cfb6319108413c6": "versão do plugin ausente",
-    "legacy.surface.4d14e2894f5b5289": "Instantâneo de detalhes do tempo de execução do Docker",
     "legacy.surface.4d3d15fe9284ff59": "Verificação de atualização do tema concluída.",
     "legacy.surface.4d616d53988e27e9": "Pop",
     "legacy.surface.4d73e503150c61a0": "O modo de status e os limites de aviso são controlados pelo perfil selecionado. Pode ajustá-los posteriormente em Definições.",

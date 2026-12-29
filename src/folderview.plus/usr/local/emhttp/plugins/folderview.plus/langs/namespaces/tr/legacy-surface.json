@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "tr",
         "namespace": "legacy-surface",
-        "content-revision": "dd7fed9d9d1737fe4c8c1d64484073839e2b640ec64791cc5c7eb77282171f47"
+        "content-revision": "88cc25471bb98582d037d4f30a67471dc18d30751a0a6e1b998dc743dbb58848"
     },
     "legacy.surface.0008eb7acd3f7a56": "Toplu taşıma kullanılamıyor",
     "legacy.surface.0012950979762d8c": "Geri yüklemek, indirmek veya silmek için bir anlık görüntü seçin.",
@@ -892,7 +892,6 @@
     "legacy.surface.4ced6655e966099b": "Regex modeli (örnek: linuxserver/)",
     "legacy.surface.4cfaa6abfc98f269": "Baskın",
     "legacy.surface.4cfb6319108413c6": "eklenti sürümü eksik",
-    "legacy.surface.4d14e2894f5b5289": "Docker çalışma zamanı ayrıntı anlık görüntüsü",
     "legacy.surface.4d3d15fe9284ff59": "Tema güncelleme kontrolü tamamlandı.",
     "legacy.surface.4d616d53988e27e9": "Pop",
     "legacy.surface.4d73e503150c61a0": "Durum modu ve uyarı eşikleri seçilen profil tarafından gerçekleştirilir. Bunları daha sonra Ayarlar'da ayarlayabilirsiniz.",

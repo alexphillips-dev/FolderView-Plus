@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ja",
         "namespace": "legacy-surface",
-        "content-revision": "7ef5f4f609d1d7b89bc5befb77d0adabdf33ab4049f2056e7af2c9cd20d452d8"
+        "content-revision": "6b1b2f417053406abd2a868c61d734bb6646a0759bd9aec9ac76cde7bcf6da4c"
     },
     "legacy.surface.0008eb7acd3f7a56": "一括移動は利用できません",
     "legacy.surface.0012950979762d8c": "復元、ダウンロード、または削除するスナップショットを選択します。",
@@ -892,7 +892,6 @@
     "legacy.surface.4ced6655e966099b": "正規表現パターン (例: linuxserver/)",
     "legacy.surface.4cfaa6abfc98f269": "ドミナント",
     "legacy.surface.4cfb6319108413c6": "プラグインのバージョンがありません",
-    "legacy.surface.4d14e2894f5b5289": "Docker ランタイムの詳細スナップショット",
     "legacy.surface.4d3d15fe9284ff59": "テーマの更新チェックが完了しました。",
     "legacy.surface.4d616d53988e27e9": "ポップ",
     "legacy.surface.4d73e503150c61a0": "ステータス モードと警告しきい値は、選択したプロファイルによって処理されます。後から「設定」で調整できます。",

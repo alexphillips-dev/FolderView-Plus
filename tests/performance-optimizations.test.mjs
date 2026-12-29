@@ -213,7 +213,7 @@ test('runtime refresh uses API-first reads and lightweight PHP fallback snapshot
     assert.match(dockerJs, /const queueDockerDeferredRuntimeInfoHydration = \(generation,\s*fullInfoSource = null\) =>/);
     assert.match(dockerJs, /let dockerHostLoadOwnsLoadingUi = false;/);
     assert.match(dockerJs, /const shouldSuppressDockerRuntimeLoadingUi = \(\) => dockerHostLoadOwnsLoadingUi \|\| nextDockerRenderSuppressLoadingUi \|\| activeDockerRenderSuppressLoadingUi;/);
-    assert.match(dockerJs, /dockerRuntimeInfoByName = hydration\.runtimeMap;[\s\S]*syncDockerVisibleFoldersFromRuntimeCache\(\);/);
+    assert.match(dockerJs, /dockerRuntimeInfoByName = hydration\.runtimeMap;[\s\S]*syncDockerVisibleFoldersFromRuntimeCache\(hydration\.enrichedNames\);/);
     assert.doesNotMatch(dockerJs, /const buildDockerWebuiSignature = \(source\) =>/);
     assert.doesNotMatch(dockerJs, /if \(previousWebuiSignature !== nextWebuiSignature\) \{\s*queueLoadlistRefresh\(\);\s*return;\s*\}/s);
     assert.doesNotMatch(dockerJs, /applyDockerPinnedFolderIds\(Array\.isArray\(response\?\.prefs\?\.pinnedFolderIds\) \? response\.prefs\.pinnedFolderIds : nextPinned\);\s*syncDockerPinnedFolderUi\(\);\s*queueLoadlistRefresh\(/s);
@@ -223,7 +223,8 @@ test('runtime refresh uses API-first reads and lightweight PHP fallback snapshot
     assert.match(dockerJs, /dockerHostLoadOwnsLoadingUi = false;\s*activeDockerRenderSuppressLoadingUi = false;/);
     assert.match(dockerJs, /function buildDockerFolderReq\(options = \{\}\) \{[\s\S]*const liveUpdateStatus = options\?\.liveUpdateStatus === true \|\| isDockerHostUpdateSyncSuspended\(\);/);
     assert.match(dockerJs, /runtimeSnapshotApi\.createProjectedBundle\([\s\S]*\['folders', 'order', 'runtime', 'prefsResponse'\]/);
-    assert.match(dockerJs, /runtimeSnapshotApi\.projectRequest\([\s\S]*'runtime'/);
+    assert.match(dockerJs, /fullInfo: requestFullInfo/);
+    assert.doesNotMatch(dockerJs, /runtimeSnapshotApi\.buildUrl\('docker', 'full'/);
     assert.match(dockerJs, /const normalizeUpdatedToken = \(value\) => \(entry\.isRebuildReady === true \? 'rb' : \(value === false \? 'u0' : \(value === true \? 'u1' : 'ux'\)\)\);/);
     assert.match(dockerJs, /const updated = normalizeUpdatedToken\(entry\.Updated\);/);
     assert.match(dockerJs, /const updated = normalizeUpdatedToken\(state\.Updated\);/);

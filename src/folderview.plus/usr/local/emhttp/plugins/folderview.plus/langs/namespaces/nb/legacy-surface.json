@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "nb",
         "namespace": "legacy-surface",
-        "content-revision": "36e19d3141cbc406d11878c48bc0d0b8acfbd7b8003a07cf7eccaf2316230466"
+        "content-revision": "fa653cf96ec1eac136984077a363bc5ea19b4681e3ba49321920da29fd01aa3f"
     },
     "legacy.surface.0008eb7acd3f7a56": "Masseflytting er ikke tilgjengelig",
     "legacy.surface.0012950979762d8c": "Velg et øyeblikksbilde for å gjenopprette, laste ned eller slette.",
@@ -892,7 +892,6 @@
     "legacy.surface.4ced6655e966099b": "Regex-mønster (eksempel: linuxserver/)",
     "legacy.surface.4cfaa6abfc98f269": "Dominerende",
     "legacy.surface.4cfb6319108413c6": "manglende plugin-versjon",
-    "legacy.surface.4d14e2894f5b5289": "Docker runtime detalj øyeblikksbilde",
     "legacy.surface.4d3d15fe9284ff59": "Kontroll av temaoppdatering fullført.",
     "legacy.surface.4d616d53988e27e9": "Pop",
     "legacy.surface.4d73e503150c61a0": "Statusmodus og advarselsterskler håndteres av den valgte profilen. Du kan justere dem senere i Innstillinger.",

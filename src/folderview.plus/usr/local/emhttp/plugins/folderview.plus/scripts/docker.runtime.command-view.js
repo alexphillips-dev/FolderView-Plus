@@ -687,12 +687,12 @@
             rootNode.addEventListener('click', clickHandler);
         };
 
-        const resolveSnapshot = async (options = {}) => {
-            const requestBundle = resolveRequestBundle(options);
+        const resolveSnapshot = async (requestBundle, isCurrent) => {
             if (!requestBundle || !Array.isArray(requestBundle.render) || requestBundle.render.length < 4) {
                 throw new Error('Docker command-view request bundle is unavailable.');
             }
             const [foldersPayload, orderPayload, statePayload, prefsPayload] = await Promise.all(requestBundle.render);
+            if (!isCurrent()) return null;
             const folders = parseJsonPayloadSafe(foldersPayload);
             const unraidOrder = Object.values(parseJsonPayloadSafe(orderPayload));
             const runtimeState = parseJsonPayloadSafe(statePayload);
@@ -702,11 +702,17 @@
                     const fullInfoRequest = typeof requestBundle.fullInfo === 'function'
                         ? requestBundle.fullInfo()
                         : requestBundle.fullInfo;
-                    const runtimeFull = parseJsonPayloadSafe(await fullInfoRequest);
-                    runtimeInfoByName = deps.mergeDockerRuntimeDetailInfoMap?.(runtimeFull, runtimeInfoByName)?.runtimeMap
-                        ?? runtimeInfoByName;
+                    const payload = await fullInfoRequest;
+                    if (!isCurrent()) return null;
+                    const runtimeFull = parseJsonPayloadSafe(payload);
+                    if (runtimeFull && typeof runtimeFull === 'object' && !Array.isArray(runtimeFull)
+                        && runtimeFull.ok !== false && runtimeFull.kind !== 'runtime_snapshot') {
+                        runtimeInfoByName = deps.mergeDockerRuntimeDetailInfoMap?.(runtimeFull, runtimeInfoByName)?.runtimeMap
+                            ?? runtimeInfoByName;
+                    }
                 } catch (_error) {
                     // The staged full-info hydration is optional for the experimental surface.
+                    if (!isCurrent()) return null;
                 }
             }
             const prefsResponse = parseJsonPayloadSafe(prefsPayload);
@@ -736,12 +742,15 @@
 
         const mount = async (options = {}) => {
             const token = ++renderToken;
+            let requestBundle;
+            const isCurrent = () => token === renderToken && requestBundle?.isCurrent?.() !== false;
             setHostTableHidden(true);
             setMounted(true);
             renderLoading();
             try {
-                const snapshot = await resolveSnapshot(options);
-                if (token !== renderToken) {
+                requestBundle = resolveRequestBundle(options);
+                const snapshot = await resolveSnapshot(requestBundle, isCurrent);
+                if (!snapshot || !isCurrent()) {
                     return { ok: false, stale: true };
                 }
                 setRuntimeState(snapshot);
@@ -750,7 +759,7 @@
                 if (rendered) void deps.resumeDockerEditorOrder?.(snapshot.pendingDockerOrderRevision);
                 return { ok: rendered, snapshot };
             } catch (error) {
-                if (token !== renderToken) {
+                if (!isCurrent()) {
                     return { ok: false, stale: true };
                 }
                 renderError(error instanceof Error ? error.message : 'Unknown command-view error.');

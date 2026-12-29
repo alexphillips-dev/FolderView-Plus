@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "hu",
         "namespace": "legacy-surface",
-        "content-revision": "521635e3e11876e475cfa3d07d1893fb6c7ce5829a9d76368832b5d161b99940"
+        "content-revision": "b56fbf5e0476ca6e1f25419446079c7859f6cb14c09792ad1e3a34bceee44065"
     },
     "legacy.surface.0008eb7acd3f7a56": "Tömeges áthelyezés nem érhető el",
     "legacy.surface.0012950979762d8c": "Válasszon egy pillanatképet a visszaállításhoz, letöltéshez vagy törléshez.",
@@ -892,7 +892,6 @@
     "legacy.surface.4ced6655e966099b": "Regex minta (például: linuxserver/)",
     "legacy.surface.4cfaa6abfc98f269": "Domináns",
     "legacy.surface.4cfb6319108413c6": "hiányzik a plugin verziója",
-    "legacy.surface.4d14e2894f5b5289": "Docker futásidejű részletes pillanatfelvétel",
     "legacy.surface.4d3d15fe9284ff59": "A téma frissítésének ellenőrzése befejeződött.",
     "legacy.surface.4d616d53988e27e9": "Pop",
     "legacy.surface.4d73e503150c61a0": "Az állapotmódot és a figyelmeztetési küszöbértékeket a kiválasztott profil kezeli. Később módosíthatja őket a Beállításokban.",

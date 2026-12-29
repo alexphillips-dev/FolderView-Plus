@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "da",
         "namespace": "legacy-surface",
-        "content-revision": "5a78c76db194e949f27141e7f65efe01c62c3014eb83040885d7cd1f4779eaa1"
+        "content-revision": "10d0905fdde0ae1f45597464107623fa9cadee8ce235488af8b2cac476d75a8c"
     },
     "legacy.surface.0008eb7acd3f7a56": "Masseflytning er ikke tilgængelig",
     "legacy.surface.0012950979762d8c": "Vælg en sikkerhedskopi, du vil gendanne, downloade eller slette.",
@@ -892,7 +892,6 @@
     "legacy.surface.4ced6655e966099b": "Regex-mønster (eksempel: linuxserver/)",
     "legacy.surface.4cfaa6abfc98f269": "Dominerende",
     "legacy.surface.4cfb6319108413c6": "manglende plugin-version",
-    "legacy.surface.4d14e2894f5b5289": "Docker runtime detalje snapshot",
     "legacy.surface.4d3d15fe9284ff59": "Kontrol af temaopdatering gennemført.",
     "legacy.surface.4d616d53988e27e9": "Pop",
     "legacy.surface.4d73e503150c61a0": "Statustilstand og advarselstærskler håndteres af den valgte profil. Du kan justere dem senere i Indstillinger.",

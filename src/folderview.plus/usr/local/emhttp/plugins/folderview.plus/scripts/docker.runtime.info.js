@@ -81,6 +81,8 @@
         };
         let membershipSnapshot = null;
         const setMembershipSnapshot = (snapshot) => { membershipSnapshot = snapshot || null; };
+        const lookupRuntimeFolders = changedNames => deps.lookupRuntimeFolders?.(
+            getGlobalFolders(), changedNames, membershipSnapshot, deps.getFolderAncestors) ?? null;
         const membershipInputsChanged = (infoByName) => Boolean(membershipSnapshot && deps.utils
             && deps.utils.getMembershipSignature({ ...membershipSnapshot.configuration, names: membershipSnapshot.names, infoByName }) !== membershipSnapshot.signature);
         let lastScopedRuntime = null, scopedFacts = new Map(), scopedPrefixes = new Map();
@@ -511,6 +513,7 @@
             const accepted = previousMap || getDockerRuntimeInfoMap();
             const details = source && typeof source === 'object' && !Array.isArray(source) ? source : {};
             const runtimeMap = { ...accepted };
+            const enrichedNames = [];
             const diagnostics = { acceptedCount: Object.keys(accepted).length, receivedCount: Object.keys(details).length,
                 enrichedCount: 0, missingCount: 0, unexpectedCount: 0, identityMismatchCount: 0,
                 invalidDetailCount: 0, imageConflictCount: 0, labelConflictCount: 0, preservedStateCount: 0 };
@@ -552,9 +555,10 @@
                     info: { ...current.info, ...detail.info, Id: current.info?.Id || currentId, Name: current.info?.Name || name,
                         Config: { ...current.info?.Config, ...detail.info.Config, Labels: labels(current), Image: image(current) },
                         State: state } };
-                diagnostics.enrichedCount++;
+                enrichedNames.push(name);
             }
-            return { runtimeMap, diagnostics };
+            diagnostics.enrichedCount = enrichedNames.length;
+            return { runtimeMap, diagnostics, enrichedNames };
         };
 
         const readFolderContainerNames = (containers) => {
@@ -699,7 +703,7 @@
         };
 
         return Object.freeze({
-            setMembershipSnapshot, membershipInputsChanged,
+            setMembershipSnapshot, membershipInputsChanged, lookupRuntimeFolders,
             rememberRenderedSnapshotOrder, snapshotOrdersMatch,
             readDockerHostRowUpdatedState,
             getDockerHostRowContainerName,

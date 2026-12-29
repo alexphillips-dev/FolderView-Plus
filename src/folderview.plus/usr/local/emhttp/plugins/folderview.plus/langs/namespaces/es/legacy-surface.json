@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "es",
         "namespace": "legacy-surface",
-        "content-revision": "0d72c1932d37a4dc1094a2d829f056cebef50170a7babfad974c439a2833251b"
+        "content-revision": "4d6141cabe0945daebde013ecc9b72f4c6b04454f7e96e89039a1f1e53f0b40e"
     },
     "legacy.surface.0008eb7acd3f7a56": "Movimiento masivo no disponible",
     "legacy.surface.0012950979762d8c": "Elija una instantánea para restaurar, descargar o eliminar.",
@@ -892,7 +892,6 @@
     "legacy.surface.4ced6655e966099b": "Patrón de expresiones regulares (ejemplo: servidor linux/)",
     "legacy.surface.4cfaa6abfc98f269": "dominante",
     "legacy.surface.4cfb6319108413c6": "falta la versión del complemento",
-    "legacy.surface.4d14e2894f5b5289": "Instantánea detallada del tiempo de ejecución de Docker",
     "legacy.surface.4d3d15fe9284ff59": "Verificación de actualización del tema completa.",
     "legacy.surface.4d616d53988e27e9": "pop",
     "legacy.surface.4d73e503150c61a0": "El modo de estado y los umbrales de advertencia los maneja el perfil seleccionado. Puedes ajustarlos más tarde en Configuración.",

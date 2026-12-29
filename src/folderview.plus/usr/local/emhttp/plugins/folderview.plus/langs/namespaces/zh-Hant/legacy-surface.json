@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "zh-Hant",
         "namespace": "legacy-surface",
-        "content-revision": "c24f4192d3929985b41d2c218f2783f6c66f62daefc72fa0875d59f8e19c598d"
+        "content-revision": "4bf749928b9d1a28c24bbdccb6406e90ca901b7216ee85dafc1d4a1b9d027b36"
     },
     "legacy.surface.0008eb7acd3f7a56": "無法大量移動",
     "legacy.surface.0012950979762d8c": "選擇要還原、下載或刪除的快照。",
@@ -892,7 +892,6 @@
     "legacy.surface.4ced6655e966099b": "正規表示式模式（範例：linuxserver/）",
     "legacy.surface.4cfaa6abfc98f269": "主導",
     "legacy.surface.4cfb6319108413c6": "缺少外掛版本",
-    "legacy.surface.4d14e2894f5b5289": "Docker 執行時詳細快照",
     "legacy.surface.4d3d15fe9284ff59": "主題更新檢查完成。",
     "legacy.surface.4d616d53988e27e9": "流行音樂",
     "legacy.surface.4d73e503150c61a0": "狀態模式和警告閾值由所選設定檔處理。您可以稍後在“設定”中調整它們。",

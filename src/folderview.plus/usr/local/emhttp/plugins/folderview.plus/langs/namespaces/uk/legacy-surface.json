@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "uk",
         "namespace": "legacy-surface",
-        "content-revision": "fdd11413da3e0e9fc23b8993681ade476c250d1d14feb299827916ab3528413a"
+        "content-revision": "138b950a0545d62838eb06c3076560b34d7e9732fd58bebbcc285f5f23eee072"
     },
     "legacy.surface.0008eb7acd3f7a56": "Масове переміщення недоступне",
     "legacy.surface.0012950979762d8c": "Виберіть знімок для відновлення, завантаження чи видалення.",
@@ -892,7 +892,6 @@
     "legacy.surface.4ced6655e966099b": "Шаблон регулярного виразу (приклад: linuxserver/)",
     "legacy.surface.4cfaa6abfc98f269": "Домінанта",
     "legacy.surface.4cfb6319108413c6": "відсутня версія плагіна",
-    "legacy.surface.4d14e2894f5b5289": "Докладний знімок середовища виконання Docker",
     "legacy.surface.4d3d15fe9284ff59": "Перевірку оновлення теми завершено.",
     "legacy.surface.4d616d53988e27e9": "Поп",
     "legacy.surface.4d73e503150c61a0": "Режим стану та порогові значення попереджень обробляються вибраним профілем. Ви можете змінити їх пізніше в налаштуваннях.",

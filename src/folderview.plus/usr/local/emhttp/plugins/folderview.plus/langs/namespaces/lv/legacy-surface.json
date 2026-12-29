@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "lv",
         "namespace": "legacy-surface",
-        "content-revision": "1cab7b1f714b58a2a33a62cd24e3c99627a3ceba7063a5b608db7640b1f9592f"
+        "content-revision": "26b5a34ad1f20836f3be5cb32e02e2ef6784506f24e3b95265caab5432d03a53"
     },
     "legacy.surface.0008eb7acd3f7a56": "Lielapjoma pārvietošana nav pieejama",
     "legacy.surface.0012950979762d8c": "Izvēlieties momentuzņēmumu, ko atjaunot, lejupielādēt vai dzēst.",
@@ -892,7 +892,6 @@
     "legacy.surface.4ced6655e966099b": "Regex modelis (piemērs: linuxserver/)",
     "legacy.surface.4cfaa6abfc98f269": "Dominējošais",
     "legacy.surface.4cfb6319108413c6": "trūkst spraudņa versijas",
-    "legacy.surface.4d14e2894f5b5289": "Docker izpildlaika detaļas momentuzņēmums",
     "legacy.surface.4d3d15fe9284ff59": "Motīva atjauninājumu pārbaude ir pabeigta.",
     "legacy.surface.4d616d53988e27e9": "Pop",
     "legacy.surface.4d73e503150c61a0": "Statusa režīmu un brīdinājuma sliekšņus apstrādā izvēlētais profils. Varat tos pielāgot vēlāk sadaļā Iestatījumi.",

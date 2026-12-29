@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "nl",
         "namespace": "legacy-surface",
-        "content-revision": "91e7e4ff58082bcd0161d2613dcb0d9e83b594fc3e98ee8f5eb17f46ed9deaa0"
+        "content-revision": "1aae7a23038c1f9d25ee6a9193ac38bf15564795b7e185261ab1c11b0f48e744"
     },
     "legacy.surface.0008eb7acd3f7a56": "Bulkverplaatsing niet beschikbaar",
     "legacy.surface.0012950979762d8c": "Kies een momentopname om te herstellen, downloaden of verwijderen.",
@@ -892,7 +892,6 @@
     "legacy.surface.4ced6655e966099b": "Regex-patroon (bijvoorbeeld: linuxserver/)",
     "legacy.surface.4cfaa6abfc98f269": "Dominant",
     "legacy.surface.4cfb6319108413c6": "ontbrekende plug-inversie",
-    "legacy.surface.4d14e2894f5b5289": "Docker-runtime-detailmomentopname",
     "legacy.surface.4d3d15fe9284ff59": "Controle van thema-updates voltooid.",
     "legacy.surface.4d616d53988e27e9": "Pop",
     "legacy.surface.4d73e503150c61a0": "Statusmodus en waarschuwingsdrempels worden afgehandeld door het geselecteerde profiel. Je kunt ze later aanpassen in Instellingen.",

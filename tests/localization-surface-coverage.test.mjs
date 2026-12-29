@@ -38,7 +38,7 @@ test('every detected legacy UI phrase is represented by one stable generated key
         'This restores Docker + VM folders and settings from the previous rollback snapshot.'
     ];
     const retiredNotices = [...retiredImportNotices, ...retiredCheckpointNotices, ...retiredStartupNotices,
-        ...retiredDiagnosticsAndIconNotices, ...retiredRecoveryNotices];
+        ...retiredDiagnosticsAndIconNotices, ...retiredRecoveryNotices, 'Docker runtime detail snapshot'];
     assert.ok(surface.byPhrase.size >= 2993 - retiredNotices.length - retiredEditorNotices.length - promotedRuntimeKeys.length - 2,
         'retain the audited surfaces after replacing legacy runtime messages and result badges');
     for (const phrase of retiredNotices) assert.equal(surface.byPhrase.has(phrase), false, phrase);

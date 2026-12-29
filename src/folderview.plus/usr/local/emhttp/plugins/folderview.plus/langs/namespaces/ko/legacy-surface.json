@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ko",
         "namespace": "legacy-surface",
-        "content-revision": "6368057b052780e88c4c518793575e4bdd44578657a6372524ae8cafcb8884a1"
+        "content-revision": "cf6fb6cdd5208701e2c086645efe0d12b2a39385b4238779bf934e0f65bf683c"
     },
     "legacy.surface.0008eb7acd3f7a56": "대량이동 불가",
     "legacy.surface.0012950979762d8c": "복원, 다운로드 또는 삭제할 스냅샷을 선택하세요.",
@@ -892,7 +892,6 @@
     "legacy.surface.4ced6655e966099b": "정규식 패턴(예: linuxserver/)",
     "legacy.surface.4cfaa6abfc98f269": "지배적",
     "legacy.surface.4cfb6319108413c6": "누락된 플러그인 버전",
-    "legacy.surface.4d14e2894f5b5289": "Docker 런타임 세부정보 스냅샷",
     "legacy.surface.4d3d15fe9284ff59": "테마 업데이트 확인이 완료되었습니다.",
     "legacy.surface.4d616d53988e27e9": "팝",
     "legacy.surface.4d73e503150c61a0": "상태 모드 및 경고 임계값은 선택한 프로필에 의해 처리됩니다. 나중에 설정에서 조정할 수 있습니다.",

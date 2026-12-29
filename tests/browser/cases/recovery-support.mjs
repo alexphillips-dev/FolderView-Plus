@@ -24,6 +24,7 @@ export const registerRecoverySupportCases = ({ test, baseUrl, loadI18n }) => {
     registerBackupScheduleCases({ test, baseUrl });
     test('Recovery mockup layout keeps history, policy, and actions usable for Docker and VMs', async ({ page }) => {
         await page.goto(`${baseUrl}/settings`);
+        await page.locator('.fv-diagnostics-toolbar > .fv-ui-button').first().waitFor({ state: 'attached' });
         const diagnosticsText = await page.evaluate(() => {
             const workspace = document.querySelector('.fv-diagnostics-workspace');
             const probe = document.createElement('div');

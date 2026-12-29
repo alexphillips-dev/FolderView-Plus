@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "fr",
         "namespace": "legacy-surface",
-        "content-revision": "f2e045ab3b6d6060f72704119e2d8a7a4f25350539871ba3efe0840ac35ee797"
+        "content-revision": "ea0b96faae45339583bd886144e5e27c3fe5dbc5955d81d45a3520b13ed5550c"
     },
     "legacy.surface.0008eb7acd3f7a56": "Déplacement groupé indisponible",
     "legacy.surface.0012950979762d8c": "Choisissez un instantané à restaurer, télécharger ou supprimer.",
@@ -892,7 +892,6 @@
     "legacy.surface.4ced6655e966099b": "Modèle Regex (exemple : linuxserver/)",
     "legacy.surface.4cfaa6abfc98f269": "Dominant",
     "legacy.surface.4cfb6319108413c6": "version du plugin manquante",
-    "legacy.surface.4d14e2894f5b5289": "Instantané détaillé de l'exécution de Docker",
     "legacy.surface.4d3d15fe9284ff59": "Vérification de la mise à jour du thème terminée.",
     "legacy.surface.4d616d53988e27e9": "Pop",
     "legacy.surface.4d73e503150c61a0": "Le mode d'état et les seuils d'avertissement sont gérés par le profil sélectionné. Vous pourrez les ajuster ultérieurement dans Paramètres.",

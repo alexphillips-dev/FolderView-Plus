@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ru",
         "namespace": "legacy-surface",
-        "content-revision": "c9544a91d4746f1ab64a246b31553076e800eb649f2bf9a0b70aa57fada4134f"
+        "content-revision": "672f78951c2ca8873f358c8a1d46ee08ecd713eb14fa990a27a66600552cdece"
     },
     "legacy.surface.0008eb7acd3f7a56": "Массовое перемещение недоступно.",
     "legacy.surface.0012950979762d8c": "Выберите снимок для восстановления, загрузки или удаления.",
@@ -892,7 +892,6 @@
     "legacy.surface.4ced6655e966099b": "Шаблон регулярного выражения (пример: linuxserver/)",
     "legacy.surface.4cfaa6abfc98f269": "Доминантный",
     "legacy.surface.4cfb6319108413c6": "отсутствует версия плагина",
-    "legacy.surface.4d14e2894f5b5289": "Подробный снимок среды выполнения Docker",
     "legacy.surface.4d3d15fe9284ff59": "Проверка обновления темы завершена.",
     "legacy.surface.4d616d53988e27e9": "Поп",
     "legacy.surface.4d73e503150c61a0": "Режим состояния и пороговые значения предупреждений обрабатываются выбранным профилем. Вы можете настроить их позже в настройках.",

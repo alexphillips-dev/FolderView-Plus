@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ca",
         "namespace": "legacy-surface",
-        "content-revision": "52d3fba6247e3e93a1ff4dc4dd3a7a117dd9aea635daf5e29e964cff9ea29430"
+        "content-revision": "cac826ee7b150b2717e6b2e8e6e8d701dabd8c4eaa13683857891a7029705ce4"
     },
     "legacy.surface.0008eb7acd3f7a56": "El moviment massiu no està disponible",
     "legacy.surface.0012950979762d8c": "Trieu una instantània per restaurar, baixar o suprimir.",
@@ -892,7 +892,6 @@
     "legacy.surface.4ced6655e966099b": "Patró d'expressió regular (exemple: linuxserver/)",
     "legacy.surface.4cfaa6abfc98f269": "Dominant",
     "legacy.surface.4cfb6319108413c6": "falta la versió del connector",
-    "legacy.surface.4d14e2894f5b5289": "Instantània dels detalls del temps d'execució de Docker",
     "legacy.surface.4d3d15fe9284ff59": "S'ha completat la comprovació de l'actualització del tema.",
     "legacy.surface.4d616d53988e27e9": "Pop",
     "legacy.surface.4d73e503150c61a0": "El perfil seleccionat gestiona el mode d'estat i els llindars d'avís. Podeu ajustar-los més endavant a Configuració.",

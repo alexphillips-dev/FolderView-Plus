@@ -46,8 +46,9 @@ test('Docker bootstrap reuses its coherent request bundle instead of issuing a s
 });
 
 test('full Docker runtime details begin only after the lightweight folder render', () => {
-    assert.match(dockerJs, /fullInfo: legacyFullInfoFactory\s*\n\s*\};/);
-    assert.match(dockerJs, /fullInfo: \(\) => runtimeSnapshotApi\.projectRequest\(/);
+    assert.equal(dockerJs.match(/fullInfo: requestFullInfo\b/g)?.length, 2);
+    assert.match(dockerJs, /requestDockerRuntimeDetails\(request\)[\s\S]*request\(buildDockerRuntimeInfoUrl\('full'\)/);
+    assert.doesNotMatch(dockerJs, /runtimeSnapshotApi\.buildUrl\('docker', 'full'/);
     assert.match(dockerJs, /const suppliedRequest = typeof fullInfoSource === 'function'[\s\S]*fullInfoSource\(\)/);
     assert.match(dockerJs, /scheduleDockerPostRenderPolish\(Object\.keys\(globalFolders\)\);[\s\S]*queueDockerDeferredRuntimeInfoHydration/);
     for (const source of isolatedViewSources) {

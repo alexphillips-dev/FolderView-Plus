@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ro",
         "namespace": "legacy-surface",
-        "content-revision": "ff2caaeca4d4692e49c30ff3d043978f36a71fca405fe697cf48fa970b219ba4"
+        "content-revision": "1a83b446d7fb4655841641b6da2da76a090ad34211b73eb1ba821a447e41d273"
     },
     "legacy.surface.0008eb7acd3f7a56": "Mutare în bloc indisponibilă",
     "legacy.surface.0012950979762d8c": "Alegeți un instantaneu pentru a restaura, descărca sau șterge.",
@@ -892,7 +892,6 @@
     "legacy.surface.4ced6655e966099b": "Model Regex (exemplu: linuxserver/)",
     "legacy.surface.4cfaa6abfc98f269": "dominantă",
     "legacy.surface.4cfb6319108413c6": "lipsește versiunea de plugin",
-    "legacy.surface.4d14e2894f5b5289": "Instantaneu cu detalii despre timpul de execuție Docker",
     "legacy.surface.4d3d15fe9284ff59": "Verificarea actualizării temei este finalizată.",
     "legacy.surface.4d616d53988e27e9": "Pop",
     "legacy.surface.4d73e503150c61a0": "Modul de stare și pragurile de avertizare sunt gestionate de profilul selectat. Le puteți ajusta mai târziu în Setări.",

@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "sv",
         "namespace": "legacy-surface",
-        "content-revision": "27503aeff5d472d4a25cebe380bad872b317656df8ec9928c9bcc9968cf8ba8b"
+        "content-revision": "8ed118a1c2a92cc50e61b3c102029cf1c69b8d97f8b9e11bfab713eb5cd1c4aa"
     },
     "legacy.surface.0008eb7acd3f7a56": "Bulkflyttning är inte tillgänglig",
     "legacy.surface.0012950979762d8c": "Välj en ögonblicksbild att återställa, ladda ner eller radera.",
@@ -892,7 +892,6 @@
     "legacy.surface.4ced6655e966099b": "Regex-mönster (exempel: linuxserver/)",
     "legacy.surface.4cfaa6abfc98f269": "Dominant",
     "legacy.surface.4cfb6319108413c6": "saknad plugin-version",
-    "legacy.surface.4d14e2894f5b5289": "Docker runtime detalj ögonblicksbild",
     "legacy.surface.4d3d15fe9284ff59": "Kontroll av temauppdatering är klar.",
     "legacy.surface.4d616d53988e27e9": "Pop",
     "legacy.surface.4d73e503150c61a0": "Statusläge och varningströsklar hanteras av den valda profilen. Du kan justera dem senare i Inställningar.",

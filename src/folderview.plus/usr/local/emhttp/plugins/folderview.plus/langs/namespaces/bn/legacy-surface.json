@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "bn",
         "namespace": "legacy-surface",
-        "content-revision": "7db71f38d3956b9371b71546eefdb4398c53e60a4ae21d3b29fbe3c3d33af544"
+        "content-revision": "f0828fad85b40a07abd8f27ef22650b6aa92ca5c67950a5843047b8c1b15fe21"
     },
     "legacy.surface.0008eb7acd3f7a56": "বাল্ক সরানো অনুপলব্ধ",
     "legacy.surface.0012950979762d8c": "পুনরুদ্ধার করতে, ডাউনলোড করতে বা মুছতে একটি স্ন্যাপশট বেছে নিন।",
@@ -892,7 +892,6 @@
     "legacy.surface.4ced6655e966099b": "Regex প্যাটার্ন (উদাহরণ: linuxserver/)",
     "legacy.surface.4cfaa6abfc98f269": "প্রভাবশালী",
     "legacy.surface.4cfb6319108413c6": "অনুপস্থিত প্লাগইন সংস্করণ",
-    "legacy.surface.4d14e2894f5b5289": "ডকার রানটাইম বিস্তারিত স্ন্যাপশট",
     "legacy.surface.4d3d15fe9284ff59": "থিম আপডেট চেক সম্পূর্ণ.",
     "legacy.surface.4d616d53988e27e9": "পপ",
     "legacy.surface.4d73e503150c61a0": "স্ট্যাটাস মোড এবং সতর্কতা থ্রেশহোল্ড নির্বাচিত প্রোফাইল দ্বারা পরিচালিত হয়। আপনি সেটিংসে পরে সেগুলি সামঞ্জস্য করতে পারেন৷",

@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "it",
         "namespace": "legacy-surface",
-        "content-revision": "6409710c773bd3ee760bcf46abbc31295d23bf1fd2fc88c54998931841fced7f"
+        "content-revision": "c3cdbed531fda3b5b5798a10b3a5d68dada4db4b62a29a6feb80f5f3af03b941"
     },
     "legacy.surface.0008eb7acd3f7a56": "Spostamento collettivo non disponibile",
     "legacy.surface.0012950979762d8c": "Scegli uno snapshot da ripristinare, scaricare o eliminare.",
@@ -892,7 +892,6 @@
     "legacy.surface.4ced6655e966099b": "Modello regex (esempio: linuxserver/)",
     "legacy.surface.4cfaa6abfc98f269": "Dominante",
     "legacy.surface.4cfb6319108413c6": "versione del plugin mancante",
-    "legacy.surface.4d14e2894f5b5289": "Istantanea dei dettagli del runtime Docker",
     "legacy.surface.4d3d15fe9284ff59": "Controllo dell'aggiornamento del tema completato.",
     "legacy.surface.4d616d53988e27e9": "Pop",
     "legacy.surface.4d73e503150c61a0": "La modalità di stato e le soglie di avviso vengono gestite dal profilo selezionato. Puoi modificarli in seguito in Impostazioni.",

@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "en",
         "namespace": "legacy-surface",
-        "content-revision": "b96a776ce5a97cda9966cb2cae6a2906ac2dc116159d1890e32f047a1c064996"
+        "content-revision": "fa933feb6006da4bae3ce7841a3affaca7bd241e15c6bed4f86eb702fb559349"
     },
     "legacy.surface.b33225f01af4dcb4": "- Attach the v2 support bundle export if available.",
     "legacy.surface.c6d9cdf6691c809b": "- Bootstrap banner: $1 / $2",
@@ -879,7 +879,6 @@
     "legacy.surface.0ab79b643f5119f2": "Docker provider capability is unavailable.",
     "legacy.surface.2dcce9a0a556df37": "Docker runtime could not start",
     "legacy.surface.23bc8354104283dc": "Docker runtime detail hydration fell back to the lightweight state payload.",
-    "legacy.surface.4d14e2894f5b5289": "Docker runtime detail snapshot",
     "legacy.surface.d033b430baf2f0e0": "Docker runtime details",
     "legacy.surface.a9fecc2fa2a8e376": "Docker runtime details were partially unavailable",
     "legacy.surface.10668c54a924b439": "Docker runtime hydration",

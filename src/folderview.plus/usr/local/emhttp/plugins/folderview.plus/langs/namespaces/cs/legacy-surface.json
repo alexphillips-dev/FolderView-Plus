@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "cs",
         "namespace": "legacy-surface",
-        "content-revision": "d569936f7997206adfe6f535b9424d79c7fc9c6120a327af552075ed2521cd45"
+        "content-revision": "7be8907137658b678b360a6fa2117fec37818468ca40027a5ad5786098894ab1"
     },
     "legacy.surface.0008eb7acd3f7a56": "Hromadný přesun není k dispozici",
     "legacy.surface.0012950979762d8c": "Vyberte snímek, který chcete obnovit, stáhnout nebo odstranit.",
@@ -892,7 +892,6 @@
     "legacy.surface.4ced6655e966099b": "Vzor regulárního výrazu (příklad: linuxserver/)",
     "legacy.surface.4cfaa6abfc98f269": "Dominantní",
     "legacy.surface.4cfb6319108413c6": "chybí verze pluginu",
-    "legacy.surface.4d14e2894f5b5289": "Detailní snímek runtime Dockeru",
     "legacy.surface.4d3d15fe9284ff59": "Kontrola aktualizace motivu dokončena.",
     "legacy.surface.4d616d53988e27e9": "Pop",
     "legacy.surface.4d73e503150c61a0": "Stavový režim a varovné prahy jsou ovládány vybraným profilem. Později je můžete upravit v Nastavení.",

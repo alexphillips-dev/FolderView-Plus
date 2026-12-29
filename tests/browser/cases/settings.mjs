@@ -302,7 +302,7 @@ test('Diagnostics workspace renders stable health states without desktop or mobi
                 && privacyOmittedStyle.borderTopColor !== 'rgba(0, 0, 0, 0)'
                 && privacyOmittedStyle.borderTopColor !== privacyOmittedStyle.backgroundColor,
             privacyCardHeight: privacyCardRect?.height || 0,
-            privacyLinkUsesAccent: getComputedStyle(privacyLink).color === accentStrong,
+            accentStrong, privacyLinkUsesAccent: getComputedStyle(privacyLink).color === accentStrong,
             privacyLinkVisible: Boolean(privacyLinkRect)
                 && privacyLinkRect.width > 0
                 && privacyLinkRect.height > 0
@@ -492,20 +492,15 @@ test('Diagnostics workspace renders stable health states without desktop or mobi
     await page.locator('.fv-support-bundle-privacy-header').click();
 
     await page.locator('.fv-diagnostics-toolbar .fv-ui-button.is-primary').hover();
-    await page.waitForTimeout(250);
-    const healthHoverUsesAccent = await page.evaluate(() => {
+    await page.waitForFunction(accentStrong => {
         const workspace = document.getElementById('fv-diagnostics-workspace');
         const button = workspace.querySelector('.fv-diagnostics-toolbar .fv-ui-button.is-primary');
         const neutral = workspace.querySelector('.fv-diagnostics-toolbar .fv-ui-button:not(.is-primary):not(.is-export)');
-        const accentProbe = document.createElement('span');
-        accentProbe.style.color = 'var(--fvplus-settings-accent-strong)';
-        workspace.append(accentProbe);
-        const accentStrong = getComputedStyle(accentProbe).color;
-        accentProbe.remove();
-        return getComputedStyle(button).color === accentStrong
+        return button.matches(':hover') && getComputedStyle(button).color === accentStrong
             && getComputedStyle(button).borderTopColor !== getComputedStyle(neutral).borderTopColor;
-    });
-    assert.equal(healthHoverUsesAccent, true);
+    }, layout.accentStrong, { timeout: 5000 });
+    const hoveredColor = await page.evaluate(() => getComputedStyle(document.querySelector('.fv-diagnostics-toolbar .fv-ui-button.is-primary')).color);
+    assert.equal(hoveredColor, layout.accentStrong);
     await page.mouse.move(0, 0);
     await page.waitForTimeout(250);
 

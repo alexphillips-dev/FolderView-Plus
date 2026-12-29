@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "hr",
         "namespace": "legacy-surface",
-        "content-revision": "8f0d6565699e4775b28e4b0d013e2fa3f655bbd051203d6b1663af5ed03212b4"
+        "content-revision": "d8c3e44e03d253dd4998cb640be307575858b4599d001dd4d73647916a208218"
     },
     "legacy.surface.0008eb7acd3f7a56": "Skupno premještanje nije dostupno",
     "legacy.surface.0012950979762d8c": "Odaberite snimku za vraćanje, preuzimanje ili brisanje.",
@@ -892,7 +892,6 @@
     "legacy.surface.4ced6655e966099b": "Uzorak regularnog izraza (primjer: linuxserver/)",
     "legacy.surface.4cfaa6abfc98f269": "Dominantan",
     "legacy.surface.4cfb6319108413c6": "nedostaje verzija dodatka",
-    "legacy.surface.4d14e2894f5b5289": "Detaljna snimka vremena izvođenja Dockera",
     "legacy.surface.4d3d15fe9284ff59": "Provjera ažuriranja teme dovršena.",
     "legacy.surface.4d616d53988e27e9": "Pop",
     "legacy.surface.4d73e503150c61a0": "Odabrani profil upravlja načinom statusa i pragovima upozorenja. Možete ih prilagoditi kasnije u Postavkama.",

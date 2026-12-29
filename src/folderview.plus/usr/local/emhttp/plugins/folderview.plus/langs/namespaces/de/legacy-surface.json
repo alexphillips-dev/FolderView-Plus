@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "de",
         "namespace": "legacy-surface",
-        "content-revision": "4002f1424de0d7a6dc9f110e95b62a12731bebceaec1342d38ac8ca07ac39be2"
+        "content-revision": "bddc24d0c2bdc136414f61f3ffece64717f404778c086f0519de89ecba8c721d"
     },
     "legacy.surface.0008eb7acd3f7a56": "Massenverschiebung nicht verfügbar",
     "legacy.surface.0012950979762d8c": "Wählen Sie einen Snapshot zum Wiederherstellen, Herunterladen oder Löschen aus.",
@@ -892,7 +892,6 @@
     "legacy.surface.4ced6655e966099b": "Regex-Muster (Beispiel: linuxserver/)",
     "legacy.surface.4cfaa6abfc98f269": "Dominant",
     "legacy.surface.4cfb6319108413c6": "fehlende Plugin-Version",
-    "legacy.surface.4d14e2894f5b5289": "Detail-Snapshot der Docker-Laufzeit",
     "legacy.surface.4d3d15fe9284ff59": "Überprüfung der Theme-Aktualisierung abgeschlossen.",
     "legacy.surface.4d616d53988e27e9": "Pop",
     "legacy.surface.4d73e503150c61a0": "Statusmodus und Warnschwellenwerte werden vom ausgewählten Profil verwaltet. Sie können sie später in den Einstellungen anpassen.",

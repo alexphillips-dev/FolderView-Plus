@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "pl",
         "namespace": "legacy-surface",
-        "content-revision": "525e8f048529d923b198e8f522bfbc249acde9a0aa875e23e7973ca84ee9d0f8"
+        "content-revision": "cfd61360a0ae8cf8d1ff5baabccd36e2c6daa9136ad6651a383d4cdbf60319c0"
     },
     "legacy.surface.0008eb7acd3f7a56": "Przenoszenie zbiorcze niedostępne",
     "legacy.surface.0012950979762d8c": "Wybierz migawkę, którą chcesz przywrócić, pobrać lub usunąć.",
@@ -892,7 +892,6 @@
     "legacy.surface.4ced6655e966099b": "Wzorzec wyrażenia regularnego (przykład: linuxserver/)",
     "legacy.surface.4cfaa6abfc98f269": "Dominujący",
     "legacy.surface.4cfb6319108413c6": "brak wersji wtyczki",
-    "legacy.surface.4d14e2894f5b5289": "Migawka szczegółów środowiska wykonawczego platformy Docker",
     "legacy.surface.4d3d15fe9284ff59": "Sprawdzanie aktualizacji motywu zakończone.",
     "legacy.surface.4d616d53988e27e9": "Pop",
     "legacy.surface.4d73e503150c61a0": "Tryb stanu i progi ostrzegawcze są obsługiwane przez wybrany profil. Możesz je później dostosować w Ustawieniach.",

@@ -100,9 +100,7 @@
             return !!row.querySelector?.('.ct-name, .appname, [data-name]');
         };
 
-        const getFolderHealthPolicy = (folder = {}) => {
-            const normalizedPrefs = utils.normalizePrefs(getPrefs() || {});
-            const health = normalizedPrefs.health || {};
+        const getFolderHealthPolicy = (folder, health) => {
             const settings = folder?.settings && typeof folder.settings === 'object' ? folder.settings : {};
             const readThreshold = (folderValue, globalValue, fallback) => {
                 const raw = folderValue === '' || folderValue === null || folderValue === undefined ? globalValue : folderValue;
@@ -116,20 +114,27 @@
             };
         };
 
-        const summarize = () => {
-            const summaries = {};
-            let updates = 0;
-            let empty = 0;
-            let health = 0;
-            for (const [id, folder] of Object.entries(getFolders() || {})) {
-                const memberCount = Object.keys(getScopedContainers(id) || {}).length;
+        const summarize = (changedIds = null, previous = null) => {
+            const folders = getFolders() || {};
+            const incremental = changedIds && previous?.folders === folders;
+            const summaries = incremental ? previous.state.summaries : Object.create(null);
+            let updates = incremental ? previous.state.updates : 0;
+            let empty = incremental ? previous.state.empty : 0;
+            let health = incremental ? previous.state.health : 0;
+            const healthPrefs = utils.normalizePrefs(getPrefs() || {}).health || {};
+            for (const id of incremental ? changedIds : Object.keys(folders)) {
+                const folder = folders[id];
+                if (!folder) continue;
+                // The status patch just rebuilt the scoped map, including descendants.
+                const members = incremental && folder.runtimeContainers || getScopedContainers(id);
+                const memberCount = Object.keys(members || {}).length;
                 const status = folder?.status || {};
                 const started = Math.max(0, Number(status.started) || 0);
                 const paused = Math.max(0, Number(status.paused) || 0);
                 const stopped = Math.max(0, Number(status.stopped) || 0);
                 const total = Math.max(memberCount, started + paused + stopped);
                 const hasUpdates = status.upToDate === false;
-                const policy = getFolderHealthPolicy(folder);
+                const policy = getFolderHealthPolicy(folder, healthPrefs);
                 const stoppedPercent = total > 0 ? Math.round((stopped / total) * 100) : 0;
                 const allStopped = total > 0 && started === 0 && paused === 0 && stopped > 0;
                 const hasHealthIssue = total > 0 && (
@@ -138,14 +143,17 @@
                     || (allStopped && policy.allStoppedMode !== 'ignore')
                     || (hasUpdates && policy.updatesMode === 'warn')
                 );
+                if (summaries[id]?.hasUpdates) updates -= 1;
+                if (summaries[id]?.isEmpty) empty -= 1;
+                if (summaries[id]?.hasHealthIssue) health -= 1;
                 summaries[id] = { memberCount, hasUpdates, isEmpty: memberCount === 0, hasHealthIssue };
                 if (hasUpdates) updates += 1;
                 if (memberCount === 0) empty += 1;
                 if (hasHealthIssue) health += 1;
             }
             return {
-                folders: Object.keys(summaries).length,
-                unassigned: getListRows().filter(isUnassignedContainerRow).length,
+                folders: incremental ? previous.state.folders : Object.keys(summaries).length,
+                unassigned: incremental ? previous.state.unassigned : getListRows().filter(isUnassignedContainerRow).length,
                 updates,
                 empty,
                 health,
@@ -173,12 +181,14 @@
             Object.entries(summaries || {}).filter(([, summary]) => matchesFilter(mode, summary)).map(([id]) => id)
         );
 
-        const applyFilterState = () => {
+        const applyFilterState = (runtimeState = null) => {
             if (!FILTER_VALUES.has(folderFilterMode)) folderFilterMode = 'all';
+            if (runtimeState && (folderFilterMode === 'all' || folderFilterMode === 'unassigned')) return;
             const rows = getListRows();
-            rows.forEach((row) => row.classList?.remove('fv-toolbar-filter-hidden'));
+            let visibilityChanged = false;
+            if (folderFilterMode === 'all') rows.forEach((row) => row.classList?.remove('fv-toolbar-filter-hidden'));
             if (folderFilterMode !== 'all') {
-                const state = summarize();
+                const state = runtimeState || summarize();
                 const visibleFolders = getVisibleFolderIds(folderFilterMode, state.summaries);
                 const matchingFolders = getMatchingFolderIds(folderFilterMode, state.summaries);
                 rows.forEach((row) => {
@@ -193,11 +203,16 @@
                         visible = matchingFolders.has(ownerId)
                             || getFolderAncestors(ownerId).some((ancestorId) => matchingFolders.has(ancestorId));
                     }
+                    if (runtimeState && row.classList?.contains('fv-toolbar-filter-hidden') === !visible) return;
                     row.classList?.toggle('fv-toolbar-filter-hidden', !visible);
+                    visibilityChanged = true;
                 });
             }
-            applyFocusedFolderState();
-            applyHiddenFolderState();
+            if (runtimeState && !visibilityChanged) return;
+            if (!runtimeState) {
+                applyFocusedFolderState();
+                applyHiddenFolderState();
+            }
             scheduleWidthReflow('toolbar-filter', 24);
         };
 
@@ -294,16 +309,23 @@
             bar.setAttribute('aria-label', translate('docker.actions.label', 'FolderView actions'));
             return bar;
         };
-        const sync = (mode = resolvePageViewMode(getPrefs())) => {
+        let lastRender = null;
+        const sync = (mode = resolvePageViewMode(getPrefs()), changedIds = null) => {
             const bar = ensureHost();
-            if (!bar) return;
+            if (!bar) {
+                lastRender = null;
+                if (changedIds) applyFilterState(summarize());
+                return;
+            }
             const focused = bar.contains?.(doc.activeElement) ? doc.activeElement : null;
             const focusedAction = Array.from(focused?.attributes || []).find((attribute) => attribute.name.startsWith('data-fvplus-docker-'));
             const resolvedMode = normalizePageViewMode(mode);
             const isFolderView = resolvedMode === 'folderview';
             const hideEmpty = utils.normalizePrefs(getPrefs() || {}).hideEmptyFolders === true;
             if (reconcileFilterWithPrefs()) applyFilterState();
-            const state = summarize();
+            const state = summarize(changedIds, lastRender);
+            lastRender = { folders: getFolders(), state };
+            if (changedIds) applyFilterState(state);
             const hiddenState = getHiddenVisibilitySummary();
             const allFoldersHidden = isFolderView
                 && hiddenState?.revealHiddenFolders !== true

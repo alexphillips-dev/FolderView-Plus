@@ -833,6 +833,8 @@ const getDockerRuntimeInfoApi = () => {
             $,
             utils, grouping: dockerFolderGroupingModule,
             buildRuntimeOrderKey: runtimeSnapshotApi?.buildRuntimeOrderKey,
+            lookupRuntimeFolders: runtimeSnapshotApi?.lookupRuntimeFolders,
+            getFolderAncestors: (id) => getFolderAncestors(id),
             getDockerRuntimeInfoMap: () => dockerRuntimeInfoByName,
             setDockerRuntimeInfoMap: (next) => {
                 dockerRuntimeInfoByName = next && typeof next === 'object' ? next : {};
@@ -894,7 +896,8 @@ const getDockerRuntimeHierarchyApi = () => {
             getDirectMemberRowsForFolder: (id) => getDirectMemberRowsForFolder(id),
             forceCollapseFolderRow: (id, syncStatus = true) => forceCollapseFolderRow(id, syncStatus),
             persistExpandedStateFromGlobal: () => persistDockerExpandedStateFromGlobal(),
-            applyFocusedFolderState: () => applyDockerFocusedFolderState(),
+            // Restored member rows can still carry filters from before they were stored.
+            applyFocusedFolderState: () => dockerRuntimeActionBarApi ? applyDockerRuntimeToolbarFilterState() : applyDockerFocusedFolderState(),
             queueRuntimeResizerBind: () => queueDockerRuntimeResizerBind(),
             scheduleRuntimeWidthReflow: (reason, delayMs) => scheduleDockerRuntimeWidthReflow(reason, delayMs),
             buildRuntimeContainerMapForFolder: (folderId, includeDescendants = false) =>
@@ -3862,14 +3865,16 @@ window.FolderViewPlusDockerRuntimeInternals = Object.assign(window.FolderViewPlu
     setDockerRuntimePageViewMode: (mode) => dockerRuntimeActionBarApi?.setPageViewMode(mode)
 });
 const syncDockerVisibleFoldersFromRuntimeCache = (changedNames = null) => {
-    const changedSet = changedNames instanceof Set
-        ? changedNames
-        : (Array.isArray(changedNames) ? new Set(changedNames.map((name) => String(name || '').trim()).filter(Boolean)) : null);
     const runtimeInfoApi = getDockerRuntimeInfoApi();
     const previewActionsApi = getDockerPreviewActionsApi();
     if (runtimeInfoApi?.membershipInputsChanged?.(dockerRuntimeInfoByName)) {
         return queueLoadlistRefresh({ suppressLoadingUi: true, reloadSource: 'plugin-config-revision' });
     }
+    const requested = Object.prototype.toString.call(changedNames) === '[object Set]' ? changedNames
+        : (Array.isArray(changedNames) ? new Set(changedNames.map(name => String(name || '').trim()).filter(Boolean)) : null);
+    const affectedIds = requested ? runtimeInfoApi?.lookupRuntimeFolders?.(requested) ?? null : null;
+    // An empty set still updates unassigned native rows. Unknown membership requires a full refresh.
+    const changedSet = affectedIds ? requested : null;
     if (runtimeInfoApi && previewActionsApi && typeof runtimeInfoApi.buildRuntimeContainerEntry === 'function' && typeof previewActionsApi.syncDockerRuntimeRows === 'function') {
         const runtimeRows = {};
         const names = changedSet ? Array.from(changedSet) : Object.keys(dockerRuntimeInfoByName || {});
@@ -3879,32 +3884,34 @@ const syncDockerVisibleFoldersFromRuntimeCache = (changedNames = null) => {
         previewActionsApi.syncDockerRuntimeRows(runtimeRows, changedSet);
     }
     let patchedFolderCount = 0;
-    Object.entries(globalFolders || {}).forEach(([id, folder]) => {
-        if (!folder || typeof folder !== 'object') {
-            return;
-        }
-        const runtimeContainers = folderHasChildren(id)
+    for (const id of affectedIds ?? Object.keys(globalFolders || {})) {
+        const folder = globalFolders[id];
+        if (!folder || typeof folder !== 'object') continue;
+        const parent = folderHasChildren(id);
+        const runtimeContainers = parent
             ? buildRuntimeContainerMapForFolder(id, true)
             : getFolderRuntimeContainers(folder);
-        if (changedSet && !Object.keys(runtimeContainers).some((name) => changedSet.has(name))) {
-            return;
-        }
         folder.runtimeContainers = runtimeContainers;
         syncDockerFolderMemberRows(id, runtimeContainers, changedSet);
-        if (folderHasChildren(id)) {
+        if (parent) {
             syncParentFolderVisualState(id, folder?.status?.expanded === true);
         } else {
             syncDockerLeafFolderPreviewActions(id, folder, runtimeContainers, changedSet);
         }
         updateFolderRowStatusFromContainers(id, folder, runtimeContainers);
         patchedFolderCount += 1;
-    });
+    }
     renderRuntimeHealthBadge(globalFolders, folderTypePrefs);
-    refreshDockerFolderQuickActionStates();
-    applyDockerFocusedFolderState();
-    dockerHiddenFoldersApi.applyVisibility();
-    applyDockerRuntimeToolbarFilterState();
-    renderDockerRuntimeActionBar(resolveDockerPageViewMode());
+    if (affectedIds) {
+        dockerRuntimeActionBarApi?.sync(resolveDockerPageViewMode(), affectedIds);
+        dockerQuickFinderApi?.refresh();
+    } else {
+        refreshDockerFolderQuickActionStates();
+        applyDockerFocusedFolderState();
+        dockerHiddenFoldersApi.applyVisibility();
+        applyDockerRuntimeToolbarFilterState();
+        renderDockerRuntimeActionBar(resolveDockerPageViewMode());
+    }
     refreshDockerPreviewTooltipContent(changedSet);
     dockerRuntimeStateStore.set({
         rowReconciliation: {
@@ -4535,6 +4542,7 @@ const startDockerListViewModeObserver = () => {
 };
 
 const queueDockerDeferredRuntimeInfoHydration = (generation, fullInfoSource = null) => {
+    if (generation !== dockerBootstrapGeneration) return;
     const hydrationStartedAt = (
         typeof performance !== 'undefined' && typeof performance.now === 'function'
             ? performance.now()
@@ -4550,29 +4558,19 @@ const queueDockerDeferredRuntimeInfoHydration = (generation, fullInfoSource = nu
     const suppliedRequest = typeof fullInfoSource === 'function'
         ? fullInfoSource()
         : fullInfoSource;
-    const requestPromise = suppliedRequest && typeof suppliedRequest.then === 'function'
-        ? suppliedRequest
-        : dockerRuntimeDiagnostics.createRequest('/plugins/folderview.plus/server/read_info.php?type=docker', {
-            source: 'runtime-info-full',
-            label: 'Docker runtime details',
-            allowFallback: true,
-            fallbackValue: JSON.stringify({}),
-            fallbackTitle: 'Docker runtime details were partially unavailable',
-            fallbackMessage: 'FolderView Plus rendered the Docker page, but advanced Docker runtime details had to fall back after the initial folder view loaded.',
-            fallbackLead: 'Docker runtime detail hydration fell back to the lightweight state payload.'
-        });
-    const hydrationGeneration = generation;
-    Promise.resolve(requestPromise)
+    Promise.resolve(suppliedRequest ?? requestDockerRuntimeDetails(dockerRuntimeDiagnostics.createRequest))
         .then((payload) => {
-            if (hydrationGeneration !== dockerBootstrapGeneration) {
-                return;
-            }
-            const parsed = parseJsonPayloadSafe(payload);
-            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-                return;
-            }
+            if (generation !== dockerBootstrapGeneration) return;
+            const parsed = typeof payload === 'string' ? JSON.parse(payload) : payload;
+            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || parsed.ok === false
+                || parsed.kind === 'runtime_snapshot') throw new Error('Invalid Docker runtime details.');
             dockerRuntimePerformanceTelemetry?.begin?.('detailHydration');
             const hydration = getDockerRuntimeInfoApi().mergeDockerRuntimeDetailInfoMap(parsed, dockerRuntimeInfoByName, requestedInfo);
+            if (!hydration.diagnostics.enrichedCount) {
+                dockerRuntimePerformanceTelemetry?.end?.('detailHydration');
+                markDockerRuntimeLayoutPhase('full-info-skipped', { generation, ...hydration.diagnostics });
+                return;
+            }
             dockerRuntimeInfoByName = hydration.runtimeMap;
             markDockerFatalBannerStep('Docker runtime details hydrated');
             recordDockerFatalBannerAction('Docker runtime details hydrated');
@@ -4582,15 +4580,17 @@ const queueDockerDeferredRuntimeInfoHydration = (generation, fullInfoSource = nu
                     : Date.now()
             );
             markDockerRuntimeLayoutPhase('full-info-ready', {
-                generation: hydrationGeneration,
+                generation,
                 durationMs: Math.max(0, hydrationFinishedAt - hydrationStartedAt),
                 entityCount: Object.keys(dockerRuntimeInfoByName).length,
                 ...hydration.diagnostics
             });
-            syncDockerVisibleFoldersFromRuntimeCache();
+            syncDockerVisibleFoldersFromRuntimeCache(hydration.enrichedNames);
             dockerRuntimePerformanceTelemetry?.end?.('detailHydration');
             dockerRuntimePerformanceTelemetry?.mark?.('detailsHydrated');
-            const compareGeometry = () => compareDockerPreviewActionGeometry(actionGeometryBeforeHydration);
+            const compareGeometry = () => {
+                if (generation === dockerBootstrapGeneration) compareDockerPreviewActionGeometry(actionGeometryBeforeHydration);
+            };
             if (typeof window.requestAnimationFrame === 'function') {
                 window.requestAnimationFrame(compareGeometry);
             } else {
@@ -4598,9 +4598,7 @@ const queueDockerDeferredRuntimeInfoHydration = (generation, fullInfoSource = nu
             }
         })
         .catch(() => {
-            markDockerRuntimeLayoutPhase('full-info-failed', {
-                generation: hydrationGeneration
-            });
+            if (generation === dockerBootstrapGeneration) markDockerRuntimeLayoutPhase('full-info-failed', { generation });
         });
 };
 const bindDockerPostUpdateRenderReconcile = () => {
@@ -4671,8 +4669,8 @@ const createFolders = async () => {
     markDockerFatalBannerStep('Docker runtime request bundle resolved');
 
     // Parse the results
-    let folders = JSON.parse(prom[0]);
-    const savedOrder = Object.values(JSON.parse(prom[1]));
+    let folders = typeof prom[0] === 'string' ? JSON.parse(prom[0]) : prom[0];
+    const savedOrder = Object.values(typeof prom[1] === 'string' ? JSON.parse(prom[1]) : prom[1]);
     const containersStateInfo = parseJsonPayloadSafe(prom[2]);
     let containersInfo = normalizeDockerRuntimeInfoMap(containersStateInfo, dockerRuntimeInfoByName);
     dockerRuntimeInfoByName = (containersInfo && typeof containersInfo === 'object' && !Array.isArray(containersInfo))
@@ -7445,7 +7443,7 @@ const refreshDockerRuntimeStateFromPhp = async (options = {}) => {
                 structuralChanged: Object.keys(previousRuntimeInfo || {}).length !== Object.keys(nextRuntimeInfo).length,
                 hasChanges: true
             };
-        dockerRuntimeInfoByName = nextRuntimeInfo; dockerQuickFinderApi?.refresh();
+        dockerRuntimeInfoByName = nextRuntimeInfo;
         const nextSignature = buildDockerStateSignature(parsed, true);
         if (nextSignature) {
             lastLiveRefreshStateSignature = nextSignature;
@@ -7689,9 +7687,9 @@ function buildDockerFolderReq(options = {}) {
     const liveUpdateStatus = options?.liveUpdateStatus === true || isDockerHostUpdateSyncSuspended();
     const generation = ++dockerBootstrapGeneration;
     const ready = window.FolderViewPlusFoundationModules?.editorSave?.ready;
+    const isCurrent = () => !dockerRuntimePageDisposed && generation === dockerBootstrapGeneration;
     const createDockerRuntimeRequest = (url, options = {}) => {
-        const readDocker = () => dockerRuntimePageDisposed || generation !== dockerBootstrapGeneration
-            ? null : dockerRuntimeDiagnostics.createRequest(url, options);
+        const readDocker = () => isCurrent() ? dockerRuntimeDiagnostics.createRequest(url, options) : null;
         return ready ? ready.then(readDocker, readDocker) : readDocker();
     };
     appendDockerRequestBundleTrace('buildDockerFolderReq', {
@@ -7721,21 +7719,13 @@ function buildDockerFolderReq(options = {}) {
             fallbackValue: JSON.stringify({ ok: false, prefs: {} })
         })
     ];
-    const legacyFullInfoFactory = () => createDockerRuntimeRequest(buildDockerRuntimeInfoUrl('full', cacheBust), {
-        source: 'runtime-info-full',
-        label: 'Docker runtime details',
-        allowFallback: true,
-        fallbackValue: JSON.stringify({}),
-        fallbackTitle: 'Docker runtime details were partially unavailable',
-        fallbackMessage: 'FolderView Plus rendered the Docker page, but advanced Docker runtime details had to fall back after the initial folder view loaded.',
-        fallbackLead: 'Docker runtime detail hydration fell back to the lightweight state payload.'
-    });
+    const requestFullInfo = () => requestDockerRuntimeDetails(createDockerRuntimeRequest);
     if (!runtimeSnapshotApi || typeof runtimeSnapshotApi.createProjectedBundle !== 'function') {
         return {
-            generation,
+            generation, isCurrent,
             consumed: false,
             render: legacyRenderFactories.map((factory) => factory()),
-            fullInfo: legacyFullInfoFactory
+            fullInfo: requestFullInfo
         };
     }
     const stateSnapshotRequest = createDockerRuntimeRequest(runtimeSnapshotApi.buildUrl('docker', 'state', {
@@ -7748,27 +7738,30 @@ function buildDockerFolderReq(options = {}) {
     });
     let snapshot = null;
     return {
-        generation,
+        generation, isCurrent,
         consumed: false,
         getSnapshot: () => snapshot,
         render: runtimeSnapshotApi.createProjectedBundle(
             stateSnapshotRequest,
             ['folders', 'order', 'runtime', 'prefsResponse'],
-            { onSnapshot: (payload) => { snapshot = dockerRuntimeInfoModule.projectSnapshotOrder(payload); },
+            { objects: true, onSnapshot: (payload) => { snapshot = dockerRuntimeInfoModule.projectSnapshotOrder(payload); },
                 fallbackFactories: legacyRenderFactories }
         ),
-        fullInfo: () => runtimeSnapshotApi.projectRequest(
-            createDockerRuntimeRequest(runtimeSnapshotApi.buildUrl('docker', 'full', {
-                cacheBust: Date.now(),
-                forceRefresh: true
-            }), {
-                source: 'runtime-snapshot-full',
-                label: 'Docker runtime detail snapshot'
-            }),
-            'runtime',
-            legacyFullInfoFactory
-        )
+        fullInfo: requestFullInfo
     };
+}
+
+// The state snapshot already supplied configuration, order and revisions.
+async function requestDockerRuntimeDetails(request) {
+    return request(buildDockerRuntimeInfoUrl('full'), {
+        source: 'runtime-info-full',
+        label: 'Docker runtime details',
+        allowFallback: true,
+        fallbackValue: '{}',
+        fallbackTitle: 'Docker runtime details were partially unavailable',
+        fallbackMessage: 'FolderView Plus rendered the Docker page, but advanced Docker runtime details had to fall back after the initial folder view loaded.',
+        fallbackLead: 'Docker runtime detail hydration fell back to the lightweight state payload.'
+    });
 }
 
 // Prime requests for environments where loadlist isn't called first.

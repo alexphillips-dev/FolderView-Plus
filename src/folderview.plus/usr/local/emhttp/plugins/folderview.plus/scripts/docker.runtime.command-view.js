@@ -746,7 +746,7 @@
             const isCurrent = () => token === renderToken && requestBundle?.isCurrent?.() !== false;
             setHostTableHidden(true);
             setMounted(true);
-            renderLoading();
+            if (!win?.FolderViewPlusFoundationModules?.editorSave?.consumeEditorReturn?.()) renderLoading();
             try {
                 requestBundle = resolveRequestBundle(options);
                 const snapshot = await resolveSnapshot(requestBundle, isCurrent);

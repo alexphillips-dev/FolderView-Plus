@@ -134,7 +134,7 @@
             let editorOrder;
             let pending = false;
             try {
-                if (status) status.textContent = surfaceT('common.runtime.applying-changes', 'Applying changes');
+                if (editingFolderDefaults && status) status.textContent = surfaceT('common.runtime.applying-changes', 'Applying changes');
                 try {
                     const updating = currentFolderId && !saveAsCopy;
                     const payload = editingFolderDefaults ? null : {
@@ -179,7 +179,7 @@
                     return false;
                 }
                 timings.requestMs = Date.now() - requestStartedAt;
-                if (!pending && status) {
+                if (editingFolderDefaults && status) {
                     status.dataset.saved = 'true';
                     status.textContent = surfaceT('legacy.surface.b5c120b316c237a0', 'Saved');
                 }
@@ -192,14 +192,20 @@
                 }
                 if (!pending) recordDiagnostics({ ...timings, unchanged: false, ok: true, syncFailed, durationMs: Date.now() - startedAt });
                 const destination = leave(editingFolderDefaults ? '/Settings/FolderViewPlus' : undefined);
-                // Keep the status visible and prevent a second submit until navigation.
+                // Navigate immediately. Keep the form locked against duplicate creates.
                 if (status && win.addEventListener) {
-                    // A cancelled navigation must allow leaving without repeating a committed create.
-                    const close = status.ownerDocument.createElement('a');
-                    close.href = destination;
-                    close.textContent = surfaceT('common.close', 'Close');
-                    status.append(close);
+                    const offerExit = () => {
+                        const close = status.ownerDocument.createElement('a');
+                        close.href = destination;
+                        close.textContent = surfaceT('common.close', 'Close');
+                        status.append(close);
+                    };
+                    // Only offer a way out if the editor is stranded by a blocked navigation.
+                    let fallback;
+                    if (editingFolderDefaults) offerExit();
+                    else fallback = win.setTimeout(offerExit, 5000);
                     win.addEventListener('pagehide', (event) => {
+                        if (fallback !== undefined) win.clearTimeout(fallback);
                         restore();
                         if (event.persisted) win.addEventListener('pageshow', () => win.location.reload(), { once: true });
                     }, { once: true });

@@ -15,7 +15,12 @@ const documentFor = (baseUrl, type, editing) => `<!doctype html><html lang="en">
     <meta name="fv-request-token" content="fixture-token"><main><h1>Folders</h1>
     ${editing ? '<form><button>Save</button></form><div id="fvFolderSaveStatus"></div>'
         : `<div hidden id="fvplus-editor-save" data-type="${type}"></div>`}</main>
-    <script>window.csrf_token = 'fixture-csrf'</script><script src="${baseUrl}/vendor/jquery.js"></script>
+    <script>window.csrf_token = 'fixture-csrf';
+    const panel = document.getElementById('fvplus-editor-save');
+    if (panel) new MutationObserver(records => {
+        if (records.some(record => record.oldValue === null)) document.body.dataset.saveFlash = 'true';
+    }).observe(panel, { attributes: true, attributeFilter: ['hidden'], attributeOldValue: true });
+    </script><script src="${baseUrl}/vendor/jquery.js"></script>
     ${scripts.map(name => `<script src="${baseUrl}/plugin/scripts/${name}.js"></script>`).join('')}</html>`;
 
 async function bindEditor(type) {
@@ -84,22 +89,22 @@ export async function verifyFolderEditorBackground(page, baseUrl) {
             assert.match(editorOperationId, /^[a-f0-9]{32}$/);
             assert.deepEqual([reads[0].get('type'), reads[0].get('editorOperationId')], [type, editorOperationId]);
             const host = page.locator('#fvplus-editor-save');
-            assert.equal(await host.getAttribute('data-state'), 'pending');
-            assert.deepEqual(await host.locator('> *').allInnerTexts(), ['Applying changes', 'Members · 2']);
+            assert.equal(await host.isHidden(), true);
+            assert.deepEqual(await host.locator('> *').allInnerTexts(), []);
             const draft = () => page.evaluate(type => sessionStorage.getItem('fv.editor.pending.v1.' + type), type);
             assert.doesNotMatch(await draft(), /fixture-csrf|fixture-token|a{64}/);
             write.end(JSON.stringify({ ok: true, editorOperationId, savedRevision: 8, metadata: { folderRevision: 8 } }));
-            assert.equal(await host.getAttribute('data-state'), 'pending');
+            assert.equal(await host.isHidden(), true);
             read.end(JSON.stringify({ ok: true, editorOperationId, state: 'committed', savedRevision: 8, folderRevision: 8 }));
-            await host.getByText('Saved', { exact: true }).waitFor();
-            assert.equal(await draft(), null);
+            await page.waitForFunction(type => !sessionStorage.getItem('fv.editor.pending.v1.' + type), type);
+            await host.waitFor({ state: 'hidden' });
+            assert.deepEqual([await draft(), await page.locator('body').getAttribute('data-save-flash')], [null, null]);
             await page.reload();
             assert.equal(await host.isVisible(), false);
             assert.deepEqual(issued, [['issue_nonce', endpoint]]);
             assert.deepEqual([writes.length, reads.length], [1, 1]);
         } finally {
-            server.close();
-            server.closeAllConnections();
+            server.close(); server.closeAllConnections();
         }
     }
 }

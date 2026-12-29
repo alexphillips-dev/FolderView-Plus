@@ -84,7 +84,16 @@
         const type = host?.dataset.type;
         let draft;
         try { if (validType(type)) draft = load(type); } catch (_error) { /* No accessible draft. */ }
-        if (!draft) return Object.freeze({ dispatch, ready: null });
+        // A foreground save has no pending draft. Use the same-origin editor route
+        // only as a presentation hint, never as evidence of a successful write.
+        const editorPath = type === 'docker' ? '/Docker/Folder' : '/VMs/Folder';
+        let returning = !!draft || (validType(type) && doc.referrer?.split(/[?#]/, 1)[0] === win.location.origin + editorPath);
+        const consumeEditorReturn = () => {
+            const firstRender = returning;
+            returning = false;
+            return firstRender;
+        };
+        if (!draft) return Object.freeze({ dispatch, ready: null, consumeEditorReturn });
         const { payload, raw, folder, created } = draft;
         const { editorOperationId, expectedRevision } = payload;
         let active = true;
@@ -114,22 +123,17 @@
             node.addEventListener('click', action);
             return node;
         };
-        const render = (state) => {
-            const pending = state === 'pending';
-            const title = pending ? surfaceT('common.runtime.applying-changes', 'Applying changes')
-                : state === 'committed' ? surfaceT('legacy.surface.b5c120b316c237a0', 'Saved')
-                : state === 'conflict' ? surfaceT('legacy.surface.3a580cdc4b8de001', 'Folder state changed.')
+        const renderRecovery = (state) => {
+            const title = state === 'conflict' ? surfaceT('legacy.surface.3a580cdc4b8de001', 'Folder state changed.')
                 : surfaceT('docker.native-order.unconfirmed-title', 'The save could not be confirmed');
             const message = element('strong', title);
-            message.setAttribute('role', pending || state === 'committed' ? 'status' : 'alert');
+            message.setAttribute('role', 'alert');
             host.dataset.state = state;
             host.hidden = false;
             host.replaceChildren(message);
-            if (state === 'committed') return;
             // Runtime masking preferences may still be loading. Keep all names, links,
             // actions and other draft content out of the DOM and native controls.
             host.append(element('span', surfaceT('legacy.surface.1044a4c056d0d685', 'Members') + ' · ' + folder.containers.length));
-            if (pending) return;
             host.append(button(surfaceT('legacy.surface.0e91610117029a62', 'Refresh'), () => verify(false, true)));
             if (state === 'unknown') {
                 host.append(button(surfaceT('diagnostics.actions.retry', 'Retry'), () => verify(true, true)));
@@ -166,7 +170,8 @@
             busy = true;
             let state = 'offline';
             try {
-                render('pending');
+                // The tab can load while the write settles. Only recovery needs a visible panel.
+                if (manual) host.hidden = true;
                 // A fast redirect can beat the original POST to the lock. Poll reads only.
                 const started = Date.now();
                 state = await status();
@@ -190,20 +195,18 @@
                 busy = false;
             }
             if (!current()) return;
-            render(state);
             if (state === 'committed') {
-                remove(type, raw);
-                win.setTimeout(dispose, 1500);
+                clear();
                 // A manual recovery can complete after an older snapshot was rendered.
                 if (manual) win.location.reload();
-            }
+            } else renderRecovery(state);
         };
         expiration = win.setTimeout(clear, Math.max(0, created + lifetime - Date.now()));
         win.addEventListener('pagehide', event => {
             dispose();
             if (event.persisted) win.addEventListener('pageshow', () => win.location.reload(), { once: true });
         }, { once: true });
-        return Object.freeze({ dispatch, ready: verify().catch(() => {}) });
+        return Object.freeze({ dispatch, ready: verify().catch(() => {}), consumeEditorReturn });
     };
     return Object.freeze({ createApi });
 }));

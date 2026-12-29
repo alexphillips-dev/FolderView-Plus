@@ -188,24 +188,31 @@ test('copies, new folders and incomplete baselines never take the unchanged shor
     }
 });
 
-test('save feedback remains until navigation, blocks resubmission and clears on page hide', async () => {
-    let hide, show, link, reloads = 0;
+test('folder submits leave silently and only offer an exit if navigation stalls', async () => {
+    let hide, show, link, offerExit, reloads = 0;
     const status = { dataset: {}, textContent: '', ownerDocument: { createElement: () => ({}) }, append: node => { link = node; } };
     const form = { tagName: 'FORM', inert: false, ownerDocument: { getElementById: () => status },
         getAttribute: () => null, setAttribute() {}, removeAttribute() {} };
     const f = fixture({ computeFormSnapshot: () => 'changed', window: {
+        setTimeout(fn, delay) { assert.equal(delay, 5000); offerExit = fn; return 1; },
+        clearTimeout(timer) { assert.equal(timer, 1); offerExit = null; },
         addEventListener(event, callback) { if (event === 'pagehide') hide = callback; else if (event === 'pageshow') show = callback; }
     } });
     f.context.location.reload = () => { reloads++; };
     const submitting = f.run(false, form);
-    assert.equal(status.textContent, 'Applying changes');
+    assert.equal(status.textContent, '');
     await submitting;
-    assert.equal(status.textContent, 'Saved');
+    assert.equal(status.textContent, '');
+    assert.equal(status.dataset.saved, undefined);
+    assert.equal(link, undefined);
+    assert.equal(f.context.location.href, '/Docker');
     assert.equal(form.inert, true);
     await f.run(false, form);
     assert.equal(f.calls.filter(call => call.url).length, 1);
+    offerExit();
     assert.deepEqual(link, { href: '/Docker', textContent: 'Close' });
     hide({ persisted: true });
+    assert.equal(offerExit, null);
     show();
     assert.equal(reloads, 1);
     assert.equal(form.inert, false);

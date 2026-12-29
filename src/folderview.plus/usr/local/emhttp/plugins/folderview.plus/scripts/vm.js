@@ -1782,7 +1782,7 @@ const queueCreateFoldersRender = () => {
     const bundle = folderReq;
     if (!bundle || bundle === vmRenderingBundle || vmRuntimePageDisposed) return;
     vmRenderingBundle = bundle;
-    showVmRuntimeLoadingRow();
+    if (!window.FolderViewPlusFoundationModules?.editorSave?.consumeEditorReturn?.()) showVmRuntimeLoadingRow();
     setVmFatalBannerPhase('bootstrap-data');
     Promise.resolve()
         .then(() => createFolders(bundle))

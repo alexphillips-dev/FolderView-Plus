@@ -58,9 +58,12 @@ for (const type of ['docker', 'vm']) {
             assert.equal(f.editor.dispatch({ ...f.data, content: f.data.content.replace('private', 'new') }), 'blocked');
             assert.equal(f.sends.length, 1);
             const loading = f.land();
-            assert.equal(f.host.dataset.state, 'pending');
+            assert.equal(f.host.hidden, true);
+            assert.deepEqual(f.host.children, []);
             await loading;
             assert.equal(f.host.dataset.state, 'unknown');
+            assert.equal(f.host.hidden, false);
+            assert.equal(f.host.children[0].role, 'alert');
             assert.doesNotMatch(JSON.stringify(f.host), /private/);
             assert.equal(f.posts.length, 0);
             assert.equal(f.reads.length, 4);
@@ -73,12 +76,34 @@ for (const type of ['docker', 'vm']) {
             await Promise.all([retry(), retry()]);
             assert.equal(f.reads.length, 5);
             assert.deepEqual(f.posts, [{ url: '/plugins/folderview.plus/server/' + (create ? 'create' : 'update') + '.php', payload: f.sends[0] }]);
-            assert.equal(f.host.dataset.state, 'committed');
+            assert.equal(f.host.hidden, true);
+            assert.deepEqual(f.host.children, []);
             assert.equal(f.stored.size, 0);
             assert.equal(f.win.reloaded, true);
             assert.equal(f.land(), null);
         });
     }
+}
+
+for (const type of ['docker', 'vm']) {
+    test(type + ' skips the initial loading notice only on editor return, independently of receipt verification', async () => {
+        for (const source of ['draft', 'editor', 'external', 'other', 'ordinary']) {
+            const f = fixture(type);
+            const path = type === 'docker' ? '/Docker/Folder' : '/VMs/Folder';
+            f.win.location.origin = 'https://fixture.test';
+            f.win.document.getElementById = () => f.host;
+            if (source === 'editor') f.win.document.referrer = f.win.location.origin + path + '?id=fixture';
+            if (source === 'external') f.win.document.referrer = 'https://other.test' + path;
+            if (source === 'other') f.win.document.referrer = f.win.location.origin + path + 'Extra';
+            if (source === 'draft') f.editor.dispatch(f.data);
+            const api = createApi(f.win);
+            assert.equal(api.consumeEditorReturn(), source === 'draft' || source === 'editor');
+            assert.equal(api.consumeEditorReturn(), false);
+            assert.equal(!!api.ready, source === 'draft');
+            await api.ready;
+            assert.equal(f.host.hidden, source !== 'draft', 'unconfirmed saves still offer recovery');
+        }
+    });
 }
 
 test('only a matching current receipt, including a confirmed no-op, clears the correct draft', async () => {
@@ -97,7 +122,9 @@ test('only a matching current receipt, including a confirmed no-op, clears the c
         f.editor.dispatch(f.data);
         f.client.getJson = async () => ({ ok: true, state: 'committed', editorOperationId: f.sends[0].editorOperationId, ...result });
         await f.land();
-        assert.equal(f.host.dataset.state, expected);
+        assert.equal(f.host.hidden, expected === 'committed');
+        if (expected === 'committed') assert.deepEqual(f.host.children, []);
+        else assert.equal(f.host.dataset.state, expected);
         assert.equal(f.stored.has(f.key), expected !== 'committed');
         assert.equal(f.button('Retry'), undefined);
         assert.equal(f.posts.length, 0);
@@ -115,7 +142,8 @@ test('recovery rechecks conflicts, late commits and failures before writing', as
                 savedRevision: 5, folderRevision: state === 'conflict' ? 6 : 5 };
         };
         await f.button('Retry')();
-        assert.equal(f.host.dataset.state, state);
+        assert.equal(f.host.hidden, state === 'committed');
+        if (state !== 'committed') assert.equal(f.host.dataset.state, state);
         assert.equal(f.posts.length, 0);
         if (state !== 'committed') {
             f.win.confirm = () => false;

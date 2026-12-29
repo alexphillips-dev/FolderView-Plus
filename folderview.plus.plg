@@ -6,9 +6,9 @@
 <!ENTITY launch "Settings/FolderViewPlus">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/main/folderview.plus.plg">
-<!ENTITY version "2026.12.18.10">
-<!ENTITY md5 "81855a611194193ddf51a488a57396af">
-<!ENTITY sha256 "52d8f53a6eb8cdbea2f18de309a5778bda411a0281e565af15cc1b632500a2ed">
+<!ENTITY version "2026.12.29.09">
+<!ENTITY md5 "df8f4b2d2a316e0f4a39df85c8b0e415">
+<!ENTITY sha256 "2db40b0716bbec4e887c800b63fd849405ef54523614666d6730f9a02d0108cd">
 <!ENTITY iconPackVersion "1.0.0">
 <!ENTITY iconPackMd5 "a149c36b41339949bb5c1eecad550704">
 <!ENTITY iconPackSha256 "992f6c3544a8a3c1db80b861472fdd8b3d499f20f81796ed71405a10beb750bd">
@@ -17,6 +17,22 @@
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="folder-icon.png" support="https://forums.unraid.net/topic/197631-plugin-folderview-plus/" min="7.0.0">
     <CHANGES>
+
+###2026.12.29.09
+- Improvement: Eligible Docker and VM folder saves return directly to the tab without flashing a success message. The tab verifies the save quietly. Larger edits and saves without a prepared request finish in the editor.
+- Reliability: If a save cannot be confirmed, review or download the recovery draft within 30 minutes. Retry when the original revision is current, or compare conflicting edits against the saved folder before submitting again.
+- Fix: Folder saves preserve child order. Saving a copy leaves the original children in place. Appearance edits can skip Docker order updates, and the Docker tab resumes pending synchronization after navigation.
+- Improvement: Docker restores column widths during page setup, saving a script request. Docker and VM tabs reuse startup data and update affected folders and previews in place. Reopening folders and refreshing native lists now restore member visibility more reliably.
+- Removal: Docker users now have two views, FolderView and Host list. If you used the retired view, Docker opens in FolderView automatically. Your folders and assignments stay intact. Choose Host list in the View menu for the native layout.
+- Fix: Docker, VMs, Dashboard, Settings and Quick Finder use consistent live membership and state checks. Overlapping folders display each runtime item once. Unknown or transitional states no longer offer a misleading Start action.
+- Reliability: Docker and VM folder switches verify autostart changes against fresh host data. If a change cannot be confirmed, check the native controls before retrying.
+- Feature: Rule Tester explains why each item belongs to a folder and shows current and proposed manual assignments. Filter the preview to inspect moves and conflicts. Applying the plan includes changes hidden by filters.
+- Feature: Check rules for duplicate conditions, missing folders and rules that never win. Review affected items before saving a change to rule priority. Changing priority leaves manual assignments in place.
+- Improvement: Review environment imports and backup restores before applying them. Restore selected settings from history without replacing folders. If the reviewed data changes, generate a fresh preview.
+- Fix: Privacy mode masks plain-text web addresses as well as external links on supported runtime pages.
+- Dependencies: Updated the browser testing tools, property tests and automated security scanners.
+
+
 
 ###2026.12.18.10
 - Fix: Docker folders can recover older dockerMan, Compose and Nextcloud AIO assignments after image updates without removing and re-adding members. Folder actions follow the original container when it is renamed and its old name is reused. Incomplete or conflicting identity details prevent automatic recovery. Thanks to Frazzer951 for the original patch and deedaleet for the Compose examples and live testing in PR #149.

@@ -38,9 +38,10 @@ test('every detected legacy UI phrase is represented by one stable generated key
         'This restores Docker + VM folders and settings from the previous rollback snapshot.'
     ];
     const retiredNotices = [...retiredImportNotices, ...retiredCheckpointNotices, ...retiredStartupNotices,
-        ...retiredDiagnosticsAndIconNotices, ...retiredRecoveryNotices];
-    assert.ok(surface.byPhrase.size >= 2993 - retiredNotices.length - retiredEditorNotices.length - promotedRuntimeKeys.length - 2,
-        'retain the audited surfaces after replacing legacy runtime messages and result badges');
+        ...retiredDiagnosticsAndIconNotices, ...retiredRecoveryNotices, 'Docker runtime detail snapshot'];
+    assert.equal(surface.byPhrase.has('No $1 are available to preview right now.'), false);
+    assert.equal(readJson(path.join(namespacesRoot, 'en/settings.json'))['settings.rules.empty-preview'], 'No items to show.');
+    assert.ok(surface.byPhrase.size >= 2923, 'retain the remaining audited surfaces after moving the empty Rule Tester message to Settings');
     for (const phrase of retiredNotices) assert.equal(surface.byPhrase.has(phrase), false, phrase);
     for (const key of retiredEditorNotices) assert.equal(english[key], undefined, key);
     const settings = readJson(path.join(namespacesRoot, 'en/settings.json'));

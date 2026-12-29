@@ -24,10 +24,6 @@ const dockerRuntimeHierarchyScript = fs.readFileSync(
     path.join(repoRoot, 'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/docker.runtime.hierarchy.js'),
     'utf8'
 );
-const dockerCommandViewScript = fs.readFileSync(
-    path.join(repoRoot, 'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/docker.runtime.command-view.js'),
-    'utf8'
-);
 const dockerCss = fs.readFileSync(
     path.join(repoRoot, 'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/styles/docker.css'),
     'utf8'
@@ -134,7 +130,6 @@ test('docker pinned folder affordances use a pin icon instead of a star', () => 
     assert.match(dockerScript, /class="fv-folder-title-line"[\s\S]*\$\{pinnedIndicator\}/);
     assert.match(dockerCss, /\.fv-folder-title-line\s*\{/);
     assert.match(dockerCss, /\.fv-folder-pin-indicator\s*\{[\s\S]*rgba\(255,\s*202,\s*99,\s*0\.16\)/);
-    assert.match(dockerCommandViewScript, /<i class="fa fa-thumb-tack"><\/i> pinned/);
 });
 
 test('docker folder menu can move folders within the current level', () => {
@@ -200,7 +195,7 @@ test('docker hydration refreshes existing preview actions in place instead of re
     assert.match(dockerPreviewActionsScript, /const syncDockerPreviewStatus = \(\$target,\s*entry = \{\}\) =>/);
     assert.match(dockerPreviewActionsScript, /syncDockerPreviewStateSurface\(\$target,\s*statusMeta,\s*localizedLabel\);/);
     assert.match(dockerPreviewActionsScript, /\$compactStatus\.attr\('title', localizedLabel\);/);
-    assert.match(dockerPreviewActionsScript, /const dockerRuntimeIconClassList = 'fa-play fa-pause fa-square fa-refresh fa-spin';/);
+    assert.match(dockerPreviewActionsScript, /const dockerRuntimeIconClassList = 'fa-play fa-pause fa-square fa-question-circle fa-refresh fa-spin';/);
     assert.match(dockerPreviewActionsScript, /removeClass\(`\$\{dockerRuntimeIconClassList\} \$\{dockerRuntimeStateClassList\}`\)/);
     assert.match(dockerPreviewActionsScript, /\$stateLabel\.text\(` \$\{localizedLabel\}`\);/);
     assert.match(dockerPreviewActionsScript, /if \(previewStatusMode === 'symbol'\) \{[\s\S]*\$outer\.find\('\.fv-preview-icon-status'\)\.removeClass\('fv-preview-status-hidden'\);[\s\S]*\} else \{[\s\S]*\$outer\.find\('\.fv-preview-icon-status'\)\.remove\(\);/);
@@ -221,7 +216,7 @@ test('docker hydration refreshes existing preview actions in place instead of re
     assert.match(dockerScript, /const \$existingIconStatus = \$previewElementTarget\.children\('\.fv-preview-icon-status'\);/);
     assert.match(dockerScript, /previewStatusMode !== 'symbol' && \$existingIconStatus\.length/);
     assert.match(dockerCss, /\.folder-preview \.fv-preview-icon-status\s*\{/);
-    assert.match(dockerScript, /const queueDockerDeferredRuntimeInfoHydration = \(generation,\s*fullInfoSource = null\) => \{[\s\S]*?syncDockerVisibleFoldersFromRuntimeCache\(\);[\s\S]*?\.catch\(\(\) => \{[\s\S]*?markDockerRuntimeLayoutPhase\('full-info-failed'/);
+    assert.match(dockerScript, /const queueDockerDeferredRuntimeInfoHydration = \(generation,\s*fullInfoSource = null\) => \{[\s\S]*?syncDockerVisibleFoldersFromRuntimeCache\(hydration\.enrichedNames\);[\s\S]*?\.catch\(\(\) => \{[\s\S]*?markDockerRuntimeLayoutPhase\('full-info-failed'/);
     assert.doesNotMatch(dockerScript, /const queueDockerDeferredRuntimeInfoHydration = \(generation,\s*fullInfoSource = null\) => \{[\s\S]*?const previousWebuiSignature/);
 });
 
@@ -230,7 +225,7 @@ test('docker incremental lifecycle sync removes pending spinner classes from eve
     assert.equal(iconNormalizationCalls.length, 3);
     assert.match(
         dockerPreviewActionsScript,
-        /const dockerRuntimeIconClassList = 'fa-play fa-pause fa-square fa-refresh fa-spin';/
+        /const dockerRuntimeIconClassList = 'fa-play fa-pause fa-square fa-question-circle fa-refresh fa-spin';/
     );
     assert.match(
         dockerPreviewActionsScript,

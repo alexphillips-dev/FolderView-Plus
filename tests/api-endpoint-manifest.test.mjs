@@ -63,7 +63,7 @@ test('mixed endpoint actions resolve read and mutation contracts independently',
     const output = runPhp(`
         $_SERVER=['REQUEST_METHOD'=>'POST','CONTENT_TYPE'=>'application/x-www-form-urlencoded','CONTENT_LENGTH'=>'64'];
         $_GET=[];
-        $_POST=['action'=>'apply','payload'=>'{}'];
+        $_POST=['action'=>'apply','payload'=>'{}','expectedDigest'=>str_repeat('a',64)];
         $_REQUEST=$_POST;
         $guardCalls=0;
         $contract=fvplus_enforce_api_contract_for_endpoint('environment_snapshot.php', function() use (&$guardCalls) { $guardCalls++; });

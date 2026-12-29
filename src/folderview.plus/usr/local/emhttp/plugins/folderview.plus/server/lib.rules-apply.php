@@ -1,4 +1,7 @@
 <?php
+require_once __DIR__ . '/lib.rules-review.php';
+require_once __DIR__ . '/lib.rules-order.php';
+
 // Stateful boundary: previews never migrate, repair, back up or write configuration.
 function fvplusReadRulePreviewSource(string $type): array {
     $type = ensureType($type);
@@ -18,30 +21,25 @@ function fvplusReadRulePreviewSource(string $type): array {
         }
     }
     $folders = normalizeFolderMapPayload($values['folders'], false);
-    if (jsonObjectsDiffer($folders, $values['folders']) || jsonObjectsDiffer(normalizeTypePrefs($values['prefs']), $values['prefs'])) {
+    $prefs = normalizeTypePrefs($values['prefs']);
+    if (jsonObjectsDiffer($folders, $values['folders']) || jsonObjectsDiffer($prefs, $values['prefs'])) {
         throw new RuntimeException('Configuration is unavailable. Reload Settings before previewing rules.');
     }
-    return ['folders' => normalizeFolderParentLinks($folders), 'rules' => normalizeTypePrefs($values['prefs'])['autoRules'], 'hashes' => $hashes];
+    // Match the runtime's definition order without syncing or rewriting stored preferences.
+    $ordered = reorderFolderMapByPrefs($type, normalizeFolderParentLinks($folders), $prefs);
+    return ['folders' => $ordered, 'rules' => $prefs['autoRules'], 'prefs' => $prefs,
+        'prefsRevision' => normalizeConfigMetadata($values['metadata'], $type)['prefsRevision'], 'hashes' => $hashes];
 }
 
-function fvplusBuildRulePreview(string $type, ?array $verifiedInventory = null): array {
+function fvplusBuildRulePreview(string $type, ?array $verifiedInventory = null, ?array $order = null, bool $explain = true): array {
     $type = ensureType($type);
     $source = fvplusReadRulePreviewSource($type);
     $info = $verifiedInventory ?? fvplusReadRepairInventory($type);
-    $snapshot = fvplusBuildMembershipSnapshot($type, $source['folders'], $source['rules'], $info);
-    $rows = []; $assignments = [];
-    foreach ($snapshot['decisionsByName'] as $name => $decision) {
-        $target = (string)($decision['assignedRule']['folderId'] ?? '');
-        $owners = [];
-        foreach ($snapshot['byFolder'] as $id => $folder) if (in_array((string)$name, $folder['manualMembers'], true)) $owners[] = (string)$id;
-        $change = $target !== '' && $owners !== [$target];
-        if ($change) $assignments[$target][] = (string)$name;
-        $rows[] = ['item' => (string)$name, 'result' => $target !== '' ? 'assigned' : ($decision['blockedBy'] ? 'blocked' : 'unassigned'),
-            'folderId' => $target, 'folderName' => (string)($source['folders'][$target]['name'] ?? ''), 'matchedRule' => $decision['matchedRule'], 'apply' => $change];
-    }
-    $digest = hash('sha256', json_encode([$source['hashes'], fvplusRulesInputDigest($type, $source['folders'], $source['rules'], $info)], JSON_THROW_ON_ERROR));
-    return ['rows' => $rows, 'digest' => $digest, 'assignments' => array_map(static fn($id, $items): array => ['folderId' => (string)$id, 'items' => $items], array_keys($assignments), array_values($assignments)),
-        'issues' => $snapshot['issues'], 'ready' => count(array_filter($snapshot['issues'], static fn($issue): bool => $issue['code'] === 'invalid-predicate')) === 0];
+    [$rules, $digest] = fvplusRulePlanInputs($type, $source, $info, $order);
+    $previous = $order === null ? null : fvplusBuildMembershipSnapshot($type, $source['folders'], $source['rules'], $info);
+    $review = fvplusReviewRuleDecisions($type, $source['folders'], $rules, $info, $previous, $explain);
+    return $review + ['currentOrder' => array_column($source['rules'], 'id'), 'order' => array_column($rules, 'id'),
+        'prefsRevision' => $source['prefsRevision'], ($order === null ? 'digest' : 'orderDigest') => $digest];
 }
 
 function fvplusApplyRulePreview(string $type, string $expectedDigest, ?array $verifiedInventory = null): array {
@@ -49,7 +47,7 @@ function fvplusApplyRulePreview(string $type, string $expectedDigest, ?array $ve
     if (!preg_match('/^[a-f0-9]{64}$/', $expectedDigest)) throw new RuntimeException('Invalid preview digest.');
     return withConfigMutationLock(static function () use ($type, $expectedDigest, $verifiedInventory): array {
         $info = $verifiedInventory ?? fvplusReadRepairInventory($type);
-        $preview = fvplusBuildRulePreview($type, $info);
+        $preview = fvplusBuildRulePreview($type, $info, explain: false);
         if (!hash_equals($expectedDigest, $preview['digest'])) throw new FVPlusConfigConflictException('The preview changed. Run the preview again before applying.');
         if (!$preview['ready']) throw new RuntimeException('Correct invalid rules before applying the preview.');
         if (!$preview['assignments']) return ['assignedCount' => 0, 'results' => [], 'backup' => null];

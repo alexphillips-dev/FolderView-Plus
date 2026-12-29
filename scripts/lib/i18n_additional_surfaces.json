@@ -490,15 +490,6 @@
     ]
   },
   {
-    "phrase": "$1 child folders",
-    "locations": [
-      {
-        "file": "scripts/docker.runtime.command-view.js",
-        "anchor": "child folders"
-      }
-    ]
-  },
-  {
     "phrase": "$1 Click to $2",
     "locations": [
       {
@@ -585,15 +576,6 @@
       {
         "file": "scripts/runtime.page-diagnostics.js",
         "anchor": "diagnostics unavailable"
-      }
-    ]
-  },
-  {
-    "phrase": "$1 direct",
-    "locations": [
-      {
-        "file": "scripts/docker.runtime.command-view.js",
-        "anchor": "direct"
       }
     ]
   },
@@ -827,15 +809,6 @@
     ]
   },
   {
-    "phrase": "$1 in branch",
-    "locations": [
-      {
-        "file": "scripts/docker.runtime.command-view.js",
-        "anchor": "in branch"
-      }
-    ]
-  },
-  {
     "phrase": "$1 invalid",
     "locations": [
       {
@@ -1032,10 +1005,6 @@
     "phrase": "$1 paused",
     "locations": [
       {
-        "file": "scripts/docker.runtime.command-view.js",
-        "anchor": "paused"
-      },
-      {
         "file": "scripts/folderviewplus.js",
         "anchor": "paused"
       }
@@ -1141,15 +1110,6 @@
       {
         "file": "scripts/folderviewplus.js",
         "anchor": "rule simulator completed"
-      }
-    ]
-  },
-  {
-    "phrase": "$1 running",
-    "locations": [
-      {
-        "file": "scripts/docker.runtime.command-view.js",
-        "anchor": "running"
       }
     ]
   },
@@ -1350,10 +1310,6 @@
     "phrase": "$1 stopped",
     "locations": [
       {
-        "file": "scripts/docker.runtime.command-view.js",
-        "anchor": "stopped"
-      },
-      {
         "file": "scripts/folderviewplus.js",
         "anchor": "stopped"
       }
@@ -1401,15 +1357,6 @@
       {
         "file": "scripts/folderviewplus.wizard.js",
         "anchor": "unmatched"
-      }
-    ]
-  },
-  {
-    "phrase": "$1 updates",
-    "locations": [
-      {
-        "file": "scripts/docker.runtime.command-view.js",
-        "anchor": "updates"
       }
     ]
   },
@@ -3285,7 +3232,7 @@
     "phrase": "Custom folder actions",
     "locations": [
       {
-        "file": "scripts/folder.js",
+        "file": "scripts/folder.editor.state.js",
         "anchor": "'Custom folder actions'"
       }
     ]
@@ -3781,15 +3728,6 @@
       {
         "file": "scripts/folderviewplus.js",
         "anchor": "'Docker cleanup'"
-      }
-    ]
-  },
-  {
-    "phrase": "Docker command-view request bundle is unavailable.",
-    "locations": [
-      {
-        "file": "scripts/docker.runtime.command-view.js",
-        "anchor": "'Docker command-view request bundle is unavailable.'"
       }
     ]
   },
@@ -6866,7 +6804,7 @@
     "phrase": "Member assignment or ordering",
     "locations": [
       {
-        "file": "scripts/folder.js",
+        "file": "scripts/folder.editor.state.js",
         "anchor": "'Member assignment or ordering'"
       }
     ]
@@ -7254,15 +7192,6 @@
       {
         "file": "scripts/folder.editor.rule-template-workspace.js",
         "anchor": "newly assigned"
-      }
-    ]
-  },
-  {
-    "phrase": "No $1 are available to preview right now.",
-    "locations": [
-      {
-        "file": "scripts/folderviewplus.js",
-        "anchor": "are available to preview right now."
       }
     ]
   },
@@ -11674,10 +11603,6 @@
     "phrase": "Unknown error.",
     "locations": [
       {
-        "file": "scripts/docker.runtime.command-view.js",
-        "anchor": "'Unknown error.'"
-      },
-      {
         "file": "scripts/folder.editor.icons.js",
         "anchor": "'Unknown error.'"
       }
@@ -11894,15 +11819,6 @@
       {
         "file": "scripts/folderviewplus.updates.js",
         "anchor": "Up to date:"
-      }
-    ]
-  },
-  {
-    "phrase": "Update branch",
-    "locations": [
-      {
-        "file": "scripts/docker.runtime.command-view.js",
-        "anchor": "'Update branch'"
       }
     ]
   },

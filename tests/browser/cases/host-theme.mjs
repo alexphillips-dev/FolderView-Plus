@@ -349,6 +349,8 @@ test('Host theme modern CSS colors preserve explicit status colors and safety mo
     });
     await page.waitForFunction(() => window.fixtureHostBinding.runApply('removed').hostIntegration.paletteSource === 'computed');
     assert.equal(await page.evaluate(() => window.fixtureHostBinding.runApply('removed').hostIntegration.reason), 'none');
+    // Let the stylesheet removal and explicit apply finish their queued paint before sampling.
+    await page.waitForFunction(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))));
     const before = await page.evaluate(() => window.fixtureHostApplyCount);
     await page.waitForTimeout(200);
     assert.ok(await page.evaluate(() => window.fixtureHostApplyCount) - before <= 1, 'theme observers must settle');

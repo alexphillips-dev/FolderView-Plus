@@ -28,6 +28,37 @@ const dashboardPage = fs.readFileSync(path.join(
     'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/folderview.plus.Dashboard.page'
 ), 'utf8');
 
+test('compact Dashboard WebUI and Console follow fresh running state without hiding Logs', () => {
+    const surface = dashboardRuntimeSurfaceModule.createApi({ window: {}, document: {}, $: () => {} });
+    const shown = {}, attrs = {};
+    const row = { find: selector => ({
+        toggle(value) { shown[selector] = value; },
+        attr(name, value) { attrs[name] = value; return this; }
+    }) };
+    for (const state of ['running', 'paused', 'unknown', 'stopped', 'running']) {
+        surface.syncDockerWebUiAction(row, { state, info: { State: { WebUi: '/fixture' } } }, url => url);
+        assert.equal(attrs.href, state === 'running' ? '/fixture' : null);
+        assert.equal(shown['.fv-dashboard-member-webui'], state === 'running');
+        assert.equal(shown['.fv-dashboard-member-console'], state === 'running');
+        assert.equal(shown['.fv-dashboard-member-logs'], undefined);
+    }
+});
+
+test('Docker stop confirmation requires a known stopped Dashboard member', () => {
+    let entry;
+    const source = dashboardSource.slice(dashboardSource.indexOf('const resolveDashboardDockerLifecycleRuntime ='),
+        dashboardSource.indexOf('const appendDashboardLifecycleTrace ='));
+    const settled = vm.runInNewContext(source + '\nisDashboardDockerLifecycleStateSettled;', {
+        resolveDashboardDockerLifecycleEntry: () => entry,
+        getDashboardRuntimeStateMeta: dashboardRuntimeSurfaceModule.getRuntimeStateMeta
+    });
+    for (entry of [null, {}, { state: 'unknown', running: false }, { info: { State: { Running: false, Dead: true } } }]) {
+        for (const action of ['start', 'stop', 'pause', 'resume', 'restart']) assert.equal(settled({ action }), false);
+    }
+    entry = { state: 'exited' };
+    assert.equal(settled({ action: 'stop' }), true);
+});
+
 test('Dashboard pagehide commits both pending expansion maps before releasing host lifecycle owners', () => {
     const scripts = path.join(repoRoot, 'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts');
     const foundation = require(path.join(scripts, 'folderviewplus.utils-foundation.js'));

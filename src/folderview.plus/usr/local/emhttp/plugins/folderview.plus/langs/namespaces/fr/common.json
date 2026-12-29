@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "fr",
         "namespace": "common",
-        "content-revision": "2a9932a5c9b5bb5339e90c1fd3ee5ecbed6d5a36408fdb19f3556e8996a401d2"
+        "content-revision": "6241816e88538bf0c828b9062ec229c77884a1b2ca7f03f16e0b0473512a6ee4"
     },
     "common.unassigned-group.title": "Éléments non affectés",
+    "common.runtime.autostart-unconfirmed": "Le démarrage automatique n'a pas pu être confirmé. Vérifiez les commutateurs natifs avant de réessayer.",
     "runtime.action.requests-result": "$1 acceptées · $2 en échec",
     "runtime.action.user-script-failed": "User Scripts n’a pas pu lancer cette action. Vérifiez que l’extension et le script sont disponibles.",
     "common.labels.optional": "Optionnel",

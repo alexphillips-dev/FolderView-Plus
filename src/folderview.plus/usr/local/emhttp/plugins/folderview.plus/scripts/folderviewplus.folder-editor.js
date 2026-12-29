@@ -8,19 +8,9 @@ const buildFolderQuickActionSummary = (type, folderId) => {
         return null;
     }
     const memberSnapshot = getEffectiveMemberSnapshot(resolvedType, folderMap);
-    const members = Array.isArray(memberSnapshot[folderId]?.members) ? memberSnapshot[folderId].members : [];
     const infoByName = infoByType[resolvedType] || {};
-    const countsByState = { started: 0, paused: 0, stopped: 0 };
-    for (const member of members) {
-        const runtimeState = getItemRuntimeStateKind(resolvedType, infoByName[member] || {});
-        if (runtimeState === 'started') {
-            countsByState.started += 1;
-        } else if (runtimeState === 'paused') {
-            countsByState.paused += 1;
-        } else {
-            countsByState.stopped += 1;
-        }
-    }
+    const { members, countsByState, dockerUpdateNames } = getSettingsHealthApi()
+        .getFolderMemberStatus(resolvedType, memberSnapshot[folderId], infoByName);
 
     const rules = (prefsByType[resolvedType]?.autoRules || []).filter(
         (rule) => String(rule?.folderId || '') === String(folderId)
@@ -41,20 +31,14 @@ const buildFolderQuickActionSummary = (type, folderId) => {
     };
 
     if (resolvedType === 'docker') {
-        const updateNames = [];
-        for (const member of members) {
-            if (isDockerUpdateAvailable(infoByName[member] || {})) {
-                updateNames.push(String(member));
-            }
-        }
         const health = evaluateDockerFolderHealth(
             folder,
             members.length,
             countsByState,
-            updateNames.length,
+            dockerUpdateNames.length,
             normalizeHealthPrefs('docker').warnStoppedPercent
         );
-        summary.updatesCount = updateNames.length;
+        summary.updatesCount = dockerUpdateNames.length;
         summary.health = health?.text || 'Unknown';
     } else {
         const vmResources = collectVmFolderResources(members, infoByName);
@@ -330,6 +314,7 @@ const showFolderRowQuickActions = (type, folderId, { trigger = null } = {}) => {
                     <span class="is-started"><i class="fa fa-play" aria-hidden="true"></i>${status.started}</span>
                     ${status.paused > 0 ? `<span class="is-paused"><i class="fa fa-pause" aria-hidden="true"></i>${status.paused}</span>` : ''}
                     <span class="is-stopped"><i class="fa fa-stop" aria-hidden="true"></i>${status.stopped}</span>
+                    ${status.unknown > 0 ? `<span class="is-unknown">${escapeHtml(repairTaa339208("common.runtime.unknown", "Unknown"))} ${status.unknown}</span>` : ''}
                 </div>
                 <div class="fv-folder-action-sheet-body">
                     ${actionGroups.filter((group) => !group.danger).map(renderFolderActionGroup).join('')}

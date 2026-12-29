@@ -36,7 +36,7 @@ if (($request['operation'] ?? '') === 'bootstrap') {
         'submitModule' => str_contains($html, '/scripts/folder.editor.submit.js')];
 } else {
     $endpoint = $request['endpoint'];
-    if (!in_array($endpoint, ['security.php', 'create.php', 'update.php', 'delete.php', 'read_info.php', 'read.php', 'rule_preview.php'], true)) {
+    if (!in_array($endpoint, ['security.php', 'create.php', 'update.php', 'sync_order.php', 'delete.php', 'read_info.php', 'read.php', 'rule_preview.php'], true)) {
         throw new RuntimeException('Unsupported fixture endpoint.');
     }
     if (in_array($endpoint, ['read_info.php', 'read.php'], true)) $_SERVER['REQUEST_METHOD'] = 'GET';

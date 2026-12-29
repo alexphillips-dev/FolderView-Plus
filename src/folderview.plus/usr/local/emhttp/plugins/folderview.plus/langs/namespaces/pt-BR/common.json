@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "pt-BR",
         "namespace": "common",
-        "content-revision": "b3fe0da219dec1626e36b134f2a11520de6e90efa3abd65d5d7c916ce9dc0326"
+        "content-revision": "db7af025b2a02cea09fceb19b495c0be6b98ffc2e123bb342f4a6fcfd249f78d"
     },
     "common.unassigned-group.title": "Itens não atribuídos",
+    "common.runtime.autostart-unconfirmed": "A inicialização automática não pôde ser confirmada. Verifique as opções nativas antes de tentar novamente.",
     "runtime.action.requests-result": "$1 aceitas · $2 falharam",
     "runtime.action.user-script-failed": "O User Scripts não conseguiu iniciar esta ação. Verifique se o plugin e o script estão disponíveis.",
     "common.labels.optional": "Opcional",

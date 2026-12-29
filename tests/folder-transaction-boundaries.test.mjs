@@ -17,6 +17,20 @@ const run = request => {
         }}));
     } finally { assert.ok(path.basename(root).startsWith('fvplus-folder-boundaries-')); fs.rmSync(root, { recursive: true, force: true }); }
 };
+test('the editor commits or rolls back pending Docker order with folder, preferences and mirrors', () => {
+    for (const stage of ['folders', 'prefs', 'none']) {
+        const result = run({ type: 'docker', operation: 'editor', stage });
+        assert.equal(result.otherUnchanged, true);
+        if (stage !== 'none') {
+            assert.match(result.error, /Injected .* write failure/);
+            assert.equal(result.exactRestored, true);
+        } else {
+            assert.equal(result.error, '');
+            assert.ok(result.result.pendingDockerOrderRevision > 0);
+            assert.equal(result.result.pendingDockerOrderRevision, result.result.folderRevision);
+        }
+    }
+});
 for (const type of ['docker', 'vm']) for (const operation of ['batch', 'bulk']) {
     test(`${type}/${operation} restores exact primary, mirror, revision, permissions and native bytes after faults`, () => {
         for (const stage of ['folders', ...(operation === 'batch' ? ['prefs'] : []), ...(type === 'docker' ? ['native'] : []), 'readback']) {

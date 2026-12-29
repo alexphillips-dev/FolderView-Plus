@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "hr",
         "namespace": "docker",
-        "content-revision": "af2015d3db09c4b011448cc336ae452e4d3400c615e79b77265ad1e7378b0821"
+        "content-revision": "cbfb8c654d04e332eba27995883d0293c71a12bd9cb312d31da8b04a8476754f"
     },
     "docker.folder.move-reload": "Konfiguracija mape promijenjena. Osvježite prije ponovnog premještanja mape.",
     "docker.folder.delete-branch-review": "Izbrisati $1 mape u ovoj grani? FolderView Plus će prvo spremiti sigurnosnu kopiju.",
@@ -35,7 +35,6 @@
     "docker.update.status-unavailable": "Status ažuriranja nije dostupan",
     "docker.views.folderview": "FolderView",
     "docker.views.host": "Popis domaćina",
-    "docker.views.command": "Zapovjedi",
     "docker.privacy.label": "Privatnost",
     "docker.privacy.options": "Mogućnosti privatnosti",
     "docker.privacy.dialog-label": "Docker opcije privatnosti",

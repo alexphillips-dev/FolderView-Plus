@@ -22,7 +22,7 @@ The saved options are:
 | Mask image registries | Image repository or registry identifiers exposed by FolderView Plus surfaces. |
 | Mask public IPs | Publicly routable IP addresses found in covered runtime text. |
 | Mask network interfaces | Network-interface identifiers exposed by covered runtime surfaces. |
-| Mask external URLs | External URL values exposed by covered runtime surfaces. |
+| Mask external URLs | External links and plain-text web addresses on covered runtime surfaces. |
 
 LAN IP and port masks are independent. If `Mask LAN IPs` is disabled but `Mask ports` is enabled, the IP portion remains visible while the port remains masked.
 

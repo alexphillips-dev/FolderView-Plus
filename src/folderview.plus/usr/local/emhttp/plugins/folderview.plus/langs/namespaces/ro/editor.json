@@ -3,8 +3,15 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ro",
         "namespace": "editor",
-        "content-revision": "e656f83177c1cc6f16e3d1438859815d41de230afd3301121d63ae63031e6641"
+        "content-revision": "158d35cb8693608d0f9400f46daa21407972aba7460e607f3f7a2fa662252283"
     },
+    "editor.recovery.update": "Comparați schița cu dosarul salvat la versiunea $1. Trimiteți pentru a înlocui folderul salvat după examinare.",
+    "editor.recovery.create": "Această schiță ar crea un dosar nou la versiunea $1. Examinați-l înainte de a trimite.",
+    "editor.recovery.keep": "Păstrați versiunea salvată",
+    "editor.recovery.unavailable": "Această schiță sau folderul său original nu este disponibil. Reveniți la fila pentru a verifica salvarea. Nu s-au făcut modificări.",
+    "editor.recovery.confirm-update": "Înlocuiți folderul salvat la versiunea $1 cu aceste modificări?",
+    "editor.recovery.confirm-create": "Creați un dosar nou din această schiță folosind versiunea $1?",
+    "editor.recovery.review": "Examinați schița",
     "editor.settings.information-about": "Informații despre $1",
     "editor.actions.add-custom": "Adaugă o acțiune personalizată",
     "editor.actions.standard": "Standard",

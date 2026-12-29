@@ -92,9 +92,6 @@ function fvplusLegacyFolderRegexIsValid(string $pattern): bool {
         }
         return false;
     }
-
-
-
     function fvplusRulePatternIsPortable(string $pattern, bool $unicode = true): bool {
         $class = false; $length = strlen($pattern);
         for ($index = 0; $index < $length; $index++) {
@@ -160,30 +157,33 @@ function fvplusLegacyFolderRegexIsValid(string $pattern): bool {
                     && ($kind === 'label' || (string)($rule['labelValue'] ?? '') !== '');
             }
             if (!$valid) { $issues[] = ['index' => $index, 'code' => 'invalid-predicate']; continue; }
-            $compiled[] = ['rule' => $rule, 'regex' => $regex];
+            $compiled[] = ['rule' => $rule, 'regex' => $regex, 'index' => $index];
         }
         return ['compiled' => $compiled, 'issues' => $issues];
     }
 
-    function fvplusEvaluateRules(array $compiled, string $name, array $info, string $type): array {
+    function fvplusEvaluateRules(array $compiled, string $name, array $info, string $type, ?callable $onMatch = null): array {
+        $winner = null;
         foreach ($compiled as $entry) {
             $rule = $entry['rule'];
             if (!autoRuleMatchesItem($rule, $name, $info, $type, $entry['regex'])) continue;
-            $exclude = ($rule['effect'] ?? 'include') === 'exclude';
-            return ['assignedRule' => $exclude ? null : $rule, 'blockedBy' => $exclude ? $rule : null, 'matchedRule' => $rule];
+            $winner ??= $rule;
+            if ($onMatch === null) break;
+            $onMatch($name, $entry['index']);
         }
-        return ['assignedRule' => null, 'blockedBy' => null, 'matchedRule' => null];
+        $exclude = ($winner['effect'] ?? 'include') === 'exclude';
+        return ['assignedRule' => $exclude ? null : $winner, 'blockedBy' => $exclude ? $winner : null, 'matchedRule' => $winner];
     }
 
     function autoRuleDecision(array $rules, string $name, array $infoByName, string $type, ?array $folders = null): array {
         return fvplusEvaluateRules(fvplusCompileRuleSet($rules, $type, $folders)['compiled'], $name, $infoByName, $type);
     }
 
-    function fvplusBuildMembershipSnapshot(string $type, array $folders, array $rules, array $info, ?array $names = null, ?array $displayFolderIds = null): array {
+    function fvplusBuildMembershipSnapshot(string $type, array $folders, array $rules, array $info, ?array $names = null, ?array $displayFolderIds = null, ?callable $onMatch = null): array {
         $names = array_values(array_filter(array_unique(array_merge($names ?? [], array_keys($info))), static fn($name): bool => array_key_exists($name, $info)));
         $info = fvplusRuleFacts($info, $rules, $type);
         $program = fvplusCompileRuleSet($rules, $type, $folders); $decisions = [];
-        foreach ($names as $name) $decisions[$name] = fvplusEvaluateRules($program['compiled'], (string)$name, $info, $type);
+        foreach ($names as $name) $decisions[$name] = fvplusEvaluateRules($program['compiled'], (string)$name, $info, $type, $onMatch);
         $matchesManual = fvplusManualMemberMatcher($type, $info);
         $legacy = buildLegacyFolderMembership($folders, $names, $info, $type, $rules, $decisions, $matchesManual);
         $byFolder = []; $matchCache = []; $primary = []; $issues = $program['issues'];

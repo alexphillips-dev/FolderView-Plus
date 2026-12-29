@@ -355,3 +355,129 @@ test('Docker page sync hook is guarded and triggers autostart sync after relevan
     assert.match(dockerJs, /data\.has\('names'\) \|\| data\.has\('reset'\)/);
     assert.match(dockerJs, /\['autostart', 'wait'\]\.includes\(data\.get\('action'\)\)/);
 });
+
+const runtimeActions = require('../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/docker.runtime.actions.js');
+
+test('Docker native host view resumes from the rendered bundle and ignores late, stale preferences', async () => {
+    const events = [];
+    class HTMLElement {
+        querySelectorAll() { return []; }
+        appendChild() { events.push('rendered'); }
+    }
+    const restore = vm.runInNewContext([
+        dockerJs.slice(dockerJs.indexOf('const resumeDockerEditorOrder ='), dockerJs.indexOf('const buildDockerDiagnosticsCorrelationContext =')),
+        dockerJs.slice(dockerJs.indexOf('const normalizeDockerNativeHostOrder ='), dockerJs.indexOf('const queueDockerRuntimeRenderForPageViewMode =')),
+        'restoreDockerNativeHostList'
+    ].join('\n'), {
+        HTMLElement, document: { querySelector: () => new HTMLElement(), createDocumentFragment: () => ({}),
+            body: { classList: { remove() {} } } },
+        dockerRuntimePageDisposed: false, dockerBootstrapGeneration: 2, folderobserver: null,
+        clearDockerUnassignedGroup() {}, refreshDockerRuntimeSortableRows() {}, queueDockerRuntimeResizerBind() {},
+        scheduleDockerRuntimeWidthReflow() {}, appendDockerRequestBundleTrace() {}, parseJsonPayloadSafe: JSON.parse,
+        pluginRequestClient: {}, dockerRuntimeActionsModule: { createEditorOrderSync: () => revision => events.push(revision) }
+    });
+    let resolvePrefs;
+    const prefs = new Promise(resolve => { resolvePrefs = resolve; });
+    for (const generation of [1, 2]) await restore({ generation, render: [{}, [], {}, prefs] });
+    assert.deepEqual(events, ['rendered', 'rendered']);
+    resolvePrefs(JSON.stringify({ metadata: { pendingDockerOrderRevision: 7 } }));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(events, ['rendered', 'rendered', 7]);
+});
+
+test('Docker editor order handoff ignores unmarked renders and consumes each positive revision once', async () => {
+    const calls = [], prompts = [];
+    const outcomes = ['synced', 'unmanaged', 'superseded'];
+    const syncPendingEditorOrder = runtimeActions.createEditorOrderSync({
+        confirm: options => { prompts.push(options); return false; },
+        requestClient: { postJson: async (...args) => {
+            calls.push(args);
+            return { ok: true, syncOutcome: outcomes.shift() };
+        } }
+    });
+    for (const value of [undefined, null, false, 0, -1, 1.5, '2', Number.MAX_SAFE_INTEGER + 1]) {
+        await syncPendingEditorOrder(value);
+    }
+    for (const revision of [2, 3, 4]) {
+        await Promise.all([syncPendingEditorOrder(revision), syncPendingEditorOrder(revision)]);
+        await syncPendingEditorOrder(revision);
+        await syncPendingEditorOrder(revision - 1);
+    }
+    assert.deepEqual(calls, [2, 3, 4].map(pendingDockerOrderRevision => [
+        '/plugins/folderview.plus/server/sync_order.php', { type: 'docker', pendingDockerOrderRevision }, { retries: 0 }
+    ]));
+    assert.deepEqual(prompts, []);
+});
+
+test('Docker order retry repeats only the protected sync and Close leaves recovery to a later page visit', async () => {
+    const calls = [], prompts = [];
+    const outcomes = [{ ok: true, syncOutcome: 'queued' }, { ok: true, syncOutcome: 'failed', error: 'private' },
+        new Error('private'), {}, { ok: false, syncOutcome: 'synced' }, { ok: true, syncOutcome: 'synced' }];
+    const openPage = () => runtimeActions.createEditorOrderSync({
+        confirm: options => {
+            prompts.push(options);
+            return prompts.length < 5;
+        },
+        requestClient: { postJson: async (...args) => {
+            calls.push(args);
+            const response = outcomes.shift();
+            if (response instanceof Error) throw response;
+            return response;
+        } }
+    });
+    const syncPendingEditorOrder = openPage();
+    await syncPendingEditorOrder(7);
+    await syncPendingEditorOrder(7);
+    assert.equal(calls.length, 5);
+    assert.equal(prompts.length, 5);
+    assert.match(prompts[0].message, /busy/i);
+    for (const prompt of prompts) {
+        assert.equal(prompt.confirmLabel, 'Retry');
+        assert.equal(prompt.cancelLabel, 'Close');
+        assert.doesNotMatch(JSON.stringify(prompt), /private/);
+    }
+    await openPage()(7);
+    assert.equal(prompts.length, 5);
+    assert.deepEqual(calls, Array(6).fill([
+        '/plugins/folderview.plus/server/sync_order.php', { type: 'docker', pendingDockerOrderRevision: 7 }, { retries: 0 }
+    ]));
+});
+
+test('Docker order handoff coalesces newer renders and suppresses obsolete failures', async () => {
+    const calls = [], prompts = [];
+    let resolveFirst;
+    const first = new Promise(resolve => { resolveFirst = resolve; });
+    const syncPendingEditorOrder = runtimeActions.createEditorOrderSync({
+        confirm: options => { prompts.push(options); return false; },
+        requestClient: { postJson: async (_url, data) => {
+            calls.push(data.pendingDockerOrderRevision);
+            return calls.length === 1 ? first : { ok: true, syncOutcome: 'synced' };
+        } }
+    });
+    const pending = syncPendingEditorOrder(7);
+    await syncPendingEditorOrder(8);
+    await syncPendingEditorOrder(9);
+    assert.deepEqual(calls, [7]);
+    resolveFirst({ ok: true, syncOutcome: 'failed' });
+    await pending;
+    assert.deepEqual(calls, [7, 9]);
+    assert.deepEqual(prompts, []);
+});
+
+test('Docker order handoff stops on disposal before the POST, dialog or retry', async () => {
+    for (const stage of ['before', 'request', 'dialog']) {
+        let active = stage !== 'before', calls = 0, prompts = 0;
+        const syncPendingEditorOrder = runtimeActions.createEditorOrderSync({
+            isPageCurrent: () => active,
+            confirm: () => { prompts++; active = false; return true; },
+            requestClient: { postJson: async () => {
+                calls++;
+                if (stage === 'request') active = false;
+                throw new Error('offline');
+            } }
+        });
+        await syncPendingEditorOrder(12);
+        assert.equal(calls, stage === 'before' ? 0 : 1);
+        assert.equal(prompts, stage === 'dialog' ? 1 : 0);
+    }
+});

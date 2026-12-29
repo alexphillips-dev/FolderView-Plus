@@ -34,6 +34,7 @@ throw new RuntimeException('Host SDK bootstrap is unavailable in this fixture.')
             env: { ...process.env, FVPLUS_TEST_CONFIG_DIR: path.join(root, 'config'),
                 FVPLUS_TEST_SOURCE_DIR: path.join(root, 'source'), FVPLUS_TEST_STORAGE_DIR: root,
                 FVPLUS_TEST_SECURITY_STATE_PATH: path.join(root, 'security/state.json'),
+                FVPLUS_TEST_DOCKER_AUTOSTART_FILE: path.join(root, 'config/autostart'),
                 FVPLUS_BOOTSTRAP_PROBE: path.join(root, 'sdk-attempts.jsonl') }
         }));
     };
@@ -97,6 +98,189 @@ test('Docker and VM editor pages and folder reads bootstrap without host SDK ini
     });
 });
 
+for (const type of ['docker', 'vm']) test(`${type} editor commits are discoverable and replayed without duplicate writes`, () => {
+    withHostFixture(({ root, run }) => {
+        let transaction = 0;
+        const read = get => run({ endpoint: 'read.php', get: { type, ...get } }).response;
+        const status = editorOperationId => read({ editorOperationId });
+        const mutate = (endpoint, post) => {
+            const nonce = run({ endpoint: 'security.php', post: { token, action: 'issue_nonce', endpoint } }).response.nonce;
+            // Beacon delivery has body markers but no custom request headers.
+            const result = run({ endpoint, requestMarker: false, post: { token, type, _fv_request: '1', ...post, _fv_nonce: nonce,
+                _fv_transaction: `tx-editor-receipt-${++transaction}` } });
+            assert.deepEqual(result.sdkAttempts, []);
+            assert.equal(result.response.metadata?.editorReceipts, undefined);
+            return result;
+        };
+        const editorOperationId = 'a'.repeat(32);
+        const initial = { name: 'Private fixture value', containers: ['alpha'] };
+        const create = { editorOperationId, expectedRevision: '0', deferOrder: '1', content: JSON.stringify(initial) };
+        assert.deepEqual(status(editorOperationId), { ok: true, editorOperationId, state: 'unknown', folderRevision: 0 });
+        assert.equal(status('bad').ok, false);
+        assert.equal(mutate('create.php', { ...create, _fv_request: undefined }).status, 403);
+        assert.equal(mutate('create.php', { ...create, editorOperationId: ['bad'] }).status, 400);
+        assert.equal(mutate('create.php', { ...create, expectedRevision: undefined }).status, 400);
+        const created = mutate('create.php', create).response;
+        assert.equal(created.editorOperationId, editorOperationId);
+        assert.equal(created.savedRevision, 1);
+        assert.equal(created.metadata.folderRevision, 1);
+        assert.equal(created.editorOrder, type === 'docker' ? 'pending' : 'unchanged');
+        assert.deepEqual(status(editorOperationId), { ok: true, editorOperationId, state: 'committed', folderRevision: 1, savedRevision: 1 });
+        const snapshot = read({ includeMetadata: '1' });
+        assert.equal(snapshot.metadata.editorReceipts, undefined);
+        const [id] = Object.keys(snapshot.folders);
+        const file = name => path.join(root, 'config', name);
+        const raw = name => fs.readFileSync(file(name), 'utf8');
+        const sidecar = `${type}.metadata.json`;
+        const persisted = () => [`${type}.json`, sidecar, `${sidecar}.lastgood`, 'diagnostics.history.json'].map(raw);
+        const before = persisted();
+        assert.equal(raw(sidecar).includes(editorOperationId), false);
+        assert.equal(raw(sidecar).includes(initial.name), false);
+        assert.equal(mutate('create.php', create).response.editorOrder, created.editorOrder);
+        for (const post of [{ content: '{}' }, { expectedRevision: '1' }, { deferOrder: '0' }, { editorOperationId: 'b'.repeat(32) }]) {
+            assert.equal(mutate('create.php', { ...create, ...post }).status, 409);
+        }
+        assert.equal(mutate('update.php', { ...create, id }).status, 409);
+        assert.deepEqual(persisted(), before);
+
+        const noop = { ...create, id, editorOperationId: 'b'.repeat(32), expectedRevision: '1' };
+        const unchanged = mutate('update.php', noop).response;
+        assert.equal(unchanged.metadata.folderRevision, 1);
+        assert.equal(status(noop.editorOperationId).state, 'committed');
+        assert.equal(raw(`${type}.json`), before[0]);
+        assert.equal(raw('diagnostics.history.json'), before[3]);
+        const update = { ...noop, editorOperationId: 'c'.repeat(32), content: JSON.stringify({ ...initial, name: 'Renamed' }) };
+        const changed = mutate('update.php', update).response;
+        assert.equal(changed.editorOperationId, update.editorOperationId);
+        assert.equal(changed.metadata.folderRevision, 2);
+        const after = persisted();
+        assert.equal(mutate('update.php', update).response.metadata.folderRevision, 2);
+        assert.equal(mutate('update.php', { ...update, id: 'other' }).status, 409);
+        const replayed = mutate('create.php', create).response;
+        assert.equal(replayed.editorOrder, 'unchanged');
+        assert.equal(replayed.savedRevision, 1);
+        assert.equal(replayed.metadata.folderRevision, 2);
+        assert.equal(mutate('update.php', noop).response.metadata.folderRevision, 2);
+        assert.deepEqual(persisted(), after);
+        assert.deepEqual(status(editorOperationId), { ok: true, editorOperationId, state: 'committed', folderRevision: 2, savedRevision: 1 });
+        const review = read({ editorOperationId, includeMetadata: '1', reviewDraft: '1' });
+        assert.deepEqual(review.review, { ...status(editorOperationId), createId: id });
+        assert.equal(review.folders[id].name, 'Renamed');
+        assert.equal(review.metadata.folderRevision, review.review.folderRevision);
+        assert.equal(review.metadata.editorReceipts, undefined);
+        assert.equal(mutate('update.php', { ...update, expectedRevision: '1', editorOperationId: 'f'.repeat(32) }).status, 409);
+
+        const metadata = JSON.parse(raw(sidecar));
+        for (const entry of Object.values(metadata.editorReceipts)) entry.saved -= 86401;
+        fs.writeFileSync(file(sidecar), JSON.stringify(metadata));
+        assert.equal(status(editorOperationId).state, 'unknown');
+        assert.equal(mutate('create.php', create).status, 409);
+        assert.equal(raw(`${type}.json`), after[0]);
+    });
+});
+
+test('losing both metadata copies cannot duplicate or overwrite a protected create', () => {
+    withHostFixture(({ root, run }) => {
+        const type = 'vm';
+        const endpoint = 'create.php';
+        const editorOperationId = 'e'.repeat(32);
+        const status = () => run({ endpoint: 'read.php', get: { type, editorOperationId } }).response;
+        const file = path.join(root, 'config/vm.json');
+        fs.writeFileSync(file, '{}');
+        const expectedRevision = String(status().folderRevision);
+        assert.equal(expectedRevision, '1');
+        let transaction = 0;
+        const create = name => {
+            const nonce = run({ endpoint: 'security.php', post: { token, action: 'issue_nonce', endpoint } }).response.nonce;
+            return run({ endpoint, post: { token, type, editorOperationId, expectedRevision, content: JSON.stringify({ name }),
+                _fv_nonce: nonce, _fv_transaction: `tx-editor-collision-${++transaction}` } });
+        };
+        assert.equal(create('First').response.savedRevision, 2);
+        const committed = fs.readFileSync(file, 'utf8');
+        assert.match(Object.keys(JSON.parse(committed))[0], /^[A-Za-z0-9]{20}$/);
+        for (const suffix of ['', '.lastgood']) fs.writeFileSync(path.join(root, `config/vm.metadata.json${suffix}`), '{');
+        assert.deepEqual(status(), { ok: true, editorOperationId, state: 'unknown', folderRevision: 1 });
+        assert.equal(create('First').status, 409);
+        assert.equal(create('Other').status, 409);
+        assert.equal(status().state, 'unknown');
+        assert.equal(fs.readFileSync(file, 'utf8'), committed);
+    });
+});
+
+test('durable editor order survives later saves and failed sync, acknowledges only the matching work', () => {
+    withHostFixture(({ root, run }) => {
+        let transaction = 0;
+        const mutate = (endpoint, post) => {
+            const nonce = run({ endpoint: 'security.php', post: { token, action: 'issue_nonce', endpoint } }).response.nonce;
+            return run({ endpoint, post: { token, type: 'docker', ...post, _fv_nonce: nonce,
+                _fv_transaction: `tx-editor-order-${++transaction}` } }).response;
+        };
+        const read = () => run({ endpoint: 'read.php', get: { type: 'docker', includeMetadata: '1' } }).response;
+        const sync = revision => mutate('sync_order.php', { pendingDockerOrderRevision: String(revision) });
+        const initial = { name: 'Fixture', containers: ['fixture-member'] };
+        const editorOperationId = 'd'.repeat(32);
+        const create = mutate('create.php', { content: JSON.stringify(initial), deferOrder: '1',
+            editorOperationId, expectedRevision: String(read().metadata.folderRevision) });
+        assert.equal(create.editorOrder, 'pending');
+        const first = create.metadata.folderRevision;
+        assert.equal(create.metadata.pendingDockerOrderRevision, first);
+        const id = Object.keys(read().folders)[0];
+        const update = (expectedRevision, content) => mutate('update.php', {
+            id, expectedRevision, content: JSON.stringify(content), deferOrder: '1'
+        });
+        const changed = update(first, { ...initial, containers: ['second'] });
+        assert.equal(changed.editorOrder, 'pending');
+        const second = changed.metadata.folderRevision;
+        assert.ok(second > first);
+        const appearance = update(second, { ...initial, containers: ['second'], icon: '/fixture.png' });
+        assert.equal(appearance.editorOrder, 'unchanged');
+        assert.equal(appearance.metadata.pendingDockerOrderRevision, second);
+        assert.ok(appearance.metadata.folderRevision > second);
+        assert.equal(update(second, initial).ok, false, 'a conflict cannot replace pending work');
+        assert.equal(sync(first).syncOutcome, 'superseded');
+        assert.equal(sync(0).ok, false);
+        assert.equal(sync(second).syncOutcome, 'failed', 'SDK unavailable');
+        assert.equal(read().metadata.pendingDockerOrderRevision, second);
+        fs.writeFileSync(path.join(root, 'config/docker.prefs.json'), JSON.stringify({ dockerStartOrder: { mode: 'unmanaged' } }));
+        assert.equal(sync(second).syncOutcome, 'unmanaged');
+        assert.equal(run({ endpoint: 'read.php', get: { type: 'docker', editorOperationId } }).response.state, 'committed');
+        const current = read().metadata;
+        assert.equal(current.pendingDockerOrderRevision, undefined);
+        assert.equal(current.folderRevision, appearance.metadata.folderRevision);
+        assert.equal(sync(second).syncOutcome, 'superseded');
+        // Restore a working SDK and exercise the real native writer against isolated files.
+        fs.writeFileSync(path.join(root, 'host/plugins/dynamix.docker.manager/include/DockerClient.php'), `<?php
+            class DockerUtil {
+                static function loadJSON($file) { return []; }
+                static function ensureImageTag($image) { return $image; }
+            }
+            class DockerClient {
+                function getDockerJSON($url, $method, &$status, $callback, $unchunk) {
+                    $status = true;
+                    $callback(json_encode([
+                        ['HostConfig' => ['NetworkMode' => 'host'], 'Names' => ['/alpha'], 'Id' => str_repeat('a', 64)],
+                        ['HostConfig' => ['NetworkMode' => 'host'], 'Names' => ['/beta'], 'Id' => str_repeat('b', 64)]
+                    ]));
+                }
+                function getDockerContainers() { return [['Name' => 'alpha'], ['Name' => 'beta']]; }
+            }`);
+        fs.writeFileSync(path.join(root, 'config/docker.prefs.json'), '{}');
+        const native = path.join(root, 'config/autostart');
+        const before = 'alpha 7\nbeta 3\nunknown 8\n';
+        fs.writeFileSync(native, before);
+        const ordered = update(current.folderRevision, { ...initial, containers: ['beta', 'alpha'] });
+        assert.equal(ordered.editorOrder, 'pending');
+        assert.equal(fs.readFileSync(native, 'utf8'), before);
+        assert.equal(sync(ordered.metadata.folderRevision).syncOutcome, 'synced');
+        assert.equal(sync(ordered.metadata.folderRevision).syncOutcome, 'superseded');
+        assert.equal(fs.readFileSync(native, 'utf8'), 'beta 3\nalpha 7\nunknown 8\n');
+        assert.equal(read().metadata.pendingDockerOrderRevision, undefined);
+        const vm = mutate('create.php', { type: 'vm', content: JSON.stringify(initial), deferOrder: '1' });
+        assert.equal(vm.editorOrder, 'unchanged');
+        assert.equal(vm.metadata.pendingDockerOrderRevision, undefined);
+    });
+});
+
 test('nonce, create, and appearance update persist with revision and replay guards without host SDKs', () => {
     withHostFixture(({ root, run }) => {
         let transaction = 0;
@@ -119,6 +303,7 @@ test('nonce, create, and appearance update persist with revision and replay guar
             const created = mutate('create.php', { type, content: JSON.stringify(initial) });
             assert.equal(created.status, 200);
             assert.equal(created.response.ok, true);
+            assert.equal(created.response.editorOrder, type === 'docker' ? 'required' : 'unchanged');
             const config = path.join(root, 'config', `${type}.json`);
             const saved = JSON.parse(fs.readFileSync(config, 'utf8'));
             const [id] = Object.keys(saved);
@@ -128,6 +313,7 @@ test('nonce, create, and appearance update persist with revision and replay guar
             const updated = mutate('update.php', { type, id, expectedRevision: revision,
                 content: JSON.stringify(changed) }, once);
             assert.equal(updated.status, 200);
+            assert.equal(updated.response.editorOrder, 'unchanged');
             assert.equal(updated.response.metadata.folderRevision, revision + 1);
             for (const key of ['bootstrapMs', 'guardMs', 'saveMs']) {
                 assert.ok(Number.isInteger(updated.response.timings[key]) && updated.response.timings[key] >= 0

@@ -9,7 +9,6 @@ const sourceRoot = process.env.FVPLUS_DRAFT_SCRIPTS_DIR || path.join(repo, 'src/
 const require = createRequire(import.meta.url);
 const grouping = require(path.join(sourceRoot, 'docker.runtime.folder-grouping.js'));
 const infoModule = require(path.join(sourceRoot, 'docker.runtime.info.js'));
-const commandModule = require(path.join(sourceRoot, 'docker.runtime.command-view.js'));
 const source = name => fs.readFileSync(path.join(sourceRoot, name), 'utf8');
 const loadFunction = (name, from, until, scope) => {
     const text = source(name), start = text.indexOf('const ' + from + ' =');
@@ -25,7 +24,7 @@ const runtime = {
 class ElementFixture {
     constructor(id = '', name = '') {
         this.id = id; this.name = name; this.dataset = {}; this.style = {}; this.attributes = {};
-        this.isConnected = true; this.tagName = 'TR'; this.className = 'sortable'; this.events = new Map();
+        this.isConnected = true; this.tagName = 'TR'; this.className = 'sortable';
         this.classList = {
             contains: token => this.className.split(/\s+/).includes(token),
             add: (...tokens) => { this.className = [...new Set([...this.className.split(/\s+/), ...tokens])].filter(Boolean).join(' '); },
@@ -41,8 +40,6 @@ class ElementFixture {
     getAttribute(key) { return this.attributes[key] || ''; }
     setAttribute(key, value) { this.attributes[key] = String(value); }
     removeAttribute(key) { delete this.attributes[key]; }
-    addEventListener(key, fn) { this.events.set(key, fn); }
-    removeEventListener(key) { this.events.delete(key); }
 }
 const withDomGlobals = async callback => {
     const saved = Object.fromEntries(['Node', 'Element', 'HTMLElement'].map(key => [key, globalThis[key]]));
@@ -310,34 +307,3 @@ test('incremental preview actions follow rendered identity after any hidden memb
         assert.deepEqual(updated, [Object.keys(runtime)], 'hidden previews remain part of full member/native reconciliation');
     }
 });
-
-test('Command native actions use the accepted render index and stop targeting detached or unmounted rows', async () => withDomGlobals(async () => {
-    const row = new ElementFixture('ct-' + 'a'.repeat(12), 'first');
-    const trigger = new ElementFixture();
-    trigger.click = () => calls.push('first');
-    const baseQuery = row.querySelector.bind(row);
-    row.querySelector = selector => selector.includes('span.outer') ? trigger : baseQuery(selector);
-    const calls = [], surface = new ElementFixture(), root = new ElementFixture(), table = new ElementFixture(), body = new ElementFixture();
-    surface.setAttribute('data-member-name', 'first');
-    root.querySelectorAll = selector => selector.includes('member-surface') ? [surface] : [];
-    root.parentNode = { removeChild: () => {} };
-    const doc = {
-        body, getElementById: id => id === 'fvplus-docker-command-view-root' ? root : null,
-        querySelector: () => table, querySelectorAll: () => [row]
-    };
-    const api = commandModule.createApi({ window: {}, document: doc, grouping,
-        resolveRequestBundle: () => ({ render: [{ fixture: {} }, [], runtime, { prefs: {} }], generation: 1 }),
-        getScopedRuntimeContainersForFolder: () => ({ first: runtime.first })
-    });
-    assert.equal((await api.mount()).ok, true);
-    const event = { preventDefault() {}, stopPropagation() {} };
-    surface.events.get('click')(event);
-    assert.deepEqual(calls, ['first']);
-    row.isConnected = false;
-    surface.events.get('click')(event);
-    assert.deepEqual(calls, ['first'], 'detached native nodes must not receive actions');
-    row.isConnected = true;
-    api.unmount();
-    surface.events.get('click')(event);
-    assert.deepEqual(calls, ['first'], 'unmounted closures must not keep a usable native-row index');
-}));

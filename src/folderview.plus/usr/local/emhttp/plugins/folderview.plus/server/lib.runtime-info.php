@@ -80,7 +80,8 @@ function getDockerTemplateCachePath(): string {
                 $paused = $stateRaw === 'paused'
                     || (($stateRaw === '' || $stateRaw === 'running') && preg_match('/^Up\b.*\(Paused\)/i', $statusRaw));
                 $running = $stateRaw === 'running' || $paused;
-                $stateKind = $running ? ($paused ? 'paused' : 'running') : 'stopped';
+                $stateKind = $running ? ($paused ? 'paused' : 'running')
+                    : (in_array($stateRaw, ['exited', 'created', 'stopped'], true) ? 'stopped' : 'unknown');
                 $manager = getNormalizedDockerManagerFromLabels($labels);
                 $containerImage = DockerUtil::ensureImageTag(trim((string)($container['Image'] ?? '')));
                 $containerId = (string)($container['Id'] ?? '');
@@ -151,7 +152,7 @@ function getDockerTemplateCachePath(): string {
         }
     }
 
-    function readInfo(string $type, ?array &$templateDiscovery = null, bool $requireComplete = false): array {
+    function readInfo(string $type, ?array &$templateDiscovery = null, bool $requireComplete = false, bool $vmPage = false): array {
         if ($templateDiscovery !== null) $templateDiscovery = [];
         fv3_debug_log("readInfo called for type: $type");
         $info = [];
@@ -444,6 +445,16 @@ function getDockerTemplateCachePath(): string {
                         fv3_debug_log("VM: Could not get domain info for $vm.");
                         continue;
                     }
+                    $info[$vm] = [
+                        'uuid' => $lv->domain_get_uuid($res), 'name' => $vm,
+                        'description' => $lv->domain_get_description($res),
+                        'autostart' => $lv->domain_get_autostart($res),
+                        'state' => $lv->domain_state_translate($dom['state'] ?? ''),
+                        'icon' => $lv->domain_get_icon_url($res),
+                        'logs' => (is_file("/var/log/libvirt/qemu/$vm.log") ? "libvirt/qemu/$vm.log" : '')
+                    ];
+                    if ($vmPage) continue;
+
                     $vcpus = (int)($dom['nrVirtCpu'] ?? 0);
                     $memoryKiB = (int)($dom['memory'] ?? 0);
                     if ($memoryKiB <= 0) {
@@ -472,16 +483,10 @@ function getDockerTemplateCachePath(): string {
                             }
                         }
                     }
-                    $info[$vm] = [
-                        'uuid' => $lv->domain_get_uuid($res), 'name' => $vm,
-                        'description' => $lv->domain_get_description($res),
-                        'autostart' => $lv->domain_get_autostart($res),
-                        'state' => $lv->domain_state_translate($dom['state'] ?? ''),
+                    $info[$vm] += [
                         'vcpus' => $vcpus,
                         'memoryKiB' => $memoryKiB,
-                        'storageBytes' => $storageBytes,
-                        'icon' => $lv->domain_get_icon_url($res),
-                        'logs' => (is_file("/var/log/libvirt/qemu/$vm.log") ? "libvirt/qemu/$vm.log" : '')
+                        'storageBytes' => $storageBytes
                     ];
                 }
             }

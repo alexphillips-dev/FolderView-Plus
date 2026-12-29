@@ -84,10 +84,13 @@ export const registerLocalizedEditorStateCases = ({ test, baseUrl, loadI18n }) =
             });
             assert.equal(await page.locator('.fv-icon-picker-item-name').textContent(), catalog['common.icons.default-folder']);
             assert.equal(await page.locator('.fv-icon-picker-item').getAttribute('data-icon-value'), '/plugin/images/icons/folder-default.svg');
+            // Dynamic translations run on animation frames. Sample after the icon
+            // insertion and its follow-up mutations have had a chance to flush.
+            const afterPaint = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() =>
+                resolve(window.FolderViewPlusI18n.snapshot().autoTranslatedNodeCount))));
+            const count = await page.evaluate(afterPaint);
             await page.waitForTimeout(60);
-            const count = await page.evaluate(() => window.FolderViewPlusI18n.snapshot().autoTranslatedNodeCount);
-            await page.waitForTimeout(60);
-            assert.equal(await page.evaluate(() => window.FolderViewPlusI18n.snapshot().autoTranslatedNodeCount), count, 'translation must settle');
+            assert.equal(await page.evaluate(afterPaint), count, 'translation must settle');
         });
     }
 };

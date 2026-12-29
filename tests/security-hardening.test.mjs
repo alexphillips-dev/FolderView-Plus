@@ -56,7 +56,7 @@ test('lib.php keeps token rollout controls and secure API headers', () => {
 });
 
 test('backup endpoint supports only the guarded POST download', () => {
-    assert.match(backupPhp, /\$guardedReadActions\s*=\s*\['download_post'\]/);
+    assert.match(backupPhp, /\$guardedReadActions\s*=\s*\['download_post', 'preview_restore'\]/);
     assert.match(backupPhp, /if \(\$action === 'download_post'\)/);
     assert.doesNotMatch(backupPhp, /if \(\$action === 'download'\)/);
     assert.doesNotMatch(backupPhp, /legacy-get/);

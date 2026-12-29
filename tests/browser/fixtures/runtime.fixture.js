@@ -127,8 +127,9 @@
     });
     privacyToggleApi.sync();
 
+    const normalizePageViewMode = value => value === 'host' ? 'host' : 'folderview';
     const normalizePrefs = (value = {}) => ({
-        pageViewMode: ['host', 'command'].includes(String(value.pageViewMode || '')) ? value.pageViewMode : 'folderview',
+        pageViewMode: normalizePageViewMode(value.pageViewMode),
         hideEmptyFolders: value.hideEmptyFolders === true,
         hiddenFolderIds: Array.isArray(value.hiddenFolderIds) ? [...new Set(value.hiddenFolderIds.map(String).filter(Boolean))] : [],
         health: { warnStoppedPercent: Number(value.health?.warnStoppedPercent) || 60 }
@@ -138,9 +139,6 @@
         document.body.dataset.fixtureView = mode;
         document.querySelectorAll('#docker_list > tr.folder').forEach((row) => {
             row.hidden = mode !== 'folderview';
-        });
-        document.querySelectorAll('#docker_list > tr:not(.folder)').forEach((row) => {
-            row.hidden = mode === 'command';
         });
     };
     let api = null;
@@ -189,7 +187,7 @@
         escapeHtml: (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
             '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
         }[char])),
-        normalizePageViewMode: (value) => ['host', 'command'].includes(String(value || '')) ? String(value) : 'folderview',
+        normalizePageViewMode,
         resolvePageViewMode: (value) => normalizePrefs(value).pageViewMode,
         getPrefs: () => prefs,
         setPrefs: (value) => { prefs = normalizePrefs(value); },

@@ -18,19 +18,8 @@
     const HOST_ICON_CLASSES_ATTRIBUTE = 'data-fv-host-icon-classes';
     const LIFECYCLE_DIAGNOSTICS_STORAGE_KEY = 'fv.support.bundle.dashboard.lifecycle.v1';
 
-    const getRuntimeStateMeta = (type, entry = {}) => {
-        if (type === 'vm') return memberModel.vmRuntimeStateMeta(entry);
-        const stateNode = entry?.info?.State || {};
-        const kind = String(entry?.state || '').trim().toLowerCase();
-        const pausedFlag = typeof stateNode.Paused === 'boolean'
-            ? stateNode.Paused : entry?.paused === true || kind === 'paused';
-        const running = typeof stateNode.Running === 'boolean'
-            ? stateNode.Running : entry?.running === true || kind === 'running' || pausedFlag;
-        const paused = running && pausedFlag;
-        if (paused) return { state: 'paused', key: 'paused', icon: 'fa-pause', className: 'paused', colorClass: 'orange-text', active: true, paused: true };
-        if (running) return { state: 'running', key: 'started', icon: 'fa-play', className: 'started', colorClass: 'green-text', active: true, paused: false };
-        return { state: 'stopped', key: 'stopped', icon: 'fa-square', className: 'stopped', colorClass: 'red-text', active: false, paused: false };
-    };
+    const getRuntimeStateMeta = (type, entry = {}) => type === 'vm'
+        ? memberModel.vmRuntimeStateMeta(entry) : memberModel.dockerRuntimeStateMeta(entry);
 
     const getDockerId = (entry) => String(entry?.fullContainerId || entry?.info?.Id || entry?.Id
         || entry?.id || entry?.shortId || '').replace(/^sha256:/i, '').trim().toLowerCase();
@@ -159,11 +148,9 @@
                     .removeAttr('aria-busy');
                 clearIconInlineState($state);
             }
-            const autostart = type === 'vm' ? entry?.autostart === true : entry?.info?.State?.Autostart === true;
-            $surface.toggleClass('autostart', autostart);
+            $surface.toggleClass('autostart', type === 'vm' ? entry?.autostart === true : meta.autostart);
             if (type === 'docker') {
-                const updated = entry?.info?.State?.Updated;
-                const pending = updated === false && entry?.isRebuildReady !== true;
+                const pending = meta.update;
                 $inner.children('span').first().not('.state')
                     .toggleClass('blue-text', pending)
                     .toggleClass('orange-text', pending && $surface.is('[data-fv-preview-update]'));
@@ -172,8 +159,10 @@
         };
 
         const syncDockerWebUiAction = ($row, entry, sanitizeUrl) => {
-            const url = sanitizeUrl(entry.info?.State?.WebUi);
+            const started = getRuntimeStateMeta('docker', entry).key === 'started';
+            const url = started && sanitizeUrl(entry.info?.State?.WebUi);
             $row.find('.fv-dashboard-member-webui').attr('href', url || null).toggle(!!url);
+            $row.find('.fv-dashboard-member-console').toggle(started);
         };
 
         const syncHostSummary = (type, runtime, startedOnly) => {

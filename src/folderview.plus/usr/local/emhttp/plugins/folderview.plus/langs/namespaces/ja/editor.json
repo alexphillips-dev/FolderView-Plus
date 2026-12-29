@@ -3,8 +3,15 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ja",
         "namespace": "editor",
-        "content-revision": "3c6df4a1faa6582d5f7fbef8d06d5d91a48b91928a9756c31d1de7c283ecaa0c"
+        "content-revision": "e51dbdf32b4e48bcfb346aefe171e80572b03ec63a6cad9b1b6718a2faa4cc8c"
     },
+    "editor.recovery.update": "ドラフトをリビジョン $1 で保存したフォルダーと比較します。レビュー後に保存フォルダーを置き換えるために送信します。",
+    "editor.recovery.create": "このドラフトでは、リビジョン $1 で新しいフォルダーが作成されます。送信する前に確認してください。",
+    "editor.recovery.keep": "保存したバージョンを保持する",
+    "editor.recovery.unavailable": "このドラフトまたはその元のフォルダーは使用できません。タブに戻って保存を確認します。変更は行われませんでした。",
+    "editor.recovery.confirm-update": "リビジョン $1 で保存されたフォルダーをこれらの変更で置き換えますか?",
+    "editor.recovery.confirm-create": "リビジョン $1 を使用して、このドラフトから新しいフォルダーを作成しますか?",
+    "editor.recovery.review": "ドラフトのレビュー",
     "editor.settings.information-about": "$1 に関する情報",
     "editor.actions.add-custom": "カスタムアクションを追加",
     "editor.actions.standard": "標準",

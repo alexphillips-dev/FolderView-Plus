@@ -113,7 +113,7 @@ dependencies are reused only with a matching installation stamp; missing or
 changed lockfiles cause a clean install. CI publishes lane results and timing
 artifacts so duration claims can be checked against actual runs.
 
-The development browser toolchain is pinned to Playwright **1.66.0**. This
+The development browser toolchain is pinned to Playwright **1.66.1**. This
 version includes the [Firefox file-picker fix](https://github.com/microsoft/playwright/pull/44043)
 for the premature Cancel event that affected 1.65.0. Browser qualification
 covers file selection, font and icon pickers, and accessibility checks with the

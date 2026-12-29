@@ -1,10 +1,17 @@
 {
+    "editor.recovery.update": "Compare your draft with the saved folder at revision $1. Submit to replace the saved folder after review.",
+    "editor.recovery.create": "This draft would create a new folder at revision $1. Review it before submitting.",
+    "editor.recovery.keep": "Keep saved version",
+    "editor.recovery.unavailable": "This draft or its original folder is unavailable. Return to the tab to check the save. No changes were made.",
+    "editor.recovery.confirm-update": "Replace the saved folder at revision $1 with these changes?",
+    "editor.recovery.confirm-create": "Create a new folder from this draft using revision $1?",
+    "editor.recovery.review": "Review draft",
     "editor.settings.information-about": "Information about $1",
     "@metadata": {
         "catalog-version": "2026.08.10.1",
         "locale": "en",
         "namespace": "editor",
-        "content-revision": "5818551d0341664a05d2602e94af5609fdbaad1949162442b60a71eb70f7e7c1"
+        "content-revision": "14a7fcafe6e97f93682a8ba2a8f7437fe00b257e92fabd920f1d31a2a8c94c18"
     },
     "editor.actions.add-custom": "Add a custom action",
     "editor.actions.standard": "Standard",

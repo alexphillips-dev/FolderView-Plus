@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ko",
         "namespace": "docker",
-        "content-revision": "d5116984168dca4a619230da530e7360feb94cb4ba90f5cc05a0f5fcfd99579a"
+        "content-revision": "8442ac5d081e92ca8105ff34a00d6b317402d9a95a6dae75c54c242c6f05c367"
     },
     "docker.folder.move-reload": "폴더 구성이 변경되었습니다. 폴더를 다시 이동하기 전에 새로 고침하세요.",
     "docker.folder.delete-branch-review": "이 분기에서 $1 폴더를 삭제하시겠습니까? FolderView Plus는 먼저 백업을 저장합니다.",
@@ -35,7 +35,6 @@
     "docker.update.status-unavailable": "업데이트 상태를 사용할 수 없습니다.",
     "docker.views.folderview": "폴더 보기",
     "docker.views.host": "호스트 목록",
-    "docker.views.command": "명령",
     "docker.privacy.label": "개인정보",
     "docker.privacy.options": "개인정보 옵션",
     "docker.privacy.dialog-label": "Docker 개인정보 옵션",

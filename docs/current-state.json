@@ -45,8 +45,7 @@
     },
     "dockerRuntimeViews": [
       { "id": "folderview", "label": "FolderView" },
-      { "id": "host", "label": "Host list" },
-      { "id": "command", "label": "Command" }
+      { "id": "host", "label": "Host list" }
     ],
     "dockerPrivacyOptions": [
       { "key": "privacyMaskNames", "label": "Mask names and icons" },

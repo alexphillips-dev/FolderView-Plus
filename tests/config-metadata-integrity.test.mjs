@@ -66,11 +66,29 @@ $folderOne = [
 ];
 writeRawFolderMap('docker', $folderOne);
 $afterFolderWrite = readConfigMetadata('docker', true);
+$legacyMetadata = normalizeConfigMetadata([], 'docker');
 
 $prefs = defaultTypePrefs();
 $prefs['sortMode'] = 'manual';
 writeTypePrefs('docker', $prefs, str_repeat('f', 64));
 $afterPrefsWrite = readConfigMetadata('docker', true);
+$diskDefaults = defaultConfigMetadata('docker');
+
+// Complete metadata must also normalize in isolation, e.g. while inspecting a backup.
+class InaccessibleMetadataPayload {
+    public function url_stat($path, $flags) {
+        throw new RuntimeException('Unexpected payload lookup during metadata normalization');
+    }
+}
+stream_wrapper_register('fvmetadata', InaccessibleMetadataPayload::class);
+$savedDir = $configDir;
+try {
+    $configDir = 'fvmetadata://isolated';
+    $isolatedMetadata = normalizeConfigMetadata($afterPrefsWrite, 'docker');
+} finally {
+    $configDir = $savedDir;
+    stream_wrapper_unregister('fvmetadata');
+}
 
 $originalFolderRevision = (int)$afterPrefsWrite['folderRevision'];
 assertExpectedConfigRevision('docker', 'folder', (string)$originalFolderRevision);
@@ -113,6 +131,9 @@ file_put_contents(getTypePrefsPath('docker'), json_encode($prefs, JSON_UNESCAPED
 $afterExternalPrefs = readConfigMetadata('docker', true);
 
 echo json_encode([
+    'legacyMetadata' => $legacyMetadata,
+    'isolatedMetadata' => $isolatedMetadata,
+    'diskDefaults' => $diskDefaults,
     'afterFolderWrite' => $afterFolderWrite,
     'afterPrefsWrite' => $afterPrefsWrite,
     'afterSecondFolderWrite' => $afterSecondFolderWrite,
@@ -169,6 +190,15 @@ test('configuration metadata revisions track writes, reject stale saves, and rec
     assert.equal(result.afterPrefsWrite.prefsRevision, 1);
     assert.match(result.afterPrefsWrite.prefsSha256, /^[a-f0-9]{64}$/);
     assert.match(result.afterPrefsWrite.prefsMutationReceipt, /^[a-f0-9]{64}$/);
+
+    assert.deepEqual(result.isolatedMetadata, result.afterPrefsWrite);
+    assert.equal(result.legacyMetadata.folderRevision, 1);
+    assert.equal(result.legacyMetadata.prefsRevision, 0);
+    assert.equal(result.legacyMetadata.folderSha256, '');
+    assert.equal(result.legacyMetadata.createdAt, result.legacyMetadata.updatedAt);
+    assert.match(result.legacyMetadata.createdAt, /^\d{4}-\d{2}-\d{2}T/);
+    assert.equal(result.diskDefaults.folderSha256, result.afterPrefsWrite.folderSha256);
+    assert.equal(result.diskDefaults.prefsSha256, result.afterPrefsWrite.prefsSha256);
 
     assert.equal(result.afterSecondFolderWrite.folderRevision, 2);
     assert.equal(result.staleSaveRejected, true);

@@ -22,7 +22,7 @@ async function installDashboardEntry(page, baseUrl, { stopped = false } = {}) {
     });
     for (const name of [
         'folderviewplus.request-diagnostics.js', 'folderviewplus.request-transport.js', 'folderviewplus.request.js',
-        'runtime.preview-summary.js', 'docker.runtime.preview-data.js', 'folderviewplus.membership.js', 'dashboard.runtime-surface.js', 'dashboard.advanced-preview.js'
+        'runtime.preview-summary.js', 'docker.runtime.preview-data.js', 'folderviewplus.runtime-state.js', 'folderviewplus.membership.js', 'dashboard.runtime-surface.js', 'dashboard.advanced-preview.js'
     ]) await page.addScriptTag({ url: `${baseUrl}/plugin/scripts/${name}` });
     const source = fs.readFileSync(path.join(scripts, 'dashboard.js'), 'utf8');
     const start = source.indexOf('const attachDashboardAdvancedPreviewIfEnabled =');
@@ -271,7 +271,7 @@ export const registerRuntimePreviewSummaryCases = ({ test, baseUrl }) => {
         fixture.settle('vm', 0, 1);
         await fixture.waitForState('docker', 'ready');
         const compactLink = fixture.widget('docker').locator('.fv-dashboard-member-webui');
-        assert.equal(await compactLink.getAttribute('href'), fallback);
+        assert.equal(await compactLink.getAttribute('href'), null, 'Stopped containers cannot open WebUI');
         await fixture.widget('docker').getByRole('button', { name: 'Native fixture-docker control' }).click();
         const preview = page.locator('.fv-dashboard-advanced-preview');
         assert.match(await preview.textContent(), /stable@sha256:abcd/);

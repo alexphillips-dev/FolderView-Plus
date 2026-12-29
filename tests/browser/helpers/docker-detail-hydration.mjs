@@ -5,10 +5,14 @@ import { installHost } from './host-theme.mjs';
 
 export const exerciseDockerDetailHydration = async ({ page, themeInstaller = installHost }) => {
     for (const themed of [false, true]) {
-        const host = createProductionPerfFixture(process.cwd(), { folders: 2, members: 6 });
+        const syncs = [];
+        const host = createProductionPerfFixture(process.cwd(), { folders: 2, members: 6, syncOrder: payload => {
+            syncs.push(payload);
+            return { ok: true, syncOutcome: 'synced' };
+        } });
         await new Promise(resolve => host.server.listen(0, '127.0.0.1', resolve));
         const origin = `http://127.0.0.1:${host.server.address().port}`;
-        const hostPattern = `${origin}/fixture-host.js*`, snapshotPattern = `${origin}/plugins/folderview.plus/server/runtime_snapshot.php*`;
+        const hostPattern = `${origin}/fixture-host.js*`, snapshotPattern = `${origin}/plugins/folderview.plus/server/{runtime_snapshot,read_info}.php*`;
         let releaseDetails, detailsSeen = false;
         const detailGate = new Promise(resolve => { releaseDetails = resolve; });
         try {
@@ -17,8 +21,10 @@ export const exerciseDockerDetailHydration = async ({ page, themeInstaller = ins
                 await route.fulfill({ response, body: nativeSwitchHost(await response.text()) });
             });
             await page.route(snapshotPattern, async route => {
-                const response = await route.fetch(), data = await response.json();
-                const full = new URL(route.request().url()).searchParams.get('mode') === 'full';
+                const full = new URL(route.request().url()).pathname.endsWith('/read_info.php');
+                const response = await route.fetch(), raw = await response.json();
+                const data = full ? { runtime: raw } : raw;
+                if (themed && !full) data.metadata = { ...data.metadata, folderRevision: 3, pendingDockerOrderRevision: 2 };
                 if (data.runtime) data.runtime = Object.fromEntries(Object.entries(data.runtime).map(([name, entry]) => {
                     const labels = { 'net.unraid.docker.managed': 'dockerman', scope: full ? 'detail' : 'state' };
                     return [name, full ? { Id: entry.id, shortId: entry.id.slice(0, 12), Image: 'fixture/detail:latest', Labels: labels,
@@ -32,7 +38,7 @@ export const exerciseDockerDetailHydration = async ({ page, themeInstaller = ins
                     detailsSeen = true;
                     await detailGate;
                 }
-                await route.fulfill({ response, json: data });
+                await route.fulfill({ response, json: full ? data.runtime : data });
             });
             await page.goto(`${origin}/docker`, { waitUntil: 'load' });
             await page.addStyleTag({ content: nativeSwitchCss });
@@ -61,6 +67,12 @@ export const exerciseDockerDetailHydration = async ({ page, themeInstaller = ins
             assert.equal(result.details.missingCount, 1);
             assert.equal(result.details.imageConflictCount, 5);
             assert.equal(result.details.labelConflictCount, 5);
+            assert.equal(syncs.length, themed ? 1 : 0, 'only pending editor order triggers one protected sync');
+            if (themed) {
+                assert.equal(syncs[0].get('type'), 'docker');
+                assert.equal(syncs[0].get('pendingDockerOrderRevision'), '2');
+                assert.match(syncs[0].get('_fv_nonce'), /^[a-f0-9]{64}$/);
+            }
         } finally {
             releaseDetails();
             await page.goto('about:blank');

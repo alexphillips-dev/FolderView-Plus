@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ro",
         "namespace": "common",
-        "content-revision": "98523edcbd8ce30c493c5a215a13ad5f5d87f353838a90e9bcf32514b4758e89"
+        "content-revision": "ab0279237c50f27bb51b9c6745287aa4a75d8a73ca4dbec243299a5f8bb5195d"
     },
     "common.unassigned-group.title": "Elemente nealocate",
+    "common.runtime.autostart-unconfirmed": "Pornirea automată nu a putut fi confirmată. Verificați comutatoarele native înainte de a încerca din nou.",
     "runtime.action.requests-result": "Acceptate: $1 · Eșuate: $2",
     "runtime.action.user-script-failed": "User Scripts nu a putut porni această acțiune. Verificați dacă extensia și scriptul sunt disponibile.",
     "common.labels.optional": "Opțional",

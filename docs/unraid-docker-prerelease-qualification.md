@@ -61,7 +61,7 @@ The expected sequence on a legacy Docker table is:
 3. Routine refresh uses GraphQL runtime state while PHP checks configuration revisions.
 4. Lifecycle follow-up uses `docker.container(id)` when supported and a list read otherwise.
 5. A changed identity set schedules one host refresh; API data never invents or removes rows directly.
-6. API failure falls back to PHP without blocking FolderView, Host list, Command view, folder membership, ordering, or actions.
+6. API failure falls back to PHP without blocking FolderView, Host list, folder membership, ordering, or actions.
 
 API state may update running, paused, status, autostart, and only optional fields proven by introspection. PHP metadata such as paths, ports, mounts, shell, template links, project data, and fallback URLs must remain intact.
 

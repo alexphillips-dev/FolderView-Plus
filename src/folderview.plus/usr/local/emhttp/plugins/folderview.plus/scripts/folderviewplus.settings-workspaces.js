@@ -15,7 +15,8 @@
         const utils = deps.utils || {};
         const translate = (key, fallback, ...params) => windowRef?.FolderViewPlusI18n?.t?.(key, fallback, ...params)
             || String(fallback || key).replace(/\$(\d+)/g, (match, index) => String(params[Number(index) - 1] ?? match));
-        const escapeHtml = typeof deps.escapeHtml === 'function' ? deps.escapeHtml : ((value) => String(value ?? ''));
+        const escapeHtml = typeof deps.escapeHtml === 'function' ? deps.escapeHtml : value => String(value ?? '')
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
         const escapeJsString = (value) => String(value ?? '')
             .replace(/\\/g, '\\\\')
             .replace(/'/g, "\\'")
@@ -192,16 +193,11 @@
             return `FolderView Plus Environment ${stamp}.json`;
         };
 
-        const buildRecoveryEnvironmentConfirmHtml = (summary) => `
-            <div class="preview-meta-grid">
-                <div class="preview-meta-item"><span>${escapeHtml(translate("legacy.surface.f4185ed93100719d", "Docker folders"))}</span><strong>${escapeHtml(String(summary.docker.folderCount))}</strong></div>
-                <div class="preview-meta-item"><span>${escapeHtml(translate("legacy.surface.50a1502d1a6beddb", "VM folders"))}</span><strong>${escapeHtml(String(summary.vm.folderCount))}</strong></div>
-                <div class="preview-meta-item"><span>${escapeHtml(translate("settings.theme.managed-themes", "Managed themes"))}</span><strong>${escapeHtml(String(summary.themeWorkspace.managedThemeCount))}</strong></div>
-                <div class="preview-meta-item"><span>${escapeHtml(translate("legacy.surface.391065e4dc23592a", "Exported"))}</span><strong>${escapeHtml(summary.exportedAt ? formatTimestamp(summary.exportedAt) : translate('common.runtime.unknown', 'Unknown'))}</strong></div>
-            </div>
-            <p class="rules-help">${escapeHtml(translate("legacy.surface.0f7ba62a28a752d6", "This replaces Docker folders, VM folders, preferences, folder defaults, and Theme Workspace on this install. A rollback checkpoint plus fresh Docker and VM safety backups are created first."))}</p>
-            ${summary.warnings.map((warning) => `<div class="fv-recovery-callout">${escapeHtml(warning)}</div>`).join('')}
-        `;
+        const environmentWarnings = (summary) => [
+            translate('legacy.surface.6a38c3740360964f', 'Exported $1', summary.exportedAt ? formatTimestamp(summary.exportedAt) : translate('common.runtime.unknown', 'Unknown')),
+            translate("legacy.surface.0f7ba62a28a752d6", "This replaces Docker folders, VM folders, preferences, folder defaults, and Theme Workspace on this install. A rollback checkpoint plus fresh Docker and VM safety backups are created first."),
+            ...summary.warnings
+        ];
 
         const withRecoveryEnvironmentImportLock = async (actionLabel, callback) => {
             const acquired = [];
@@ -219,7 +215,7 @@
             }
         };
 
-        const applyEnvironmentSnapshotSelection = async (selectedFile, previewSummary = null) => withRecoveryEnvironmentImportLock('Environment import', async () => {
+        const applyEnvironmentSnapshotSelection = async (selectedFile, previewSummary, expectedDigest) => withRecoveryEnvironmentImportLock('Environment import', async () => {
             const progressTotal = 7;
             let progressOpen = false;
             let appliedSummary = null;
@@ -240,6 +236,7 @@
                 await deps.flushRecoveryPreferenceSaves();
                 const response = await apiPostJson('/plugins/folderview.plus/server/environment_snapshot.php', {
                     action: 'apply',
+                    expectedDigest,
                     payload: String(selectedFile?.text || ''),
                     fileName: String(selectedFile?.name || '')
                 });
@@ -341,25 +338,28 @@
                     await windowRef.FolderViewPlusFoundationModules.folderView3MigrationApi.previewSelection(selected);
                     return;
                 }
+                await deps.flushRecoveryPreferenceSaves();
                 const previewResponse = await apiPostJson('/plugins/folderview.plus/server/environment_snapshot.php', {
                     action: 'preview',
                     payload: String(selected.text || ''),
                     fileName: String(selected.name || '')
                 });
-                const summary = setRecoveryEnvironmentSummary(previewResponse.summary || {}, 'preview');
-                const previewHtml = buildRecoveryEnvironmentConfirmHtml(summary);
+                const review = environmentModule?.buildImportReview?.(previewResponse, translate, escapeHtml);
+                if (!review) throw new Error(translate('settings.operations.preview-unavailable', 'Unable to preview this action.'));
+                const summary = setRecoveryEnvironmentSummary(previewResponse.summary, 'preview');
+                const warnings = environmentWarnings(summary);
+                const apply = () => applyEnvironmentSnapshotSelection(selected, summary, review.digest);
+                const title = translate("legacy.surface.ffc450f2a4795269", "Import environment snapshot?");
 
                 if (!swal) {
-                    const confirmed = windowRef?.confirm(translate("legacy.surface.ffc450f2a4795269", "Import environment snapshot?"));
-                    if (confirmed) {
-                        await applyEnvironmentSnapshotSelection(selected, summary);
-                    }
+                    if (windowRef?.confirm([title, review.text, ...warnings].join('\n\n'))) await apply();
                     return;
                 }
 
                 swal({
-                    title: 'Import environment snapshot?',
-                    text: previewHtml,
+                    title,
+                    customClass: 'fv-import-review-modal',
+                    text: review.html + warnings.map(line => `<div>${escapeHtml(line)}</div>`).join(''),
                     type: 'warning',
                     html: true,
                     showCancelButton: true,
@@ -370,7 +370,7 @@
                     if (!confirmed) {
                         return;
                     }
-                    await applyEnvironmentSnapshotSelection(selected, summary);
+                    await apply();
                 });
             } catch (error) {
                 showError(repairT710d5dec("common.repair.environment-snapshot-preview-failed-c3759a", "Environment snapshot preview failed"), error);

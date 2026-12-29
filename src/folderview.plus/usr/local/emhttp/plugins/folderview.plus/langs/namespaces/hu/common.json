@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "hu",
         "namespace": "common",
-        "content-revision": "e3f91705c6ea4b7f1558dc48f220d8076a909816cc2331d9d99177bc785a0bec"
+        "content-revision": "5ecca1704e7b36d5b79b602878d526433dbc7756c4a7264448b73fe3657cce62"
     },
     "common.unassigned-group.title": "Hozzá nem rendelt elemek",
+    "common.runtime.autostart-unconfirmed": "Az automatikus indítást nem sikerült megerősíteni. Mielőtt újra próbálkozna, ellenőrizze a natív kapcsolókat.",
     "runtime.action.requests-result": "Elfogadva: $1 · Sikertelen: $2",
     "runtime.action.user-script-failed": "A User Scripts nem tudta elindítani ezt a műveletet. Ellenőrizze, hogy a bővítmény és a szkript elérhető-e.",
     "common.labels.optional": "Választható",

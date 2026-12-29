@@ -1,12 +1,13 @@
 {
     "common.unassigned-group.title": "Unassigned items",
+    "common.runtime.autostart-unconfirmed": "Autostart could not be confirmed. Check the native switches before trying again.",
     "runtime.action.requests-result": "$1 accepted · $2 failed",
     "runtime.action.user-script-failed": "User Scripts could not launch this action. Check that the plugin and script are available.",
     "@metadata": {
         "catalog-version": "2026.08.10.1",
         "locale": "en",
         "namespace": "common",
-        "content-revision": "5f6511496d4225a7b4a9a801a046eb9303dd646eaeb75ab5bb3ea9eaa3c0ff87"
+        "content-revision": "b43acce848a0ff0a8fccd54f8a8533f8b09c6d3f87ae1a794c02c76f4451a9f4"
     },
     "common.labels.optional": "Optional",
     "common.badges.recommended": "Recommended",

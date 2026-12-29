@@ -1,11 +1,11 @@
 // @ts-check
 (function dockerRuntimeContainerModelModule(root, factory) {
     if (typeof module === 'object' && module.exports) {
-        module.exports = factory();
+        module.exports = factory(require('./folderviewplus.membership.js').runtimeMemberModel);
         return;
     }
-    root.FolderViewPlusDockerContainerModel = factory();
-}(typeof window !== 'undefined' ? window : {}, function dockerRuntimeContainerModelFactory() {
+    root.FolderViewPlusDockerContainerModel = factory(root.FolderViewPlusFoundationModules?.runtimeMemberModel);
+}(typeof window !== 'undefined' ? window : {}, function dockerRuntimeContainerModelFactory(memberModel) {
     'use strict';
 
     const clone = (value, fallback = null) => {
@@ -41,13 +41,6 @@
     const normalizeBoolean = (value, fallback = false) => (
         typeof value === 'boolean' ? value : fallback
     );
-    const normalizeContainerState = (entry = {}, info = {}, state = {}) => {
-        const raw = String(entry.state || state.Status || '').trim().toLowerCase();
-        if (state.Paused === true || raw === 'paused') return 'paused';
-        if (state.Running === true || raw === 'running') return 'running';
-        if (raw === 'exited' || state.Running === false) return 'exited';
-        return raw;
-    };
     const normalizePort = (entry = {}) => Object.freeze({
         ip: normalizeOptionalString(entry.ip ?? entry.IP ?? entry.PrivateIP),
         privatePort: normalizeInteger(entry.privatePort ?? entry.PrivatePort),
@@ -91,9 +84,10 @@
                 ? entry.mounts
                 : (Array.isArray(entry.Mounts) ? entry.Mounts : [])
         ).map(normalizeMount);
+        const meta = memberModel.dockerRuntimeStateMeta(entry);
         const autoStart = typeof entry.autoStart === 'boolean'
             ? entry.autoStart
-            : (typeof runtimeState.Autostart === 'boolean' ? runtimeState.Autostart : false);
+            : meta.autostart;
         const image = String(entry.image || config.Image || '').trim();
         const normalized = {
             schemaVersion: 1,
@@ -106,7 +100,7 @@
             imageId: String(entry.imageId || info.Image || '').trim(),
             command: String(entry.command || info.Command || '').trim(),
             created: normalizeInteger(entry.created ?? info.Created),
-            state: normalizeContainerState(entry, info, runtimeState),
+            state: meta.key === 'stopped' ? 'exited' : meta.state,
             status: String(entry.status || runtimeState.Status || '').trim(),
             autoStart,
             autoStartOrder: normalizeInteger(entry.autoStartOrder),

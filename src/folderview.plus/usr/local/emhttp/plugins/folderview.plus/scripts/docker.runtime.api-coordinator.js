@@ -24,13 +24,6 @@
     );
     const normalizeName = (value) => String(value || '').trim().replace(/^\/+/, '');
     const normalizeCategory = (error) => String(error?.category || 'request-failed').trim() || 'request-failed';
-    const stateFlags = (state) => {
-        const normalized = String(state || '').trim().toLowerCase();
-        return {
-            running: normalized === 'running' || normalized === 'paused',
-            paused: normalized === 'paused'
-        };
-    };
     const runtimeIdentity = (entry = {}, fallbackName = '') => {
         const source = asObject(entry);
         const info = asObject(source.info);
@@ -73,7 +66,8 @@
         const info = asObject(source.info);
         const previousState = asObject(info.State);
         const fields = asObject(capabilities.containerFields);
-        const flags = stateFlags(container.state);
+        const meta = memberModel.dockerRuntimeStateMeta(container);
+        const running = meta.key === 'unknown' ? null : meta.active;
         const rebuild = fields.isRebuildReady === true && typeof container.isRebuildReady === 'boolean'
             ? container.isRebuildReady : source.isRebuildReady;
         const labels = fields.labels === true && container.labels && typeof container.labels === 'object'
@@ -81,9 +75,10 @@
             : { ...asObject(source.Labels || asObject(info.Config).Labels) };
         const nextState = {
             ...previousState,
-            Running: flags.running,
-            Paused: flags.paused,
-            Status: String(container.status || previousState.Status || '').trim(),
+            Running: running,
+            Paused: meta.paused,
+            Restarting: false, Dead: false,
+            Status: String(container.status || '').trim(),
             Autostart: container.autoStart === true
         };
         if (rebuild === true) {
@@ -97,8 +92,8 @@
         const next = {
             ...source,
             name: normalizeName(source.name) || normalizeName(container.name),
-            state: String(container.state || source.state || '').trim(), status: String(container.status || source.status || '').trim(),
-            running: flags.running, paused: flags.paused,
+            state: String(container.state || 'unknown').trim(), status: String(container.status || '').trim(),
+            running, paused: meta.paused,
             autostart: container.autoStart === true,
             Labels: labels, info: {
                 ...info,
@@ -121,7 +116,7 @@
         const state = asObject(asObject(entry.info).State);
         return JSON.stringify({
             id: runtimeIdentity(entry),
-            running: state.Running === true, paused: state.Paused === true,
+            state: memberModel.dockerRuntimeStateMeta(entry).key,
             status: String(state.Status || ''), autostart: state.Autostart === true,
             updated: typeof state.Updated === 'boolean' ? state.Updated : null,
             orphaned: entry.isOrphaned === true,

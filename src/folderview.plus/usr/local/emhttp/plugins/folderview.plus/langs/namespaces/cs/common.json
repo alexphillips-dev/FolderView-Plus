@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "cs",
         "namespace": "common",
-        "content-revision": "1c8e73bf3a3044b30bd5dce28969a2224b5736b5f5e4bfc5623acf4416d02a4f"
+        "content-revision": "5a3b1457c0386380fa985c7a331e0fa002e168481a542b0f4b458b3161648a1f"
     },
     "common.unassigned-group.title": "Nepřiřazené položky",
+    "common.runtime.autostart-unconfirmed": "Autostart nebylo možné potvrdit. Než to zkusíte znovu, zkontrolujte nativní přepínače.",
     "runtime.action.requests-result": "Přijato $1 · Selhalo $2",
     "runtime.action.user-script-failed": "User Scripts nemohl spustit tuto akci. Ověřte, že jsou doplněk a skript dostupné.",
     "common.labels.optional": "Volitelné",

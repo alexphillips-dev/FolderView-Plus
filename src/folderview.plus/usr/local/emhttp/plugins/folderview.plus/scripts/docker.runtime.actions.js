@@ -256,7 +256,7 @@
                 const isPaused = entry?.pause === true;
                 const isManaged = entry?.managed === true;
                 const hasUpdate = entry?.update === true;
-                if (!isRunning) {
+                if (entry?.state === false) {
                     startable += 1;
                 }
                 if (isRunning) {
@@ -268,7 +268,7 @@
                 if (isRunning && isPaused) {
                     resumable += 1;
                 }
-                restartable += 1;
+                if (typeof entry?.state === 'boolean') restartable += 1;
                 if (isManaged) {
                     managed += 1;
                     if (hasUpdate) {
@@ -976,7 +976,51 @@
         });
     };
 
+    const createEditorOrderSync = ({ requestClient, confirm: confirmRetry, isPageCurrent = () => true }) => {
+        // Several renders can share the same snapshot. Only a new revision or an explicit retry
+        // should start more work. The server retains unacknowledged revisions across page loads.
+        let latestEditorOrderRevision = 0;
+        let syncingEditorOrder = false;
+        return async (revision) => {
+            if (!isPageCurrent() || !Number.isSafeInteger(revision) || revision <= latestEditorOrderRevision) return;
+            latestEditorOrderRevision = revision;
+            if (syncingEditorOrder) return;
+            syncingEditorOrder = true;
+            try {
+                while (isPageCurrent()) {
+                    const pendingDockerOrderRevision = latestEditorOrderRevision;
+                    let result;
+                    try {
+                        result = await requestClient.postJson('/plugins/folderview.plus/server/sync_order.php', {
+                            type: 'docker', pendingDockerOrderRevision
+                        }, { retries: 0 });
+                    } catch (_error) {
+                        // Never display transport details or private host data in the retry dialog.
+                    }
+                    if (!isPageCurrent()) return;
+                    if (pendingDockerOrderRevision !== latestEditorOrderRevision) continue;
+                    if (result?.ok === true && ['synced', 'unmanaged', 'superseded'].includes(result.syncOutcome)) return;
+                    const retry = await confirmRetry({
+                        title: surfaceT('common.repair.runtime-preference-sync-pending-fa357c', 'Runtime preference sync pending'),
+                        message: result?.syncOutcome === 'queued'
+                            ? surfaceT('common.server.folderview-plus-configuration-is-busy-please-retry-the-action-260891', 'FolderView Plus configuration is busy. Please retry the action.')
+                            : surfaceT('common.repair.docker-start-order-sync-failed-5c0ab5', 'Docker start order sync failed'),
+                        confirmLabel: surfaceT('diagnostics.actions.retry', 'Retry'),
+                        cancelLabel: surfaceT('common.close', 'Close'),
+                        tone: 'warning'
+                    });
+                    if (!retry && pendingDockerOrderRevision === latestEditorOrderRevision) return;
+                }
+            } catch (_error) {
+                // A missing or disposed dialog leaves the pending revision for the next visit.
+            } finally {
+                syncingEditorOrder = false;
+            }
+        };
+    };
+
     return Object.freeze({
-        createApi
+        createApi,
+        createEditorOrderSync
     });
 }));

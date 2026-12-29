@@ -7,7 +7,8 @@ export function registerDashboardPreviewRendering({ test, baseUrl }) {
         await page.goto(`${baseUrl}/dashboard-layout`);
         await page.evaluate(installTooltipsterFixture);
         for (const file of ['include/chart.min.js', 'include/moment.min.js', 'include/chartjs-adapter-moment.min.js',
-            'include/chartjs-plugin-streaming.min.js', 'docker.runtime.preview-data.js', 'runtime.privacy.js', 'dashboard.advanced-preview.js']) {
+            'include/chartjs-plugin-streaming.min.js', 'folderviewplus.runtime-state.js', 'folderviewplus.membership.js',
+            'docker.runtime.preview-data.js', 'runtime.privacy.js', 'dashboard.advanced-preview.js']) {
             await page.addScriptTag({ url: `${baseUrl}/plugin/scripts/${file}` });
         }
         const result = await page.evaluate(async () => {

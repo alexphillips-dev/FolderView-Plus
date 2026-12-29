@@ -9,6 +9,8 @@ test('folder breakdown uses mutually exclusive runtime states and independent up
         paused: { state: true, pause: true }, stopped: { state: false, pause: false, update: true } }),
     { running: 1, stopped: 1, paused: 1, updates: 2, total: 3 });
     assert.deepEqual(feedback.summarize({ missing: null }), { running: 0, stopped: 0, paused: 0, updates: 0, total: 0 });
+    assert.deepEqual(feedback.summarize({ unknown: { state: null }, missing: {}, stopped: { state: false } }),
+        { running: 0, stopped: 1, paused: 0, unknown: 2, updates: 0, total: 3 });
 });
 
 test('folder action eligibility retains start stop pause resume and restart semantics', () => {
@@ -21,6 +23,10 @@ test('folder action eligibility retains start stop pause resume and restart sema
     assert.equal(feedback.eligible(paused, 'resume'), true);
     assert.equal(feedback.eligible(stopped, 'restart'), true);
     assert.equal(feedback.eligible(stopped, 'unknown'), false);
+    for (const action of ['start', 'stop', 'pause', 'resume', 'restart']) {
+        assert.equal(feedback.eligible({ state: null }, action), false);
+        assert.equal(feedback.eligible({}, action), false);
+    }
 });
 
 test('confirmation needs actual state and cannot infer restart completion', () => {

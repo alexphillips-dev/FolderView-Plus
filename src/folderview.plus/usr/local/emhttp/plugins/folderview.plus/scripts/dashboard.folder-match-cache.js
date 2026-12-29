@@ -1,11 +1,11 @@
 (function(root, factory) {
     if (typeof module === 'object' && module.exports) {
-        module.exports = factory(require('./runtime.folder-ordering.js'));
+        module.exports = factory(require('./runtime.folder-ordering.js'), require('./folderviewplus.membership.js').runtimeMemberModel);
         return;
     }
-    root.FolderViewPlusDashboardFolderMatchCache = factory(root.FolderViewPlusRuntimeFolderOrdering);
+    root.FolderViewPlusDashboardFolderMatchCache = factory(root.FolderViewPlusRuntimeFolderOrdering, root.FolderViewPlusFoundationModules?.runtimeMemberModel);
     root.FolderViewPlusDashboardFolderMatchCacheModuleLoaded = true;
-}(typeof globalThis !== 'undefined' ? globalThis : this, function(runtimeFolderOrdering) {
+}(typeof globalThis !== 'undefined' ? globalThis : this, function(runtimeFolderOrdering, memberModel) {
     const createApi = (deps = {}) => {
         const utils = deps.utils || {};
         const folderRegex = deps.folderRegex || /^folder-/;
@@ -174,14 +174,11 @@
         };
 
         const normalizeDockerStateToken = (entry, fromStateMode = false) => {
-            if (!entry || typeof entry !== 'object') {
-                return 's:0::';
-            }
+            if (!entry || typeof entry !== 'object') return 'u:0::';
+            const meta = memberModel.dockerRuntimeStateMeta(entry);
+            const status = { started: 'r', paused: 'p', stopped: 's', unknown: 'u' }[meta.key];
+            const autostart = meta.autostart ? '1' : '0';
             if (fromStateMode) {
-                const running = entry.running === true;
-                const paused = entry.paused === true;
-                const status = running ? (paused ? 'p' : 'r') : 's';
-                const autostart = entry.autostart === true ? '1' : '0';
                 const manager = String(entry.manager || '').trim();
                 const label = String(entry.folderLabel || '').trim();
                 return `${status}:${autostart}:${manager}:${label}`;
@@ -189,11 +186,7 @@
             const info = entry.info && typeof entry.info === 'object' ? entry.info : {};
             const state = info.State && typeof info.State === 'object' ? info.State : {};
             const labels = entry.Labels && typeof entry.Labels === 'object' ? entry.Labels : {};
-            const running = state.Running === true;
-            const paused = state.Paused === true;
-            const status = running ? (paused ? 'p' : 'r') : 's';
             const manager = String(state.manager || '').trim();
-            const autostart = !(state.Autostart === false) ? '1' : '0';
             const label = getFolderLabelValue(labels);
             return `${status}:${autostart}:${manager}:${label}`;
         };

@@ -5,7 +5,7 @@ function diagnosticsBuildSupportBundleRuntimeEntityDetails(string $type, array $
     $entries = [];
     $fieldPath = 'runtimeState.' . $type . '.entityDetails.entries.*';
     $sanitized = ($redactor['mode'] ?? 'sanitized') !== 'full';
-    $stateKinds = $type === 'vm' ? ['started', 'paused', 'stopped', 'unknown'] : ['started', 'paused', 'stopped'];
+    $stateKinds = ['started', 'paused', 'stopped', 'unknown'];
     foreach (array_values(is_array($details['entries'] ?? null) ? $details['entries'] : []) as $entry) {
         if (!is_array($entry)) {
             continue;
@@ -19,7 +19,7 @@ function diagnosticsBuildSupportBundleRuntimeEntityDetails(string $type, array $
             'nameHash' => diagnosticsSupportBundleHashValue($redactor, $fieldPath . '.nameHash', $name),
             'state' => in_array((string)($entry['state'] ?? ''), $stateKinds, true)
                 ? (string)$entry['state']
-                : ($type === 'vm' ? 'unknown' : 'stopped'),
+                : 'unknown',
             'assigned' => (bool)($entry['assigned'] ?? false),
             'manager' => $manager !== '' ? $manager : null,
             'managed' => (bool)($entry['managed'] ?? false),

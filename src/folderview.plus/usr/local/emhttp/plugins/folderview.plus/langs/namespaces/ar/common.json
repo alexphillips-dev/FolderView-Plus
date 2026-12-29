@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ar",
         "namespace": "common",
-        "content-revision": "1e5dd9f57cc23891288b5d58489ee5b6b168e310af7b38d24ac540f61c1bc606"
+        "content-revision": "905c39242c4ce5f8b5cb869be9da389c69b4ce3b9ddeb56bc434efc02b31db01"
     },
     "common.unassigned-group.title": "عناصر غير معيّنة",
+    "common.runtime.autostart-unconfirmed": "لا يمكن تأكيد التشغيل التلقائي. تحقق من المفاتيح الأصلية قبل المحاولة مرة أخرى.",
     "runtime.action.requests-result": "تم قبول $1 · فشل $2",
     "runtime.action.user-script-failed": "تعذر على User Scripts تشغيل هذا الإجراء. تحقق من توفر الإضافة والبرنامج النصي.",
     "common.labels.optional": "اختياري",

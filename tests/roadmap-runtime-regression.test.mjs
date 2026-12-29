@@ -60,6 +60,9 @@ test('privacy classifier distinguishes public and private IP values', () => {
     assert.equal(api.isPublicIpv6('::1'), false);
     assert.equal(api.isPublicIpv6('2001:db8::1'), false);
     assert.deepEqual(Array.from(api.categoriesForText('/mnt/user/media/movie.mkv')), ['volumePaths']);
+    window.location = new URL('https://host.invalid/');
+    assert.deepEqual(Array.from(api.categoriesForText('Visit https://other.invalid/path')), ['externalUrls']);
+    assert.deepEqual(Array.from(api.categoriesForText('https://host.invalid/VMs')), []);
     assert.deepEqual(Array.from(api.categoriesForText('fd00::1')), []);
     assert.deepEqual(Array.from(api.categoriesForText('2606:4700:4700::1111')), ['publicIps']);
 });

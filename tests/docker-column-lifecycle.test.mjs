@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { createController } = require('../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/docker.runtime.column-controller.js');
 
-function fixture() {
+function fixture(column = 0) {
     const timers = new Map(), fontListeners = new Set();
     let resolveFonts, nextTimer = 0;
     const fonts = { ready: new Promise(resolve => { resolveFonts = resolve; }),
@@ -20,6 +20,7 @@ function fixture() {
     const widthState = { stabilizationGeneration: 0, debounceTimer: null, stabilizationTimer: null };
     const controllerState = { resizerBindTimer: null, resizerRetryTimer: null };
     const api = createController({ window, document, widthState, controllerState,
+        hostAdapter: { getNameColumn: () => column },
         constants: { DOCKER_RUNTIME_WIDTH_PHASES: { idle: 'idle', debounce: 'debounce' },
             DOCKER_RUNTIME_WIDTH_BOOTSTRAP_FONT_TIMEOUT_MS: 1000, DOCKER_RUNTIME_WIDTH_BOOTSTRAP_SETTLE_MS: 280 } });
     return { api, timers, fontListeners, resolveFonts, widthState };
@@ -59,4 +60,10 @@ test('active Docker column bootstrap still schedules its settling pass after fon
     assert.equal(f.widthState.stabilizationPending, true);
     f.api.dispose();
     assert.equal(f.timers.size, 0);
+});
+
+test('Docker width controls skip a table with no identifiable name column', () => {
+    const f = fixture(null);
+    assert.equal(f.api.getDockerRuntimeTableTargets(), null);
+    f.api.dispose();
 });

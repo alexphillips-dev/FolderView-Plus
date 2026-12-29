@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "zh-Hant",
         "namespace": "docker",
-        "content-revision": "6671cbe5099bb165b86281ede4ca3734ecb80117f2e31c6a9af3caab124cfb41"
+        "content-revision": "8ab2d965e960637da189d5b79b784fd25387868b70dc46935bc7ac0b155d5701"
     },
     "docker.folder.move-reload": "資料夾設定已變更。請重新整理後再移動資料夾。",
     "docker.folder.delete-branch-review": "刪除該分支中的 $1 資料夾嗎？ FolderView Plus 將會先儲存備份。",
@@ -35,7 +35,6 @@
     "docker.update.status-unavailable": "更新狀態不可用",
     "docker.views.folderview": "資料夾檢視",
     "docker.views.host": "主機清單",
-    "docker.views.command": "命令",
     "docker.privacy.label": "隱私",
     "docker.privacy.options": "隱私權選項",
     "docker.privacy.dialog-label": "Docker 隱私選項",

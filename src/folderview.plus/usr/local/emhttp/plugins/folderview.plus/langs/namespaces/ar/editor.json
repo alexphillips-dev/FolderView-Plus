@@ -3,8 +3,15 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ar",
         "namespace": "editor",
-        "content-revision": "f36c88de3909cd3c60b67dd5219f119623f137a1811c12e4ecf4b86aed7df4d2"
+        "content-revision": "c82982825db85165c5b775731b38b4dc069dec0a0e80d46145dd26df7eb711e9"
     },
+    "editor.recovery.update": "قارن مسودتك بالمجلد المحفوظ عند المراجعة $1. إرسال لاستبدال المجلد المحفوظ بعد المراجعة.",
+    "editor.recovery.create": "ستنشئ هذه المسودة مجلدًا جديدًا عند المراجعة $1. قم بمراجعتها قبل التقديم.",
+    "editor.recovery.keep": "احتفظ بالنسخة المحفوظة",
+    "editor.recovery.unavailable": "هذه المسودة أو مجلدها الأصلي غير متوفر. ارجع إلى علامة التبويب للتحقق من الحفظ. لم يتم إجراء أي تغييرات.",
+    "editor.recovery.confirm-update": "هل تريد استبدال المجلد المحفوظ عند المراجعة $1 بهذه التغييرات؟",
+    "editor.recovery.confirm-create": "هل تريد إنشاء مجلد جديد من هذه المسودة باستخدام المراجعة $1؟",
+    "editor.recovery.review": "مراجعة المسودة",
     "editor.settings.information-about": "معلومات حول $1",
     "editor.actions.add-custom": "إضافة إجراء مخصص",
     "editor.actions.standard": "قياسي",

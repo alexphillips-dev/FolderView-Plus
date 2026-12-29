@@ -4,6 +4,7 @@ function restoreBackupSnapshot(string $type, string $name, array $options = []):
     return withConfigMutationLock(static function () use ($type, $name, $options): array {
         // Resolve and validate the target before creating or pruning any backup.
         $snapshot = readBackupSnapshot($type, $name, $options['reviewHash'] ?? null);
+        if (isset($options['destinationHash'])) fvplusCheckBackupReview($type, $name, $options['reviewHash'] ?? '', $options['destinationHash']);
         $editorUndo = isset($options['expectedFolderRevision']);
         if ($editorUndo && ($snapshot['reason'] !== 'before-folder-editor-bulk-move'
             || ($snapshot['configurationMetadata']['folderRevision'] ?? null) !== $options['expectedFolderRevision'] - 1)) {
@@ -25,8 +26,7 @@ function restoreBackupSnapshot(string $type, string $name, array $options = []):
         ): array {
             $nativeWrites = [];
             $recordNativeWrite = fvplusTransactionRecordFileWrites($nativeWrites);
-            $dockerOrderSync = null;
-            $backup = null;
+            $dockerOrderSync = $backup = null;
             try {
                 $prefs = $editorUndo ? readTypePrefs($type) : reconcileManualOrderPrefs($snapshot['prefs'] ?? readTypePrefs($type), $folders);
                 if ($editorUndo || ($options['createSafetyBackup'] ?? false) === true) {
@@ -64,9 +64,7 @@ function restoreBackupSnapshot(string $type, string $name, array $options = []):
             }
         });
         // The safety snapshot must remain usable even when restored retention is one.
-        if (is_array($backup)) {
-            $backup['pruned'] = pruneBackupSnapshots($type, getTypeBackupRetention($type), [$backup['name']]);
-        }
+        if (is_array($backup)) $backup['pruned'] = pruneBackupSnapshots($type, getTypeBackupRetention($type), [$backup['name']]);
         try {
             appendDiagnosticsHistoryEvent('backup_restore', $type, [
                 'name' => $snapshot['name'], 'folderCount' => count($folders),
@@ -84,3 +82,4 @@ function restoreBackupSnapshot(string $type, string $name, array $options = []):
     });
 }
 require_once __DIR__ . '/lib.backup-restore-selection.php';
+require_once __DIR__ . '/lib.backup-review.php';

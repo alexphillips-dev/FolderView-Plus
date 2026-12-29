@@ -55,6 +55,7 @@
             ? String(mode).toLowerCase()
             : 'state';
         const query = { type: safeType, mode: safeMode };
+        if (safeType === 'vm' && safeMode === 'full' && options?.vmPage === true) query.vmPage = 1;
         const since = String(options?.since || '').trim().toLowerCase();
         if (/^[a-f0-9]{64}$/.test(since)) {
             query.since = since;
@@ -108,13 +109,25 @@
     };
 
     const createProjectedBundle = (requestPromise, fields, options = {}) => {
-        const normalizedPromise = Promise.resolve(requestPromise).then(parsePayload);
+        const objects = options?.objects === true;
+        const normalizedPromise = Promise.resolve(requestPromise).then(payload => {
+            const snapshot = parsePayload(payload);
+            // Text responses already belong exclusively to this render. Preserve the
+            // caller's copy when a provider supplies an already decoded snapshot.
+            if (!objects || typeof payload === 'string') return snapshot;
+            return typeof structuredClone === 'function' ? structuredClone(snapshot) : JSON.parse(JSON.stringify(snapshot));
+        });
         if (typeof options?.onSnapshot === 'function') {
             normalizedPromise.then((snapshot) => options.onSnapshot(snapshot)).catch(() => {});
         }
         const fallbackFactories = Array.isArray(options?.fallbackFactories) ? options.fallbackFactories : [];
         return (Array.isArray(fields) ? fields : []).map((field, index) => normalizedPromise
-            .then((snapshot) => JSON.stringify(projectValue(snapshot, field)))
+            .then(snapshot => {
+                const value = projectValue(snapshot, field);
+                if (!objects) return JSON.stringify(value);
+                // Grouping may insert folder slots. Keep the server order intact.
+                return Array.isArray(value) ? value.slice() : value;
+            })
             .catch((error) => {
                 const fallbackFactory = fallbackFactories[index];
                 if (typeof fallbackFactory === 'function') {
@@ -162,13 +175,7 @@
         const info = source.info && typeof source.info === 'object' ? source.info : {};
         const stateNode = info.State && typeof info.State === 'object' ? info.State : {};
         const labels = source.Labels && typeof source.Labels === 'object' ? source.Labels : {};
-        const running = Object.prototype.hasOwnProperty.call(source, 'running')
-            ? normalizeRuntimeBoolean(source.running)
-            : normalizeRuntimeBoolean(stateNode.Running);
-        const paused = Object.prototype.hasOwnProperty.call(source, 'paused')
-            ? normalizeRuntimeBoolean(source.paused)
-            : normalizeRuntimeBoolean(stateNode.Paused);
-        const state = String(source.state || '').trim().toLowerCase() || (running ? (paused ? 'paused' : 'running') : 'stopped');
+        const { state, active: running, paused, autostart } = window.FolderViewPlusFoundationModules.runtimeMemberModel.dockerRuntimeStateMeta(source);
         const identity = String(source.id || source.shortId || source.Id || '').replace(/^sha256:/i, '').slice(0, 12);
         const updated = Object.prototype.hasOwnProperty.call(source, 'Updated') ? source.Updated : stateNode.Updated;
         const folderLabel = String(
@@ -184,7 +191,7 @@
             state,
             running,
             paused,
-            normalizeRuntimeBoolean(Object.prototype.hasOwnProperty.call(source, 'autostart') ? source.autostart : stateNode.Autostart),
+            autostart,
             typeof updated === 'boolean' ? updated : null,
             typeof source.isRebuildReady === 'boolean' ? source.isRebuildReady : null,
             String(source.manager || stateNode.manager || '').trim(),
@@ -226,6 +233,38 @@
         });
     };
 
+    // Regrouping replaces the rendered map, invalidating its member index.
+    const folderIndexes = new WeakMap();
+    const lookupRuntimeFolders = (folders, changedNames, getAncestors = null) => {
+        if (!folders || typeof folders !== 'object' || !changedNames) return null;
+        let byName = folderIndexes.get(folders);
+        if (!byName) {
+            byName = new Map();
+            for (const [id, folder] of Object.entries(folders)) {
+                const members = folder?.containers;
+                if (!members || typeof members !== 'object' || Array.isArray(members)) return null;
+                for (const name of Object.keys(members)) {
+                    if (!byName.has(name)) byName.set(name, []);
+                    byName.get(name).push(id);
+                }
+            }
+            folderIndexes.set(folders, byName);
+        }
+        const affected = new Set();
+        for (const name of changedNames) {
+            for (const id of byName.get(name) || []) affected.add(id);
+        }
+        // Use the page's current, normalized hierarchy, including optimistic moves.
+        if (getAncestors) {
+            for (const id of [...affected]) {
+                for (const parent of getAncestors(id)) {
+                    if (Object.hasOwn(folders, parent)) affected.add(parent);
+                }
+            }
+        }
+        return affected;
+    };
+
     window.FolderViewPlusRuntimeSnapshot = Object.freeze({
         ENDPOINT,
         SCHEMA_VERSION,
@@ -238,6 +277,7 @@
         createProjectedBundle,
         projectRequest,
         buildRuntimeRowToken,
-        diffRuntimeRows
+        diffRuntimeRows,
+        lookupRuntimeFolders
     });
 })(window);

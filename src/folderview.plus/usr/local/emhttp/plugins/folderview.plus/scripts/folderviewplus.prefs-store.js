@@ -378,7 +378,11 @@
         const reconcile = (type, prefs, settings = {}) => {
             const state = getState(type);
             let restoredPendingChanges = false;
-            publishConfirmedPrefs(state, prefs, settings.publicationGeneration, settings.fromHydration === true);
+            const priorRevision = readRevision(state.confirmedPrefs);
+            const accepted = publishConfirmedPrefs(state, prefs, settings.publicationGeneration, settings.fromHydration === true);
+            if (settings.notifyPeers && accepted && readRevision(state.confirmedPrefs) > priorRevision) {
+                broadcast({ action: 'committed', type: state.type, prefs: state.confirmedPrefs });
+            }
             state.externalPatch = outbox.externalPatch(state);
             if (settings.restoreOutbox !== false && !hasQueuedWork(state) && !state.flushing) {
                 restoredPendingChanges = outbox.restore(state);

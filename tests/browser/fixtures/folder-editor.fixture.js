@@ -7,13 +7,16 @@
     window.fixtureFolderEditor = { calls, ready: false };
     window.normalizeManagedType = (type) => type === 'vm' ? 'vm' : 'docker';
     window.getFolderMap = () => folders;
-    window.getEffectiveMemberSnapshot = () => ({ media: { members: ['plex', 'sonarr'] }, child: { members: [] } });
-    window.infoByType = { docker: { plex: { state: 'started' }, sonarr: { state: 'stopped', updateAvailable: true } }, vm: {} };
-    window.getItemRuntimeStateKind = (_type, info) => String(info?.state || 'stopped');
+    window.getEffectiveMemberSnapshot = () => ({ media: { members: ['plex', 'sonarr', 'stale'], liveMembers: ['plex', 'sonarr'] }, child: { members: [] } });
+    window.infoByType = { docker: { plex: { state: 'started' }, sonarr: { state: 'stopped', manager: 'dockerman', Updated: false } }, vm: {} };
+    const model = window.FolderViewPlusFoundationModules.runtimeMemberModel;
+    const health = window.FolderViewPlusSettingsHealth.createApi({
+        getItemRuntimeStateKind: (_type, info) => model.dockerRuntimeStateMeta(info).key
+    });
+    window.getSettingsHealthApi = () => health;
     window.prefsByType = { docker: { autoRules: [], pinnedFolderIds: [] }, vm: { autoRules: [], pinnedFolderIds: [] } };
     window.formatTimestamp = (value) => String(value || 'Unknown');
     window.isFolderPinned = () => false;
-    window.isDockerUpdateAvailable = (info) => info?.updateAvailable === true;
     window.evaluateDockerFolderHealth = () => ({ text: 'Healthy' });
     window.normalizeHealthPrefs = () => ({ warnStoppedPercent: 60 });
     window.buildFolderHierarchyMeta = () => ({

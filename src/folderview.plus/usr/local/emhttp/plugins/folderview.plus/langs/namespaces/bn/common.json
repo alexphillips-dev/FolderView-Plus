@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "bn",
         "namespace": "common",
-        "content-revision": "33072e9b5983470611db49ba4b40601d552b195dc4e0dce5c8acd8ac480ebc42"
+        "content-revision": "ada49351ae7bd66dade59859a0088fb4e98d7b8343ac198984337179b37f5fe2"
     },
     "common.unassigned-group.title": "অনির্ধারিত আইটেম",
+    "common.runtime.autostart-unconfirmed": "অটোস্টার্ট নিশ্চিত করা যায়নি। আবার চেষ্টা করার আগে নেটিভ সুইচগুলি পরীক্ষা করুন৷",
     "runtime.action.requests-result": "$1টি গৃহীত · $2টি ব্যর্থ",
     "runtime.action.user-script-failed": "User Scripts এই কাজটি চালু করতে পারেনি। প্লাগইন ও স্ক্রিপ্টটি উপলব্ধ আছে কি না যাচাই করুন।",
     "common.labels.optional": "ঐচ্ছিক",

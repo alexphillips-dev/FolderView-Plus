@@ -91,6 +91,17 @@
 .fv-rules-menu > .is-danger { --fv-button-fg: var(--fvplus-ui-danger); border-top: 1px solid var(--fvplus-ui-border-subtle); margin-top: .3rem; }
 #fv-settings-root .fv-rule-tester-close { margin-bottom: 1rem; }
 #fv-settings-root .fv-rules-issue-row { color: var(--fvplus-settings-chip-danger); }
+#fv-settings-root .fv-rules-check { justify-self: start; margin: 0; }
+#fv-settings-root .fv-rules-overview details[hidden] { display: none; }
+#fv-settings-root .fv-rules-overview summary { cursor: pointer; font-weight: 700; }
+#fv-settings-root .fv-rules-overview ol { max-height: 24rem; overflow-y: auto; list-style: decimal; }
+#fv-settings-root .fv-rules-overview ol,
+.fv-rule-order-review ul { margin-block: .5rem; padding-inline-start: 2.5em; line-height: 1.5; overflow-wrap: anywhere; }
+#fv-settings-root .fv-rules-overview li,
+.fv-rule-order-review li { padding-block: .25rem; }
+.fv-rule-order-review .fv-ui-modal-body { overflow-wrap: anywhere; }
+.fv-rule-order-review .fv-ui-modal-footer { flex-wrap: wrap; }
+.fv-rule-order-review .fv-ui-modal-footer .fv-ui-button { white-space: normal; }
 @media (max-width: 1300px) {
     #fv-settings-root .fv-rule-builder-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .fv-rule-builder-grid > :nth-child(4) { grid-column: 1 / -1; }

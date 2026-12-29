@@ -1,12 +1,12 @@
 // @ts-check
 (function(root, factory) {
     if (typeof module === 'object' && module.exports) {
-        module.exports = factory(require('./docker.runtime.preview-data.js'));
+        module.exports = factory(require('./docker.runtime.preview-data.js'), require('./folderviewplus.membership.js').runtimeMemberModel);
         return;
     }
-    root.FolderViewPlusDashboardAdvancedPreview = factory(root.FolderViewPlusFoundationModules.dockerPreviewData);
+    root.FolderViewPlusDashboardAdvancedPreview = factory(root.FolderViewPlusFoundationModules.dockerPreviewData, root.FolderViewPlusFoundationModules?.runtimeMemberModel);
     root.FolderViewPlusDashboardAdvancedPreviewModuleLoaded = true;
-}(typeof globalThis !== 'undefined' ? globalThis : this, function(previewData) {
+}(typeof globalThis !== 'undefined' ? globalThis : this, function(previewData, memberModel) {
     const GRAPHQL_STATS_TIMEOUT_MS = 5000;
     const LEGACY_STATS_TARGET_CHECK_MS = 1000;
 
@@ -132,12 +132,9 @@
         };
 
         const buildStatusHtml = (state = {}) => {
-            const running = state.Running === true;
-            const paused = state.Paused === true;
-            const statusKey = running ? (paused ? 'paused' : 'started') : 'stopped';
-            const statusIcon = running ? (paused ? 'pause' : 'play') : 'square';
-            const statusClass = running ? (paused ? 'paused orange-text' : 'started green-text') : 'stopped red-text';
-            return `<i class="fa fa-${statusIcon} ${statusClass}"></i> ${escapeHtml(i18n(statusKey, statusKey))}`;
+            const { key, icon, colorClass } = memberModel.dockerRuntimeStateMeta({ State: state });
+            const text = key === 'unknown' ? win?.FolderViewPlusI18n?.t?.('common.runtime.unknown', 'Unknown') || 'Unknown' : i18n(key, key);
+            return `<i class="fa ${icon} ${key} ${colorClass}"></i> ${escapeHtml(text)}`;
         };
 
         const buildContent = (ct, settings = {}) => {
@@ -192,6 +189,7 @@
         const attachActions = ($content, ct, readCurrentEntry) => {
             const info = ct?.info || {};
             const state = info.State || {};
+            const meta = memberModel.dockerRuntimeStateMeta(ct);
             const containerName = String(info.Name || '').trim();
             const webUiUrl = getSafeWebUiUrl(state.WebUi);
             const $actions = $content.find('.fv-dashboard-advanced-preview-actions').first();
@@ -209,9 +207,9 @@
             };
             const runDockerAction = (action, current) => {
                 const shortId = String(current?.shortId || '').trim();
-                const runtime = current?.info?.State || {};
-                const allowed = { start: !runtime.Running, stop: runtime.Running && !runtime.Paused,
-                    pause: runtime.Running && !runtime.Paused, resume: runtime.Running && runtime.Paused, restart: true };
+                const runtime = memberModel.dockerRuntimeStateMeta(current);
+                const allowed = { start: runtime.key === 'stopped', stop: runtime.active, pause: runtime.key === 'started',
+                    resume: runtime.paused, restart: runtime.key !== 'unknown' };
                 if (!shortId || !allowed[action]) return;
                 if (dockerActionProvider && typeof dockerActionProvider.executeAction === 'function') {
                     return dockerActionProvider.executeAction({ action, container: shortId });
@@ -246,15 +244,15 @@
                 });
                 $actions.append($action);
             };
-            if (webUiUrl && state.Running === true && state.Paused !== true) {
+            if (webUiUrl && meta.key === 'started') {
                 addAction('globe', i18n('webui', 'WebUI'), ({ info: current }) => {
                     const url = getSafeWebUiUrl(current?.State?.WebUi);
-                    if (url && current.State.Running && !current.State.Paused) openWebUiInNewTab(url);
+                    if (url && memberModel.dockerRuntimeStateMeta({ info: current }).key === 'started') openWebUiInNewTab(url);
                 }, webUiUrl);
             }
-            if (containerName && typeof win?.openTerminal === 'function' && state.Running === true) {
+            if (containerName && typeof win?.openTerminal === 'function' && meta.key === 'started') {
                 addAction('terminal', i18n('console', 'Console'), ({ info: current }) => {
-                    if (current?.State?.Running) win.openTerminal('docker', current.Name, String(current.Shell || 'sh').trim() || 'sh');
+                    if (memberModel.dockerRuntimeStateMeta({ info: current }).key === 'started') win.openTerminal('docker', current.Name, String(current.Shell || 'sh').trim() || 'sh');
                 });
             }
             if (containerName && typeof win?.openTerminal === 'function') {
@@ -264,6 +262,7 @@
             }
             if (
                 ct?.shortId
+                && meta.key !== 'unknown'
                 && (
                     typeof win?.eventControl === 'function'
                     || ['start', 'stop', 'restart', 'pause', 'resume'].some(providerSupportsAction)
@@ -273,17 +272,15 @@
                     )
                 )
             ) {
-                if (state.Running !== true) {
+                if (meta.key === 'stopped') {
                     if (providerSupportsAction('start')) addAction('play', i18n('start', 'Start'), current => runDockerAction('start', current));
-                } else if (state.Paused === true) {
+                } else if (meta.paused) {
                     if (providerSupportsAction('resume')) addAction('play', i18n('resume', 'Resume'), current => runDockerAction('resume', current));
-                } else {
-                    if (providerSupportsAction('stop')) {
-                        addAction('stop', i18n('stop', 'Stop'), current => runDockerAction('stop', current));
-                    }
-                    if (providerSupportsAction('pause')) {
-                        addAction('pause', i18n('pause', 'Pause'), current => runDockerAction('pause', current));
-                    }
+                } else if (providerSupportsAction('pause')) {
+                    addAction('pause', i18n('pause', 'Pause'), current => runDockerAction('pause', current));
+                }
+                if (meta.active && providerSupportsAction('stop')) {
+                    addAction('stop', i18n('stop', 'Stop'), current => runDockerAction('stop', current));
                 }
                 if (providerSupportsAction('restart')) {
                     addAction('refresh', i18n('restart', 'Restart'), current => runDockerAction('restart', current));
@@ -462,7 +459,7 @@
                     const shortId = String(entry.shortId || entry.info?.Id || entry.info?.Name || 'docker');
                     const getActionState = (item) => {
                         const state = item.info?.State || {};
-                        return [state.Running === true, state.Paused === true, state.WebUi, item.info?.Shell];
+                        return [memberModel.dockerRuntimeStateMeta(item).key, state.WebUi, item.info?.Shell];
                     };
                     let actionState = JSON.stringify(getActionState(entry));
                     const preview = {

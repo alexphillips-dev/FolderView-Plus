@@ -1,15 +1,15 @@
 <?php
-function restoreLatestBackupSnapshot(string $type, ?string $expectedName = null, ?string $reviewHash = null): array {
+function restoreLatestBackupSnapshot(string $type, ?string $expectedName = null, ?string $reviewHash = null, ?string $destinationHash = null): array {
     $type = ensureType($type);
-    return withConfigMutationLock(static function () use ($type, $expectedName, $reviewHash): array {
+    return withConfigMutationLock(static function () use ($type, $expectedName, $reviewHash, $destinationHash): array {
         $snapshots = listBackupSnapshots($type, $reviewHash !== null);
         foreach ($snapshots as $snapshot) {
             if (($snapshot['count'] ?? 0) <= 0) continue;
-            if (($expectedName !== null && $snapshot['name'] !== $expectedName)
-                || ($reviewHash !== null && !hash_equals($snapshot['reviewHash'], $reviewHash))) {
+            if ((isset($expectedName) && $snapshot['name'] !== $expectedName) || (isset($reviewHash) && !hash_equals($snapshot['reviewHash'], $reviewHash))) {
                 throw new FVPlusConfigConflictException('The selected backup changed. Refresh and try again.');
             }
-            return restoreBackupSnapshot($type, (string)$snapshot['name'], ['createSafetyBackup' => true, 'reviewHash' => $reviewHash]);
+            return restoreBackupSnapshot($type, (string)$snapshot['name'], ['createSafetyBackup' => true,
+                'reviewHash' => $reviewHash, 'destinationHash' => $destinationHash]);
         }
         throw new RuntimeException($snapshots === [] ? 'No backups available.' : 'No non-empty backups available.');
     });

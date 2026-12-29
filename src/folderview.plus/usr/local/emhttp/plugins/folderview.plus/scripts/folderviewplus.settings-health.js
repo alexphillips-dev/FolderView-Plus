@@ -64,7 +64,7 @@
         const warnThreshold = Number.isFinite(warnRaw) ? Math.min(100, Math.max(0, warnRaw)) : 60;
         const criticalThreshold = Number.isFinite(criticalRaw) ? Math.min(100, Math.max(0, criticalRaw)) : 90;
         const stoppedPercent = totalMembers > 0 ? Math.round((stoppedCount / totalMembers) * 100) : 0;
-        const allStopped = totalMembers > 0 && startedCount === 0 && pausedCount === 0 && stoppedCount > 0;
+        const allStopped = totalMembers > 0 && startedCount === 0 && pausedCount === 0 && stoppedCount === totalMembers;
         const hasUpdates = availableUpdates > 0;
         const allStoppedCritical = allStopped && resolvedPolicy.allStoppedMode === 'critical';
         const allStoppedWarn = allStopped && resolvedPolicy.allStoppedMode === 'warn';
@@ -336,6 +336,11 @@
             });
 
             const reasons = [];
+            const unknown = Math.max(0, totalMembers - started - paused - stopped);
+            if (unknown) reasons.push({
+                code: 'UNKNOWN_MEMBERS', label: surfaceT('common.runtime.unknown', 'Unknown'),
+                message: surfaceT('common.runtime.1-2-unknown', '$1/$2 unknown', unknown, totalMembers), severity: 'info'
+            });
             if (allStopped) {
                 reasons.push(makeHealthReason(
                     'ALL_STOPPED',
@@ -415,8 +420,8 @@
                 ...reasons.map((reason) => `${reason.label}: ${reason.message}`)
             ];
 
-            let text = 'Healthy';
-            let className = 'is-ok';
+            let text = unknown ? surfaceT('common.runtime.unknown', 'Unknown') : 'Healthy';
+            let className = unknown ? 'is-empty' : 'is-ok';
             if (severity === 'critical') {
                 text = 'Critical';
                 className = 'is-danger';
@@ -442,41 +447,51 @@
         };
         const valueIsTruthy = typeof deps.valueIsTruthy === 'function' ? deps.valueIsTruthy : ((value) => Boolean(value));
 
-        const memberStatus = (type, members, infoByName) => {
-            const countsByState = { started: 0, paused: 0, stopped: 0 };
-            const namesByState = { started: [], paused: [], stopped: [] };
+        const getFolderMemberStatus = (type, entry, infoByName = getInfoByType(type) || {}, runtimeReady = true) => {
+            // A stored reference may name a *different* resource now. Trust the
+            // snapshot's identity checks even when the live list is empty.
+            const members = runtimeReady && Array.isArray(entry?.liveMembers) ? entry.liveMembers
+                : Array.isArray(entry?.members) ? entry.members : [];
+            const countsByState = { started: 0, paused: 0, stopped: 0, unknown: 0 };
+            const namesByState = { started: [], paused: [], stopped: [], unknown: [] };
             const dockerUpdateNames = [];
             for (const member of members) {
-                const item = infoByName[member] || {};
-                const state = getItemRuntimeStateKind(type, item);
-                if (Object.prototype.hasOwnProperty.call(countsByState, state)) {
-                    countsByState[state] += 1;
-                    namesByState[state].push(String(member));
-                }
-                if (type === 'docker' && isDockerUpdateAvailable(item)) dockerUpdateNames.push(String(member));
+                const item = runtimeReady && Object.hasOwn(infoByName, member) ? infoByName[member] : null;
+                const state = item ? getItemRuntimeStateKind(type, item) : 'unknown';
+                const key = Object.hasOwn(countsByState, state) ? state : 'unknown';
+                countsByState[key] += 1;
+                namesByState[key].push(String(member));
+                if (item && type === 'docker' && isDockerUpdateAvailable(item)) dockerUpdateNames.push(String(member));
             }
             return { members, countsByState, namesByState, dockerUpdateNames };
         };
 
-        const buildStatusSnapshot = (type, folders, memberSnapshot, infoByName, rowData = null) => {
+        const buildStatusSnapshot = (type, folders, memberSnapshot, infoByName, rowData = null, hierarchyMeta = null, runtimeReady = true) => {
             const snapshot = {};
             for (const [id] of Object.entries(folders || {})) {
-                const members = Array.isArray(memberSnapshot?.[id]?.members) ? memberSnapshot[id].members : [];
-                const data = memberStatus(type, members, infoByName);
+                const data = getFolderMemberStatus(type, memberSnapshot?.[id], infoByName, runtimeReady);
                 rowData?.set(id, data);
-                const { countsByState } = data;
+                const { members, countsByState } = data;
                 snapshot[String(id)] = {
                     total: members.length,
-                    started: countsByState.started,
-                    paused: countsByState.paused,
-                    stopped: countsByState.stopped,
+                    ...countsByState,
                     statusKey: deriveFolderStatusKey(countsByState, members.length)
                 };
+            }
+            // Keep direct status separate from branch visibility and counts.
+            if (hierarchyMeta && rowData) for (const [id, data] of rowData) {
+                const branch = new Set(data.members);
+                for (const child of hierarchyMeta.descendantsById?.[id] || []) {
+                    for (const name of rowData.get(child)?.members || []) branch.add(name);
+                }
+                data.totalMemberCount = branch.size;
             }
             return snapshot;
         };
 
         const isDockerUpdateAvailable = (itemInfo) => {
+            const model = globalThis.FolderViewPlusFoundationModules?.runtimeMemberModel;
+            if (model?.dockerRuntimeStateMeta) return model.dockerRuntimeStateMeta(itemInfo).update;
             const source = itemInfo && typeof itemInfo === 'object' ? itemInfo : {};
             if (source.UpdateAvailable === true || source.update === true) {
                 return true;
@@ -673,8 +688,8 @@
                 critical: 0
             };
             for (const [folderId, folder] of Object.entries(folderMap)) {
-                const members = Array.isArray(memberSnapshot?.[folderId]?.members) ? memberSnapshot[folderId].members : [];
-                const data = rowData?.get(folderId) || memberStatus(normalizedType, members, info);
+                const data = rowData?.get(folderId) || getFolderMemberStatus(normalizedType, memberSnapshot?.[folderId], info);
+                const { members } = data;
                 const { started, paused, stopped } = data.countsByState;
                 const isEmpty = members.length === 0;
                 const isStoppedOnly = members.length > 0 && stopped === members.length;
@@ -724,6 +739,7 @@
             normalizeHealthPrefs,
             resolveFolderHealthPolicy,
             evaluateDockerFolderHealth,
+            getFolderMemberStatus,
             buildStatusSnapshot,
             isDockerUpdateAvailable,
             formatGiBFromKiB,

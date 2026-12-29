@@ -3,8 +3,15 @@
         "catalog-version": "2026.08.10.1",
         "locale": "sv",
         "namespace": "editor",
-        "content-revision": "f54ef71b0c2c3d2ea885b8ba3d667b03a3d90bb305cd601436b106dbf17728dd"
+        "content-revision": "db513ec57895dc4c835cb7fc7e8aa7955da3d2d4c41051ad9fe3209c793b145f"
     },
+    "editor.recovery.update": "Jämför ditt utkast med den sparade mappen vid revision $1. Skicka för att ersätta den sparade mappen efter granskning.",
+    "editor.recovery.create": "Detta utkast skulle skapa en ny mapp vid revision $1. Granska det innan du skickar in.",
+    "editor.recovery.keep": "Behåll sparad version",
+    "editor.recovery.unavailable": "Det här utkastet eller dess ursprungliga mapp är inte tillgängligt. Gå tillbaka till fliken för att kontrollera sparandet. Inga ändringar gjordes.",
+    "editor.recovery.confirm-update": "Ersätta den sparade mappen vid revision $1 med dessa ändringar?",
+    "editor.recovery.confirm-create": "Skapa en ny mapp från detta utkast med version $1?",
+    "editor.recovery.review": "Granska utkastet",
     "editor.settings.information-about": "Information om $1",
     "editor.actions.add-custom": "Lägg till en anpassad åtgärd",
     "editor.actions.standard": "Standard",

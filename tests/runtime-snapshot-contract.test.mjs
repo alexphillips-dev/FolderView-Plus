@@ -183,6 +183,7 @@ test('VM folder Resume verifies UUID and native state before choosing Resume or 
 const loadClientApi = () => {
     const context = {
         window: {
+            FolderViewPlusFoundationModules: createRequire(import.meta.url)('../' + runtimeSnapshotClientPath.replace('runtime-snapshot', 'membership')),
             FolderViewPlusRequest: {
                 buildUrl: (url, query) => `${url}?${new URLSearchParams(query).toString()}`
             }
@@ -192,11 +193,87 @@ const loadClientApi = () => {
     return context.window.FolderViewPlusRuntimeSnapshot;
 };
 
+for (const [type, source, factory] of [['docker', dockerJs, 'buildDockerFolderReq'], ['vm', vmJs, 'buildVmFolderReq']]) {
+    const bootstrap = ({ ready = null, legacy = false, failSnapshot = false } = {}) => {
+        const requests = [];
+        const diagnostics = { createRequest: async (_url, { source }) => {
+            requests.push(source);
+            const folders = { saved: { name: 'Confirmed' } };
+            if (source.startsWith('runtime-snapshot-')) {
+                if (failSnapshot) throw new Error('Snapshot unavailable');
+                return JSON.stringify({ kind: 'runtime_snapshot', schemaVersion: 1, type, folders,
+                    order: [], unraidOrder: [], runtime: {}, metadata: { folderRevision: 9 } });
+            }
+            return JSON.stringify(source === 'folders' ? folders : {});
+        } };
+        const context = {
+            window: { FolderViewPlusFoundationModules: { editorSave: { ready } } },
+            runtimeSnapshotApi: legacy ? null : loadClientApi(), location: {}, appendDockerRequestBundleTrace() {},
+            dockerRuntimeInfoModule: { projectSnapshotOrder: snapshot => snapshot },
+            isDockerHostUpdateSyncSuspended: () => false, buildDockerRuntimeInfoUrl: () => 'info',
+            dockerBootstrapGeneration: 0, vmRuntimeRequestGeneration: 0, vmFullRenderPending: false,
+            dockerRuntimeDiagnostics: diagnostics, vmRuntimeDiagnostics: diagnostics,
+            dockerRuntimePageDisposed: false, vmRuntimePageDisposed: false
+        };
+        const block = source.slice(source.indexOf('function ' + factory + '('), source.indexOf('// Prime requests for environments'));
+        const build = vm.runInNewContext(block + '\n' + factory, context);
+        const read = () => {
+            const bundle = build();
+            return Promise.all(bundle.render || bundle.requests);
+        };
+        return { read, requests, dispose: () => { context[type + 'RuntimePageDisposed'] = true; } };
+    };
+
+    test(type + ' reads the authoritative landing snapshot once after editor receipt settlement', async () => {
+        for (const reject of [false, true]) {
+            let finish;
+            const ready = new Promise((resolve, fail) => { finish = reject ? fail : resolve; });
+            const { read, requests } = bootstrap({ ready });
+            const primed = read(), current = read();
+            await Promise.resolve();
+            assert.deepEqual(requests, []);
+            finish(reject ? new Error('Receipt unavailable') : { folders: { draft: { name: 'Unconfirmed' } } });
+            const [, payload] = await Promise.all([primed, current]);
+            assert.deepEqual(requests, [type === 'docker' ? 'runtime-snapshot-state' : 'runtime-snapshot-full']);
+            assert.equal(payload[0].saved.name, 'Confirmed');
+            assert.equal(payload.at(-1).metadata.folderRevision, 9);
+        }
+    });
+
+    test(type + ' reads immediately on normal navigation and gates legacy and fallback reads on editor return', async () => {
+        const normal = bootstrap();
+        const initial = normal.read();
+        assert.equal(normal.requests.length, 1);
+        await initial;
+        for (const legacy of [true, false]) {
+            let settle;
+            const ready = new Promise(resolve => { settle = resolve; });
+            const { read, requests } = bootstrap({ ready, legacy, failSnapshot: true });
+            const pending = read();
+            assert.deepEqual(requests, []);
+            settle();
+            assert.deepEqual(JSON.parse((await pending)[0]), { saved: { name: 'Confirmed' } });
+            assert.equal(requests.filter(value => value === 'folders').length, 1);
+            assert.equal(requests.filter(value => value.startsWith('runtime-snapshot-')).length, legacy ? 0 : 1);
+        }
+    });
+
+    test(type + ' ignores editor receipt settlement after the landing page is disposed', async () => {
+        for (const legacy of [false, true]) {
+            const { read, dispose, requests } = bootstrap({ ready: Promise.resolve(), legacy });
+            const pending = read();
+            dispose();
+            await pending;
+            assert.deepEqual(requests, []);
+        }
+    });
+}
+
 test('runtime snapshot endpoint exposes a versioned, no-cache GET contract', () => {
     assert.match(runtimeSnapshotEndpoint, /require_once\('\/usr\/local\/emhttp\/plugins\/folderview\.plus\/server\/lib\.runtime-snapshot\.php'\)/);
     assert.match(runtimeSnapshotEndpoint, /emitNoCachePageHeaders\(\)/);
     assert.match(runtimeSnapshotEndpoint, /REQUEST_METHOD[\s\S]*GET/);
-    assert.match(runtimeSnapshotEndpoint, /buildRuntimeSnapshot\(\$type, \$mode, \$since, \$preferLiveUpdateStatus, \$ttl, \$forceRefresh, \$includeState\)/);
+    assert.match(runtimeSnapshotEndpoint, /buildRuntimeSnapshot\(\$type, \$mode, \$since, \$preferLiveUpdateStatus, \$ttl, \$forceRefresh, \$includeState, \$vmPage\)/);
     assert.match(runtimeSnapshotEndpoint, /X-FV-Runtime-Snapshot-Schema/);
     assert.match(runtimeSnapshotEndpoint, /X-FV-Runtime-Snapshot-Token/);
 });
@@ -457,6 +534,59 @@ test('config snapshots return saved layout without touching host runtime discove
     assert.equal(result.combined.snapshots.vm.runtimeIncluded, false);
 });
 
+test('tab projections keep the source and native order intact while legacy fallbacks stay text', async () => {
+    const api = loadClientApi();
+    const input = { kind: 'runtime_snapshot', schemaVersion: 1, type: 'vm', folders: { f: { name: 'Original' } },
+        runtime: { guest: { state: 'running' } }, order: ['guest'], unraidOrder: ['guest'], metadata: { folderRevision: 3 } };
+    for (const payload of [input, JSON.stringify(input)]) {
+        let original;
+        const [folders, runtime, order, native, prefs] = await Promise.all(api.createProjectedBundle(
+            Promise.resolve(payload), ['folders', 'runtime', 'order', 'unraidOrder', 'prefsResponse'],
+            { objects: true, onSnapshot: snapshot => { original = snapshot; } }));
+        assert.equal(folders.f.name, 'Original');
+        assert.equal(runtime.guest.state, 'running');
+        assert.equal(prefs.metadata.folderRevision, 3);
+        folders.f.name = 'Edited';
+        runtime.guest.state = 'stopped';
+        order.push('folder-f');
+        native.unshift('folder-f');
+        assert.equal(input.folders.f.name, 'Original');
+        assert.equal(input.runtime.guest.state, 'running');
+        assert.deepEqual([...original.order], ['guest']);
+        assert.deepEqual([...original.unraidOrder], ['guest']);
+    }
+    const fallback = api.createProjectedBundle(Promise.resolve('{}'), ['folders'],
+        { objects: true, fallbackFactories: [() => '{"legacy":true}'] });
+    assert.equal(await fallback[0], '{"legacy":true}');
+    assert.match(api.buildUrl('vm', 'full', { vmPage: true }), /vmPage=1/);
+    for (const [type, mode] of [['docker', 'full'], ['vm', 'config'], ['vm', 'state'], ['vm', 'check']]) {
+        assert.doesNotMatch(api.buildUrl(type, mode, { vmPage: true }), /vmPage=/);
+    }
+    assert.doesNotMatch(api.buildUrl('vm', 'full'), /vmPage=/);
+    assert.doesNotMatch(api.buildUrl('vm', 'full', null), /vmPage=/);
+});
+
+test('runtime folder lookup follows rendered membership, multiple owners, hierarchy moves and replacement', () => {
+    const { lookupRuntimeFolders: lookup } = loadClientApi();
+    let reads = 0;
+    const folders = {
+        left: { containers: {} }, right: { containers: {} },
+        leaf: { containers: { ['__proto__']: {}, Guest: {} } },
+        other: { get containers() { reads += 1; return { Guest: {} }; } }
+    };
+    let parent = 'left';
+    const ancestors = id => id === 'leaf' ? [parent, 'missing', id] : [];
+    assert.deepEqual([...lookup(folders, new Set(['Guest']))], ['leaf', 'other']);
+    assert.deepEqual([...lookup(folders, ['__proto__'], ancestors)], ['leaf', 'left']);
+    parent = 'right';
+    assert.deepEqual([...lookup(folders, ['Guest', '__proto__'], ancestors)], ['leaf', 'other', 'right']);
+    assert.deepEqual([...lookup(folders, ['unassigned'])], []);
+    assert.equal(reads, 1, 'unchanged render should reuse the membership index');
+    assert.deepEqual([...lookup({ left: { containers: { Guest: {} } } }, ['Guest'])], ['left']);
+    assert.equal(lookup(folders, null), null);
+    assert.equal(lookup({ saved: { containers: ['Guest'] } }, ['Guest']), null, 'unrendered folders require full reconciliation');
+});
+
 test('client projects one snapshot into legacy renderer inputs and falls back per field', async () => {
     const api = loadClientApi();
     const snapshot = {
@@ -587,6 +717,9 @@ test('runtime row diff isolates state changes and distinguishes structural chang
     assert.deepEqual(Array.from(stateDiff.unchanged), ['db']);
     assert.equal(stateDiff.structuralChanged, false);
     assert.equal(stateDiff.hasChanges, true);
+    const unknown = { app: { info: { State: { Running: null } } } };
+    assert.equal(api.diffRuntimeRows('docker', unknown, { app: { running: false, state: 'unknown' } }).hasChanges, false);
+    assert.deepEqual(Array.from(api.diffRuntimeRows('docker', unknown, { app: { running: false, state: 'stopped' } }).changed), ['app']);
 
     const structuralDiff = api.diffRuntimeRows('vm', {
         media: { uuid: 'vm-1', state: 'running', autostart: true }

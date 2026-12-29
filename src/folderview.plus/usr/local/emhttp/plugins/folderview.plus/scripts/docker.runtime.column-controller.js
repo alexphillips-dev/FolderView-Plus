@@ -288,11 +288,12 @@
             if (!table) {
                 return null;
             }
-            const headers = Array.from(table.querySelectorAll('thead th'));
+            const headers = Array.from(table.querySelectorAll(':scope > thead > tr > th'));
             if (headers.length === 0) {
                 return null;
             }
-            return { table, headers };
+            const column = dockerHostAdapter?.getNameColumn?.(tbody);
+            return Number.isInteger(column) && headers[column] ? { table, headers, appHeader: headers[column] } : null;
         };
 
         const applyDockerRuntimeAppWidthVariables = (desktopWidthPx = null) => {
@@ -334,9 +335,9 @@
                 element.style.setProperty('min-width', `${effectiveWidth}px`);
                 element.style.setProperty('max-width', `${effectiveWidth}px`);
             };
-            applyWidth(targets.headers[0]);
-            const cells = document.querySelectorAll('tbody#docker_list > tr > td:nth-child(1), tbody#docker_view > tr > td:nth-child(1)');
-            cells.forEach((cell) => applyWidth(cell));
+            applyWidth(targets.appHeader);
+            const cells = document.querySelectorAll('tbody#docker_list > tr > td.ct-name, tbody#docker_view > tr > td.ct-name');
+            cells.forEach((cell) => { if (cell.colSpan === 1) applyWidth(cell); });
         };
 
         const primeDockerRuntimeAppWidthBeforeRender = (folders = null) => {
@@ -482,7 +483,7 @@
                 return clampDockerRuntimeColumnWidth(parsedInline, 1);
             }
             const targets = getDockerRuntimeTableTargets();
-            const parsedHeader = Number.parseFloat(targets?.headers?.[0]?.style?.width || '');
+            const parsedHeader = Number.parseFloat(targets?.appHeader?.style?.width || '');
             return Number.isFinite(parsedHeader) ? clampDockerRuntimeColumnWidth(parsedHeader, 1) : null;
         };
 
@@ -512,19 +513,10 @@
                 dockerStorageWriter
             );
             const isMobile = window.matchMedia && window.matchMedia('(max-width: 900px)').matches;
-            targets.headers.forEach((header, idx) => {
-                const index = idx + 1;
-                if (index !== 1) {
-                    return;
-                }
-                const effectiveWidth = isMobile
-                    ? Math.max(
-                        DOCKER_RUNTIME_APP_WIDTH_MOBILE_MIN,
-                        Math.round(decision.appliedWidth * DOCKER_RUNTIME_APP_WIDTH_MOBILE_SCALE)
-                    )
-                    : decision.appliedWidth;
-                applyDockerRuntimeAppColumnInlineWidth(effectiveWidth);
-            });
+            const effectiveWidth = isMobile
+                ? Math.max(DOCKER_RUNTIME_APP_WIDTH_MOBILE_MIN, Math.round(decision.appliedWidth * DOCKER_RUNTIME_APP_WIDTH_MOBILE_SCALE))
+                : decision.appliedWidth;
+            applyDockerRuntimeAppColumnInlineWidth(effectiveWidth);
             applyDockerRuntimeAppWidthVariables(decision.appliedWidth || null);
             const gapMetricsAfter = readDockerRuntimeGapMetrics();
             dockerRuntimeWidthState.lastDecision = {
@@ -714,10 +706,13 @@
         };
 
         const ensureDockerRuntimeResizerObserver = () => {
-            if (controllerState.resizerObserver || !dockerHostAdapter || typeof dockerHostAdapter.observeRows !== 'function') {
+            if (!dockerHostAdapter || typeof dockerHostAdapter.observeRows !== 'function') {
                 return;
             }
             const target = dockerHostAdapter.getPrimaryBody?.();
+            if (controllerState.resizerObserver?.target === target) return;
+            controllerState.resizerObserver?.disconnect();
+            controllerState.resizerObserver = null;
             if (!target) {
                 return;
             }
@@ -729,7 +724,7 @@
                 }
                 queueDockerRuntimeResizerBind();
             }, { subtree: true });
-            controllerState.resizerObserver = { disconnect };
+            controllerState.resizerObserver = { target, disconnect };
         };
 
         const queueDockerRuntimeResizerBind = () => {
@@ -767,10 +762,9 @@
             bindDockerRuntimeFontReadyReflow();
             bindDockerRuntimeThemeReflow();
             ensureDockerRuntimeWidthDebugPanel();
-            targets.headers.forEach((header, idx) => {
-                const columnIndex = idx + 1;
+            targets.headers.forEach((header) => {
                 header.classList.remove('fvplus-runtime-resizable');
-                header.classList.toggle('fvplus-runtime-app-col', columnIndex === 1);
+                header.classList.toggle('fvplus-runtime-app-col', header === targets.appHeader);
                 const existingHandle = header.querySelector('.fvplus-runtime-col-resizer');
                 if (existingHandle) {
                     existingHandle.remove();

@@ -62,6 +62,17 @@ const capabilities = {
     }
 };
 
+test('provider recovery clears transient flags and never reports unknown as stopped', () => {
+    const id = 'a'.repeat(64);
+    const before = runtimeEntry('app', { id });
+    const unknown = coordinatorModule.mergeProviderContainers({ app: before }, [apiContainer('app', { id, state: 'restarting' })], capabilities);
+    assert.equal(unknown.runtimeMap.app.info.State.Running, null);
+    assert.deepEqual(unknown.changed, ['app']);
+    const recovered = coordinatorModule.mergeProviderContainers(unknown.runtimeMap, [apiContainer('app', { id, state: 'running' })], capabilities);
+    assert.equal(recovered.runtimeMap.app.info.State.Running, true);
+    assert.deepEqual(recovered.changed, ['app']);
+});
+
 test('same-name Docker replacement cannot merge new state with a previous ID, WebUI, or template', () => {
     const oldId = 'a'.repeat(64), newId = 'b'.repeat(64);
     const original = runtimeEntry('same', { id: oldId });

@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "uk",
         "namespace": "docker",
-        "content-revision": "1377d68ec0cd3a7ea412298c06a1bd9f44982cd141452ce6f8d5316a2fa2b49b"
+        "content-revision": "d37720c457bcb81d09851b4de1a09842f10fc7beb71e466d0c5d8b55e2c73974"
     },
     "docker.folder.move-reload": "Змінено конфігурацію папки. Оновіть перед повторним переміщенням папки.",
     "docker.folder.delete-branch-review": "Видалити $1 папки в цій гілці? FolderView Plus спочатку збереже резервну копію.",
@@ -35,7 +35,6 @@
     "docker.update.status-unavailable": "Статус оновлення недоступний",
     "docker.views.folderview": "FolderView",
     "docker.views.host": "Список хостів",
-    "docker.views.command": "Команда",
     "docker.privacy.label": "Конфіденційність",
     "docker.privacy.options": "Параметри конфіденційності",
     "docker.privacy.dialog-label": "Docker параметрів конфіденційності",

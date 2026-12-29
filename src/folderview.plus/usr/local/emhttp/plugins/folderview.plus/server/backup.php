@@ -18,6 +18,7 @@ fvplus_json_try(function (): array {
         'run_schedule',
         'create',
         'restore',
+        'restore_settings',
         'restore_latest',
         'restore_latest_undo',
         'delete',
@@ -28,7 +29,7 @@ fvplus_json_try(function (): array {
         'rollback_restore_named',
         'rollback_restore_setup'
     ];
-    $guardedReadActions = ['download_post'];
+    $guardedReadActions = ['download_post', 'preview_restore'];
     if (in_array($action, $mutatingActions, true)) {
         requireMutationRequestGuard();
     }
@@ -120,11 +121,25 @@ fvplus_json_try(function (): array {
         ];
     }
 
+    if ($action === 'preview_restore' || $action === 'restore_settings') {
+        $name = is_string($_POST['name'] ?? null) ? $_POST['name'] : '';
+        $reviewHash = is_string($_POST['reviewHash'] ?? null) ? $_POST['reviewHash'] : '';
+        if ($action === 'preview_restore') {
+            return ['preview' => fvplusPreviewBackupRestore($type, $name, $reviewHash)];
+        }
+        $groups = is_string($_POST['groups'] ?? null) ? json_decode($_POST['groups'], false, 3) : null;
+        $destinationHash = is_string($_POST['destinationHash'] ?? null) ? $_POST['destinationHash'] : '';
+        return ['restore' => fvplusRestoreBackupSettings($type, $name, $reviewHash, $destinationHash, $groups)];
+    }
+
     if ($action === 'restore') {
         $name = (string)($_POST['name'] ?? '');
         $options = ['createSafetyBackup' => normalizeBool($_POST['createSafetyBackup'] ?? false)];
         if (array_key_exists('reviewHash', $_POST)) {
             $options['reviewHash'] = is_string($_POST['reviewHash']) ? $_POST['reviewHash'] : '';
+        }
+        if (array_key_exists('destinationHash', $_POST)) {
+            $options['destinationHash'] = is_string($_POST['destinationHash']) ? $_POST['destinationHash'] : '';
         }
         if (array_key_exists('expectedFolderRevision', $_POST)) {
             $expected = $_POST['expectedFolderRevision'];
@@ -143,7 +158,8 @@ fvplus_json_try(function (): array {
             'restore' => restoreLatestBackupSnapshot(
                 $type,
                 isset($_POST['expectedName']) ? (string)$_POST['expectedName'] : null,
-                isset($_POST['reviewHash']) ? (string)$_POST['reviewHash'] : null
+                isset($_POST['reviewHash']) ? (string)$_POST['reviewHash'] : null,
+                array_key_exists('destinationHash', $_POST) ? (is_string($_POST['destinationHash']) ? $_POST['destinationHash'] : '') : null
             )
         ];
     }

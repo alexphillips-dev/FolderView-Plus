@@ -115,8 +115,9 @@ test('legacy conversion endpoint uses guarded transactional migration with rollb
     assert.match(libSource, /\/\/ Converted legacy matching is a fallback\. Existing advanced policy keeps priority\.[\s\S]*\$rules\[\] = \$existingRule;/);
 });
 
-test('PHP auto-rule engine returns on the first matching include or exclude', () => {
+test('PHP auto-rule engine keeps the first winner and only continues for explanations', () => {
     const decisionBody = engineSource.match(/function fvplusEvaluateRules\([\s\S]*?\n    \}/)?.[0] || '';
     assert.doesNotMatch(decisionBody, /firstIncludeRule/);
-    assert.match(decisionBody, /\$exclude = [\s\S]*'assignedRule' => \$exclude \? null : \$rule[\s\S]*'blockedBy' => \$exclude \? \$rule : null/);
+    assert.match(decisionBody, /\$winner \?\?= \$rule;\s+if \(\$onMatch === null\) break;\s+\$onMatch\(/);
+    assert.match(decisionBody, /\$exclude = [\s\S]*'assignedRule' => \$exclude \? null : \$winner[\s\S]*'blockedBy' => \$exclude \? \$winner : null/);
 });

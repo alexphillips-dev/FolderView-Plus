@@ -31,7 +31,8 @@ fvplus_json_try(function (): array {
         $ttl = max(0, min(30, (int)($_GET['ttl'] ?? $_REQUEST['ttl'] ?? 0)));
     }
     $includeState = $mode === 'check' && ($_GET['includeState'] ?? '') === '1';
-    $snapshot = buildRuntimeSnapshot($type, $mode, $since, $preferLiveUpdateStatus, $ttl, $forceRefresh, $includeState);
+    $vmPage = $type === 'vm' && $mode === 'full' && ($_GET['vmPage'] ?? '') === '1';
+    $snapshot = buildRuntimeSnapshot($type, $mode, $since, $preferLiveUpdateStatus, $ttl, $forceRefresh, $includeState, $vmPage);
     if (!headers_sent()) {
         header('X-FV-Runtime-Snapshot-Schema: ' . FVPLUS_RUNTIME_SNAPSHOT_SCHEMA_VERSION);
         header('X-FV-Runtime-Snapshot-Token: ' . (string)($snapshot['snapshotToken'] ?? ''));

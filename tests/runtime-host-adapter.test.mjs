@@ -168,7 +168,15 @@ test('row observers are independently subscribed, batched, and disposed together
     await Promise.resolve();
     assert.deepEqual(deliveries, [['first', 2], ['second', 1]]);
     assert.equal(adapter.getSnapshot().structure.observerCount, 2);
+    observerInstances[0].callback([{ id: 4 }]);
+    fixture.body.isConnected = false;
+    await Promise.resolve();
+    assert.equal(deliveries.length, 2);
+    fixture.body.isConnected = true;
+    observerInstances[1].callback([{ id: 5 }]);
     adapter.dispose();
+    await Promise.resolve();
+    assert.equal(deliveries.length, 2);
     assert.equal(observerInstances.every((observer) => observer.disconnected), true);
     assert.equal(adapter.getSnapshot().structure.observerCount, 0);
 });
@@ -182,4 +190,29 @@ test('missing host structure returns diagnostics or throws the categorized host 
     assert.equal(result.error.fvplusPhase, 'host-dom');
     assert.equal(result.error.fvplusCategory, 'host-page-structure');
     assert.throws(() => adapter.ensureStructure(), /Expected Docker host page selectors/);
+});
+
+test('native control discovery follows semantic columns and rejects ambiguous or disabled targets', () => {
+    for (const type of ['docker','vm']) {
+        const row = { isConnected: true, matches: () => false };
+        const fixture = createDocument(type, [row]);
+        fixture.body.contains = target => target === row;
+        fixture.header.querySelector = selector => selector === (type === 'docker' ? 'th.ct-name' : 'th.vm-name')
+            ? { cellIndex: 4, colSpan: 1 } : null;
+        const adapter = hostAdapters.createHostAdapter(type, { document: fixture.document });
+        const trigger = { closest: () => row, matches: () => false };
+        const cell = { querySelectorAll: () => [trigger] };
+        const input = { closest: selector => selector === 'td' ? cell : row, matches: () => false };
+        row.querySelectorAll = () => [input, { closest: () => ({}) }];
+        assert.equal(adapter.getNameColumn(), 4);
+        assert.deepEqual(adapter.getAutostartControl(row), { input, trigger });
+        input.matches = () => true;
+        assert.equal(adapter.getAutostartControl(row), null);
+        input.matches = () => false;
+        row.querySelectorAll = () => [input, input];
+        assert.equal(adapter.getAutostartControl(row), null);
+        row.querySelectorAll = () => [input];
+        cell.querySelectorAll = () => [];
+        assert.equal(adapter.getAutostartControl(row), null);
+    }
 });

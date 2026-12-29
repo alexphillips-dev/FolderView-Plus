@@ -25,9 +25,7 @@ const dockerRuntimeHostGuardsJs = read('src/folderview.plus/usr/local/emhttp/plu
 const dockerRuntimeDiagnosticsJs = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/docker.runtime.diagnostics.js');
 const dockerRuntimeLayoutGeometryJs = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/docker.runtime.layout-diagnostics.js');
 const dockerRuntimeReconcileJs = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/docker.runtime.reconcile.js');
-const dockerCommandViewJs = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/docker.runtime.command-view.js');
 const dockerJs = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/docker.js');
-const dockerCommandViewCss = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/styles/docker.command-view.css');
 const dockerCss = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/styles/docker.css');
 const runtimeSharedCss = read('src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/styles/runtime.shared.css');
 
@@ -63,11 +61,9 @@ test('docker runtime page loads shared runtime module before docker modules/runt
     const diagnosticsIndex = dockerPage.indexOf('/plugins/folderview.plus/scripts/docker.runtime.diagnostics.js');
     const layoutGeometryIndex = dockerPage.indexOf('/plugins/folderview.plus/scripts/docker.runtime.layout-diagnostics.js');
     const reconcileIndex = dockerPage.indexOf('/plugins/folderview.plus/scripts/docker.runtime.reconcile.js');
-    const commandViewIndex = dockerPage.indexOf('/plugins/folderview.plus/scripts/docker.runtime.command-view.js');
     const runtimeIndex = dockerPage.indexOf('/plugins/folderview.plus/scripts/docker.js');
     const themeTokensCssIndex = dockerPage.indexOf('/plugins/folderview.plus/styles/theme.tokens.css');
     const sharedCssIndex = dockerPage.indexOf('/plugins/folderview.plus/styles/runtime.shared.css');
-    const commandViewCssIndex = dockerPage.indexOf('/plugins/folderview.plus/styles/docker.command-view.css');
     const dockerCssIndex = dockerPage.indexOf('/plugins/folderview.plus/styles/docker.css');
     assert.ok(fatalBannerIndex >= 0, 'docker page should load the shared fatal banner runtime');
     assert.ok(contractIndex >= 0, 'shared folder contract include is missing');
@@ -87,11 +83,9 @@ test('docker runtime page loads shared runtime module before docker modules/runt
     assert.ok(refreshDiagnosticsIndex >= 0, 'docker refresh diagnostics script include is missing');
     assert.ok(diagnosticsIndex >= 0, 'docker diagnostics script include is missing');
     assert.ok(reconcileIndex >= 0, 'docker reconcile script include is missing');
-    assert.ok(commandViewIndex >= 0, 'docker command-view script include is missing');
     assert.ok(runtimeIndex >= 0, 'docker runtime script include is missing');
     assert.ok(themeTokensCssIndex >= 0, 'shared theme token stylesheet include is missing');
     assert.ok(sharedCssIndex >= 0, 'shared runtime stylesheet include is missing');
-    assert.ok(commandViewCssIndex >= 0, 'docker command-view stylesheet include is missing');
     assert.ok(dockerCssIndex >= 0, 'docker stylesheet include is missing');
     assert.equal(dockerPage.includes('/plugins/folderview.plus/scripts/docker.member-menu.js'), false, 'docker member menu script include should be removed');
     assert.match(dockerPage, /emitJsonBootstrapMeta\('fvplus-runtime-context'/);
@@ -117,14 +111,12 @@ test('docker runtime page loads shared runtime module before docker modules/runt
     assert.ok(refreshDiagnosticsIndex < diagnosticsIndex, 'Docker refresh diagnostics must load before Docker page diagnostics');
     assert.ok(layoutGeometryIndex >= 0 && layoutGeometryIndex < diagnosticsIndex, 'layout geometry must load before docker diagnostics');
     assert.ok(diagnosticsIndex < reconcileIndex, 'docker diagnostics helpers must load before docker.runtime.reconcile.js');
-    assert.ok(reconcileIndex < commandViewIndex, 'docker reconcile helpers must load before docker.runtime.command-view.js');
-    assert.ok(commandViewIndex < runtimeIndex, 'docker command-view helpers must load before docker.js');
+    assert.ok(reconcileIndex < runtimeIndex, 'docker reconcile helpers must load before docker.js');
     assert.ok(stateObserverIndex < runtimeIndex, 'runtime state observer module must load before docker.js');
     assert.ok(stateObserverIndex < rowActionsIndex && rowActionsIndex < runtimeIndex, 'folder row actions must load after state observers and before docker.js');
     assert.ok(sharedIndex < runtimeIndex, 'shared runtime must load before docker.js');
     assert.ok(themeTokensCssIndex < sharedCssIndex, 'theme token stylesheet must load before runtime.shared.css');
-    assert.ok(sharedCssIndex < commandViewCssIndex, 'shared runtime stylesheet must load before docker.command-view.css');
-    assert.ok(commandViewCssIndex < dockerCssIndex, 'docker command-view stylesheet must load before docker.css');
+    assert.ok(sharedCssIndex < dockerCssIndex, 'shared runtime stylesheet must load before docker.css');
     assert.doesNotMatch(dockerPage, /docker\.runtime\.(?:tree-explorer|orbit-view)\.js/);
     assert.doesNotMatch(dockerPage, /docker\.(?:tree-explorer|orbit-view)\.css/);
 });
@@ -158,7 +150,7 @@ test('docker extracted helper modules export createApi entry points with safe gl
     assert.match(dockerRuntimeInfoJs, /const createApi = \(deps = \{\}\) =>/);
     assert.match(dockerPreviewActionsJs, /^\/\/ @ts-check/m);
     assert.match(dockerPreviewActionsJs, /const fallbackWindow = typeof globalThis !== 'undefined'/);
-    assert.match(dockerPreviewActionsJs, /root\.FolderViewPlusDockerPreviewActions = factory\(\);/);
+    assert.match(dockerPreviewActionsJs, /root\.FolderViewPlusDockerPreviewActions = factory\(root\.FolderViewPlusFoundationModules\?\.runtimeMemberModel\);/);
     assert.match(dockerPreviewActionsJs, /root\.FolderViewPlusDockerPreviewActionsModuleLoaded = true;/);
     assert.match(dockerPreviewActionsJs, /const createApi = \(deps = \{\}\) =>/);
     assert.match(dockerChildFolderPreviewMenuJs, /^\/\/ @ts-check/m);
@@ -167,7 +159,7 @@ test('docker extracted helper modules export createApi entry points with safe gl
     assert.match(dockerChildFolderPreviewMenuJs, /const createApi = \(deps = \{\}\) =>/);
     assert.match(dockerRuntimeHierarchyJs, /^\/\/ @ts-check/m);
     assert.match(dockerRuntimeHierarchyJs, /const fallbackWindow = typeof globalThis !== 'undefined'/);
-    assert.match(dockerRuntimeHierarchyJs, /root\.FolderViewPlusDockerRuntimeHierarchy = factory\(root\.FolderViewPlusUtils \|\| root\.FolderViewPlusFoundationModules\?\.utilityHierarchy\);/);
+    assert.match(dockerRuntimeHierarchyJs, /root\.FolderViewPlusDockerRuntimeHierarchy = factory\(root\.FolderViewPlusUtils \|\| root\.FolderViewPlusFoundationModules\?\.utilityHierarchy, root\.FolderViewPlusFoundationModules\?\.runtimeMemberModel\);/);
     assert.match(dockerRuntimeHierarchyJs, /root\.FolderViewPlusDockerRuntimeHierarchyModuleLoaded = true;/);
     assert.match(dockerRuntimeHierarchyJs, /const createApi = \(deps = \{\}\) =>/);
     assert.match(dockerRuntimeActionsJs, /^\/\/ @ts-check/m);
@@ -190,10 +182,6 @@ test('docker extracted helper modules export createApi entry points with safe gl
     assert.match(dockerRuntimeReconcileJs, /root\.FolderViewPlusDockerRuntimeReconcile = factory\(fallbackWindow, root\.FolderViewPlusDockerContainerModel\);/);
     assert.match(dockerRuntimeReconcileJs, /root\.FolderViewPlusDockerRuntimeReconcileModuleLoaded = true;/);
     assert.match(dockerRuntimeReconcileJs, /const createApi = \(deps = \{\}\) =>/);
-    assert.match(dockerCommandViewJs, /^\/\/ @ts-check/m);
-    assert.match(dockerCommandViewJs, /root\.FolderViewPlusDockerCommandView = factory\(root\.FolderViewPlusDockerContainerModel\);/);
-    assert.match(dockerCommandViewJs, /root\.FolderViewPlusDockerCommandViewModuleLoaded = true;/);
-    assert.match(dockerCommandViewJs, /const createApi = \(deps = \{\}\) =>/);
 });
 
 test('docker shared runtime module binds to the shared folder contract and exports runtime primitives', () => {
@@ -212,7 +200,6 @@ test('docker shared runtime module binds to the shared folder contract and expor
     assert.match(runtimeSharedPrimitivesJs, /const createSafeUiActionRunner =/);
     assert.match(runtimeSharedPrimitivesJs, /const resolveRuntimePerformanceProfile =/);
     assert.match(runtimeSharedDiagnosticsJs, /const createRuntimeDiagnosticsBridge = \(options = \{\}\) =>/);
-    assert.doesNotMatch(dockerSharedJs, /const createRuntimeCommandCenterController = \(options = \{\}\) =>/);
     assert.doesNotMatch(dockerSharedJs, /const alignHostToTable = \(host,\s*table\) =>/);
     assert.match(dockerSharedJs, /const applyFolderDropdownStyle =/);
     assert.match(runtimeSharedPrimitivesJs, /const runtimeContracts = Object\.freeze\(/);
@@ -229,7 +216,6 @@ test('docker runtime consumes shared state store and guarded async action wrappe
     assert.match(dockerJs, /const dockerHostGuardsModule = window\.FolderViewPlusDockerHostGuards \|\| null;/);
     assert.match(dockerJs, /const dockerRuntimeDiagnosticsModule = window\.FolderViewPlusDockerRuntimeDiagnostics \|\| null;/);
     assert.match(dockerJs, /const dockerRuntimeReconcileModule = window\.FolderViewPlusDockerRuntimeReconcile \|\| null;/);
-    assert.match(dockerJs, /const dockerCommandViewModule = window\.FolderViewPlusDockerCommandView \|\| null;/);
     assert.match(dockerJs, /const fatalBanner = window\.FolderViewPlusFatalBanner \|\| null;/);
     assert.match(dockerJs, /const DOCKER_FATAL_BANNER_HOST_SELECTOR = String\(dockerFatalBannerRuntimeConfig\.hostSelector \|\| '#fvplus-docker-runtime-banner-host, \.canvas'\)/);
     assert.match(dockerJs, /const createDockerRuntimeDiagnosticsBridge = typeof dockerRuntimeShared\.createRuntimeDiagnosticsBridge === 'function'/);
@@ -260,9 +246,6 @@ test('docker runtime consumes shared state store and guarded async action wrappe
     assert.match(dockerJs, /dockerRuntimeHierarchyModule\.createApi\(\{/);
     assert.match(dockerJs, /const getDockerRuntimeActionsApi = \(\) => \{/);
     assert.match(dockerJs, /dockerRuntimeActionsModule\.createApi\(\{/);
-    assert.match(dockerJs, /const buildDockerIsolatedViewDeps = \(\) => \(\{/);
-    assert.match(dockerJs, /const getDockerCommandViewApi = \(\) => \{/);
-    assert.match(dockerJs, /dockerCommandViewModule\.createApi\(buildDockerIsolatedViewDeps\(\)\)/);
     assert.match(dockerJs, /const syncDockerHostRowUpdateStatesFromDom = \(names = \[\]\) => \{[\s\S]*runtimeInfoApi\.syncDockerHostRowUpdateStatesFromDom\(names\)/);
     assert.match(dockerJs, /const ensureDockerHostRowUpdateObserver = \(\) => \{[\s\S]*runtimeInfoApi\.ensureDockerHostRowUpdateObserver\(\)/);
     assert.match(dockerJs, /const normalizeDockerRuntimeInfoMap = \(source,\s*previousMap = null\) => \{[\s\S]*runtimeInfoApi\.normalizeDockerRuntimeInfoMap\(source,\s*previousMap\)/);
@@ -290,10 +273,7 @@ test('docker runtime consumes shared state store and guarded async action wrappe
     assert.match(dockerJs, /\.off\('click\.fvDockerMemberMenuAction'\)/);
     assert.doesNotMatch(dockerJs, /FolderViewDockerPreviewMemberMenu/);
     assert.match(dockerJs, /const runDockerGuardedAction = async \(actionName, action, context = \{\}\) =>/);
-    assert.doesNotMatch(dockerJs, /createDockerRuntimeCommandCenterController/);
-    assert.doesNotMatch(dockerJs, /syncDockerCommandCenterView/);
     assert.doesNotMatch(dockerJs, /data-fvplus-docker-view-mode/);
-    assert.match(dockerCommandViewJs, /data-fv-command-action="create-folder"/);
     assert.match(dockerJs, /window\.getDockerRuntimePerfTelemetrySnapshot =/);
     assert.match(dockerJs, /window\.hideAllTips = hideAllTips;/);
     assert.match(dockerJs, /window\.addDockerFolderContext = addDockerFolderContext;/);
@@ -314,45 +294,6 @@ test('docker runtime consumes shared state store and guarded async action wrappe
     assert.match(folderRowActionsJs, /\.removeAttr\('data-fv-onclick'\)/);
     assert.match(folderRowActionsJs, /\.off\(eventName, selector\)[\s\S]*\.on\(eventName, selector/);
     assert.match(folderRowActionsJs, /root\.FolderViewDockerRuntimeShared\.createFolderRowActionsController = api\.createController/);
-});
-
-test('docker command-view stylesheet only hides the host table when the isolated command module is mounted', () => {
-    assert.match(dockerCommandViewCss, /body\[data-fvplus-docker-command-view-mounted="true"\] table#docker_containers/);
-    assert.match(dockerCommandViewCss, /\.fv-docker-command-shell/);
-    assert.match(dockerCommandViewCss, /var\(--fvplus-settings-button-bg-top\)/);
-    assert.match(dockerCommandViewCss, /var\(--fvplus-theme-surface-panel/);
-    assert.match(dockerCommandViewCss, /var\(--fvplus-theme-border-subtle/);
-    assert.match(dockerCommandViewCss, /\.fv-docker-command-member-tile/);
-    assert.match(dockerCommandViewCss, /flex:\s*0 0 220px/);
-    assert.match(dockerCommandViewCss, /background:\s*var\(--fv-docker-command-surface-panel\);/);
-    assert.match(dockerCommandViewCss, /\.fv-docker-command-card-title-icon/);
-    assert.match(dockerCommandViewCss, /\.fv-docker-command-member-tile\.running \{/);
-    assert.doesNotMatch(dockerCommandViewCss, /body\[data-fvplus-docker-page-view="command"\] table#docker_containers/);
-});
-
-test('docker command-view renders visible member tiles instead of name-only chips', () => {
-    assert.match(dockerCommandViewJs, /const sanitizeImageSrc = typeof utils\.sanitizeImageSrc === 'function'/);
-    assert.match(dockerCommandViewJs, /const getSafeWebuiUrl = typeof deps\.getSafeWebuiUrl === 'function'/);
-    assert.match(dockerCommandViewJs, /const getNativeMemberTrigger = \(containerName\) =>/);
-    assert.match(dockerCommandViewJs, /const getNativeMemberRow = \(containerName\) =>/);
-    assert.match(dockerCommandViewJs, /nativeRowIndex = grouping\?\.createNativeRowIndex\(/);
-    assert.match(dockerCommandViewJs, /nativeRowIndex\?\.find\(safeName\)/);
-    assert.match(dockerCommandViewJs, /const proxyNativeMemberTrigger = \(containerName,\s*eventType = 'click',\s*sourceEvent = null\) =>/);
-    assert.match(dockerCommandViewJs, /const hydrateNativeMemberSurface = \(surface,\s*containerName\) =>/);
-    assert.match(dockerCommandViewJs, /const appendDockerPreviewActionButtons = typeof deps\.appendDockerPreviewActionButtons === 'function'/);
-    assert.match(dockerCommandViewJs, /class="fv-docker-command-member-tile/);
-    assert.match(dockerCommandViewJs, /data-fv-command-member-surface="true"/);
-    assert.match(dockerCommandViewJs, /data-fv-command-member-actions-host="true"/);
-    assert.match(dockerCommandViewJs, /const DEFAULT_FOLDER_ICON = '\/plugins\/folderview\.plus\/images\/folder-icon\.png';/);
-    assert.match(dockerCommandViewJs, /class="fv-docker-command-card-title"><img src="\$\{folderIcon\}" class="fv-docker-command-card-title-icon"/);
-    assert.match(dockerCommandViewJs, /class="fv-docker-command-member-pill"/);
-    assert.match(dockerCommandViewJs, /class="fv-docker-command-member-icon"/);
-    assert.match(dockerCommandViewJs, /appendDockerPreviewActionButtons\(/);
-    assert.match(dockerJs, /appendDockerPreviewActionButtons:\s*\(\$target,\s*settings = \{\},\s*containerName = '',\s*shellValue = '\/bin\/sh',\s*webuiUrl = '',\s*options = \{\}\)\s*=>/);
-    assert.match(dockerCommandViewJs, /const openFolderCardWebuis = \(folderCard\) =>/);
-    assert.match(dockerCommandViewJs, /if \(requestBundle\.fullInfo\)/);
-    assert.doesNotMatch(dockerCommandViewJs, /fv-docker-command-member-menu/);
-    assert.doesNotMatch(dockerCommandViewJs, /class="fv-docker-command-member more"/);
 });
 
 test('docker CSS keeps docker-specific layout tokens while shared stylesheet owns shared dropdown geometry', () => {
@@ -376,10 +317,6 @@ test('docker CSS keeps docker-specific layout tokens while shared stylesheet own
     assert.match(runtimeSharedCss, /background:\s*var\(--fvplus-folder-dropdown-bg,\s*rgba\(255,\s*154,\s*60,\s*0\.1\)\) !important;/);
     assert.match(runtimeSharedCss, /\.folder-dropdown:hover,\s*[\s\S]*visibility:\s*visible !important/);
     assert.match(runtimeSharedCss, /\.folder-dropdown:hover > i,\s*[\s\S]*opacity:\s*1 !important/);
-    assert.doesNotMatch(runtimeSharedCss, /\.fv-runtime-command-center\s*\{/);
-    assert.doesNotMatch(runtimeSharedCss, /\.fv-runtime-command-center-grid\s*\{/);
-    assert.doesNotMatch(runtimeSharedCss, /\.fv-runtime-command-card\s*\{/);
-    assert.doesNotMatch(runtimeSharedCss, /\.fv-runtime-command-actions > button\[disabled\]/);
     assert.match(dockerCss, /border-right:\s*var\(--fvplus-preview-divider-width,\s*1px\) solid/);
 });
 

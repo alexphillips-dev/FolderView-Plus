@@ -7,6 +7,7 @@
         module.exports = factory(fallbackWindow);
         return;
     }
+    if (root.FolderViewPlusRuntimeHostAdaptersModuleLoaded === true && root.FolderViewPlusRuntimeHostAdapters) return;
     root.FolderViewPlusRuntimeHostAdapters = factory(fallbackWindow);
     root.FolderViewPlusRuntimeHostAdaptersModuleLoaded = true;
 }(typeof window !== 'undefined' ? window : {}, function runtimeHostAdapterFactory(fallbackWindow) {
@@ -22,6 +23,7 @@
         const widget = $input.data('sylightsUI-switchButton');
         if (!widget?.options || widget.options.checked === checked) return;
         const { options, button, button_bg: background, on_label: onLabel, off_label: offLabel } = widget;
+        if (!background?.toggleClass || !button?.stop || !onLabel?.toggle || !offLabel?.toggle) return;
         options.checked = checked;
         background.toggleClass('checked', checked);
         button.stop(true).css('left', checked ? options.width - options.button_width - 1 : -1);
@@ -153,6 +155,27 @@
             return String(row.id || '').trim();
         };
 
+        // A collapsed folder may contain nested detail tables or cloned controls.
+        // Only the unique native control owned by this row is a valid target.
+        const getAutostartControl = (row) => {
+            if (!row?.isConnected || !getPrimaryBody()?.contains(row) || row.matches(contract.folderRowSelector)
+                || row.matches(contract.detailRowSelector)) return null;
+            const owned = (scope, selector) => Array.from(scope.querySelectorAll(selector))
+                .filter(node => node.closest('tr') === row);
+            const inputs = owned(row, 'input.autostart[type="checkbox"]');
+            const input = inputs[0], cell = input?.closest('td');
+            if (inputs.length !== 1 || !cell || input.matches(':disabled, [aria-disabled="true"]')) return null;
+            const triggers = owned(cell, '.switch-button-background');
+            if (triggers.length !== 1 || triggers[0].matches('.disabled, [aria-disabled="true"]')) return null;
+            return { input, trigger: triggers[0] };
+        };
+        const getNameColumn = (body = getPrimaryBody()) => {
+            const cls = resolvedType === 'vm' ? 'vm-name' : 'ct-name';
+            const header = getHeaderRow()?.querySelector?.('th.' + cls);
+            const cell = header || body?.querySelector?.(':scope > tr:not(.folder) > td.' + cls)
+                || body?.querySelector?.(':scope > tr.folder > td.' + cls);
+            return cell?.cellIndex >= 0 && cell.colSpan === 1 ? cell.cellIndex : null;
+        };
         const collectStructureIssues = () => contract.requiredSelectors.flatMap((entry) => (
             doc?.querySelector?.(entry.selector) ? [] : [`${entry.label}: ${entry.selector}`]
         ));
@@ -208,6 +231,7 @@
             const state = ensureHookState(name);
             const current = win?.[state.name];
             const existingMetadata = current?.[WRAPPER_MARK];
+            state.onInvoke = options.onInvoke;
             if (existingMetadata?.adapterId === adapterId && current === state.wrapper) {
                 state.handler = handler;
                 state.wrapper = current;
@@ -222,7 +246,7 @@
                 if (state.wrapper !== wrapper) return invokeOriginal();
                 state.callCount += 1;
                 state.lastInvokedAt = isoNow();
-                options.onInvoke?.(state.name, args);
+                state.onInvoke?.(state.name, args);
                 return state.handler({
                     adapter: api,
                     args,
@@ -250,6 +274,7 @@
             if (state.wrapper && win?.[state.name] === state.wrapper) win[state.name] = state.original;
             state.wrapper = null;
             state.handler = null;
+            state.onInvoke = null;
             state.wrapped = false;
             return state.original;
         };
@@ -258,15 +283,17 @@
             if (typeof callback !== 'function') throw new TypeError('Row observer callback must be a function.');
             const body = getPrimaryBody();
             if (!body || typeof MutationObserverCtor !== 'function') return () => {};
-            let observerQueued = false;
+            let active = true, observerQueued = false;
             let observerRecords = [];
             const flush = () => {
                 observerQueued = false;
                 const records = observerRecords;
                 observerRecords = [];
+                if (!active || body !== getPrimaryBody() || body.isConnected === false) return;
                 callback({ adapter: api, body, records, rows: queryRows('all') });
             };
             const observer = new MutationObserverCtor((records) => {
+                if (!active) return;
                 observerRecords.push(...records);
                 if (observerQueued) return;
                 observerQueued = true;
@@ -278,6 +305,8 @@
                 attributes: options.attributes === true
             });
             const disconnect = () => {
+                if (!active) return;
+                active = false;
                 observer.disconnect?.();
                 observerQueued = false;
                 observerRecords = [];
@@ -333,6 +362,8 @@
             queryRows,
             classifyRow,
             getRowIdentity,
+            getAutostartControl,
+            getNameColumn,
             collectStructureIssues,
             ensureStructure,
             captureHook,

@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ca",
         "namespace": "common",
-        "content-revision": "175ca9e9bd06c9c2992acb0185a109a75f28ce3c57de7fb8f6c6be088e109bb6"
+        "content-revision": "0e51e2d096020ff9b8d7335667c3b31534f555d9f1a706c524c026cc271da9e2"
     },
     "common.unassigned-group.title": "Elements sense assignar",
+    "common.runtime.autostart-unconfirmed": "No s'ha pogut confirmar l'inici automàtic. Comproveu els interruptors natius abans de tornar-ho a provar.",
     "runtime.action.requests-result": "$1 acceptades · $2 fallides",
     "runtime.action.user-script-failed": "User Scripts no ha pogut iniciar aquesta acció. Comproveu que el connector i l’script estiguin disponibles.",
     "common.labels.optional": "Opcional",

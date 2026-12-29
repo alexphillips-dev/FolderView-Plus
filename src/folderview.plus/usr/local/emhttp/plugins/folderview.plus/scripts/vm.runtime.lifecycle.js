@@ -7,6 +7,7 @@
         module.exports = factory(fallbackWindow, require('./folderviewplus.utils-foundation.js'), require('./folderviewplus.membership.js').runtimeMemberModel);
         return;
     }
+    if (root.FolderViewPlusVmRuntimeLifecycleModuleLoaded === true && root.FolderViewPlusVmRuntimeLifecycle) return;
     root.FolderViewPlusVmRuntimeLifecycle = factory(fallbackWindow, root.FolderViewPlusFoundationModules?.utilityFoundation, root.FolderViewPlusFoundationModules?.runtimeMemberModel);
     root.FolderViewPlusVmRuntimeLifecycleModuleLoaded = true;
 }(typeof window !== 'undefined' ? window : {}, function vmRuntimeLifecycleFactory(fallbackWindow, utilityFoundation, memberModel) {
@@ -30,6 +31,40 @@
     const HOST_ICON_CLASSES_ATTRIBUTE = 'data-fvplus-vm-host-icon-classes';
     const HOST_ICON_STYLE_ATTRIBUTE = 'data-fvplus-vm-host-icon-style';
     const MAX_DIAGNOSTIC_EVENTS = 60;
+
+    // jQuery prefilters cannot be unregistered. Keep one bridge per jQuery instance
+    // and release its page callbacks on teardown.
+    const requestBridges = new WeakMap();
+    const getRequestBridge = jquery => {
+        if (typeof jquery?.ajaxPrefilter !== 'function') return null;
+        if (!requestBridges.has(jquery)) {
+            const bridge = { dispatch: null, pageFilter: null };
+            jquery.ajaxPrefilter((settings, original, xhr) => {
+                const dispatch = bridge.dispatch;
+                if (dispatch && original?.data === dispatch.params
+                    && settings.url === '/plugins/dynamix.vm.manager/include/VMajax.php') {
+                    if (!settings.timeout) settings.timeout = VM_NATIVE_REQUEST_TIMEOUT_MS;
+                    xhr.fail(dispatch.fail);
+                }
+                bridge.pageFilter?.(settings, original, xhr);
+            });
+            requestBridges.set(jquery, bridge);
+        }
+        return requestBridges.get(jquery);
+    };
+
+    const syncEmptyPlaceholder = (body, hidden) => {
+        const columns = body?.closest('table')?.tHead?.rows[0]?.cells.length;
+        if (!columns) return;
+        for (const row of body.rows) {
+            const cell = row.cells[0];
+            if (!row.id && !row.matches('.folder, .sortable, [child-id], [data-fv-native-detail-row]')
+                && row.cells.length === 1 && cell.colSpan >= columns && !cell.children.length
+                && cell.style.textAlign === 'center' && cell.textContent.trim()) {
+                row.classList.toggle('fv-vm-empty-inventory-hidden', hidden);
+            }
+        }
+    };
 
     const ACTION_INTENTS = Object.freeze({
         'domain-start': 'start',
@@ -130,7 +165,11 @@
         let staleGenerationCount = 0;
         let bound = false;
         let latest = null;
-        let activeNativeDispatch = null;
+        let pageFilter = null;
+        const bindPageFilter = handler => {
+            const bridge = !disposed && getRequestBridge(jquery);
+            if (bridge) bridge.pageFilter = pageFilter = handler;
+        };
 
         const schedule = (handler, delayMs) => {
             const setTimer = typeof win?.setTimeout === 'function' ? win.setTimeout.bind(win) : setTimeout;
@@ -376,21 +415,67 @@
             finalize(requestGeneration, [request], { reason: 'native-transport-failed', settled: false, success: false, fallback: false });
             return run([request], { source: 'native-transport-failed', requestGeneration, reconcileOnly: true });
         };
+        const setFolderAutostart = async ({ folder, desired, current, rows }) => {
+            const members = Object.entries(folder.containers || {}).map(([name, entry]) => [name, entry?.id]);
+            const expected = new Map(members.map(([name, uuid]) => [uuid, name]));
+            const valid = () => isPageCurrent() && current() && Object.keys(folder.containers || {}).length === members.length
+                && members.every(([name, uuid]) => uuid && folder.containers[name]?.id === uuid);
+            if (!members.length || expected.size !== members.length || !valid()) return false;
+            let observed;
+            const read = async () => {
+                observed = null;
+                const ok = await refreshRuntimeStateInPlace({
+                    preserveGroupedDom: true,
+                    acceptRuntime(runtime, snapshot) {
+                        if (!valid() || (snapshot && (snapshot.type !== 'vm' || snapshot.runtimeIncluded !== true))) return false;
+                        if (Object.entries(runtime).some(([name, entry]) => expected.has(entry?.uuid) && expected.get(entry.uuid) !== name)) return false;
+                        if (!members.every(([name, uuid]) => runtime[name]?.uuid === uuid
+                            && typeof runtime[name].autostart === 'boolean')) return false;
+                        observed = runtime;
+                        return true;
+                    }
+                });
+                return ok && observed && valid();
+            };
+            try {
+                if (!await read()) return false;
+                // Collect the entire direct scope before the first write. Native detail
+                // rows are excluded by the caller and switches are bound to guest UUIDs.
+                const pending = new Set(expected.keys());
+                const changes = [];
+                for (const row of rows()) {
+                    const control = hostAdapter?.getAutostartControl?.(row);
+                    const uuid = control?.input.getAttribute('uuid');
+                    if (!pending.delete(uuid) || control.input.checked !== observed[expected.get(uuid)].autostart) return false;
+                    if (control.input.checked !== desired) changes.push({ row, uuid, ...control });
+                }
+                if (pending.size) return false;
+                if (!changes.length) return true;
+                for (const { row, uuid, trigger, input } of changes) {
+                    if (!valid()) return false;
+                    const control = hostAdapter.getAutostartControl(row);
+                    if (control?.input !== input || control.trigger !== trigger || input.getAttribute('uuid') !== uuid) break;
+                    if (input.checked !== desired) trigger.click();
+                }
+                // A widget click starts an asynchronous host write. Retry reads only.
+                for (const delay of [150, 450, 900]) {
+                    await new Promise(resolve => schedule(resolve, delay));
+                    if (!valid()) return false;
+                    if (await read() && members.every(([name]) => observed[name].autostart === desired)) return true;
+                }
+            } catch (_error) {
+                // A failed native handler may have dispatched part of the batch.
+            }
+            if (isPageCurrent() && current()) queueNativeRefresh({ reason: 'vm-autostart-unconfirmed' });
+            return false;
+        };
         const bindDispatchHooks = () => {
-            if (!hostAdapter || typeof hostAdapter.wrapHook !== 'function') return false;
+            if (!isPageCurrent() || !hostAdapter || typeof hostAdapter.wrapHook !== 'function') return false;
             if (typeof win[callbackName] !== 'function') win[callbackName] = handleNativeCallback;
-            // The Unraid dispatch functions return no jqXHR. Observe only the
-            // request created synchronously by the wrapped dispatch.
-            jquery?.ajaxPrefilter?.((settings, original, xhr) => {
-                const dispatch = activeNativeDispatch;
-                if (!dispatch || original.data !== dispatch.params
-                    || settings.url !== '/plugins/dynamix.vm.manager/include/VMajax.php') return;
-                if (!settings.timeout) settings.timeout = VM_NATIVE_REQUEST_TIMEOUT_MS;
-                xhr.fail(() => handleNativeTransportFailure(dispatch.name));
-            });
+            const bridge = getRequestBridge(jquery);
             let wrapped = 0;
             VM_DISPATCH_HOOKS.forEach((hookName) => {
-                if (typeof win[hookName] !== 'function') return;
+                if (boundHooks.has(hookName) || typeof win[hookName] !== 'function') return;
                 hostAdapter.wrapHook(hookName, ({ args, invokeOriginal }) => {
                     const request = normalizeRequest(args?.[0]);
                     const refreshTarget = String(args?.[1] || '').trim();
@@ -398,15 +483,15 @@
                         ? enqueueNativeRequest(request) : false;
                     if (!name) return invokeOriginal(...args);
                     args[1] = name;
-                    const previousDispatch = activeNativeDispatch;
-                    activeNativeDispatch = { name, params: args[0] };
+                    const previousDispatch = bridge?.dispatch;
+                    if (bridge) bridge.dispatch = { params: args[0], fail: () => handleNativeTransportFailure(name) };
                     try {
                         return invokeOriginal(...args);
                     } catch (error) {
                         handleNativeTransportFailure(name);
                         throw error;
                     } finally {
-                        activeNativeDispatch = previousDispatch;
+                        if (bridge) bridge.dispatch = previousDispatch;
                     }
                 }, { legacyAlias: `${hookName}_original` });
                 boundHooks.add(hookName);
@@ -415,8 +500,10 @@
             return wrapped > 0;
         };
         const bindContextStatePatch = () => {
-            if (!hostAdapter || typeof hostAdapter.wrapHook !== 'function' || typeof win.addVMContext !== 'function') return false;
+            if (!isPageCurrent() || boundHooks.has('addVMContext') || !hostAdapter
+                || typeof hostAdapter.wrapHook !== 'function' || typeof win.addVMContext !== 'function') return false;
             hostAdapter.wrapHook('addVMContext', ({ args, invokeOriginal }) => {
+                if (!isPageCurrent()) return invokeOriginal(...args);
                 const name = String(args?.[0] || '').trim();
                 const uuid = String(args?.[1] || '').trim();
                 const entry = getRuntimeEntry(uuid, name);
@@ -430,10 +517,11 @@
             return true;
         };
         const bind = () => {
-            if (bound) return api;
+            if (!isPageCurrent()) return api;
             const dispatchBound = bindDispatchHooks();
             const contextBound = bindContextStatePatch();
-            bound = dispatchBound || contextBound;
+            if (bound && !dispatchBound && !contextBound) return api;
+            bound = boundHooks.size > 0;
             emit('lifecycleHooksBound', { dispatchBound, contextBound, hooks: Array.from(boundHooks) });
             return api;
         };
@@ -457,6 +545,9 @@
 
         const dispose = () => {
             disposed = true;
+            const bridge = requestBridges.get(jquery);
+            if (pageFilter && bridge?.pageFilter === pageFilter) bridge.pageFilter = null;
+            pageFilter = null;
             for (const name of nativeCallbacks.keys()) removeCallback(name);
             if (win[callbackName] === handleNativeCallback) delete win[callbackName];
             pending.clear();
@@ -464,10 +555,12 @@
         };
         const api = Object.freeze({
             bind,
+            bindPageFilter,
             bindDispatchHooks,
             bindContextStatePatch,
             enqueueNativeRequest,
             handleNativeCallback,
+            setFolderAutostart,
             run,
             dispose,
             getSnapshot,
@@ -489,6 +582,7 @@
         normalizeRequest,
         normalizeRequests,
         defaultIsSettled,
+        syncEmptyPlaceholder,
         createApi
     });
 }));

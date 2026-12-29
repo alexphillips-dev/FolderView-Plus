@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "sv",
         "namespace": "common",
-        "content-revision": "e997a8c1b050648b868edb7679f2b377475931969e1fe191cc5aa9f855ade18f"
+        "content-revision": "23d2406d15cea363d2c640cb99331bde5b77076047ba62bc3f735b70aed10461"
     },
     "common.unassigned-group.title": "Otilldelade objekt",
+    "common.runtime.autostart-unconfirmed": "Autostart kunde inte bekräftas. Kontrollera de inbyggda omkopplarna innan du försöker igen.",
     "runtime.action.requests-result": "$1 godkända · $2 misslyckade",
     "runtime.action.user-script-failed": "User Scripts kunde inte starta den här åtgärden. Kontrollera att tillägget och skriptet är tillgängliga.",
     "common.labels.optional": "Valfritt",

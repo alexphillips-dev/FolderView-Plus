@@ -62,16 +62,20 @@ fvplus_json_try(function (): array {
         ];
     }
 
-    $payload = decodeEnvironmentSnapshotPayloadString((string)($_POST['payload'] ?? ''));
+    $raw = (string)($_POST['payload'] ?? '');
+    $payload = decodeEnvironmentSnapshotPayloadString($raw);
+    // Normalizing legacy exports may mint missing rule IDs. Bind the original upload.
+    $sourceHash = hash('sha256', $raw);
     $sourceName = (string)($_POST['fileName'] ?? '');
 
     if ($action === 'preview') {
-        return previewEnvironmentSnapshotPayload($payload, $sourceName);
+        return previewEnvironmentSnapshotPayload($payload, $sourceName, $sourceHash);
     }
 
     if ($action === 'apply') {
         return [
-            'import' => importEnvironmentSnapshotPayload($payload, $sourceName)
+            'import' => importEnvironmentSnapshotPayload($payload, $sourceName,
+                is_string($_POST['expectedDigest'] ?? null) ? $_POST['expectedDigest'] : '', $sourceHash)
         ];
     }
 

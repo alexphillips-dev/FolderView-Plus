@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ja",
         "namespace": "common",
-        "content-revision": "8ccf6eeaa105ab17cbe3f2c4c8491a8bcd94c3b455e0210080dcd2db1d74977b"
+        "content-revision": "fdfaa272ff0cfc1d9a4e2b82ad496cb1225bcd393832feb3d46c68437c773271"
     },
     "common.unassigned-group.title": "未割り当ての項目",
+    "common.runtime.autostart-unconfirmed": "自動起動は確認できませんでした。再試行する前にネイティブ スイッチを確認してください。",
     "runtime.action.requests-result": "受付 $1 件 · 失敗 $2 件",
     "runtime.action.user-script-failed": "User Scripts でこの操作を開始できませんでした。プラグインとスクリプトが利用できるか確認してください。",
     "common.labels.optional": "任意",

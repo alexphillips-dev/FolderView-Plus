@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "da",
         "namespace": "common",
-        "content-revision": "54b11ff1c2d7e3d72a3192f9fda1793dbbe3993f31a2861cab83492ebbd189a4"
+        "content-revision": "15d9751262fbc349a62587b15a5df3ac957e26e53dc59fc6952f25684c9e2c2e"
     },
     "common.unassigned-group.title": "Ikke-tildelte elementer",
+    "common.runtime.autostart-unconfirmed": "Autostart kunne ikke bekræftes. Tjek de native switches, før du prøver igen.",
     "runtime.action.requests-result": "$1 accepteret · $2 mislykkedes",
     "runtime.action.user-script-failed": "User Scripts kunne ikke starte denne handling. Kontrollér, at pluginet og scriptet er tilgængelige.",
     "common.labels.optional": "Valgfrit",

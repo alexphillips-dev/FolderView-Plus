@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "nl",
         "namespace": "docker",
-        "content-revision": "f8d1f29973f9c11fcd28729e7c04011871cad6a1ad823ebf4ea64d5c7a010271"
+        "content-revision": "296a7bdae2956f7244fb2b14b5afe712bcafd90bbd7b6718f2edbd611b500bd6"
     },
     "docker.folder.move-reload": "Mapconfiguratie gewijzigd. Vernieuw voordat u de map opnieuw verplaatst.",
     "docker.folder.delete-branch-review": "$1 mappen in deze vertakking verwijderen? FolderView Plus slaat eerst een back-up op.",
@@ -35,7 +35,6 @@
     "docker.update.status-unavailable": "Updatestatus niet beschikbaar",
     "docker.views.folderview": "Mapweergave",
     "docker.views.host": "Gastlijst",
-    "docker.views.command": "Commando",
     "docker.privacy.label": "Privacy",
     "docker.privacy.options": "Privacy-opties",
     "docker.privacy.dialog-label": "Docker privacy-opties",

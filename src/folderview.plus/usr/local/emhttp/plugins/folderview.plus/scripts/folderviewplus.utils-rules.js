@@ -21,31 +21,17 @@
     const getMembershipSnapshotFromCache = (cache) => cache?.[Symbol.for('folderview.plus.membership')] || null;
     const buildFolderMatchCache = (options) => {
         const snapshot = buildMembershipSnapshot(options);
-        const cache = Object.fromEntries(Object.entries(snapshot.matchCache).map(([id, buckets]) => [id, Object.fromEntries(Object.entries(buckets).map(([key, names]) => [key, [...names]]))]));
+        // Render order can differ from display ownership (prepended folders or
+        // Dashboard descendants). Keep the complete snapshot for actions.
+        const cache = Object.fromEntries(Object.entries(snapshot.matchCache).map(([id, buckets]) => {
+            const visible = (name) => !Array.isArray(options?.displayFolderIds) || snapshot.primaryOwnerByName[name] === id;
+            return [id, Object.fromEntries(Object.entries(buckets).map(([key, names]) => [key, names.filter(visible)]))];
+        }));
         Object.defineProperty(cache, Symbol.for('folderview.plus.membership'), { value: snapshot });
         return cache;
     };
 
-    const dockerRuntimeStateKind = (item) => {
-        const source = isPlainObject(item) ? item : {};
-        const nestedState = isPlainObject(source.info?.State) ? source.info.State : {};
-        const paused = nestedState.Paused ?? source.pause ?? source.paused;
-        const explicitRunning = nestedState.Running ?? (typeof source.state === 'boolean' ? source.state : null);
-        if (explicitRunning != null) {
-            return Boolean(explicitRunning)
-                ? (Boolean(paused) ? 'paused' : 'started')
-                : 'stopped';
-        }
-        const state = typeof source.state === 'string' ? source.state.trim().toLowerCase() : '';
-        if (paused === true || state === 'paused') {
-            return 'paused';
-        }
-        const running = typeof source.running === 'boolean' ? source.running : ['running', 'started'].includes(state);
-        if (running) {
-            return 'started';
-        }
-        return 'stopped';
-    };
+    const dockerRuntimeStateKind = (item) => memberModel.dockerRuntimeStateMeta(item).key;
 
     const vmRuntimeStateKind = (item) => memberModel.vmRuntimeStateKind(item?.state || item?.State);
 

@@ -104,8 +104,6 @@ test('vm runtime consumes shared state/perf/action modules and exposes telemetry
     assert.match(vmJs, /const scheduleVmZebraRefresh = \(delayMs = 32\) => \{/);
     assert.match(vmJs, /const adoptVmNativeDetailRows = \(rows = \[\]\) => \{/);
     assert.match(vmJs, /const runVmGuardedAction = async \(actionName, action, context = \{\}\) =>/);
-    assert.doesNotMatch(vmJs, /createVmRuntimeCommandCenterController/);
-    assert.doesNotMatch(vmJs, /syncVmCommandCenterView/);
     assert.doesNotMatch(vmJs, /data-fvplus-vm-view-mode/);
     assert.doesNotMatch(vmJs, /data-fv-vm-command-action="create-folder"/);
     assert.match(vmJs, /let vmRuntimePerformanceProfile = resolveVmRuntimePerformanceProfile\(/);
@@ -142,6 +140,4 @@ test('vm CSS keeps VM-specific gutter tokens while shared stylesheet owns shared
     assert.match(runtimeSharedCss, /\.folder-preview\s*\{[\s\S]*align-items:\s*center;/);
     assert.match(runtimeSharedCss, /\.folder-preview-wrapper\s*\{[\s\S]*margin-top:\s*var\(--fvplus-preview-wrapper-margin-top,\s*6px\)/);
     assert.match(runtimeSharedCss, /background:\s*var\(--fvplus-folder-dropdown-bg,\s*rgba\(255,\s*154,\s*60,\s*0\.1\)\) !important;/);
-    assert.doesNotMatch(runtimeSharedCss, /\.fv-runtime-command-member-dot\s*\{/);
-    assert.doesNotMatch(runtimeSharedCss, /\.fv-runtime-command-card\.is-focus-hidden\s*\{/);
 });

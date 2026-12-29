@@ -38,6 +38,12 @@ test('server lib safely loads host dependencies and exposes runtime preflight he
 });
 
 test('docker and vm pages seed runtime preflight into the fatal-banner context and stop on fatal preflight', () => {
+    for (const page of [dockerPage, vmPage]) {
+        const exit = page.indexOf('if ($fvplusRuntimePreflightHasFatal)');
+        const recovery = page.indexOf('scripts/folder.editor.save.js');
+        assert.ok(recovery > 0 && recovery < exit, 'config-only save recovery remains available during a service outage');
+        assert.ok(page.indexOf('scripts/folderviewplus.runtime-snapshot.js') > exit);
+    }
     assert.match(dockerPage, /\$fvplusRuntimePreflight = collectRuntimePreflight\(\$type\);/);
     assert.match(dockerPage, /\$fvplusRuntimePreflightHasFatal = runtimePreflightHasFatal\(\$fvplusRuntimePreflight\);/);
     assert.match(libPhp, /emitJsonBootstrapMeta\('fvplus-runtime-preflight'/);

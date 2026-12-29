@@ -274,7 +274,7 @@ test('backup comparison covers the entire normalized restored preference contrac
         ['dockerStartOrder', { mode: 'custom-batches' }], ['settingsTable', { nameWidth: 'wide' }],
         ['folderDefaults', { sourceName: 'Saved default', profile: { icon: '/fixture/icon.png', settings: {}, actions: [] } }],
         ['hiddenFolderIds', ['hidden']], ['expandedFolderState', { root: true }],
-        ['setupWizardCompleted', true], ['settingsMode', 'advanced'], ['pageViewMode', 'command'], ['themeCompatibilityMode', 'safe']
+        ['setupWizardCompleted', true], ['settingsMode', 'advanced'], ['pageViewMode', 'host'], ['themeCompatibilityMode', 'safe']
     ];
     for (const [key, value] of cases) {
         const updated = utils.normalizePrefs({ ...baseline, [key]: value });
@@ -311,7 +311,7 @@ test('backup preference labels reuse loaded translated UI labels and keep future
         hiddenFolderIds: ['legacy.surface.88ee90bc2e344724', ['hidden']],
         expandedFolderState: ['legacy.surface.0447fe78ffb9f4b1', { root: true }],
         setupWizardCompleted: ['wizard.title', true], settingsMode: ['settings.mode.title', 'advanced'],
-        pageViewMode: ['legacy.surface.400a5dbb2cc39b2e', 'command'],
+        pageViewMode: ['legacy.surface.400a5dbb2cc39b2e', 'host'],
         pageTitle: ['settings.page-title.label', { enabled: true }],
         themeCompatibilityMode: ['legacy.surface.44d40c93c0197c7a', 'safe'],
         dashboard: ['legacy.surface.67b696468610b879', { layout: 'accordion' }],

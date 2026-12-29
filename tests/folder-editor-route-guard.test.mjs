@@ -94,13 +94,13 @@ function editorReads() {
         return folderJs.slice(start, end);
     };
     const run = new Function('window', 'requestClient', `
-        const folderThemeSurfaceBinding = null, folderEditorRegexSelectionApi = null,
+        const reviewingDraft = false, folderThemeSurfaceBinding = null, folderEditorRegexSelectionApi = null,
             folderEditorMemberListApi = null, folderEditorMembersApi = null, folderWebuiProfilesApi = null;
         ${block('const registerFolderEditorModuleTeardown =', 'const resetStatusColorDefaults')}
         const setValidationBannerState = message => { window.failure = message; };
         const startFolderEditorRuntime = async () => {
             registerFolderEditorModuleTeardown();
-            const type = 'vm', cacheBust = 42, utils = { normalizeFolderMap: value => value };
+            const type = 'vm', cacheBust = 42, review = null, utils = { normalizeFolderMap: value => value };
             const createFolderMap = () => ({}), normalizeFolderRecordForEditor = folder => folder;
             const setFolderMapEntry = (map, id, folder) => { map[id] = folder; };
             let allFoldersById = { cached: { name: 'Stale' } }, folderEditorExpectedFolderRevision = 1;

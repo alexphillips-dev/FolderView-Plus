@@ -20,6 +20,10 @@ The adapter owns host integration only. Docker and VM runtimes still own folder 
 
 Hook wrapping is idempotent: rebinding updates the handler without stacking wrappers. Original functions retain their compatibility aliases, their `this` value and arguments are preserved, and adapters can restore the original hook during disposal.
 
+The adapter identifies the name column from the native header or a labeled cell. For VM autostart, it looks for one enabled checkbox and its switch in the same row and cell. Nested controls and detail rows are excluded. Observers drop queued work after their table body is replaced.
+
+Docker checks the saved state against fresh container identities and ownership. VM actions verify every direct member against the native controls before dispatch and read back the saved values afterward. Native VM changes run individually, so a refusal can leave a partially applied set. Check the native switches if verification fails.
+
 ## Diagnostics
 
 The live snapshots are available as:

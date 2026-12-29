@@ -71,6 +71,87 @@ test('rule reorder is immutable and supports both insertion sides without invent
     assert.deepEqual(rules.map(rule=>rule.id), ['a','b','c','d']);
 });
 
+const orderHarness = () => {
+    const rules = [{id:'a'}, {id:'b'}], proposed = [...rules].reverse();
+    const preview = { orderDigest: 'a'.repeat(64), prefsRevision: 3, rows: [], currentOrder: ['a','b'], order: ['b','a'] };
+    const calls = [], state = { revision: 3, signature: 'same', allowed: true };
+    let answer;
+    const dialog = new Promise(resolve => { answer = resolve; });
+    const api = createApi({
+        document: { getElementById: () => ({ addEventListener() {} }) }, getFolderMap: () => ({}),
+        window: { AbortController, addEventListener() {} }, createPredicateValidator: () => ({clear() {}}),
+        ui: {
+            button: () => '', escapeHtml: String, openModal: () => {
+                calls.push('dialog');
+                return { closed: dialog, close: answer, footer: { querySelector: () => ({addEventListener() {}}) } };
+            }
+        },
+        translate: (_key, fallback) => fallback,
+        getRules: () => rules, getRevision: () => state.revision, canReorder: () => state.allowed,
+        inputSignature: () => state.signature, flushPreferences: async () => calls.push('flush'),
+        requestClient: { request: async request => {
+            assert.equal(request.readOnlyPost, true);
+            assert.deepEqual(request.data, {type:'vm', action:'preview_order', order:'["b","a"]'});
+            calls.push('preview');
+            return {ok:true, preview};
+        } },
+        reloadPreferences: async type => calls.push('refresh-' + type),
+        apiPostJson: async (_url, data) => {
+            calls.push('save');
+            if (state.lost) throw new Error('Lost response');
+            assert.deepEqual(data, {type:'vm', action:'save_order', expectedRevision:3,
+                order:'["b","a"]', expectedRuleOrderDigest:preview.orderDigest});
+            return {ok:true, prefs:{autoRules:proposed}, metadata:{prefsRevision:4}};
+        }
+    });
+    return { api, calls, preview, state, answer, move: (next = proposed) => api.reviewOrder('vm', next, 'b') };
+};
+
+test('reviewed rule order guards no-op, repeat, cancel and teardown paths before committing only the confirmed order', async () => {
+    const fixture = orderHarness();
+    await fixture.move([{id:'a'}, {id:'b'}]);
+    assert.deepEqual(fixture.calls, []);
+    const saving = fixture.move();
+    await fixture.move();
+    fixture.answer('save');
+    assert.equal((await saving).metadata.prefsRevision, 4);
+    assert.deepEqual(fixture.calls, ['flush','preview','dialog','flush','save']);
+    for (const reason of ['escape','cancel','dispose']) {
+        const f = orderHarness(), pending = f.move();
+        await new Promise(resolve => setImmediate(resolve));
+        if (reason === 'dispose') f.api.dispose();
+        else f.answer(reason);
+        await pending;
+        assert.deepEqual(f.calls, ['flush','preview','dialog']);
+    }
+});
+
+test('an uncertain rule order save reloads the authoritative preference revision without replaying the write', async () => {
+    const fixture = orderHarness();
+    fixture.state.lost = true;
+    fixture.answer('save');
+    await assert.rejects(fixture.move(), /Lost response/);
+    assert.deepEqual(fixture.calls, ['flush','preview','dialog','flush','save','refresh-vm']);
+});
+
+test('rule order refuses a mismatched server preview or a changed local source while confirmation is open', async () => {
+    for (const patch of [{currentOrder:['b','a']}, {order:['a','b']}, {orderDigest:''}, {prefsRevision:5}, {rows:[{}]}]) {
+        const f = orderHarness();
+        Object.assign(f.preview, patch);
+        await assert.rejects(f.move(), /preview changed/);
+        assert.deepEqual(f.calls, ['flush','preview']);
+    }
+    for (const change of [{revision:4}, {signature:'changed'}, {allowed:false}]) {
+        const f = orderHarness(), pending = f.move();
+        await new Promise(resolve => setImmediate(resolve));
+        Object.assign(f.state, change);
+        f.answer('save');
+        if (change.allowed === false) await pending;
+        else await assert.rejects(pending, /preview changed/);
+        assert.equal(f.calls.includes('save'), false);
+    }
+});
+
 test('saving an open rule edit rejects a changed target but takes unrelated committed changes from the latest list', async () => {
     const nodes = new Map();
     const node = id => {

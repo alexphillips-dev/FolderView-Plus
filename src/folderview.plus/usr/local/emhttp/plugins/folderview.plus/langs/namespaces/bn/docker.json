@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "bn",
         "namespace": "docker",
-        "content-revision": "44481bffa6917a8ce25e70ade5876644d7f60920055737662bb3846ccc30f6f5"
+        "content-revision": "98bf24a4e83d4f8cc2061dbee457a89e7159948452f2efd1eff8084d50911e64"
     },
     "docker.folder.move-reload": "ফোল্ডার কনফিগারেশন পরিবর্তন করা হয়েছে. ফোল্ডারটি আবার সরানোর আগে রিফ্রেশ করুন।",
     "docker.folder.delete-branch-review": "এই শাখায় $1 ফোল্ডার মুছবেন? FolderView Plus প্রথমে একটি ব্যাকআপ সংরক্ষণ করবে।",
@@ -35,7 +35,6 @@
     "docker.update.status-unavailable": "আপডেট স্থিতি অনুপলব্ধ",
     "docker.views.folderview": "ফোল্ডারভিউ",
     "docker.views.host": "হোস্ট তালিকা",
-    "docker.views.command": "আদেশ",
     "docker.privacy.label": "গোপনীয়তা",
     "docker.privacy.options": "গোপনীয়তার বিকল্প",
     "docker.privacy.dialog-label": "ডকার গোপনীয়তা বিকল্প",

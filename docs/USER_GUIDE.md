@@ -43,6 +43,10 @@ Groups create root-level folders using the existing folder creation defaults. Th
 
 The modern folder editor separates controls into General, Members, Preview, Chevron, Status, WebUI Profiles (Docker only), Rules, Actions, and Advanced tabs. The preview is a design preview; the Docker, VM, and Dashboard pages remain the final runtime check.
 
+### Review a conflicting edit
+
+If another save changes the folder configuration while your submission is in flight, select **Review draft** on the original Docker or VM tab. Compare the draft with the saved folder and edit the draft as needed. Submit and confirm the displayed revision to apply it, or use **Keep saved version** to discard the draft. A deleted target cannot be overwritten. Drafts stay in the original tab for up to 30 minutes.
+
 ### Folder icons
 
 In the Docker or VM folder editor, open **General > Icon**. The current icon card shows its preview, name, and source. The picker stays inside the Icon module and opens on **Built-in icons**. Switch to **Icon Packs** or **My uploads** to browse other sources; **Upload** appears only in **My uploads**. Search and choose a thumbnail to preview it, then select **Use icon** to update the editor. Save the folder to persist that choice. The picker's **Cancel** button discards its pending selection and, after **Use icon**, restores the previous applied icon while keeping the picker open. Manual URL/default-icon changes are preserved, and an uploaded file renamed or deleted since selection is not restored. Searches, the selected pack, and browsing positions remain available during the editor session; returning to General selects Built-in icons. On desktop the Icon module matches the neighboring Parent Folder module, with internal scrolling. Smaller screens stack the modules vertically.
@@ -87,11 +91,10 @@ Expanding a folder shows its native Unraid rows. Collapsing it returns to the co
 
 ## Runtime page views
 
-The Docker page View menu provides three supported modes:
+The Docker page View menu offers two views.
 
 - **FolderView** groups native rows into the saved folder hierarchy.
 - **Host list** restores Unraid's normal Docker table without FolderView grouping.
-- **Command** presents a folder-oriented command surface while retaining access to native container actions.
 
 Changing views does not delete folder configuration. Use `Reset view` to clear temporary toolbar filters and return to the normal unfiltered state.
 
@@ -175,7 +178,10 @@ Advanced Auto-Rules are the primary automation system. Rules are evaluated in th
 3. Open **Advanced options** for raw regular expressions or Docker label keys. Label rules support Contains, Starts with, and Exact; an empty Exact value matches any value for that key.
 4. Use **Scan suggestions** to find patterns in existing folders and members, then save only the checked suggestions.
 5. Search the rules table, select rows for bulk enable, disable, delete or export, and use each row's **Actions** menu to edit or move it. Drag the handle to reorder, or focus it and use the Up/Down arrow keys.
-6. Open **Rule Tester** to test one item, inspect conflicts and preview all assignments. Apply previewed assignments only after reviewing the plan.
+   Review the changed priorities and affected items before selecting **Save order**. Cancel keeps the existing order. Changing priority leaves manual assignments in place.
+6. Choose **Check rules** to see matches and first matches. Review rules with missing folders, duplicate conditions, invalid conditions or no current matches. Earlier matching rules can prevent a later rule from winning.
+7. Open **Rule Tester** and preview all assignments. Select **Why is this here?** on a container or VM to inspect its folder path, membership sources and matching rules in priority order. The arrow shows current and proposed manual folders. Labels and folder regexes can still include the item elsewhere.
+8. Filter the results to inspect new assignments, moves, conflicts, blocked items or unmatched items. **Apply assignments** covers every proposed change, including those hidden by a filter. Review the total before confirming.
 
 Legacy folder regex remains compatible for imports and existing installations, but new automation should use Advanced Auto-Rules. See [Migration Guide](MIGRATION_GUIDE.md) before converting legacy regex rules.
 
@@ -215,6 +221,10 @@ Open `Advanced -> Recovery` to:
 - Undo a recent destructive operation when an undo-capable safety snapshot exists.
 
 The Recovery summary shows readiness and policy for the selected source. Select a history row to restore, download, or delete that snapshot. New setups enable scheduled backups every hour with retention of 25 snapshots; existing saved schedules retain their settings. Interval accepts 1–168 hours and retention 1–200. Routine moves, reorders, preference changes, and pins do not create individual snapshots. Restore recovers preferences alongside folders when present; older folder-only snapshots keep current preferences.
+
+Choose **Restore** on a history row to see which folders would be added, changed or removed. **Restore full backup** replaces the listed data and synchronizes Docker start order for Docker backups. To restore just some preferences, check one or more of the available groups. The button changes to **Restore selected settings**. This creates a safety snapshot and leaves folders, templates, privacy controls and native settings in place. Only supported groups with changes appear. **Restore latest** always reviews a full restore.
+
+Portable environment imports show changes to Docker and VM folders, membership, preferences, rules, ordering and themes. Details cover up to 20 affected folders per type. An unavailable inventory means missing references could not be checked. If the source or destination changes before confirmation, run the preview again.
 
 Scheduled due-checks compare folders and saved preferences with the latest usable snapshot. Unchanged or empty configurations show **Skipped** in Advanced Logs with an explanation instead of creating duplicate files. Existing backups and retention remain intact when skipped. Check timestamps and server check history stay in memory and reset at restart; actual backup files remain saved. Backup health recognizes a recent unchanged check without hiding a stopped scheduler. **Create Backup Now** remains an explicit manual backup.
 

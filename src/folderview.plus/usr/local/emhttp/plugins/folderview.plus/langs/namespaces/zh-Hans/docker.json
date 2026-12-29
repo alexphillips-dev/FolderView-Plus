@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "zh-Hans",
         "namespace": "docker",
-        "content-revision": "0079c9e3f3bb6f0525037e993b14c7a25f2cfc0c8820ef2207aefb1c3255328e"
+        "content-revision": "07f41af7665e08e265be7391b989122c2d23936e80517a3e08b2dac4c7fd5180"
     },
     "docker.folder.move-reload": "文件夹配置已更改。再次移动文件夹之前刷新。",
     "docker.folder.delete-branch-review": "删除该分支中的 $1 文件夹吗？ FolderView Plus 将首先保存备份。",
@@ -35,7 +35,6 @@
     "docker.update.status-unavailable": "更新状态不可用",
     "docker.views.folderview": "文件夹视图",
     "docker.views.host": "Unraid 原生列表",
-    "docker.views.command": "命令",
     "docker.privacy.label": "隐私",
     "docker.privacy.options": "隐私选项",
     "docker.privacy.dialog-label": "Docker 隐私选项",

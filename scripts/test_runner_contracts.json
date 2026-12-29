@@ -98,7 +98,6 @@
     { "file": "tests/browser/helpers/folder-editor-webui-layout.mjs", "limit": 100, "owner": "Identity card layout and native Folder WebUI switch alignment with retained disabled URL values" },
     { "file": "tests/browser/helpers/aurora-docker-header-bootstrap.mjs", "limit": 65, "owner": "Aurora header visibility before the main Docker runtime and sampled paint callbacks" },
     { "file": "tests/browser/helpers/docker-folder-status-width.mjs", "limit": 80, "owner": "Docker folder status text width across native and Aurora styles without dropdown overlap" },
-    { "file": "tests/browser/cases/engine-runtime-facts.mjs", "limit": 50, "owner": "canonical update facts in Command overview and member cards" },
     { "file": "tests/browser/helpers/docker-config-fixture-state.mjs", "limit": 50, "owner": "shared Docker fixture configuration snapshots and atomic revision guards" },
     { "file": "tests/browser/helpers/docker-hierarchy-move-interactions.mjs", "limit": 50, "owner": "native hierarchy menu and interaction fixture adapters" },
     { "file": "tests/browser/cases/engine-identity.mjs", "limit": 69, "owner": "production preview identity and native action regression" },
@@ -135,7 +134,8 @@
     { "file": "tests/browser/cases/folder-editor-diagnostics.mjs", "limit": 110, "owner": "Editor capture lifecycle, Settings bundle persistence, layout evidence and privacy", "requiredImports": ["../helpers/icon-browser-host.mjs", "../helpers/folder-editor-settings-host.mjs"] },
     { "file": "tests/browser/helpers/folder-editor-settings-host.mjs", "limit": 70, "owner": "Production folder markup and section lifecycle fixture" },
     { "file": "tests/browser/helpers/folder-editor-dependencies.mjs", "limit": 165, "owner": "Production form event dependency updates, native switch usability and Cancel versus Submit persistence" },
-    { "file": "tests/browser/cases/folder-editor-status.mjs", "limit": 25, "owner": "Status tab layout and late Docker Health hydration cases" },
+    { "file": "tests/browser/cases/folder-editor-status.mjs", "limit": 25, "owner": "Status layout, late Docker Health hydration and background saves", "requiredImports": ["../helpers/folder-editor-background.mjs"] },
+    { "file": "tests/browser/helpers/folder-editor-background.mjs", "limit": 110, "owner": "Loopback folder save dispatch, navigation, private pending status and confirmation" },
     { "file": "tests/browser/cases/folder-editor-advanced.mjs", "limit": 20, "owner": "Advanced tab native toggle and paired field layout case", "requiredImports": ["../helpers/folder-editor-advanced-layout.mjs"] },
     { "file": "tests/browser/helpers/folder-editor-advanced-layout.mjs", "limit": 125, "owner": "Advanced native switch geometry, paired responsive fields and retained draft values" },
     { "file": "tests/browser/helpers/folder-editor-status-layout.mjs", "limit": 145, "owner": "Native Accent and Lock geometry, responsive Status layout and retained draft values" },
@@ -185,7 +185,7 @@
     { "file": "tests/browser/cases/docker-folder-feedback.mjs", "limit": 108, "owner": "Docker folder action feedback and accessible status breakdown across navigation", "requiredImports": ["../helpers/docker-folder-menu-host.mjs"] },
     { "file": "tests/browser/cases/vm-runtime-recovery.mjs", "limit": 213, "owner": "Mounted VM runtime recovery, native ordering and Quick Finder parity", "requiredImports": ["../helpers/filter-view-settings-host.mjs", "./vm-runtime-row-recovery.mjs", "./vm-column-stability.mjs"] },
     { "file": "tests/browser/cases/vm-column-stability.mjs", "limit": 120, "owner": "VM folder column stability under native button styling, grouping, theme and viewport changes", "requiredImports": ["../helpers/filter-view-settings-host.mjs"] },
-    { "file": "tests/browser/cases/vm-runtime-row-recovery.mjs", "limit": 95, "owner": "VM row identity, empty inventory, and failed folder isolation" },
+    { "file": "tests/browser/cases/vm-runtime-row-recovery.mjs", "limit": 135, "owner": "VM row identity, empty inventory, and failed folder isolation" },
     { "file": "tests/browser/helpers/docker-folder-menu-host.mjs", "limit": 50, "owner": "synthetic Docker folder context markup with production actions", "requiredImports": ["./docker-hierarchy-move-host.mjs"] },
     { "file": "scripts/lib/fixture-browser-config.mjs", "limit": 30, "owner": "fixture environment configuration" },
     { "file": "scripts/lib/fixture-browser-profile.mjs", "limit": 30, "owner": "explicit browser fixture profiles with full-suite preservation" },
@@ -226,6 +226,7 @@
     { "file": "tests/browser/cases/settings-rules.mjs", "limit": 230, "owner": "production Settings rule saves, matching and responsive workspace", "requiredImports": ["./settings-rule-predicate-validation.mjs", "../helpers/settings-rules-fixture.mjs"] },
     { "file": "tests/browser/cases/settings-rule-predicate-validation.mjs", "limit": 46, "owner": "Authoritative rule validation, transport retry, and cached Settings lifecycle" },
     { "file": "tests/browser/helpers/settings-rules-fixture.mjs", "limit": 76, "owner": "Fixture host and guarded request routes for Rules browser cases" },
+    { "file": "tests/browser/helpers/settings-rule-review.mjs", "limit": 58, "owner": "Rule health and guarded priority review fixtures" },
     { "file": "tests/browser/cases/settings-global-exclusion.mjs", "limit": 40, "owner": "global exclusion create and edit through the production Rules workspace" },
     { "file": "tests/browser/helpers/settings-workspace-controls.mjs", "limit": 50, "owner": "shared source tab parity, icon centering and Rules page expansion" },
     { "file": "tests/browser/cases/settings-alerts-health.mjs", "limit": 100, "owner": "fixture Settings alerts and health details" },
@@ -375,8 +376,7 @@
         "tests/browser/cases/settings-appearance-validation.mjs",
         "tests/browser/cases/settings-appearance-alpha.mjs",
         "tests/browser/cases/settings-appearance-scroll.mjs",
-        "tests/browser/cases/engine-identity.mjs",
-        "tests/browser/cases/engine-runtime-facts.mjs"
+        "tests/browser/cases/engine-identity.mjs"
       ],
       "supportFiles": [
         "tests/browser/helpers/folder-hover-motion.mjs",
@@ -417,12 +417,14 @@
         "tests/browser/helpers/folder-editor-settings-host.mjs",
         "tests/browser/helpers/folder-editor-dependencies.mjs",
         "tests/browser/helpers/folder-editor-status-layout.mjs",
+        "tests/browser/helpers/folder-editor-background.mjs",
         "tests/browser/helpers/folder-editor-advanced-layout.mjs",
         "tests/browser/helpers/folder-editor-health-hydration.mjs",
         "tests/browser/helpers/folder-action-settings-host.mjs",
         "tests/browser/helpers/folderview3-host.mjs",
         "tests/browser/helpers/settings-workspace-controls.mjs",
         "tests/browser/helpers/settings-rules-fixture.mjs",
+        "tests/browser/helpers/settings-rule-review.mjs",
         "tests/browser/helpers/quick-finder-toolbar.mjs",
         "tests/browser/helpers/quick-finder-privacy.mjs",
         "tests/browser/helpers/quick-finder-sizing.mjs",
@@ -455,10 +457,10 @@
         "tests/browser/helpers/icon-pack-filters.mjs",
         "tests/browser/helpers/host-theme.mjs"
       ],
-      "testCount": 285,
-      "assertionCount": 2996,
-      "pageEvaluateCount": 1046,
-      "orderedTitleSha256": "81d77c4faffdc3816242590f4a5e1d36082793c3fd117fc1aab7ad0636778296"
+      "testCount": 288,
+      "assertionCount": 3052,
+      "pageEvaluateCount": 1049,
+      "orderedTitleSha256": "00ea3fd26aa0010301af3fa23d7aa558616b0d02e8dad0f2c4b587add32c516c"
     }
   }
 }

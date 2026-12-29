@@ -3,8 +3,15 @@
         "catalog-version": "2026.08.10.1",
         "locale": "zh-Hans",
         "namespace": "editor",
-        "content-revision": "d974397e72b0daad3649f7d189eb8104f32adc5a390ad4ff38f978384018ebd6"
+        "content-revision": "83cb62db29d5cdc8b2363076a8b71ca256768e57ba17dea240fed8506ae02c12"
     },
+    "editor.recovery.update": "将您的草稿与修订版 $1 处保存的文件夹进行比较。审核后提交替换保存的文件夹。",
+    "editor.recovery.create": "该草案将在修订版 $1 中创建一个新文件夹。提交前先检查一下。",
+    "editor.recovery.keep": "保留保存的版本",
+    "editor.recovery.unavailable": "该草稿或其原始文件夹不可用。返回选项卡以检查保存情况。没有进行任何更改。",
+    "editor.recovery.confirm-update": "将修订版 $1 处保存的文件夹替换为这些更改？",
+    "editor.recovery.confirm-create": "使用修订版 $1 从此草稿创建一个新文件夹？",
+    "editor.recovery.review": "审查草案",
     "editor.settings.information-about": "有关 $1 的信息",
     "editor.actions.add-custom": "添加自定义操作",
     "editor.actions.standard": "标准",

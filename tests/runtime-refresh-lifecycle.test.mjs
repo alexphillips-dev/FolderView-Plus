@@ -88,7 +88,7 @@ test('scheduled refresh awaits true, false, rejection and missing/disabled API o
             },
             refreshDockerRuntimeStateFromPhp: async options => { calls.push(['php', options.liveUpdateStatus]); return true; }
         });
-        const refresh = loadMain('refreshDockerRuntimeStateInPlace', 'const readDockerHostOrderFromDom =', scope);
+        const refresh = loadMain('refreshDockerRuntimeStateInPlace', 'const waitForDockerRenderFrame =', scope);
         assert.equal(await refresh({ apiMethod: 'tick', liveUpdateStatus: true }), true);
         assert.equal(calls.filter(([kind]) => kind === 'php').length, outcome === 'true' ? 0 : 1, outcome);
     }
@@ -99,7 +99,7 @@ test('configuration replacement handled by API tick does not also invoke PHP fal
     const item = fixture({ readConfigSnapshot: async () => ({ revisions: { folder: 2 } }),
         isConfigCurrent: () => false, requestStructuralRefresh: () => { structural++; } });
     const integration = createIntegration(item.deps);
-    const refresh = loadMain('refreshDockerRuntimeStateInPlace', 'const readDockerHostOrderFromDom =', mainScope({
+    const refresh = loadMain('refreshDockerRuntimeStateInPlace', 'const waitForDockerRenderFrame =', mainScope({
         getDockerApiIntegration: () => integration,
         refreshDockerRuntimeStateFromPhp: async () => { php++; return true; }
     }));
@@ -116,7 +116,7 @@ test('concurrent container lifecycle requests reach API refresh with their own i
         } }),
         refreshDockerRuntimeStateFromPhp: () => assert.fail('successful API refresh must not fall back to PHP')
     });
-    const refresh = loadMain('refreshDockerRuntimeStateInPlace', 'const readDockerHostOrderFromDom =', scope);
+    const refresh = loadMain('refreshDockerRuntimeStateInPlace', 'const waitForDockerRenderFrame =', scope);
     const first = refresh({ preserveGroupedDom: true, containerId: 'first' });
     const second = refresh({ preserveGroupedDom: true, containerId: 'second' });
     await new Promise((resolve) => setImmediate(resolve));
@@ -132,7 +132,7 @@ test('late API outcome cannot start PHP fallback after disposal, a new render or
         const pending = deferred(); let php = 0;
         const scope = mainScope({ getDockerApiIntegration: () => ({ refresh: () => pending.promise }),
             refreshDockerRuntimeStateFromPhp: async () => { php++; return true; } });
-        const refresh = loadMain('refreshDockerRuntimeStateInPlace', 'const readDockerHostOrderFromDom =', scope);
+        const refresh = loadMain('refreshDockerRuntimeStateInPlace', 'const waitForDockerRenderFrame =', scope);
         const running = refresh();
         await new Promise((resolve) => setImmediate(resolve));
         if (invalidation === 'disposal') scope.dockerRuntimePageDisposed = true;
@@ -189,7 +189,7 @@ test('PHP runtime responses do not publish or trigger native fallback after disp
 test('older PHP refresh cannot overwrite a newer refresh and stale follow-up timers do not fetch', async () => {
     const first = deferred(), second = deferred(); let request = 0;
     const item = phpScope({ pluginRequestClient: { getJson: () => (++request === 1 ? first.promise : second.promise) } });
-    const refresh = loadMain('refreshDockerRuntimeStateFromPhp', 'const readDockerHostOrderFromDom =', item.scope, 'refreshDockerRuntimeStateInPlace');
+    const refresh = loadMain('refreshDockerRuntimeStateFromPhp', 'const waitForDockerRenderFrame =', item.scope, 'refreshDockerRuntimeStateInPlace');
     const older = refresh({ apiFirst: false });
     await new Promise((resolve) => setImmediate(resolve));
     const newer = refresh({ apiFirst: false, followupDelayMs: 10 });

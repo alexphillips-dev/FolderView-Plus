@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "nb",
         "namespace": "common",
-        "content-revision": "87b7580fc8268de382ec107b950c599379313eb25c1e5fc4327d0358c608e98c"
+        "content-revision": "c8f578a3a0e544f98c37e5b1a938c0bf0b97a9520968106ef09825c1a43a406f"
     },
     "common.unassigned-group.title": "Ikke-tilordnede elementer",
+    "common.runtime.autostart-unconfirmed": "Autostart kunne ikke bekreftes. Sjekk de opprinnelige bryterne før du prøver igjen.",
     "runtime.action.requests-result": "$1 godtatt · $2 mislyktes",
     "runtime.action.user-script-failed": "User Scripts kunne ikke starte denne handlingen. Kontroller at programtillegget og skriptet er tilgjengelige.",
     "common.labels.optional": "Valgfritt",

@@ -41,6 +41,26 @@ test('health dialog escapes folder and reason content and preserves its filter a
     assert.deepEqual(filtered, ['docker', 'warn']);
 });
 
+test('health details omit stale references and retain the shared unknown state', () => {
+    const health = require('../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folderviewplus.settings-health.js');
+    const { getFolderMemberStatus } = health.createApi({ getItemRuntimeStateKind: (_type, item) => item.state });
+    let dialog;
+    const api = createApi({
+        swal: options => { dialog = options; }, getFolderMemberStatus,
+        getFolderMap: () => ({ a: { name: 'Fixture' } }),
+        getEffectiveMemberSnapshot: () => ({ a: { members: ['gone', 'new', 'changing'], liveMembers: ['changing'] } }),
+        getInfoByType: () => ({ new: { state: 'started', update: true }, changing: { state: 'unknown' } }),
+        evaluateDockerFolderHealth: (_folder, members, counts, updates) => {
+            assert.equal(members, 1);
+            assert.deepEqual(counts, { started: 0, paused: 0, stopped: 0, unknown: 1 });
+            assert.equal(updates, 0);
+            return { text: 'Unknown', policy: {} };
+        }
+    });
+    api.showFolderHealthBreakdown('docker', 'a');
+    assert.match(dialog.text, /0 stopped · Unknown 1/);
+});
+
 test('health details handles absent reasons, missing folders and VM availability', () => {
     const dialogs = [];
     const api = createApi({

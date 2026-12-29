@@ -9,13 +9,14 @@
     const summarize = (entries) => Object.values(entries || {}).reduce((counts, entry) => {
         if (!entry || typeof entry !== 'object') return counts;
         counts.total++;
-        if (entry.state !== true) counts.stopped++;
+        if (typeof entry.state !== 'boolean') counts.unknown = (counts.unknown || 0) + 1;
+        else if (!entry.state) counts.stopped++;
         else if (entry.pause === true) counts.paused++;
         else counts.running++;
         if (entry.update === true) counts.updates++;
         return counts;
     }, { running: 0, stopped: 0, paused: 0, updates: 0, total: 0 });
-    const eligible = (entry, action) => !!entry && ({ start: !entry.state, stop: !!entry.state,
+    const eligible = (entry, action) => typeof entry?.state === 'boolean' && ({ start: !entry.state, stop: !!entry.state,
         pause: !!entry.state && !entry.pause, resume: !!entry.state && !!entry.pause, restart: true })[action] === true;
     const matchesState = (entry, action) => !!entry && ({ start: entry.state === true && entry.pause !== true,
         stop: entry.state === false, pause: entry.state === true && entry.pause === true,
@@ -63,11 +64,12 @@
             const labels = { running: surfaceT('legacy.surface.f4ccae29e1bb0c20', 'Running'),
                 stopped: surfaceT('legacy.surface.1a4f630ac1b69fd0', 'Stopped'),
                 paused: surfaceT('legacy.surface.e159b06187d369a0', 'Paused'),
+                ...(data.counts.unknown ? { unknown: surfaceT('common.runtime.unknown', 'Unknown') } : {}),
                 updates: surfaceT('docker.feedback.updates-available', 'Updates available') };
             for (const key of Object.keys(labels)) {
                 const row = node('div', 'fv-docker-status-detail fv-ui-progress-copy');
                 const label = node('span', '', labels[key]);
-                const dot = node('i', `fv-ui-badge is-${({ running: 'success', stopped: 'danger', paused: 'warning', updates: 'info' })[key]} fa fa-circle`);
+                const dot = node('i', `fv-ui-badge is-${({ running: 'success', stopped: 'danger', paused: 'warning', unknown: 'warning', updates: 'info' })[key]} fa fa-circle`);
                 dot.setAttribute('aria-hidden', 'true'); label.prepend(dot, doc.createTextNode(' '));
                 row.append(label, node('strong', '', data.counts[key]));
                 tip.append(row);

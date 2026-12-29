@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "nb",
         "namespace": "docker",
-        "content-revision": "0fa0197cef314144f59222a8c1f8fc611aa56956856c89d885e56a2622bfa223"
+        "content-revision": "ebb3321f76db20010ec7413a568da004de0d60417327187a608bb6e53e2acee2"
     },
     "docker.folder.move-reload": "Mappekonfigurasjon endret. Oppdater før du flytter mappen igjen.",
     "docker.folder.delete-branch-review": "Vil du slette $1 mapper i denne grenen? FolderView Plus vil lagre en sikkerhetskopi først.",
@@ -35,7 +35,6 @@
     "docker.update.status-unavailable": "Oppdateringsstatus utilgjengelig",
     "docker.views.folderview": "Mappevisning",
     "docker.views.host": "Vertsliste",
-    "docker.views.command": "Kommando",
     "docker.privacy.label": "Personvern",
     "docker.privacy.options": "Personvernalternativer",
     "docker.privacy.dialog-label": "Personvernalternativer for Docker",

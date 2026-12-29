@@ -3,8 +3,15 @@
         "catalog-version": "2026.08.10.1",
         "locale": "hu",
         "namespace": "editor",
-        "content-revision": "d4270f990698ac5e06fdb8aa166cc3d5f30a1c7e5943c0dbb6ffb557a95e7e1d"
+        "content-revision": "adca0be0bbc037331fddf487458da2b7218b49848ab98b348a27d483f792b302"
     },
+    "editor.recovery.update": "Hasonlítsa össze a piszkozatot a mentett mappával a $1 verzióban. Küldje el a mentett mappa cseréjéhez az ellenőrzés után.",
+    "editor.recovery.create": "Ez a piszkozat egy új mappát hoz létre a $1 verzióban. Beküldés előtt tekintse át.",
+    "editor.recovery.keep": "A mentett verzió megtartása",
+    "editor.recovery.unavailable": "Ez a piszkozat vagy az eredeti mappa nem érhető el. Térjen vissza a lapra a mentés ellenőrzéséhez. Nem történt változtatás.",
+    "editor.recovery.confirm-update": "Lecseréli a mentett mappát a $1 változatnál ezekkel a változtatásokkal?",
+    "editor.recovery.confirm-create": "Létrehoz egy új mappát ebből a piszkozatból a $1 változat használatával?",
+    "editor.recovery.review": "Tekintse át a tervezetet",
     "editor.settings.information-about": "Információ a következőről: $1",
     "editor.actions.add-custom": "Egyéni művelet hozzáadása",
     "editor.actions.standard": "Szabványos",

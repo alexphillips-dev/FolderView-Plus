@@ -3,8 +3,15 @@
         "catalog-version": "2026.08.10.1",
         "locale": "hr",
         "namespace": "editor",
-        "content-revision": "c21da336c3c28a55365d979357ce5c968e51235191eca788648b778e94293b02"
+        "content-revision": "112ba5b379efb74f3cd071fe72b7d84404cc5c016aec9ad045b9927c68001534"
     },
+    "editor.recovery.update": "Usporedite svoj nacrt sa spremljenom mapom u reviziji $1. Pošaljite da zamijenite spremljenu mapu nakon pregleda.",
+    "editor.recovery.create": "Ovaj nacrt bi stvorio novu mapu u reviziji $1. Pregledajte ga prije slanja.",
+    "editor.recovery.keep": "Zadrži spremljenu verziju",
+    "editor.recovery.unavailable": "Ova skica ili njezina izvorna mapa nisu dostupni. Vratite se na karticu da provjerite spremanje. Nikakve promjene nisu napravljene.",
+    "editor.recovery.confirm-update": "Zamijeniti spremljenu mapu u reviziji $1 ovim promjenama?",
+    "editor.recovery.confirm-create": "Napraviti novu mapu iz ove skice pomoću revizije $1?",
+    "editor.recovery.review": "Pregledajte nacrt",
     "editor.settings.information-about": "Informacije o $1",
     "editor.actions.add-custom": "Dodajte prilagođenu radnju",
     "editor.actions.standard": "Standardno",

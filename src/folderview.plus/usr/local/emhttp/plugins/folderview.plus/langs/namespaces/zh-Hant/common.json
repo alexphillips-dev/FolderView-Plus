@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "zh-Hant",
         "namespace": "common",
-        "content-revision": "d0186c91850836f08bc481d3c35619d2f1ce2cad719ea3f6149696ac7491afa0"
+        "content-revision": "0fc65bafc9c3690f35d8a48df2311fe3c53cbccd0a8a87f0d97006f32ace9d3c"
     },
     "common.unassigned-group.title": "未分組的項目",
+    "common.runtime.autostart-unconfirmed": "無法確認自動啟動。在重試之前檢查本機開關。",
     "runtime.action.requests-result": "已接受 $1 項 · 失敗 $2 項",
     "runtime.action.user-script-failed": "User Scripts 無法啟動此動作。請確認外掛程式和指令碼可用。",
     "common.labels.optional": "可選",

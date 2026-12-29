@@ -110,7 +110,11 @@ test('defaults submit saves only the transferable profile with revision checking
             buildFolderPayloadFromForm: () => ({ name: '', containers: ['private-member'], settings: { preview: 2, webui_profiles: [{ id: 'private' }] }, icon: '/icon.png', actions: [] }),
             activeFolderEditorFolderId: '', folderId: '', type: 'docker', allFoldersById: {},
             getFolderSettingsTransferApi: () => transfer, folderEditorTypePrefs: { _metadata: { prefsRevision: 7 } },
-            securePost: async (url, payload) => { calls.push({ url, payload }); if (reject) throw new Error('Conflict'); },
+            securePost: async (url, payload) => {
+                calls.push({ url, payload });
+                if (reject) throw new Error('Conflict');
+                return { ok: true, metadata: { prefsRevision: 8 } };
+            },
             suppressUnloadPrompt: false, location, extractAjaxErrorMessage: (error) => error.message, alert: () => {},
             recordFolderEditorSubmitDiagnostics: () => {}
         };

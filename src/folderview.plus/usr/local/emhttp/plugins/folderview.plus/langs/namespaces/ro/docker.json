@@ -3,7 +3,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ro",
         "namespace": "docker",
-        "content-revision": "fb41b60ac41d2f19bbf3b15676dee10135bbe73729361afc5156e22ee6b84b34"
+        "content-revision": "78828dabf90c7c522b2cc876c6cbdc806655c1654441e031f3cda526043c8886"
     },
     "docker.folder.move-reload": "Configurația folderului a fost schimbată. Actualizați înainte de a muta folderul din nou.",
     "docker.folder.delete-branch-review": "Ștergeți dosarele $1 din această ramură? FolderView Plus va salva mai întâi o copie de rezervă.",
@@ -35,7 +35,6 @@
     "docker.update.status-unavailable": "Starea actualizării nu este disponibilă",
     "docker.views.folderview": "FolderView",
     "docker.views.host": "Lista gazdă",
-    "docker.views.command": "Comandă",
     "docker.privacy.label": "Confidențialitate",
     "docker.privacy.options": "Opțiuni de confidențialitate",
     "docker.privacy.dialog-label": "Docker opțiuni de confidențialitate",

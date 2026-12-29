@@ -74,7 +74,7 @@ export const verifyFolderEditorDependencies = async (page, baseUrl, { eventSourc
                 const endpoint = `${baseUrl}/plugins/folderview.plus/server/update.php`;
                 await page.route(endpoint, route => {
                     stored = JSON.parse(route.request().postDataJSON().content); writes++;
-                    return route.fulfill({ json: { metadata: { folderRevision: 2 } } });
+                    return route.fulfill({ json: { ok: true, metadata: { folderRevision: 2 } } });
                 });
                 try {
                     await openEditor(page, baseUrl, type, null, eventSource);

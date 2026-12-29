@@ -5,7 +5,11 @@ import { installHost } from './host-theme.mjs';
 
 export const exerciseDockerDetailHydration = async ({ page, themeInstaller = installHost }) => {
     for (const themed of [false, true]) {
-        const host = createProductionPerfFixture(process.cwd(), { folders: 2, members: 6 });
+        const syncs = [];
+        const host = createProductionPerfFixture(process.cwd(), { folders: 2, members: 6, syncOrder: payload => {
+            syncs.push(payload);
+            return { ok: true, syncOutcome: 'synced' };
+        } });
         await new Promise(resolve => host.server.listen(0, '127.0.0.1', resolve));
         const origin = `http://127.0.0.1:${host.server.address().port}`;
         const hostPattern = `${origin}/fixture-host.js*`, snapshotPattern = `${origin}/plugins/folderview.plus/server/runtime_snapshot.php*`;
@@ -18,6 +22,7 @@ export const exerciseDockerDetailHydration = async ({ page, themeInstaller = ins
             });
             await page.route(snapshotPattern, async route => {
                 const response = await route.fetch(), data = await response.json();
+                if (themed) data.metadata = { ...data.metadata, folderRevision: 3, pendingDockerOrderRevision: 2 };
                 const full = new URL(route.request().url()).searchParams.get('mode') === 'full';
                 if (data.runtime) data.runtime = Object.fromEntries(Object.entries(data.runtime).map(([name, entry]) => {
                     const labels = { 'net.unraid.docker.managed': 'dockerman', scope: full ? 'detail' : 'state' };
@@ -61,6 +66,12 @@ export const exerciseDockerDetailHydration = async ({ page, themeInstaller = ins
             assert.equal(result.details.missingCount, 1);
             assert.equal(result.details.imageConflictCount, 5);
             assert.equal(result.details.labelConflictCount, 5);
+            assert.equal(syncs.length, themed ? 1 : 0, 'only pending editor order triggers one protected sync');
+            if (themed) {
+                assert.equal(syncs[0].get('type'), 'docker');
+                assert.equal(syncs[0].get('pendingDockerOrderRevision'), '2');
+                assert.match(syncs[0].get('_fv_nonce'), /^[a-f0-9]{64}$/);
+            }
         } finally {
             releaseDetails();
             await page.goto('about:blank');

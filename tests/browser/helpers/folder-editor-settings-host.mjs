@@ -10,7 +10,7 @@ export const mountSettingsEditor = async (page, baseUrl, type, eventSource = sou
         eventSource.match(/const scheduleEditorRecalculation = \(delayMs = 0\) => \{[\s\S]*?\n\};/)[0],
         eventSource.match(/\$\(form\)\.on\('input change', ':input', \(event\) => \{[\s\S]*?\n    \}\);/)[0]].join('\n');
     const inputDelay = Number(eventSource.match(/const EDITOR_INPUT_RECALC_DEBOUNCE_MS = (\d+);/)[1]);
-    const markup = fs.readFileSync(`${plugin}/Folder.page`, 'utf8').match(/<form\b[\s\S]*?<\/form>/)[0].replace(/<\?php[\s\S]*?\?>/g, '');
+    const markup = fs.readFileSync(`${plugin}/Folder.page`, 'utf8').match(/<div id="fvFolderSaveStatus"[\s\S]*?<\/form>/)[0].replace(/<\?php[\s\S]*?\?>/g, '');
     await page.route(`${baseUrl}/folder-editor`, route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Folder settings</title><link rel="stylesheet" href="/plugin/styles/theme.tokens.css"><link rel="stylesheet" href="/plugin/styles/csp.utilities.css"><link rel="stylesheet" href="/plugin/styles/folder.css"></head><body><script src="/vendor/jquery.js"></script></body></html>' }));
     await page.goto(`${baseUrl}/folder-editor`);
     await page.route('**/plugins/dynamix.docker.manager/images/question.png', route => route.fulfill({ path: `${plugin}/images/folder-icon.png` }));

@@ -1384,6 +1384,9 @@ const getFolderEditorStateApi = () => {
         $,
         getForm,
         getInitialSnapshot: () => initialSnapshot,
+        getUpdateTarget: () => !editingFolderDefaults && !folderEditorMissingTarget && activeFolderEditorFolderId
+            && Number.isSafeInteger(folderEditorExpectedFolderRevision)
+            ? { id: activeFolderEditorFolderId, type, expectedRevision: folderEditorExpectedFolderRevision } : null,
         setInitialSnapshot: (value) => {
             initialSnapshot = String(value || '');
         },
@@ -1642,9 +1645,8 @@ const getFolderEditorPreviewRuntimeApi = () => {
 };
 
 const markUnsavedIndicatorDirty = () => {
-    if (!initialSnapshot) {
-        return;
-    }
+    if (!initialSnapshot) return;
+    getFolderEditorStateApi()?.prepareUpdate?.();
     $('#unsavedIndicator').show();
 };
 
@@ -3740,7 +3742,7 @@ const refreshParentFolderChooser = (foldersMap, selectedParentId = '', blockedId
 
 const normalizeChildFolderOrder = (value) => folderEditorMemberListModule.normalizeChildFolderOrder(value);
 const getActiveFolderIdForChildOrdering = () => String(activeFolderEditorResolvedFolderId || activeFolderEditorFolderId || folderId || '').trim();
-const getChildFolderOrderIds = () => getFolderEditorMemberListApi().getChildFolderOrderIds();
+const getChildFolderOrderIds = () => activeFolderEditorFolderId ? getFolderEditorMemberListApi().getChildFolderOrder() : [];
 const updateList = (afterRender = null) => {
     const memberList = getFolderEditorMemberListApi();
     memberList.updateList(() => {
@@ -3780,6 +3782,7 @@ const buildFolderPayloadFromForm = (e) => {
     const normalizedChildFolderPreviewDepth = normalizeChildFolderPreviewDepth(e.preview_child_folder_depth?.value);
     const normalizedDropdownStyle = normalizeDropdownStyle(e.dropdown_style.value.toString());
     const includedMemberNames = getExplicitMemberNames();
+    const childOrder = getChildFolderOrderIds();
     const nextHiddenPreviewMembers = $('table.sortable > tbody > tr').map((_, row) => {
         const $row = $(row);
         const name = String($row.attr('data-name') || '').trim();
@@ -3824,8 +3827,8 @@ const buildFolderPayloadFromForm = (e) => {
             preview_text_width: e.preview_text_width.value,
             preview_grayscale: e.preview_grayscale.checked,
             preview_hide_nested_items: e.preview_hide_nested_items.checked,
-            child_folder_order: getChildFolderOrderIds(),
-            childFolderOrder: getChildFolderOrderIds(),
+            child_folder_order: childOrder,
+            childFolderOrder: childOrder,
             preview_child_folder_depth: normalizedChildFolderPreviewDepth,
             previewChildFolderDepth: normalizedChildFolderPreviewDepth,
             preview_webui: e.preview_webui.checked,

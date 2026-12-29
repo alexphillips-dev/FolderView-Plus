@@ -44,8 +44,27 @@ fvplus_json_try(function (): ?array {
             });
         });
     }
+    // The mutation guard holds the configuration lock through both native sync and acknowledgement.
+    $pending = $_POST['pendingDockerOrderRevision'] ?? null;
+    if ($pending !== null) {
+        if ($type !== 'docker' || !is_string($pending) || !preg_match('/^[1-9][0-9]{0,18}$/D', $pending)) {
+            throw new InvalidArgumentException('Invalid folder revision.');
+        }
+        $metadata = readConfigMetadata($type);
+        if ((string)($metadata['pendingDockerOrderRevision'] ?? '') !== $pending) {
+            return ['type' => $type, 'syncOutcome' => 'superseded'];
+        }
+    }
     $sync = fvplusRespondToDockerOrderSync($type, true);
     if ($sync === null) return null;
+    if ($pending !== null && in_array($sync['syncOutcome'], ['synced', 'unmanaged'], true)) {
+        // Native sync may have reconciled configuration. Never replace newer metadata.
+        $metadata = readConfigMetadata($type, false);
+        if ((string)($metadata['pendingDockerOrderRevision'] ?? '') === $pending) {
+            unset($metadata['pendingDockerOrderRevision']);
+            writeConfigMetadata($type, $metadata);
+        }
+    }
     unset($sync['preview']);
     return ['type' => $type, ...$sync];
 });

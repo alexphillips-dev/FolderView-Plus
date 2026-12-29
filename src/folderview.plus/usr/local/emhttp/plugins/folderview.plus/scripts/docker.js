@@ -981,7 +981,13 @@ const getDockerRuntimeActionsApi = () => {
     }
     return dockerRuntimeActionsApi;
 };
+const resumeDockerEditorOrder = dockerRuntimeActionsModule?.createEditorOrderSync?.({
+    requestClient: pluginRequestClient,
+    confirm: (options) => window.FolderViewPlusUI.confirm(options),
+    isPageCurrent: () => !dockerRuntimePageDisposed
+}) || (() => {});
 const buildDockerIsolatedViewDeps = () => ({
+    resumeDockerEditorOrder,
     window,
     document,
     $,
@@ -3674,6 +3680,11 @@ const restoreDockerNativeHostList = async (requestBundle = null) => {
         removedDuplicateRows: duplicateRows.length,
         nativeOrderCount: nativeOrder.length
     });
+    void Promise.resolve(requestBundle?.render?.[3]).then((payload) => {
+        if (requestBundle?.generation === dockerBootstrapGeneration) {
+            void resumeDockerEditorOrder(parseJsonPayloadSafe(payload)?.metadata?.pendingDockerOrderRevision);
+        }
+    }).catch(() => {});
     return {
         restoredRows: orderedRows.length,
         removedFolders: folderRows.length,
@@ -4926,6 +4937,7 @@ const createFolders = async () => {
     });
     dockerRuntimePerformanceTelemetry?.sampleDom?.('folders-grouped');
     void getDockerApiIntegration()?.prepare?.({ refresh: true }).catch(() => {});
+    if (isCurrent()) void resumeDockerEditorOrder(prefsResponse?.metadata?.pendingDockerOrderRevision);
     } catch (error) {
     if (!isCurrent()) return false;
     reportDockerFatalRuntimeError(error, {

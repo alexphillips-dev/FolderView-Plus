@@ -939,7 +939,7 @@
       "dependsOn": ["server/lib.storage.php", "server/lib.config-write.php", "server/lib.backup-snapshots.php", "server/lib.environment-transaction.php", "server/lib.docker-order.php", "server/lib.webui-profiles.php", "server/lib.webui-profile-limits.php", "server/lib.folder-batch-order.php", "server/lib.folder-batch-operations.php", "server/lib.folder-settings-transfer.php"],
       "compatibilityGlobals": [],
       "loadedBy": "server/lib.php",
-      "functionInventory": { "count": 8, "sha256": "9e71eaad8e5b2991174348d1c2f755f35aab204ac1e5de6d67bcd41fb90fe821" }
+      "functionInventory": { "count": 10, "sha256": "588f48309f60cc8205d279e724201409a06501d734ba685d918269a55603577e" }
     },
     {
       "file": "server/lib.custom-icon-storage.php",

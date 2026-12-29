@@ -456,7 +456,7 @@
         "tests/browser/helpers/host-theme.mjs"
       ],
       "testCount": 285,
-      "assertionCount": 2996,
+      "assertionCount": 3006,
       "pageEvaluateCount": 1046,
       "orderedTitleSha256": "81d77c4faffdc3816242590f4a5e1d36082793c3fd117fc1aab7ad0636778296"
     }

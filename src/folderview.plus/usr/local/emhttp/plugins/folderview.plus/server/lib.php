@@ -1727,15 +1727,15 @@
         return $next;
     }
 
-    function writeRawFolderMap(string $type, array $folders, bool $replaceHierarchy = false): array {
+    function writeRawFolderMap(string $type, array $folders, bool $replaceHierarchy = false, bool $queueDockerOrder = false): array {
         $type = ensureType($type);
-        return withConfigMutationLock(static function () use ($type, $folders, $replaceHierarchy): array {
+        return withConfigMutationLock(static function () use ($type, $folders, $replaceHierarchy, $queueDockerOrder): array {
             $path = getFolderFilePath($type);
             $next = normalizeFolderMapPayload($folders);
             if (!$replaceHierarchy) {
                 $next = preserveUnchangedFolderParentLinks($next, normalizeFolderMapPayload(readJsonObjectFile($path), false));
             }
-            fvplusWriteConfigPayload($type, 'folder', $path, $next);
+            fvplusWriteConfigPayload($type, 'folder', $path, $next, queueDockerOrder: $queueDockerOrder);
             return $next;
         });
     }

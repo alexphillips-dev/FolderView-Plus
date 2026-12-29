@@ -34,6 +34,7 @@ throw new RuntimeException('Host SDK bootstrap is unavailable in this fixture.')
             env: { ...process.env, FVPLUS_TEST_CONFIG_DIR: path.join(root, 'config'),
                 FVPLUS_TEST_SOURCE_DIR: path.join(root, 'source'), FVPLUS_TEST_STORAGE_DIR: root,
                 FVPLUS_TEST_SECURITY_STATE_PATH: path.join(root, 'security/state.json'),
+                FVPLUS_TEST_DOCKER_AUTOSTART_FILE: path.join(root, 'config/autostart'),
                 FVPLUS_BOOTSTRAP_PROBE: path.join(root, 'sdk-attempts.jsonl') }
         }));
     };
@@ -97,6 +98,77 @@ test('Docker and VM editor pages and folder reads bootstrap without host SDK ini
     });
 });
 
+test('durable editor order survives later saves and failed sync, acknowledges only the matching work', () => {
+    withHostFixture(({ root, run }) => {
+        let transaction = 0;
+        const mutate = (endpoint, post) => {
+            const nonce = run({ endpoint: 'security.php', post: { token, action: 'issue_nonce', endpoint } }).response.nonce;
+            return run({ endpoint, post: { token, type: 'docker', ...post, _fv_nonce: nonce,
+                _fv_transaction: `tx-editor-order-${++transaction}` } }).response;
+        };
+        const read = () => run({ endpoint: 'read.php', get: { type: 'docker', includeMetadata: '1' } }).response;
+        const sync = revision => mutate('sync_order.php', { pendingDockerOrderRevision: String(revision) });
+        const initial = { name: 'Fixture', containers: ['fixture-member'] };
+        const create = mutate('create.php', { content: JSON.stringify(initial), deferOrder: '1' });
+        assert.equal(create.editorOrder, 'pending');
+        const first = create.metadata.folderRevision;
+        assert.equal(create.metadata.pendingDockerOrderRevision, first);
+        const id = Object.keys(read().folders)[0];
+        const update = (expectedRevision, content) => mutate('update.php', {
+            id, expectedRevision, content: JSON.stringify(content), deferOrder: '1'
+        });
+        const changed = update(first, { ...initial, containers: ['second'] });
+        assert.equal(changed.editorOrder, 'pending');
+        const second = changed.metadata.folderRevision;
+        assert.ok(second > first);
+        const appearance = update(second, { ...initial, containers: ['second'], icon: '/fixture.png' });
+        assert.equal(appearance.editorOrder, 'unchanged');
+        assert.equal(appearance.metadata.pendingDockerOrderRevision, second);
+        assert.ok(appearance.metadata.folderRevision > second);
+        assert.equal(update(second, initial).ok, false, 'a conflict cannot replace pending work');
+        assert.equal(sync(first).syncOutcome, 'superseded');
+        assert.equal(sync(0).ok, false);
+        assert.equal(sync(second).syncOutcome, 'failed', 'SDK unavailable');
+        assert.equal(read().metadata.pendingDockerOrderRevision, second);
+        fs.writeFileSync(path.join(root, 'config/docker.prefs.json'), JSON.stringify({ dockerStartOrder: { mode: 'unmanaged' } }));
+        assert.equal(sync(second).syncOutcome, 'unmanaged');
+        const current = read().metadata;
+        assert.equal(current.pendingDockerOrderRevision, undefined);
+        assert.equal(current.folderRevision, appearance.metadata.folderRevision);
+        assert.equal(sync(second).syncOutcome, 'superseded');
+        // Restore a working SDK and exercise the real native writer against isolated files.
+        fs.writeFileSync(path.join(root, 'host/plugins/dynamix.docker.manager/include/DockerClient.php'), `<?php
+            class DockerUtil {
+                static function loadJSON($file) { return []; }
+                static function ensureImageTag($image) { return $image; }
+            }
+            class DockerClient {
+                function getDockerJSON($url, $method, &$status, $callback, $unchunk) {
+                    $status = true;
+                    $callback(json_encode([
+                        ['HostConfig' => ['NetworkMode' => 'host'], 'Names' => ['/alpha'], 'Id' => str_repeat('a', 64)],
+                        ['HostConfig' => ['NetworkMode' => 'host'], 'Names' => ['/beta'], 'Id' => str_repeat('b', 64)]
+                    ]));
+                }
+                function getDockerContainers() { return [['Name' => 'alpha'], ['Name' => 'beta']]; }
+            }`);
+        fs.writeFileSync(path.join(root, 'config/docker.prefs.json'), '{}');
+        const native = path.join(root, 'config/autostart');
+        const before = 'alpha 7\nbeta 3\nunknown 8\n';
+        fs.writeFileSync(native, before);
+        const ordered = update(current.folderRevision, { ...initial, containers: ['beta', 'alpha'] });
+        assert.equal(ordered.editorOrder, 'pending');
+        assert.equal(fs.readFileSync(native, 'utf8'), before);
+        assert.equal(sync(ordered.metadata.folderRevision).syncOutcome, 'synced');
+        assert.equal(sync(ordered.metadata.folderRevision).syncOutcome, 'superseded');
+        assert.equal(fs.readFileSync(native, 'utf8'), 'beta 3\nalpha 7\nunknown 8\n');
+        assert.equal(read().metadata.pendingDockerOrderRevision, undefined);
+        const vm = mutate('create.php', { type: 'vm', content: JSON.stringify(initial), deferOrder: '1' });
+        assert.equal(vm.editorOrder, 'unchanged');
+        assert.equal(vm.metadata.pendingDockerOrderRevision, undefined);
+    });
+});
+
 test('nonce, create, and appearance update persist with revision and replay guards without host SDKs', () => {
     withHostFixture(({ root, run }) => {
         let transaction = 0;
@@ -119,6 +191,7 @@ test('nonce, create, and appearance update persist with revision and replay guar
             const created = mutate('create.php', { type, content: JSON.stringify(initial) });
             assert.equal(created.status, 200);
             assert.equal(created.response.ok, true);
+            assert.equal(created.response.editorOrder, type === 'docker' ? 'required' : 'unchanged');
             const config = path.join(root, 'config', `${type}.json`);
             const saved = JSON.parse(fs.readFileSync(config, 'utf8'));
             const [id] = Object.keys(saved);
@@ -128,6 +201,7 @@ test('nonce, create, and appearance update persist with revision and replay guar
             const updated = mutate('update.php', { type, id, expectedRevision: revision,
                 content: JSON.stringify(changed) }, once);
             assert.equal(updated.status, 200);
+            assert.equal(updated.response.editorOrder, 'unchanged');
             assert.equal(updated.response.metadata.folderRevision, revision + 1);
             for (const key of ['bootstrapMs', 'guardMs', 'saveMs']) {
                 assert.ok(Number.isInteger(updated.response.timings[key]) && updated.response.timings[key] >= 0

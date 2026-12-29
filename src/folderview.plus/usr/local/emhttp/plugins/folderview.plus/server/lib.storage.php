@@ -333,16 +333,17 @@ function readJsonObjectFile(string $path): ?array {
     function normalizeConfigMetadata($value, string $type): array {
         $safeType = ensureType($type);
         $incoming = is_array($value) ? $value : [];
-        $defaults = defaultConfigMetadata($safeType);
-        $createdAt = normalizeIsoTimestamp($incoming['createdAt'] ?? '') ?: $defaults['createdAt'];
-        $updatedAt = normalizeIsoTimestamp($incoming['updatedAt'] ?? '') ?: $defaults['updatedAt'];
+        // Reconciliation and rebuilds read payload hashes. Only missing revisions need a file lookup here.
+        $now = gmdate('c');
+        $createdAt = normalizeIsoTimestamp($incoming['createdAt'] ?? '') ?: $now;
+        $updatedAt = normalizeIsoTimestamp($incoming['updatedAt'] ?? '') ?: $now;
         $normalized = [
             'schemaVersion' => FVPLUS_CONFIG_METADATA_SCHEMA_VERSION,
             'type' => $safeType,
             'createdAt' => $createdAt,
             'updatedAt' => $updatedAt,
-            'folderRevision' => max(0, (int)($incoming['folderRevision'] ?? $defaults['folderRevision'])),
-            'prefsRevision' => max(0, (int)($incoming['prefsRevision'] ?? $defaults['prefsRevision'])),
+            'folderRevision' => max(0, (int)($incoming['folderRevision'] ?? is_file(getFolderFilePath($safeType)))),
+            'prefsRevision' => max(0, (int)($incoming['prefsRevision'] ?? is_file(getTypePrefsPath($safeType)))),
             'prefsRecoveryRevision' => max(0, (int)($incoming['prefsRecoveryRevision'] ?? 0)),
             'folderUpdatedAt' => normalizeIsoTimestamp($incoming['folderUpdatedAt'] ?? ''),
             'prefsUpdatedAt' => normalizeIsoTimestamp($incoming['prefsUpdatedAt'] ?? ''),
@@ -354,6 +355,10 @@ function readJsonObjectFile(string $path): ?array {
             'lastTransactionId' => normalizeRequestTransactionId((string)($incoming['lastTransactionId'] ?? '')),
             'lastMutationAt' => normalizeIsoTimestamp($incoming['lastMutationAt'] ?? '')
         ];
+        $pending = $incoming['pendingDockerOrderRevision'] ?? null;
+        if ($safeType === 'docker' && is_int($pending) && $pending > 0 && $pending <= $normalized['folderRevision']) {
+            $normalized['pendingDockerOrderRevision'] = $pending;
+        }
         $receipt = $incoming['prefsMutationReceipt'] ?? '';
         if (is_string($receipt) && preg_match('/^[a-f0-9]{64}$/D', $receipt)) {
             $normalized['prefsMutationReceipt'] = $receipt;
@@ -435,7 +440,7 @@ function readJsonObjectFile(string $path): ?array {
             }
             $previous = normalizeConfigMetadata($decoded, $safeType);
             $rebuilt = defaultConfigMetadata($safeType)
-                + array_intersect_key($previous, array_flip(['folderLegacyMigrationClosed', 'prefsLegacyMigrationClosed']));
+                + array_intersect_key($previous, array_flip(['folderLegacyMigrationClosed', 'prefsLegacyMigrationClosed', 'pendingDockerOrderRevision']));
             $rebuilt['createdAt'] = (string)($previous['createdAt'] ?? $rebuilt['createdAt']);
             $rebuilt['folderRevision'] = max(1, (int)($previous['folderRevision'] ?? 0) + 1);
             $rebuilt['prefsRevision'] = max(1, (int)($previous['prefsRevision'] ?? 0) + 1);

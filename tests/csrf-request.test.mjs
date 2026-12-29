@@ -9,8 +9,12 @@ const dockerEditor = require('../src/folderview.plus/usr/local/emhttp/plugins/fo
 const root = 'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/';
 const nonce = 'a'.repeat(64);
 const endpoint = '/plugins/folderview.plus/server/upload_custom_icon.php';
+const update = '/plugins/folderview.plus/server/update.php';
+const target = { id: 'fixture', type: 'docker', expectedRevision: 7 };
+const prepared = { ok: true, endpoint: 'update.php', action: '', nonce: 'b'.repeat(64) };
 
-function load({ csrf = 'fixture-unraid-token', token = 'fixture-plugin-token', beacon = true, result = 'ok', reading = false, noncePending = false, failChunk = null } = {}) {
+function load({ csrf = 'fixture-unraid-token', token = 'fixture-plugin-token', beacon = true, result = 'ok', reading = false,
+    noncePending = false, firstNonce = null, failChunk = null } = {}) {
     const ajax = [], beacons = [], fetches = [], uploads = [], prefilters = [];
     class Xhr {
         headers = {};
@@ -60,13 +64,15 @@ function load({ csrf = 'fixture-unraid-token', token = 'fixture-plugin-token', b
         ajax(options) {
             ajax.push(options);
             const isNonce = options.url.endsWith('/security.php');
+            const nonceResponse = isNonce && ajax.length === 1 && firstNonce
+                ? { expiresAt: new Date(Date.now() + 120000).toISOString(), ...firstNonce } : { ok: true, nonce };
             const requestResult = !isNonce && failChunk !== null && Number(options.data?.icon_chunk_index) !== failChunk ? 'ok' : result;
             let done, fail, completed = false, failure = '';
             const response = { status: 200, responseText: '{"ok":true,"url":"/fixture.png"}' };
             const notify = () => {
                 if (!completed) return;
                 if (failure) fail?.(response, failure, '');
-                else done?.(isNonce ? { ok: true, nonce } : requestResult === 'empty' ? ''
+                else done?.(isNonce ? nonceResponse : requestResult === 'empty' ? ''
                     : options.data?.icon_upload_id && Number(options.data.icon_chunk_index) < Number(options.data.icon_chunk_count) - 1
                         ? { ok: true, chunkAccepted: true, nextChunk: Number(options.data.icon_chunk_index) + 1 }
                         : { ok: true, url: '/fixture.png' }, 'success', response);
@@ -96,6 +102,102 @@ function load({ csrf = 'fixture-unraid-token', token = 'fixture-plugin-token', b
     }
     return { api: context.window.FolderViewPlusRequest, context, ajax, beacons, fetches, uploads, prefilters };
 }
+
+test('only the first dirty existing folder prepares a nonce, without sending its contents or any update', async () => {
+    const state = require('../' + root + 'folder.editor.state.js');
+    const h = load({ firstNonce: prepared });
+    let current = 'baseline', editing = null;
+    const controls = { toggle() {}, toggleClass() { return this; }, text() {} };
+    const editor = state.createApi({ window: h.context.window, $: () => controls,
+        getInitialSnapshot: () => 'baseline', computeFormSnapshot: () => current, getUpdateTarget: () => editing });
+    assert.equal(editor.updateUnsavedIndicator(), false);
+    current = 'changed';
+    editor.updateUnsavedIndicator();
+    assert.equal(h.ajax.length, 0);
+    editing = target;
+    editor.updateUnsavedIndicator();
+    editor.prepareUpdate();
+    await new Promise(setImmediate);
+    assert.equal(h.ajax.length, 1);
+    assert.ok(h.ajax[0].url.endsWith('/security.php'));
+    assert.equal(h.ajax[0].data.endpoint, 'update.php');
+    assert.equal(h.ajax[0].data.targetAction, '');
+    for (const field of ['id', 'type', 'expectedRevision', 'content']) assert.equal(field in h.ajax[0].data, false);
+    await iconApiFor(h).securePost(update, { ...target, content: '{}' });
+    assert.equal(h.ajax.length, 2);
+    assert.equal(h.ajax[1].data._fv_nonce, prepared.nonce);
+    assert.equal(h.ajax[1].headers['X-FV-Nonce'], prepared.nonce);
+    assert.notEqual(h.ajax[0].data._fv_transaction, h.ajax[1].data._fv_transaction);
+    assert.equal(JSON.stringify(h.api.diagnostics()).includes(prepared.nonce), false);
+    editor.updateUnsavedIndicator();
+    assert.equal(h.ajax.length, 2);
+});
+
+test('folder preparation requires current credentials, an existing folder and a revision', async () => {
+    for (const options of [{ token: '' }, { csrf: '' }]) {
+        const h = load(options);
+        await h.api.prepareFolderUpdate(target);
+        await assert.rejects(h.api.postJson(update, target));
+        assert.equal(h.ajax.length, 0);
+    }
+    const h = load();
+    for (const change of [{ id: '' }, { type: 'other' }, { expectedRevision: null }, { expectedRevision: -1 }]) {
+        await h.api.prepareFolderUpdate({ ...target, ...change });
+    }
+    assert.equal(h.ajax.length, 0);
+});
+
+test('mismatched, expired or unavailable preparations use ordinary nonce acquisition before any write', async () => {
+    for (const change of [
+        { endpoint: 'create.php' }, { action: 'other' }, { nonce: 'bad' }, { ok: false },
+        { expiresAt: 'bad' }, { expiresAt: new Date(0).toISOString() }
+    ]) {
+        const h = load({ firstNonce: { ...prepared, ...change } });
+        await h.api.prepareFolderUpdate(target);
+        await h.api.postJson(update, target);
+        assert.equal(h.ajax.length, 3);
+        assert.equal(h.ajax[2].data._fv_nonce, nonce);
+    }
+    for (const change of ['csrf', 'plugin', 'pagehide', 'clock', 'network', 'id', 'type', 'expectedRevision', 'action', 'url']) {
+        const h = load({ firstNonce: change === 'network' ? null : prepared });
+        let hide;
+        h.context.window.addEventListener = (event, action) => { if (event === 'pagehide') hide = action; };
+        const send = h.context.window.$.ajax;
+        if (change === 'network') h.context.window.$.ajax = () => { throw Error('offline'); };
+        await h.api.prepareFolderUpdate(target);
+        h.context.window.$.ajax = send;
+        if (change === 'csrf') h.context.window.csrf_token = 'new-csrf';
+        if (change === 'plugin') h.context.document.querySelector = () => ({ content: 'new-token' });
+        if (change === 'pagehide') hide();
+        if (change === 'clock') vm.runInContext('Date.now = () => new Date().getTime() + 91000', h.context);
+        const data = { ...target };
+        if (change in data || change === 'action') data[change] = 'different';
+        await h.api.postJson(change === 'url' ? endpoint : update, data);
+        assert.ok(h.ajax.at(-2).url.endsWith('/security.php'), change);
+        assert.equal(h.ajax.at(-1).data._fv_nonce, nonce, change);
+    }
+});
+
+test('in-flight and concurrent editor submissions cannot reuse a prepared nonce or replay a failed mutation', async () => {
+    const h = load({ firstNonce: prepared });
+    const vmTarget = { ...target, type: 'vm', expectedRevision: 0 };
+    const pending = h.api.prepareFolderUpdate(vmTarget);
+    await h.api.postJson(update, vmTarget);
+    await pending;
+    await h.api.postJson(update, vmTarget);
+    assert.deepEqual(h.ajax.filter(entry => entry.url === update).map(entry => entry.data._fv_nonce), [nonce, nonce]);
+    const concurrent = load({ firstNonce: prepared });
+    await Promise.all([concurrent.api.prepareFolderUpdate(vmTarget), concurrent.api.prepareFolderUpdate(vmTarget)]);
+    await Promise.all([concurrent.api.postJson(update, vmTarget), concurrent.api.postJson(update, vmTarget)]);
+    assert.equal(concurrent.ajax.length, 4);
+    assert.deepEqual(concurrent.ajax.filter(entry => entry.url === update).map(entry => entry.data._fv_nonce), [prepared.nonce, nonce]);
+    const failed = load({ firstNonce: prepared, result: 'timeout' });
+    await failed.api.prepareFolderUpdate(target);
+    await assert.rejects(failed.api.postJson(update, target));
+    assert.equal(failed.ajax.length, 2);
+    await assert.rejects(failed.api.postJson(update, target));
+    assert.equal(failed.ajax.at(-1).data._fv_nonce, nonce);
+});
 
 test('beacon includes the current Unraid token and plugin nonce without duplicate token fields', () => {
     for (const kind of ['object', 'params', 'form']) {

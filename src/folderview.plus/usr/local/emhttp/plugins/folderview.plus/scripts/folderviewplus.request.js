@@ -13,6 +13,7 @@
     const NONCE_HEADER_NAME = 'X-FV-Nonce';
     const NONCE_PAYLOAD_KEY = '_fv_nonce';
     const NONCE_ENDPOINT = '/plugins/folderview.plus/server/security.php';
+    const FOLDER_UPDATE_ENDPOINT = '/plugins/folderview.plus/server/update.php';
     const requestDiagnostics = [];
     let securityPrefilterConfigured = false;
     const transport = window.FolderViewPlusFoundationModules.requestTransport.createApi({ window });
@@ -261,7 +262,47 @@
                 reasonCode: 'nonce-response-invalid', jqXHR: response?.jqXHR
             });
         }
-        return nonce;
+        return { nonce, details: payload };
+    };
+
+    // A speculative nonce must never delay a submit, outlive its page or be reused.
+    let preparedUpdate = null;
+    const discardUpdate = () => {
+        if (!preparedUpdate) return;
+        window.clearTimeout?.(preparedUpdate.timer);
+        window.removeEventListener?.('pagehide', discardUpdate);
+        preparedUpdate = null;
+    };
+    const prepareFolderUpdate = async ({ id, type, expectedRevision } = {}) => {
+        if (preparedUpdate || !id || !['docker', 'vm'].includes(type)
+            || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0) return;
+        const entry = { id, type, expectedRevision, started: Date.now() };
+        try {
+            entry.token = getOptionalRequestToken();
+            if (!entry.token) return;
+            entry.csrf = transport.requireMutationContext(FOLDER_UPDATE_ENDPOINT);
+            preparedUpdate = entry;
+            window.addEventListener?.('pagehide', discardUpdate);
+            const { nonce, details } = await requestMutationNonce(FOLDER_UPDATE_ENDPOINT, {}, entry.token, null, newTraceId(), DEFAULT_TIMEOUT_MS);
+            if (preparedUpdate !== entry) return;
+            // Cap lifetime locally even if the server clock is ahead. Leave headroom for dispatch.
+            entry.expires = Math.min(Date.parse(details.expiresAt) - DEFAULT_TIMEOUT_MS, entry.started + 90000);
+            if (details.ok !== true || details.endpoint !== 'update.php' || details.action !== ''
+                || !(entry.expires > Date.now())) return discardUpdate();
+            entry.nonce = nonce;
+            entry.timer = window.setTimeout?.(discardUpdate, entry.expires - Date.now());
+        } catch (_error) {
+            if (preparedUpdate === entry) discardUpdate();
+        }
+    };
+    const takeUpdateNonce = (data, token, csrf) => {
+        const entry = preparedUpdate;
+        discardUpdate();
+        const now = Date.now();
+        return entry?.nonce && now >= entry.started && now < entry.expires
+            && entry.token === token && entry.csrf === csrf && data.action === undefined
+            && entry.id === data.id && entry.type === data.type && entry.expectedRevision === data.expectedRevision
+            ? entry.nonce : '';
     };
 
     const shouldRetryError = (error) => {
@@ -402,10 +443,13 @@
             if (!transport.isSameOrigin(url)) throw Object.assign(new Error(), { reasonCode: 'origin-mismatch' });
             if (normalizedMethod === 'POST') {
                 if (!token) throw Object.assign(new Error('A mutation request token is required.'), { reasonCode: 'plugin-token-missing' });
-                transport.requireMutationContext(url);
+                const csrf = transport.requireMutationContext(url);
                 if (!readOnlyPost) {
                     phase = 'nonce';
-                    nonce = await requestMutationNonce(url, data, token, signal, traceId, safeTimeoutMs);
+                    if (url === FOLDER_UPDATE_ENDPOINT && parseMutationJson && !safeRetries && isPlainObject(data)) {
+                        nonce = takeUpdateNonce(data, token, csrf);
+                    }
+                    if (!nonce) nonce = (await requestMutationNonce(url, data, token, signal, traceId, safeTimeoutMs)).nonce;
                 }
             }
         } catch (error) {
@@ -566,27 +610,11 @@
         return response.data;
     };
 
-    const postText = async (url, data = {}, {
-        timeoutMs = DEFAULT_TIMEOUT_MS,
-        retries = null,
-        retryDelayMs = DEFAULT_RETRY_DELAY_MS,
-        headers = {},
-        tokenStorageKey = DEFAULT_TOKEN_STORAGE_KEY,
-        signal = null
-    } = {}) => {
-        const response = await request({
-            method: 'POST',
-            url,
-            data,
-            timeoutMs,
-            retries,
-            retryDelayMs,
-            headers,
-            tokenStorageKey,
-            signal
-        });
-        return response.data;
-    };
+    const post = (url, data, { timeoutMs, retries, retryDelayMs, headers, tokenStorageKey, signal } = {}, parseMutationJson) =>
+        request({ method: 'POST', url, data, timeoutMs, retries, retryDelayMs, headers, tokenStorageKey, signal, parseMutationJson });
+
+    const postText = async (url, data = {}, options) => (await post(url, data, options, false)).data;
+    const postJson = async (url, data = {}, options) => post(url, data, options, true);
 
     const getJson = async (url, {
         data = undefined,
@@ -611,28 +639,6 @@
             signal,
             dataType: 'text',
             parseResponse: parseResponseJson
-        });
-    };
-
-    const postJson = async (url, data = {}, {
-        timeoutMs = DEFAULT_TIMEOUT_MS,
-        retries = null,
-        retryDelayMs = DEFAULT_RETRY_DELAY_MS,
-        headers = {},
-        tokenStorageKey = DEFAULT_TOKEN_STORAGE_KEY,
-        signal = null
-    } = {}) => {
-        return request({
-            method: 'POST',
-            url,
-            data,
-            timeoutMs,
-            retries,
-            retryDelayMs,
-            headers,
-            tokenStorageKey,
-            signal,
-            parseMutationJson: true
         });
     };
 
@@ -722,7 +728,7 @@
         const token = getOptionalRequestToken();
         if (!token) throw Object.assign(new Error(), { reasonCode: 'plugin-token-missing' });
         transport.requireMutationContext(url);
-        const nonce = await requestMutationNonce(url, data, token, null, newTraceId(), timeoutMs);
+        const { nonce } = await requestMutationNonce(url, data, token, null, newTraceId(), timeoutMs);
         let used = false;
         return () => {
             if (used) return false;
@@ -736,14 +742,10 @@
         newTraceId,
         buildUrl,
         request,
-        getText,
-        postText,
-        getJson,
-        postJson,
-        postBlob,
-        uploadJson,
-        prepareKeepalive,
-        sendKeepalive,
+        getText, postText, getJson, postJson,
+        postBlob, uploadJson,
+        prepareFolderUpdate,
+        prepareKeepalive, sendKeepalive,
         diagnostics: getDiagnostics,
         failureDiagnostics,
         clearDiagnostics

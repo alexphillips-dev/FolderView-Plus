@@ -33,6 +33,21 @@ function fixture(display = '', deps = {}) {
     return { api, table };
 }
 
+test('command view resumes the raw pending order revision only after a current successful mount', async () => {
+    const revisions = [];
+    const { api } = fixture('', {
+        resolveRequestBundle: () => ({ render: [{}, [], {}, { metadata: { pendingDockerOrderRevision: 9 } }] }),
+        resumeDockerEditorOrder: revision => revisions.push(revision)
+    });
+    const stale = api.mount();
+    api.unmount();
+    assert.equal((await stale).stale, true);
+    assert.deepEqual(revisions, []);
+    assert.equal((await api.mount()).ok, true);
+    assert.deepEqual(revisions, [9]);
+    api.unmount();
+});
+
 test('command view counts repeated unsaved entries when inserting slots and preserves native folder-prefixed names', async () => {
     const folders = { native: {}, a: {}, b: {}, c: {} };
     const saved = ['folder-b', 'folder-a', 'folder-native', 'folder-c', 'folder-missing'];

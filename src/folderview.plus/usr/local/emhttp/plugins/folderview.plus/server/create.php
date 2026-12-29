@@ -2,7 +2,8 @@
 define('FVPLUS_CONFIG_ONLY_BOOTSTRAP', true);
 require_once("/usr/local/emhttp/plugins/folderview.plus/server/lib.php");
 
-fvplus_json_try(function (): array {
+$editorHistory = [];
+fvplus_json_try(function () use (&$editorHistory): array {
     requireMutationRequestGuard();
     $type = ensureType((string)($_POST['type'] ?? ''));
     $content = (string)($_POST['content'] ?? '');
@@ -10,6 +11,7 @@ fvplus_json_try(function (): array {
         throw new RuntimeException('Missing required parameters.');
     }
 
-    $metadata = updateFolder($type, $content);
-    return ['metadata' => $metadata];
+    $metadata = updateFolder($type, $content, '', '', $editorOrder, ($_POST['deferOrder'] ?? '') === '1', $editorHistory);
+    return ['metadata' => $metadata, 'editorOrder' => $editorOrder];
 });
+fvplusFinishEditorHistory($editorHistory);

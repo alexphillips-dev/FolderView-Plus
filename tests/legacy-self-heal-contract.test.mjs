@@ -65,7 +65,7 @@ test('self-heal JSON helpers exist and are used in folder/prefs readers', () => 
     assert.match(libPhp, /function readRawFolderMap\(string \$type, bool \$requireVerified = false, bool \$preserveHierarchy = false\): array[\s\S]*fvplusReadVerifiedConfigPayload\(\$path, \$verify\)/);
     assert.match(libPhp, /require_once\(__DIR__ \. '\/lib\.prefs\.php'\);/);
     assert.match(libPrefsPhp, /function readTypePrefs\(string \$type\): array[\s\S]*fvplusReadVerifiedConfigPayload\(\$path,[\s\S]*writeTypePrefs\(\$type, \$decoded\)[\s\S]*migrateLegacyTypeDataIfNeeded/);
-    assert.match(libPhp, /function writeRawFolderMap\(string \$type, array \$folders, bool \$replaceHierarchy = false\): array[\s\S]*fvplusWriteConfigPayload\(\$type, 'folder', \$path, \$next\)/);
+    assert.match(libPhp, /function writeRawFolderMap\(string \$type, array \$folders, bool \$replaceHierarchy = false, bool \$queueDockerOrder = false\): array[\s\S]*fvplusWriteConfigPayload\(\$type, 'folder', \$path, \$next, queueDockerOrder: \$queueDockerOrder\)/);
     assert.match(libPrefsPhp, /fvplusWriteConfigPayload\(\$type, 'prefs', getTypePrefsPath\(\$type\), \$normalized, \$mutationReceipt, \$authoritative, \$prefsStartupConflictCount, \$recoveryWrite\)/);
 });
 

@@ -78,6 +78,8 @@ test('decomposition preserves every historical public PHP function name', () => 
         const additions = new Set(['fvplusFolderView3ResolveOrder', 'fvplusFolderView3GroupStyles', 'fvplus_localize_response_keys', 'fvplus_attach_response_translations', 'parseBatchManualOrder', 'assertBatchFolderOperationCount', 'assertBatchManualOrderRevision', 'applyBatchManualOrderPrefs', 'diagnosticsRuntimeConnectivity', 'diagnosticsBackupReadiness', 'diagnosticsBuildBackupReadinessCard', 'diagnosticsBuildRuntimeConnectivityCard', 'diagnosticsBuildSummaryOutcome']);
         additions.add('fvplusJsonKeyedMap'); additions.add('fvplusJsonTypeConfig');
         additions.add('fvplusAssertWebuiProfileLimits');
+        additions.add('fvplusRecordEditorHistory');
+        additions.add('fvplusFinishEditorHistory');
         for (const name of ['folderSettingsTransferSchema', 'folderSettingsTransferCategory', 'normalizeFolderSettingsTransferCategories',
             'mergeFolderSettingsTransfer', 'applySelectiveFolderSettings']) additions.add(name);
         additions.add('fvplusTransactionCaptureFile');

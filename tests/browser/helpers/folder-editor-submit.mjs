@@ -24,6 +24,7 @@ export const verifyFolderEditorSubmit = async (page, baseUrl) => {
                         window: { location, alert: message => state.alerts.push(message) },
                         getState: () => ({ activeFolderEditorFolderId: 'fixture', folderId: 'fixture', allFoldersById: { fixture: saved },
                             editingFolderDefaults: false, initialSnapshot: baseline, folderEditorExpectedFolderRevision: revision, type }),
+                        surfaceT: (_key, fallback) => fallback,
                         validateForm: () => true, buildFolderPayloadFromForm: () => settingsFixture.serialize(),
                         normalizeFolderRecordForEditor: value => value, computeFormSnapshot: compute,
                         recordDiagnostics: entry => state.diagnostics.push(entry),
@@ -34,7 +35,7 @@ export const verifyFolderEditorSubmit = async (page, baseUrl) => {
                         extractAjaxErrorMessage: error => error.message
                     });
                     return { start: () => { pending = run(form); },
-                        finishSave: () => finishSave({ metadata: { folderRevision: 8 }, timings: { bootstrapMs: 2, guardMs: 3, saveMs: 4 } }),
+                        finishSave: () => finishSave({ ok: true, metadata: { folderRevision: 8 }, timings: { bootstrapMs: 2, guardMs: 3, saveMs: 4 } }),
                         failSave: () => failSave(new Error('Fixture save rejected')),
                         finishSync: () => finishSync(), done: () => pending,
                         read: () => ({ ...state, revision, href: location.href }) };
@@ -51,12 +52,18 @@ export const verifyFolderEditorSubmit = async (page, baseUrl) => {
             await page.locator('[name="icon"]').fill('/fixture-icon.png');
             await page.evaluate(() => { window.submitFixture = makeSubmitFixture(); submitFixture.start(); });
             const waiting = await page.evaluate(() => submitFixture.read());
+            const status = page.locator('#fvFolderSaveStatus');
+            assert.equal(await status.textContent(), 'Applying changes');
+            assert.equal(await status.evaluate(node => node.closest('[inert]') === null && node.getAttribute('role') === 'status'), true);
+            const bounds = await status.boundingBox();
+            assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= viewport.width && bounds.y + bounds.height <= viewport.height);
             assert.equal(waiting.href, 'editor', 'changed edit waits for confirmed save');
             assert.equal(waiting.requests.length, 1);
             assert.equal(JSON.parse(waiting.requests[0].payload.content).icon, '/fixture-icon.png');
             assert.equal(waiting.requests[0].payload.expectedRevision, 7);
             await page.evaluate(() => submitFixture.finishSave());
             const syncing = await page.evaluate(() => submitFixture.read());
+            assert.equal(await status.textContent(), 'Saved');
             assert.equal(syncing.href, 'editor', 'navigation also waits for post-save synchronization');
             assert.equal(syncing.syncs, 1);
             await page.evaluate(() => { submitFixture.finishSync(); return submitFixture.done(); });
@@ -67,6 +74,8 @@ export const verifyFolderEditorSubmit = async (page, baseUrl) => {
             assert.equal(saved.diagnostics[0].saveMs, 4);
             await page.evaluate(() => { window.submitFixture = makeSubmitFixture(); submitFixture.start(); submitFixture.failSave(); return submitFixture.done(); });
             const failed = await page.evaluate(() => submitFixture.read());
+            assert.equal(await status.textContent(), '');
+            assert.equal(await page.locator('[name="icon"]').inputValue(), '/fixture-icon.png');
             assert.equal(failed.href, 'editor', 'failed saves retain the editor and unsaved values');
             assert.equal(failed.syncs, 0);
             assert.equal(failed.suppressUnloadPrompt, false);

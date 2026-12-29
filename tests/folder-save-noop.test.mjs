@@ -23,6 +23,21 @@ const run = request => {
     }
 };
 
+test('Docker order planning uses authoritative preferences, identity and effective update sorting', () => {
+    for (const [options, expected] of [
+        [{ operation: 'appearance' }, 'unchanged'],
+        [{ operation: 'appearance', sort: 'updated_newest' }, 'required'],
+        [{ operation: 'appearance', sort: 'updated_newest', otherDate: '2025-01-01T00:00:00+00:00' }, 'unchanged'],
+        [{ operation: 'members' }, 'required'], [{ operation: 'identity' }, 'required'],
+        [{ operation: 'parent' }, 'required'], [{ operation: 'create' }, 'required'],
+        [{ operation: 'noop' }, 'unchanged']
+    ]) {
+        const result = run({ type: 'docker', mode: 'docker-page', ...options });
+        assert.equal(result.error, '');
+        assert.equal(result.editorOrder, expected, JSON.stringify(options));
+    }
+});
+
 for (const type of ['docker', 'vm']) {
     test(`${type} unchanged updates keep folder, prefs, revisions, timestamps, mirrors and history bytes`, () => {
         for (const operation of ['noop', 'normalized-parent', 'migrated']) {
@@ -55,6 +70,7 @@ for (const type of ['docker', 'vm']) {
             const result = run({ type, operation });
             assert.equal(result.error, '', operation);
             assert.equal(result.unchanged, false, operation);
+            assert.equal(result.editorOrder, type === 'docker' ? 'unmanaged' : 'unchanged');
             assert.equal(result.result.folderRevision, result.beforeRevision + 1, operation);
             assert.equal(result.folders.folder.createdAt, '2026-01-01T00:00:00+00:00');
             if (operation === 'appearance') assert.equal(result.folders.folder.settings.preview_rows, 4);

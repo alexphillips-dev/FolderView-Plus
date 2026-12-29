@@ -29,7 +29,7 @@
     const createSubmitHandler = (deps) => {
         const win = deps.window;
         const { validateForm, buildFolderPayloadFromForm, normalizeFolderRecordForEditor,
-            generateCopyName, setFieldError, surfaceT, computeFormSnapshot, securePost,
+            generateCopyName, setFieldError, surfaceT = (_key, fallback) => fallback, computeFormSnapshot, securePost,
             flushPostSaveTypeSync, extractAjaxErrorMessage } = deps;
         const recordDiagnostics = deps.recordDiagnostics
             || (details => recordSubmitDiagnostics(win, deps.storageKey, details));
@@ -37,6 +37,20 @@
         const leave = (destination = win.location.pathname.split('/').slice(0, -1).join('/')) => {
             deps.setSuppressUnloadPrompt(true);
             win.location.href = destination;
+            return destination;
+        };
+        const confirmedRevision = (response, key = 'folderRevision') => {
+            const revision = response?.metadata?.[key];
+            if (response?.ok !== true || !Number.isSafeInteger(revision) || revision < 0) {
+                throw new Error(surfaceT('legacy.surface.53ad6f999b1f062f', 'Save failed'));
+            }
+            return revision;
+        };
+        const orderDecision = (response) => {
+            if (response?.editorOrder !== 'pending') return response?.editorOrder;
+            const revision = response.metadata?.pendingDockerOrderRevision;
+            return Number.isSafeInteger(revision) && revision > 0 && revision === response.metadata?.folderRevision
+                ? 'pending' : 'required';
         };
         const syncSavedFolder = async (options) => {
             for (;;) {
@@ -73,42 +87,64 @@
                 return false;
             }
             if (!validateForm()) return false;
+            // Check before serializing member identities and custom actions.
+            const original = !saveAsCopy && currentFolderId && allFoldersById[currentFolderId];
+            if (!editingFolderDefaults && original && initialSnapshot && computeFormSnapshot() === initialSnapshot) {
+                const durationMs = Date.now() - startedAt;
+                recordDiagnostics({ preparationMs: durationMs, requestMs: 0, syncMs: 0, unchanged: true, ok: true, durationMs });
+                leave();
+                return false;
+            }
             const folder = buildFolderPayloadFromForm(e);
-            const previousFolder = !saveAsCopy && currentFolderId && allFoldersById[currentFolderId]
-                ? normalizeFolderRecordForEditor(allFoldersById[currentFolderId]) : null;
-            if (saveAsCopy) folder.name = generateCopyName(folder.name, folder.parentId);
+            const previousFolder = original ? normalizeFolderRecordForEditor(original) : null;
+            if (saveAsCopy) {
+                folder.name = generateCopyName(folder.name, folder.parentId);
+                // Copies do not inherit ownership of the source's children.
+                if (folder.settings) folder.settings.child_folder_order = folder.settings.childFolderOrder = [];
+            }
             if (!folder.name && !editingFolderDefaults) {
                 setFieldError('name', surfaceT('common.runtime.folder-name-is-required', 'Folder name is required.'));
                 return false;
             }
             const timings = { preparationMs: Date.now() - startedAt, requestMs: 0, syncMs: 0 };
-            // Untouched editors need no persistence, including default-expanded legacy records.
-            if (!editingFolderDefaults && !saveAsCopy && currentFolderId && previousFolder
-                && initialSnapshot && computeFormSnapshot() === initialSnapshot) {
-                recordDiagnostics({ ...timings, unchanged: true, ok: true, durationMs: Date.now() - startedAt });
-                leave();
-                return false;
-            }
             submission = 'saving';
             const form = e?.tagName === 'FORM' ? e : null;
             const wasInert = form?.inert;
             const wasBusy = form?.getAttribute('aria-busy');
+            const status = form?.ownerDocument?.getElementById('fvFolderSaveStatus');
+            const restore = () => {
+                if (status) {
+                    status.textContent = '';
+                    delete status.dataset.saved;
+                }
+                if (form) {
+                    form.inert = wasInert;
+                    if (wasBusy === null) form.removeAttribute('aria-busy');
+                    else form.setAttribute('aria-busy', wasBusy);
+                }
+                if (submission === 'saving') submission = 'idle';
+            };
+            let leaving = false;
             if (form) {
                 form.inert = true;
                 form.setAttribute('aria-busy', 'true');
             }
             const requestStartedAt = Date.now();
+            const orderRequest = type === 'docker' ? { deferOrder: '1' } : {};
+            let editorOrder;
             try {
+                if (status) status.textContent = surfaceT('common.runtime.applying-changes', 'Applying changes');
                 try {
                     if (editingFolderDefaults) {
-                        await deps.saveDefaults(folder);
+                        confirmedRevision(await deps.saveDefaults(folder), 'prefsRevision');
                     } else if (currentFolderId && !saveAsCopy) {
                         const saveResponse = await securePost('/plugins/folderview.plus/server/update.php', {
-                            type, content: JSON.stringify(folder), id: currentFolderId,
+                            type, content: JSON.stringify(folder), id: currentFolderId, ...orderRequest,
                             expectedRevision: folderEditorExpectedFolderRevision
                         });
-                        const savedRevision = Number.parseInt(String(saveResponse?.metadata?.folderRevision ?? ''), 10);
-                        if (Number.isFinite(savedRevision) && savedRevision >= 0) deps.setExpectedRevision(savedRevision);
+                        const savedRevision = confirmedRevision(saveResponse);
+                        editorOrder = orderDecision(saveResponse);
+                        deps.setExpectedRevision(savedRevision);
                         for (const key of ['bootstrapMs', 'guardMs', 'saveMs']) {
                             const value = saveResponse?.timings?.[key];
                             if (typeof value === 'number' && Number.isFinite(value) && value >= 0) {
@@ -116,7 +152,11 @@
                             }
                         }
                     } else {
-                        await securePost('/plugins/folderview.plus/server/create.php', { type, content: JSON.stringify(folder) });
+                        const created = await securePost('/plugins/folderview.plus/server/create.php', {
+                            type, content: JSON.stringify(folder), ...orderRequest
+                        });
+                        confirmedRevision(created);
+                        editorOrder = orderDecision(created);
                         submission = 'created';
                     }
                 } catch (error) {
@@ -128,23 +168,35 @@
                     return false;
                 }
                 timings.requestMs = Date.now() - requestStartedAt;
+                if (status) {
+                    status.dataset.saved = 'true';
+                    status.textContent = surfaceT('legacy.surface.b5c120b316c237a0', 'Saved');
+                }
                 let syncFailed = false;
-                if (!editingFolderDefaults) {
+                if (!editingFolderDefaults && !['unmanaged', 'unchanged', 'pending'].includes(editorOrder)) {
                     const syncStartedAt = Date.now();
-                    syncFailed = !await syncSavedFolder({ force: saveAsCopy || !currentFolderId,
+                    syncFailed = !await syncSavedFolder({ force: saveAsCopy || !currentFolderId || editorOrder === 'required',
                         folder, folderId: currentFolderId, previousFolder });
                     timings.syncMs = Date.now() - syncStartedAt;
                 }
                 recordDiagnostics({ ...timings, unchanged: false, ok: true, syncFailed, durationMs: Date.now() - startedAt });
-                leave(editingFolderDefaults ? '/Settings/FolderViewPlus' : undefined);
+                const destination = leave(editingFolderDefaults ? '/Settings/FolderViewPlus' : undefined);
+                // Keep the confirmed result visible and prevent a second submit until navigation.
+                if (status && win.addEventListener) {
+                    // A cancelled navigation must allow leaving without repeating a committed create.
+                    const close = status.ownerDocument.createElement('a');
+                    close.href = destination;
+                    close.textContent = surfaceT('common.close', 'Close');
+                    status.append(close);
+                    win.addEventListener('pagehide', (event) => {
+                        restore();
+                        if (event.persisted) win.addEventListener('pageshow', () => win.location.reload(), { once: true });
+                    }, { once: true });
+                    leaving = true;
+                }
                 return false;
             } finally {
-                if (form) {
-                    form.inert = wasInert;
-                    if (wasBusy === null) form.removeAttribute('aria-busy');
-                    else form.setAttribute('aria-busy', wasBusy);
-                }
-                if (submission === 'saving') submission = 'idle';
+                if (!leaving) restore();
             }
         };
     };

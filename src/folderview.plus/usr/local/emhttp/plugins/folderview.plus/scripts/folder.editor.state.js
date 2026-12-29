@@ -37,6 +37,15 @@
             : (() => '');
         const escapeHtml = typeof deps.escapeHtml === 'function' ? deps.escapeHtml : ((value) => String(value ?? ''));
 
+        let attemptedUpdate = false;
+        const prepareUpdate = () => {
+            if (attemptedUpdate || !getInitialSnapshot()) return;
+            const target = deps.getUpdateTarget?.();
+            if (!target) return;
+            attemptedUpdate = true;
+            void win?.FolderViewPlusRequest?.prepareFolderUpdate?.(target);
+        };
+
         const updateUnsavedIndicator = () => {
             if (!$) {
                 return false;
@@ -44,6 +53,7 @@
             const initialSnapshot = String(getInitialSnapshot() || '');
             const current = computeFormSnapshot();
             const dirty = Boolean(initialSnapshot) && current !== initialSnapshot;
+            if (dirty) prepareUpdate();
             const changedCount = dirty ? getAllChangedItems().length : 0;
             $('#unsavedIndicator').toggle(dirty);
             $('#fvActionBarDirty')
@@ -244,6 +254,7 @@
         };
 
         return Object.freeze({
+            prepareUpdate,
             updateUnsavedIndicator,
             markCleanState,
             updateSectionStateIndicators,

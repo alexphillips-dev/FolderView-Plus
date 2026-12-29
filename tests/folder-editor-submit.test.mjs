@@ -14,7 +14,7 @@ function fixture(overrides = {}) {
         normalizeFolderRecordForEditor: value => value, initialSnapshot: 'saved', computeFormSnapshot: () => 'saved',
         editingFolderDefaults: false, folderEditorExpectedFolderRevision: 4, type: 'docker',
         generateCopyName: name => `${name} copy`, surfaceT: (_key, text) => text, setFieldError: () => {},
-        securePost: async (url, body) => { calls.push({ url, body }); return { metadata: { folderRevision: 5 } }; },
+        securePost: async (url, body) => { calls.push({ url, body }); return { ok: true, metadata: { folderRevision: 5 } }; },
         flushPostSaveTypeSync: async () => { calls.push({ sync: true }); },
         recordFolderEditorSubmitDiagnostics: record => records.push(record),
         suppressUnloadPrompt: false, location: { pathname: '/Docker/Folder', href: '/Docker/Folder?id=fixture' },
@@ -32,7 +32,8 @@ function fixture(overrides = {}) {
 
 test('unchanged edits leave without mutation, synchronization or revision writes', async () => {
     for (const pathname of ['/Docker/Folder', '/VMs/Folder']) {
-        const f = fixture({ location: { pathname, href: pathname } });
+        const f = fixture({ location: { pathname, href: pathname },
+            buildFolderPayloadFromForm: () => assert.fail('unchanged edits must skip serialization') });
         await f.run();
         assert.equal(f.calls.length, 0);
         assert.equal(f.context.location.href, pathname.slice(0, pathname.lastIndexOf('/')));
@@ -72,7 +73,7 @@ test('changed appearance waits for persistence and order reconciliation before l
     const f = fixture({ computeFormSnapshot: () => 'changed', securePost: () => save.promise, flushPostSaveTypeSync: () => sync.promise });
     const pending = f.run();
     assert.equal(f.context.location.href, '/Docker/Folder?id=fixture');
-    save.resolve({ metadata: { folderRevision: 5 }, timings: { bootstrapMs: 2, guardMs: 3, saveMs: 4 } });
+    save.resolve({ ok: true, metadata: { folderRevision: 5 }, timings: { bootstrapMs: 2, guardMs: 3, saveMs: 4 } });
     await new Promise(setImmediate);
     assert.equal(f.context.location.href, '/Docker/Folder?id=fixture');
     sync.resolve(); await pending;
@@ -83,6 +84,36 @@ test('changed appearance waits for persistence and order reconciliation before l
     assert.equal(f.records[0].ok, true);
 });
 
+test('authoritative order decisions skip unmanaged or unchanged saves and force required sync', async () => {
+    for (const editorOrder of ['unmanaged', 'unchanged', 'required', undefined]) {
+        const syncs = [];
+        const f = fixture({ computeFormSnapshot: () => 'draft', securePost: async () => ({ ok: true, metadata: { folderRevision: 5 }, editorOrder }),
+            flushPostSaveTypeSync: async options => syncs.push(options.force) });
+        await f.run();
+        assert.deepEqual(syncs, editorOrder === 'required' ? [true] : editorOrder === undefined ? [false] : []);
+        assert.equal(f.context.location.href, '/Docker');
+    }
+});
+
+test('only matching durable Docker revisions allow leaving without foreground sync', async () => {
+    for (const copy of [false, true]) {
+        for (const marker of [undefined, 0, 4, '5', 5]) {
+            const syncs = [];
+            const f = fixture({ computeFormSnapshot: () => 'draft', securePost: async (url, body) => {
+                assert.equal(body.deferOrder, '1');
+                assert.ok(url.endsWith(copy ? 'create.php' : 'update.php'));
+                return { ok: true, editorOrder: 'pending', metadata: { folderRevision: 5, pendingDockerOrderRevision: marker } };
+            }, flushPostSaveTypeSync: async options => syncs.push(options.force) });
+            await f.run(copy);
+            assert.deepEqual(syncs, marker === 5 ? [] : [true]);
+            assert.equal(f.context.location.href, '/Docker');
+        }
+    }
+    const vm = fixture({ type: 'vm', computeFormSnapshot: () => 'changed' });
+    await vm.run();
+    assert.equal(vm.calls[0].body.deferOrder, undefined);
+});
+
 test('the whole editor stays locked while persistence or post-save synchronization is pending', async () => {
     for (const failed of [false, true]) {
         const saved = deferred(), synced = deferred();
@@ -91,7 +122,7 @@ test('the whole editor stays locked while persistence or post-save synchronizati
             securePost: async () => {
                 await saved.promise;
                 if (failed) throw new Error('Synthetic write failure');
-                return { metadata: { folderRevision: 5 } };
+                return { ok: true, metadata: { folderRevision: 5 } };
             },
             flushPostSaveTypeSync: () => synced.promise
         });
@@ -127,11 +158,56 @@ test('copies, new folders and incomplete baselines never take the unchanged shor
     }
 });
 
+test('save feedback remains until navigation, blocks resubmission and clears on page hide', async () => {
+    let hide, show, link, reloads = 0;
+    const status = { dataset: {}, textContent: '', ownerDocument: { createElement: () => ({}) }, append: node => { link = node; } };
+    const form = { tagName: 'FORM', inert: false, ownerDocument: { getElementById: () => status },
+        getAttribute: () => null, setAttribute() {}, removeAttribute() {} };
+    const f = fixture({ computeFormSnapshot: () => 'changed', window: {
+        addEventListener(event, callback) { if (event === 'pagehide') hide = callback; else if (event === 'pageshow') show = callback; }
+    } });
+    f.context.location.reload = () => { reloads++; };
+    const submitting = f.run(false, form);
+    assert.equal(status.textContent, 'Applying changes');
+    await submitting;
+    assert.equal(status.textContent, 'Saved');
+    assert.equal(form.inert, true);
+    await f.run(false, form);
+    assert.equal(f.calls.filter(call => call.url).length, 1);
+    assert.deepEqual(link, { href: '/Docker', textContent: 'Close' });
+    hide({ persisted: true });
+    show();
+    assert.equal(reloads, 1);
+    assert.equal(form.inert, false);
+    assert.equal(status.textContent, '');
+});
+
+test('a copy never claims the original child folders', async () => {
+    const f = fixture({ buildFolderPayloadFromForm: () => ({
+        name: 'Parent', settings: { child_folder_order: ['child'], childFolderOrder: ['child'] }
+    }) });
+    await f.run(true);
+    assert.deepEqual(JSON.parse(f.calls[0].body.content).settings, { child_folder_order: [], childFolderOrder: [] });
+});
+
+test('missing, rejected or malformed confirmation keeps the draft and original revision', async () => {
+    for (const reply of [{}, { ok: false, metadata: { folderRevision: 5 } }, { ok: true, metadata: { folderRevision: '5x' } }]) {
+        for (const copy of [false, true]) {
+            const f = fixture({ computeFormSnapshot: () => 'draft', securePost: async () => reply });
+            await f.run(copy);
+            assert.equal(f.context.suppressUnloadPrompt, false);
+            assert.equal(f.context.folderEditorExpectedFolderRevision, 4);
+            assert.equal(f.records[0].ok, false);
+            assert.deepEqual(f.calls, []);
+        }
+    }
+});
+
 test('failed persistence retains the editor and allows another attempt', async () => {
     let saves = 0;
     const f = fixture({ computeFormSnapshot: () => 'changed', securePost: async () => {
         if (++saves === 1) throw Error('rejected');
-        return { metadata: { folderRevision: 5 } };
+        return { ok: true, metadata: { folderRevision: 5 } };
     } });
     await f.run();
     assert.equal(f.context.location.href, '/Docker/Folder?id=fixture');
@@ -158,7 +234,7 @@ test('new folder and copy submits share a single save while a create is pending 
         const pending = f.run(copy);
         await f.run(!copy);
         assert.equal(creates, 1);
-        save.resolve({});
+        save.resolve({ ok: true, metadata: { folderRevision: 5 } });
         await pending;
         await f.run(copy);
         assert.equal(creates, 1);
@@ -227,7 +303,7 @@ test('invalid forms never leave through the unchanged shortcut', async () => {
 
 test('server timings accept only finite numeric values and bound copied values', async () => {
     const f = fixture({ computeFormSnapshot: () => 'changed', securePost: async () => ({
-        metadata: { folderRevision: 5 }, timings: { bootstrapMs: Infinity, guardMs: -1, saveMs: 900000 }
+        ok: true, metadata: { folderRevision: 5 }, timings: { bootstrapMs: Infinity, guardMs: -1, saveMs: 900000 }
     }) });
     await f.run();
     assert.equal(f.records[0].bootstrapMs, undefined);

@@ -92,7 +92,7 @@ test('modern folder editor exposes separate child-folder ordering above app memb
     assert.match(folderMemberListJs, /const renderFolderMembersSection = \(\) => \{/);
     assert.match(folderMemberListJs, /const bindChildFolderDragReorder = \(\) => \{/);
     assert.match(folderMemberListJs, /const syncChildFolderOrderFromTable = \(\) => \{/);
-    assert.match(folderJs, /const getChildFolderOrderIds = \(\) => getFolderEditorMemberListApi\(\)\.getChildFolderOrderIds\(\);/);
+    assert.match(folderJs, /const getChildFolderOrderIds = \(\) => activeFolderEditorFolderId \? getFolderEditorMemberListApi\(\)\.getChildFolderOrder\(\) : \[\];/);
     assert.match(folderJs, /markSection\('#fvFolderMembersSection', 'members'\);/);
     assert.match(folderChromeJs, /form\.querySelector\('#fvFolderMembersSection'\)/);
     assert.match(folderChromeJs, /key:\s*'folder-members'/);

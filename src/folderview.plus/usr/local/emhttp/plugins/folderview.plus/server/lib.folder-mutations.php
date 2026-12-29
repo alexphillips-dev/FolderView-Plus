@@ -1,12 +1,42 @@
 <?php
-function writeFolderMapAndManualOrder(string $type, array $folders, bool $reordered = false, bool $forceManual = false): float {
-    return withConfigMutationLock(static function () use ($type, $folders, $reordered, $forceManual): float {
+function fvplusRecordEditorHistory(?array &$pending, string $action, string $type, array $details): void {
+    if ($pending !== null && function_exists('fastcgi_finish_request')) {
+        $pending = [$action, $type, $details];
+        return;
+    }
+    appendDiagnosticsHistoryEvent($action, $type, $details);
+}
+
+function fvplusFinishEditorHistory(array $pending): void {
+    if ($pending === []) return;
+    // The endpoint has emitted its final JSON. Keep the mutation lock through
+    // the append so a following save cannot overtake this history entry.
+    try {
+        if (!function_exists('session_status') || session_status() !== PHP_SESSION_ACTIVE || @session_write_close()) {
+            @fastcgi_finish_request();
+        }
+    } catch (Throwable $error) {
+        // If the host cannot finish the response early, write history inline.
+    }
+    try {
+        appendDiagnosticsHistoryEvent(...$pending);
+    } catch (Throwable $error) {
+        // Diagnostics cannot change the result of a committed editor save.
+    } finally {
+        releaseConfigMutationLock();
+    }
+}
+
+function writeFolderMapAndManualOrder(string $type, array $folders, bool $reordered = false, bool $forceManual = false, ?callable $planOrder = null): float {
+    return withConfigMutationLock(static function () use ($type, $folders, $reordered, $forceManual, $planOrder): float {
         $snapshots = fvplusEnvironmentCaptureFiles(fvplusTypeTransactionPaths($type, false));
-        return fvplusWithConfigJournal($snapshots, static function () use ($type, $folders, $reordered, $forceManual, $snapshots): float {
+        return fvplusWithConfigJournal($snapshots, static function () use ($type, $folders, $reordered, $forceManual, $snapshots, $planOrder): float {
             try {
-                writeRawFolderMap($type, $folders);
+                $prefs = $planOrder ? readTypePrefs($type) : null;
+                $queueDockerOrder = $planOrder && $planOrder($prefs) === 'pending';
+                writeRawFolderMap($type, $folders, queueDockerOrder: $queueDockerOrder);
                 $persistedAt = microtime(true);
-                $prefs = readTypePrefs($type);
+                $prefs ??= readTypePrefs($type);
                 $nextPrefs = reconcileManualOrderPrefs($prefs, $folders);
                 if ($reordered) {
                     $nextPrefs['manualOrder'] = array_map('strval', array_keys($folders));
@@ -34,9 +64,10 @@ function writeFolderMapAndManualOrder(string $type, array $folders, bool $reorde
     });
 }
 
-function updateFolder(string $type, string $content, string $id = '', $expectedRevision = '') : array {
+function updateFolder(string $type, string $content, string $id = '', $expectedRevision = '', ?string &$editorOrder = null, bool $deferOrder = false, ?array &$editorHistory = null) : array {
         $startedAt = microtime(true);
         $type = ensureType($type);
+        $editorOrder = 'unchanged';
         if (strlen($content) > FVPLUS_MAX_FOLDER_CONTENT_RAW_BYTES) {
             throw new RuntimeException('Folder payload exceeds raw upload limit.');
         }
@@ -63,9 +94,8 @@ function updateFolder(string $type, string $content, string $id = '', $expectedR
         }
         fvplus_assert_folder_payload_shape($decodedContent);
         if ($type === 'docker') fvplusAssertWebuiProfileLimits($decodedContent['settings'] ?? []);
-        $existingFolder = is_array($fileData[$id] ?? null)
-            ? normalizeFolderContentPayload((array)$fileData[$id])
-            : null;
+        // readRawFolderMap already normalized every record.
+        $existingFolder = $fileData[$id] ?? null;
         $submittedPattern = (string)($decodedContent['regex'] ?? '');
         if ($submittedPattern !== (string)($existingFolder['regex'] ?? '') && !fvplusLegacyFolderRegexIsValid($submittedPattern)) {
             throw new InvalidArgumentException('Correct invalid rules before saving.');
@@ -84,11 +114,13 @@ function updateFolder(string $type, string $content, string $id = '', $expectedR
         $fileData[$id] = $nextFolder;
         $fileData = normalizeFolderParentLinks($fileData);
         if (!$isCreate && is_array($existingFolder)) {
-            $beforeComparable = $originalFileData;
-            $afterComparable = $fileData;
-            unset($beforeComparable[$id]['createdAt'], $beforeComparable[$id]['updatedAt'],
-                $afterComparable[$id]['createdAt'], $afterComparable[$id]['updatedAt']);
-            if (fvplus_security_canonicalize($beforeComparable) === fvplus_security_canonicalize($afterComparable)) {
+            $beforeComparable = $existingFolder;
+            $afterComparable = $fileData[$id];
+            unset($beforeComparable['createdAt'], $beforeComparable['updatedAt'],
+                $afterComparable['createdAt'], $afterComparable['updatedAt']);
+            // Parent repair can also change a different row when a cycle is broken.
+            if (fvplus_security_canonicalize($beforeComparable) === fvplus_security_canonicalize($afterComparable)
+                && array_column($originalFileData, 'parentId') === array_column($fileData, 'parentId')) {
                 return readConfigMetadata($type, false);
             }
         }
@@ -105,10 +137,30 @@ function updateFolder(string $type, string $content, string $id = '', $expectedR
         $fileData[$id]['createdAt'] = $createdAt;
         $fileData[$id]['updatedAt'] = gmdate('c');
         $validatedAt = microtime(true);
-        $persistedAt = writeFolderMapAndManualOrder($type, $fileData);
+        $planOrder = $type !== 'docker' ? null : static function (array $prefs) use (
+            $id, $existingFolder, $originalFileData, $fileData, &$editorOrder, $deferOrder
+        ): string {
+            if (($prefs['dockerStartOrder']['mode'] ?? '') === 'unmanaged') {
+                return $editorOrder = 'unmanaged';
+            }
+            $next = $fileData[$id];
+            foreach (['name', 'regex', 'containers', 'parentId', 'memberIdentities', 'membershipPolicy'] as $key) {
+                if (!$existingFolder || ($existingFolder[$key] ?? null) !== ($next[$key] ?? null)) {
+                    return $editorOrder = $deferOrder ? 'pending' : 'required';
+                }
+            }
+            if (($existingFolder['settings']['child_folder_order'] ?? []) !== ($next['settings']['child_folder_order'] ?? [])
+                || (in_array($prefs['sortMode'] ?? '', ['updated_newest', 'created_newest', 'created_oldest'], true)
+                    && array_keys(reorderFolderMapByPrefs('docker', $originalFileData, $prefs))
+                        !== array_keys(reorderFolderMapByPrefs('docker', $fileData, $prefs)))) {
+                $editorOrder = $deferOrder ? 'pending' : 'required';
+            }
+            return $editorOrder;
+        };
+        $persistedAt = writeFolderMapAndManualOrder($type, $fileData, false, false, $planOrder);
         $syncedAt = microtime(true);
         try {
-            appendDiagnosticsHistoryEvent($isCreate ? 'folder_create' : 'folder_update', $type, [
+            fvplusRecordEditorHistory($editorHistory, $isCreate ? 'folder_create' : 'folder_update', $type, [
                 'folderId' => $id,
                 'folderCount' => count($fileData),
                 'sourceScript' => basename((string)($_SERVER['SCRIPT_NAME'] ?? '')),
@@ -116,7 +168,7 @@ function updateFolder(string $type, string $content, string $id = '', $expectedR
                 'folderPersistenceMs' => max(0, min(86400000, (int)round(($persistedAt - $validatedAt) * 1000))),
                 'manualOrderSyncMs' => max(0, min(86400000, (int)round(($syncedAt - $persistedAt) * 1000))),
                 'durationMs' => max(0, min(86400000, (int)round(($syncedAt - $startedAt) * 1000)))
-            ], 'ok', 'server');
+            ]);
         } catch (Throwable $err) {
             // Keep update flow non-fatal.
         }

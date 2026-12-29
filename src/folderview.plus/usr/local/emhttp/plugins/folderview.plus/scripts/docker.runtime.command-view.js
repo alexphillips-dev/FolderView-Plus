@@ -721,6 +721,7 @@
             const matchCache = buildFolderMatchCache(matchOrder, runtimeInfoByName, folders, prefs);
             const snapshot = {
                 generation: Number(requestBundle.generation || 0),
+                pendingDockerOrderRevision: prefsResponse?.metadata?.pendingDockerOrderRevision,
                 folders,
                 hierarchy,
                 depthById,
@@ -746,6 +747,7 @@
                 setRuntimeState(snapshot);
                 const rendered = renderSnapshot(snapshot);
                 bindEvents();
+                if (rendered) void deps.resumeDockerEditorOrder?.(snapshot.pendingDockerOrderRevision);
                 return { ok: rendered, snapshot };
             } catch (error) {
                 if (token !== renderToken) {

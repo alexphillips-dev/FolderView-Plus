@@ -6,9 +6,9 @@
 <!ENTITY launch "Settings/FolderViewPlus">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/dev/folderview.plus.plg">
-<!ENTITY version "2026.12.18.09">
-<!ENTITY md5 "a4693df2b491317f9c2c455830a49af8">
-<!ENTITY sha256 "0789361c2267db96eecc9c1f9c41d4407a5f945e3e087d4781b6f7ffd55f3040">
+<!ENTITY version "2026.12.29.01">
+<!ENTITY md5 "2dc620751246a0eb2fb33f99c35c51b4">
+<!ENTITY sha256 "b6a25adf8176a5f0204e9da32cd041bda09ebd8d0ea59277ffbdae02ba27a212">
 <!ENTITY iconPackVersion "1.0.0">
 <!ENTITY iconPackMd5 "a149c36b41339949bb5c1eecad550704">
 <!ENTITY iconPackSha256 "992f6c3544a8a3c1db80b861472fdd8b3d499f20f81796ed71405a10beb750bd">
@@ -17,6 +17,13 @@
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="folder-icon.png" support="https://forums.unraid.net/topic/197631-plugin-folderview-plus/" min="7.0.0">
     <CHANGES>
+
+###2026.12.29.01
+- UX: Folder saves now show progress immediately and confirm when changes are stored. If a save fails, the editor keeps your changes so you can try again.
+- Reliability: Appearance edits skip unnecessary Docker start order updates. When order does need to change, the Docker page finishes it after you leave the editor. If interrupted, the update stays pending for the next visit.
+- Fix: Saving a folder preserves its child order. Saving a copy leaves the original folder's children in place.
+
+
 
 ###2026.12.18.09
 - Reliability: Docker keeps the runtime preload active while providers and custom scripts prepare. It removes the temporary link when the runtime script takes over, avoiding a later page update.

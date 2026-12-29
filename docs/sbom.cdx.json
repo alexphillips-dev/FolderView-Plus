@@ -119,9 +119,9 @@
     {
       "type": "application",
       "name": "google/osv-scanner-action",
-      "version": "a2b667c3c1f146327c5e3ec33cc24173895ae77e",
+      "version": "b063649de1d90608953d3544d68935524358a428",
       "scope": "optional",
-      "purl": "pkg:github/google/osv-scanner-action@a2b667c3c1f146327c5e3ec33cc24173895ae77e",
+      "purl": "pkg:github/google/osv-scanner-action@b063649de1d90608953d3544d68935524358a428",
       "properties": [
         {
           "name": "folderview-plus:usage",

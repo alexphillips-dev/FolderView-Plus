@@ -6,9 +6,9 @@
 <!ENTITY launch "Settings/FolderViewPlus">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/dev/folderview.plus.plg">
-<!ENTITY version "2026.12.29.07">
-<!ENTITY md5 "e54238c32e21b969f97595fd338d62d6">
-<!ENTITY sha256 "baf3683559b9c70b18e1d9aba7d0aec39f18436e7882b1c93625405572035a56">
+<!ENTITY version "2026.12.29.08">
+<!ENTITY md5 "18cc950f857602bbe4ebd09c1ff7f957">
+<!ENTITY sha256 "57d4c07280f2b388c69816690b2fffe75343a18aca5f81a168750680e3f10167">
 <!ENTITY iconPackVersion "1.0.0">
 <!ENTITY iconPackMd5 "a149c36b41339949bb5c1eecad550704">
 <!ENTITY iconPackSha256 "992f6c3544a8a3c1db80b861472fdd8b3d499f20f81796ed71405a10beb750bd">
@@ -17,6 +17,13 @@
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="folder-icon.png" support="https://forums.unraid.net/topic/197631-plugin-folderview-plus/" min="7.0.0">
     <CHANGES>
+
+###2026.12.29.08
+- Improvement: Docker restores the cached column width and activates compatible styles during page setup, removing a separate script request.
+- Fix: Docker preview labels use explicit translations for running, paused and stopped items. Unrecognized states use the unknown label.
+- Maintenance: Simplified the Docker and VM save status check while preserving offline draft recovery.
+
+
 
 ###2026.12.29.07
 - Fix: Docker, VMs, Dashboard, Settings and Quick Finder now use consistent live membership and status checks. Overlapping folders show each runtime item once, and unknown states no longer offer a misleading Start action.

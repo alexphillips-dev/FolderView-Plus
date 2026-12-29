@@ -1285,17 +1285,17 @@ const dockerRuntimeSecurityApi = dockerRuntimeShared.createSecureNavigationApi({
     hasUnresolvedWebuiTemplateTokens,
     openRel: WEBUI_OPEN_REL
 });
-const {
-    getSafeExternalUrl,
-    getSafeWebuiUrl,
-    openWebuiInNewTab,
-    openWebuiPopupWindow
-} = dockerRuntimeSecurityApi;
+const { getSafeExternalUrl, getSafeWebuiUrl, openWebuiInNewTab, openWebuiPopupWindow } = dockerRuntimeSecurityApi;
 const getPreviewContainerStatusMeta = (entry = {}) => {
     const { key, icon } = window.FolderViewPlusFoundationModules.runtimeMemberModel.dockerRuntimeStateMeta(entry);
     return { key, icon, className: `fv-preview-status-${key}` };
 };
-const dockerStateLabel = key => key === 'unknown' ? dockerT('common.runtime.unknown', 'Unknown') : $.i18n(key);
+const dockerStateLabel = key => {
+    if (key === 'started') return $.i18n('started');
+    if (key === 'paused') return $.i18n('paused');
+    if (key === 'stopped') return $.i18n('stopped');
+    return dockerT('common.runtime.unknown', 'Unknown');
+};
 const normalizePreviewStatusMode = (value) => {
     const normalized = String(value || '').trim().toLowerCase();
     if (['none', 'hide', 'hidden', 'off', 'false', '0', 'no'].includes(normalized)) {
@@ -5749,7 +5749,7 @@ const renderDockerFolder = (folder, id, positionInMainOrder, liveOrderArray, con
     const aggregate = window.FolderViewPlusFoundationModules.runtimeMemberModel.aggregateFolderState({ started, paused, stopped, unknown });
     $folderIcon.attr('class', `fa ${aggregate.icon} ${aggregate.key} folder-load-status`);
     const stateLabel = aggregate.key === 'unknown' ? dockerT('common.runtime.1-2-unknown', '$1/$2 unknown', aggregate.count, total)
-        : `${aggregate.count}/${total} ${$.i18n(aggregate.key)}`;
+        : `${aggregate.count}/${total} ${dockerStateLabel(aggregate.key)}`;
     $folderState.text(stateLabel).addClass(`fv-folder-state-${aggregate.key}`);
     folderBadgeApi.applyStatus($folderIcon, badgePrefs);
 

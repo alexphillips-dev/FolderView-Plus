@@ -201,8 +201,7 @@
         "scripts/docker.runtime.action-bar.js",
         "scripts/docker.js",
         "scripts/docker.page-bootstrap.js",
-        "scripts/docker.bootstrap.js",
-        "scripts/docker.layout-bootstrap.js"
+        "scripts/docker.bootstrap.js"
       ]
     },
     {

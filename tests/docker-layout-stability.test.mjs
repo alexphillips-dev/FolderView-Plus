@@ -15,7 +15,7 @@ const layoutDiagnosticsJs = read(`${pluginRoot}/scripts/docker.runtime.layout-di
 const columnLayoutJs = read(`${pluginRoot}/scripts/runtime.column-layout.js`);
 const dockerColumnControllerJs = read(`${pluginRoot}/scripts/docker.runtime.column-controller.js`);
 const dockerPage = read(`${pluginRoot}/folderview.plus.Docker.page`);
-const dockerLayoutBootstrap = read(`${pluginRoot}/scripts/docker.layout-bootstrap.js`);
+const dockerLayoutBootstrap = read(`${pluginRoot}/scripts/docker.page-bootstrap.js`);
 const dockerCss = read(`${pluginRoot}/styles/docker.css`);
 const serverLib = `${read(`${pluginRoot}/server/lib.php`)}\n${read(`${pluginRoot}/server/lib.runtime-info.php`)}`;
 const dockerRuntimeServerLib = read(`${pluginRoot}/server/lib.docker-runtime.php`);
@@ -121,8 +121,49 @@ test('content-aware width bootstrap rejects narrow-cache authority before first 
     assert.match(columnLayoutJs, /const resolveFolderBootstrap =/);
     assert.match(dockerColumnControllerJs, /controllerState\.widthContentSignature = String\(bootstrap\.contentSignature/);
     assert.match(dockerJs, /runDockerRuntimeWidthReflow\('pre-visible-folder-commit'/);
-    assert.match(dockerPage, /scripts\/docker\.layout-bootstrap\.js/);
+    assert.match(dockerPage, /scripts\/docker\.page-bootstrap\.js/);
     assert.match(dockerLayoutBootstrap, /localStorage\?\.getItem\('fvplus\.runtime\.docker\.appWidth\.v2'\)/);
+});
+
+test('Docker activates cached widths and legacy styles only after host approval', () => {
+    const bootstrap = dockerPage.indexOf('/scripts/docker.page-bootstrap.js');
+    assert.ok(dockerPage.indexOf('/styles/custom.php') >= 0 && dockerPage.indexOf('/styles/custom.php') < bootstrap);
+    assert.ok(bootstrap < dockerPage.indexOf('/scripts/custom.php'));
+    for (const allowed of [false, true]) {
+        for (const blocked of [false, true]) {
+            let readCache = false;
+            const link = { media: 'not all' };
+            const styles = new Map();
+            const window = {
+                FolderViewPlusHostCompatibility: { getDefaultController: () => ({
+                    evaluateDockerRuntime: () => ({ runtimeActivationAllowed: allowed })
+                }) },
+                document: {
+                    querySelector: () => ({ content: '{"runtimeAssetUrl":"/docker.js"}' }),
+                    querySelectorAll: () => [link],
+                    body: { setAttribute() {}, style: { setProperty: (key, value) => styles.set(key, value) } }
+                },
+                localStorage: { getItem() {
+                    readCache = true;
+                    if (blocked) throw new Error('Storage blocked');
+                    return JSON.stringify({ schemaVersion: 2, algorithmVersion: 'content-aware-v2',
+                        lastMode: 'wide', widths: { wide: { width: 225 } } });
+                } }
+            };
+            vm.runInNewContext(dockerLayoutBootstrap, { window });
+            assert.equal(window.FolderViewPlusDockerRuntimeAssetUrl, '/docker.js');
+            assert.equal(readCache, allowed);
+            assert.equal(link.media, allowed ? 'all' : 'not all');
+            assert.equal(styles.get('--fvplus-docker-app-column-width'), allowed && !blocked ? '225px' : undefined);
+        }
+    }
+});
+
+test('Docker preview labels use the localized runtime state and unknown fallback', () => {
+    const source = dockerJs.slice(dockerJs.indexOf('const dockerStateLabel ='), dockerJs.indexOf('const normalizePreviewStatusMode'));
+    const label = vm.runInNewContext(source + 'dockerStateLabel;', { $: { i18n: key => 'localized-' + key }, dockerT: key => key });
+    for (const state of ['started', 'paused', 'stopped']) assert.equal(label(state), 'localized-' + state);
+    assert.equal(label('unknown'), 'common.runtime.unknown');
 });
 
 test('Docker support snapshots include sanitized temporal layout telemetry', () => {

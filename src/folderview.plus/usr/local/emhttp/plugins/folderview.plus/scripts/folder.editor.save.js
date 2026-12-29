@@ -231,7 +231,7 @@
         const verify = async (retry = false, manual = false) => {
             if (busy || !current()) return;
             busy = true;
-            let state = 'offline';
+            let state;
             try {
                 // The tab can load while the write settles. Only recovery needs a visible panel.
                 if (manual) host.hidden = true;

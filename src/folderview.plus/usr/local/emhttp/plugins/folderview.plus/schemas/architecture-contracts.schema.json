@@ -232,8 +232,8 @@
   "consumerScopes": ["settings", "docker", "vm", "dashboard", "folder-editor", "plugin-pages", "server-endpoints", "scheduled-backup-cli"],
   "modulePolicy": {
     "legacyUncontractedBrowserScripts": {
-      "count": 95,
-      "sha256": "336ba16eae1bffe46219e3ead49c1e28461c683d2b63a099f67a49c2fa155a37"
+      "count": 94,
+      "sha256": "32ba898e6a16b0db6fd734a3c2b53131b667bf287dd67df6891bd5bcb2af4d01"
     },
     "legacyUncontractedServerPhp": {
       "count": 40,

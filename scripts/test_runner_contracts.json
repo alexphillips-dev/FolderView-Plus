@@ -185,7 +185,7 @@
     { "file": "tests/browser/cases/docker-folder-feedback.mjs", "limit": 108, "owner": "Docker folder action feedback and accessible status breakdown across navigation", "requiredImports": ["../helpers/docker-folder-menu-host.mjs"] },
     { "file": "tests/browser/cases/vm-runtime-recovery.mjs", "limit": 213, "owner": "Mounted VM runtime recovery, native ordering and Quick Finder parity", "requiredImports": ["../helpers/filter-view-settings-host.mjs", "./vm-runtime-row-recovery.mjs", "./vm-column-stability.mjs"] },
     { "file": "tests/browser/cases/vm-column-stability.mjs", "limit": 120, "owner": "VM folder column stability under native button styling, grouping, theme and viewport changes", "requiredImports": ["../helpers/filter-view-settings-host.mjs"] },
-    { "file": "tests/browser/cases/vm-runtime-row-recovery.mjs", "limit": 95, "owner": "VM row identity, empty inventory, and failed folder isolation" },
+    { "file": "tests/browser/cases/vm-runtime-row-recovery.mjs", "limit": 135, "owner": "VM row identity, empty inventory, and failed folder isolation" },
     { "file": "tests/browser/helpers/docker-folder-menu-host.mjs", "limit": 50, "owner": "synthetic Docker folder context markup with production actions", "requiredImports": ["./docker-hierarchy-move-host.mjs"] },
     { "file": "scripts/lib/fixture-browser-config.mjs", "limit": 30, "owner": "fixture environment configuration" },
     { "file": "scripts/lib/fixture-browser-profile.mjs", "limit": 30, "owner": "explicit browser fixture profiles with full-suite preservation" },
@@ -455,10 +455,10 @@
         "tests/browser/helpers/icon-pack-filters.mjs",
         "tests/browser/helpers/host-theme.mjs"
       ],
-      "testCount": 285,
-      "assertionCount": 3012,
-      "pageEvaluateCount": 1047,
-      "orderedTitleSha256": "95de2f78d6ba9bce52100c46d97b80d4b55e4a0e715d92dca1280c3bbbc86652"
+      "testCount": 286,
+      "assertionCount": 3019,
+      "pageEvaluateCount": 1049,
+      "orderedTitleSha256": "8676e996c019e89b5c9cd8664c042b20bdabc32c6a36521c44381a560159a7e1"
     }
   }
 }

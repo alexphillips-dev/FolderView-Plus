@@ -7,9 +7,7 @@ const FVPLUS_EDITOR_RECEIPT_TTL = 86400;
 function fvplusEditorOperationId(array $request): ?string {
     if (!array_key_exists('editorOperationId', $request)) return null;
     $id = $request['editorOperationId'];
-    if (!is_string($id) || !preg_match('/^[a-f0-9]{32}$/D', $id)) {
-        throw new InvalidArgumentException('Invalid client mutation id.');
-    }
+    if (!is_string($id) || !preg_match('/^[a-f0-9]{32}$/D', $id)) throw new InvalidArgumentException('Invalid client mutation id.');
     return $id;
 }
 
@@ -19,10 +17,8 @@ function fvplusNormalizeEditorReceipts(array $incoming, array &$metadata): void 
     $now = time();
     foreach (array_slice($entries, -FVPLUS_EDITOR_RECEIPT_LIMIT, null, true) as $key => $entry) {
         if (!is_string($key) || !preg_match('/^[a-f0-9]{64}$/D', $key) || !is_array($entry)) continue;
-        $digest = $entry['digest'] ?? null;
-        $revision = $entry['revision'] ?? null;
-        $order = $entry['order'] ?? null;
-        $saved = $entry['saved'] ?? null;
+        [$digest, $revision] = [$entry['digest'] ?? null, $entry['revision'] ?? null];
+        [$order, $saved] = [$entry['order'] ?? null, $entry['saved'] ?? null];
         if (!is_string($digest) || !preg_match('/^[a-f0-9]{64}$/D', $digest)
             || !is_int($revision) || $revision < 0 || $revision > $metadata['folderRevision']
             || !in_array($order, ['unchanged', 'unmanaged', 'required', 'pending'], true)
@@ -68,6 +64,10 @@ function fvplusRecordEditorReceipt(array &$metadata, array $receipt, string $ord
     }
     $metadata['editorReceipts'][$receipt['key']] = ['digest' => $receipt['digest'],
         'revision' => $metadata['folderRevision'] + (int)$changed, 'order' => $order, 'saved' => time()];
+}
+
+function fvplusEditorCreateId(string $type, string $operationId): string {
+    return substr(strtr(base64_encode(hash('sha256', "create:$type:$operationId", true)), '+/', 'AZ'), 0, 20);
 }
 
 function fvplusEditorOperationStatus(array $metadata, string $operationId): array {

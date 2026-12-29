@@ -25,13 +25,13 @@ function page({ ready = null, legacy = false } = {}) {
     const reads = [], rendered = [], native = [];
     let load, prefilter;
     const $ = () => ({ hide() {} });
-    $.ajaxPrefilter = fn => { prefilter = fn; };
     const window = {
         FolderViewPlusFoundationModules: { editorSave: { ready } }, loadlist_original() {},
         FolderViewPlusRequest: { buildUrl: (url, params) => url + '?' + new URLSearchParams(params) }
     };
     const scope = vm.createContext({
         window, $, location: {}, folderReq: null, loadedFolder: false,
+        vmLifecycleApi: { bindPageFilter: fn => { prefilter = fn; }, bind() {} },
         vmRuntimeDiagnostics: { createRequest(url, options) {
             const response = Promise.withResolvers();
             reads.push({ ...response, url, source: options.source });
@@ -52,7 +52,7 @@ function page({ ready = null, legacy = false } = {}) {
     vm.runInContext([
         section('const queueLoadlistRefresh =', 'const fetchVmRuntimeSnapshotCheck ='),
         section('function buildVmFolderReq(', 'if (vmUnassignedGroup && typeof window.LockButton'),
-        section('$.ajaxPrefilter((options, originalOptions, jqXHR)', 'window.FolderViewPlusFoundationModules?.runtimeDebugDownload'),
+        section('vmLifecycleApi.bindPageFilter((options, originalOptions, jqXHR)', 'window.FolderViewPlusFoundationModules?.runtimeDebugDownload'),
         section('const parseJsonPayloadSafe =', 'const postVmJsonWithFallback ='),
         section('const readVmBundleField =', 'const createFolders ='),
         'globalThis.decode = prom => {',

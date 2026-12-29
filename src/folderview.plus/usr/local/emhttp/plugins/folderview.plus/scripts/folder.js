@@ -109,6 +109,8 @@ const readWindowNameFolderEditorBootstrapSeed = () => {
 const folderEditorQueryParams = new URLSearchParams(location.search);
 const editingFolderDefaults = folderEditorQueryParams.get('defaults') === '1';
 const folderEditorHashParams = new URLSearchParams(String(window.location?.hash || '').replace(/^#/, ''));
+const reviewingDraft = !editingFolderDefaults && folderEditorHashParams.get('reviewDraft') === '1';
+let draftReview = null;
 const folderEditorStorageBootstrap = readFolderEditorBootstrapSeed();
 const folderEditorWindowNameBootstrap = readWindowNameFolderEditorBootstrapSeed();
 const folderEditorCookieBootstrap = readCookieFolderEditorBootstrapSeed();
@@ -141,7 +143,7 @@ const type = String(
     || ''
 ).trim();
 // id of the folder if present
-const folderId = editingFolderDefaults ? '' : String(
+let folderId = editingFolderDefaults || reviewingDraft ? '' : String(
     folderEditorQueryParams.get('id')
     || folderEditorHashParams.get('id')
     || folderEditorQueryParams.get('folderId')
@@ -389,7 +391,7 @@ if (!folderEditorPreviewRuntimeModule || typeof folderEditorPreviewRuntimeModule
 if (!folderPreviewModelModule || typeof folderPreviewModelModule.createChildFolderPreviewModel !== 'function') {
     folderEditorBootstrapMissingModules.push('folder.preview-model.js');
 }
-if (!folderEditorStateModule || typeof folderEditorStateModule.createApi !== 'function') {
+if (!folderEditorStateModule || typeof folderEditorStateModule.createApi !== 'function' || typeof folderEditorStateModule.createComparison !== 'function') {
     folderEditorBootstrapMissingModules.push('folder.editor.state.js');
 }
 if (!folderEditorMembersModule || typeof folderEditorMembersModule.createApi !== 'function') {
@@ -486,39 +488,16 @@ const SMART_DEFAULT_FIELD_NAMES = new Set([
     'status_color_stopped', 'status_color_text', 'status_color_text_auto',
     'status_color_lock'
 ]);
-const parseSnapshotState = (raw) => {
-    const empty = { fields: {}, members: [], hiddenPreviewMembers: [], childFolders: [], actions: [] };
-    try {
-        const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
-        if (!parsed || typeof parsed !== 'object') {
-            return empty;
+const { parseSnapshotState, getSectionChangeItems, getAllChangedItems, showDraftReview, updateDraftComparison } =
+    folderEditorStateModule.createComparison({
+        window, $, getInitialSnapshot: () => initialSnapshot, computeFormSnapshot: () => computeFormSnapshot(),
+        sectionChangeLabels: SECTION_CHANGE_LABELS, sectionFieldNames: SECTION_FIELD_NAMES, sectionMeta: SECTION_META,
+        onDiscard: () => {
+            suppressUnloadPrompt = true;
+            location.href = type === 'docker' ? '/Docker' : '/VMs';
         }
-        return {
-            fields: parsed.fields && typeof parsed.fields === 'object' ? parsed.fields : {},
-            members: Array.isArray(parsed.members) ? parsed.members : [],
-            hiddenPreviewMembers: Array.isArray(parsed.hiddenPreviewMembers) ? parsed.hiddenPreviewMembers : [],
-            childFolders: Array.isArray(parsed.childFolders) ? parsed.childFolders : [],
-            actions: Array.isArray(parsed.actions) ? parsed.actions : []
-        };
-    } catch (_error) {
-        return empty;
-    }
-};
-
-const normalizeComparableValue = (value) => {
-    if (Array.isArray(value)) {
-        return value.map((entry) => normalizeComparableValue(entry));
-    }
-    if (value === undefined || value === null) {
-        return '';
-    }
-    if (typeof value === 'boolean') {
-        return value;
-    }
-    return String(value);
-};
+    });
 const isFolderStatusTextColorExplicit = (settings) => { const source = settings && typeof settings === 'object' ? settings : {}; const normalizedColors = utils?.getFolderStatusColors?.(source); if (normalizedColors && typeof normalizedColors.text === 'string') return normalizedColors.text !== ''; const hasMarker = Object.prototype.hasOwnProperty.call(source, 'status_color_text_explicit') || Object.prototype.hasOwnProperty.call(source, 'statusColorTextExplicit'); return hasMarker ? (source.status_color_text_explicit === true || source.statusColorTextExplicit === true) : normalizeHexColor(source.status_color_text, DEFAULT_FOLDER_STATUS_COLORS.text) !== DEFAULT_FOLDER_STATUS_COLORS.text; };
-const areComparableValuesEqual = (left, right) => JSON.stringify(normalizeComparableValue(left)) === JSON.stringify(normalizeComparableValue(right));
 const setDropdownHoverColor = (form, value = '') => {
     const override = normalizeHexColor(value, '');
     if (folderEditorShared?.setDropdownHoverColor) folderEditorShared.setDropdownHoverColor(form, override);
@@ -540,25 +519,6 @@ const setFormControlValue = (fieldName, value) => {
     $(field).val(value);
     if (fieldName === 'dropdown_color') setDropdownHoverColor(form, getDropdownHoverColorOverride(form.dropdown_hover_color));
 };
-
-const getSectionChangeItems = (sectionKey, baselineSnapshot = parseSnapshotState(initialSnapshot), currentSnapshot = parseSnapshotState(computeFormSnapshot())) => {
-    if (sectionKey === 'members') {
-        return areComparableValuesEqual(baselineSnapshot.members, currentSnapshot.members)
-            && areComparableValuesEqual(baselineSnapshot.hiddenPreviewMembers, currentSnapshot.hiddenPreviewMembers)
-            && areComparableValuesEqual(baselineSnapshot.childFolders, currentSnapshot.childFolders)
-            ? [] : ['Member assignment or ordering'];
-    }
-    if (sectionKey === 'actions') {
-        return areComparableValuesEqual(baselineSnapshot.actions, currentSnapshot.actions) ? [] : ['Custom folder actions'];
-    }
-    const fieldNames = SECTION_FIELD_NAMES[sectionKey] || [];
-    return fieldNames
-        .filter((fieldName) => !areComparableValuesEqual(baselineSnapshot.fields[fieldName], currentSnapshot.fields[fieldName]))
-        .map((fieldName) => SECTION_CHANGE_LABELS[fieldName] || fieldName);
-};
-
-const getAllChangedItems = (baselineSnapshot = parseSnapshotState(initialSnapshot), currentSnapshot = parseSnapshotState(computeFormSnapshot())) => Object.keys(SECTION_META)
-    .flatMap((sectionKey) => getSectionChangeItems(sectionKey, baselineSnapshot, currentSnapshot));
 
 const resolveMemberRuntimeStateKey = (member) => {
     const stateSources = [
@@ -1447,6 +1407,7 @@ const updateSectionStateIndicators = () => {
 
 const updateChangeSummaryPanel = () => {
     getFolderEditorStateApi()?.updateChangeSummaryPanel();
+    if (draftReview) updateDraftComparison();
 };
 
 const updateInheritedFieldIndicators = () => {
@@ -3311,14 +3272,15 @@ const startFolderEditorRuntime = async () => {
     const bootstrapFolderRecord = folderEditorBootstrapFolder && typeof folderEditorBootstrapFolder === 'object'
         ? normalizeFolderRecordForEditor(folderEditorBootstrapFolder)
         : null;
-    if (bootstrapFolderRecord && bootstrapFolderId) {
+    if (!reviewingDraft && bootstrapFolderRecord && bootstrapFolderId) {
         setFolderMapEntry(allFoldersById, bootstrapFolderId, bootstrapFolderRecord);
         hydrateCurrentEditFolder(bootstrapFolderRecord, bootstrapFolderId, {}, { clearPrefill: false });
     }
     const cacheBust = Date.now();
+    const review = reviewingDraft ? window.FolderViewPlusFoundationModules.editorSave.openReview(type) : null;
     const { signal } = editorStartup;
     const foldersRequest = requestClient.getJson('/plugins/folderview.plus/server/read.php', {
-        data: { type, includeMetadata: 1, nocache: 1, _: cacheBust }, cache: false, signal
+        data: { type, includeMetadata: 1, nocache: 1, _: cacheBust, ...review?.request }, cache: false, signal
     });
     // Observe early inventory failures while the authoritative folder snapshot hydrates.
     const inventoryRequest = requestClient.getJson('/plugins/folderview.plus/server/read_info.php', {
@@ -3361,7 +3323,23 @@ const startFolderEditorRuntime = async () => {
     let requestedFolderRef = requestedFolderRefs[0] || '';
     const folderCount = Object.keys(folders).length;
 
-    if (requestedFolderRef) {
+    if (review) {
+        draftReview = review.resolve(foldersResponse);
+        folderId = currentEditFolderId = requestedFolderRef = draftReview.id;
+        // Capture the actual editor representation of the saved values before
+        // loading the draft. Keep allFoldersById authoritative for validation.
+        if (folderId) {
+            if (!Object.hasOwn(folders, folderId)) throw new Error(surfaceT('common.server.folder-not-found-ccbf07', 'Folder not found.'));
+            const saved = folders[folderId];
+            hydrateCurrentEditFolder(saved, folderId, folders);
+            initialSnapshot = JSON.stringify({
+                ...JSON.parse(computeFormSnapshot()), members: saved.containers,
+                childFolders: getFolderEditorMemberListApi().getChildFolderOrderIds()
+            });
+        } else initialSnapshot = computeFormSnapshot();
+        currentEditFolder = normalizeFolderRecordForEditor(draftReview.folder);
+        hydrateCurrentEditFolder(currentEditFolder, folderId, folders, { clearPrefill: true });
+    } else if (requestedFolderRef) {
         let resolvedEditFolder = null;
         for (const candidateRef of requestedFolderRefs) {
             const resolvedCandidate = resolveCurrentEditFolder(folders, candidateRef);
@@ -3490,7 +3468,7 @@ const startFolderEditorRuntime = async () => {
     });
     window.FolderViewPlusFolderEditorRuntimeBootStage = 'runtime-ready';
 
-    if (currentEditFolder && currentEditFolderId) {
+    if (currentEditFolder && (currentEditFolderId || draftReview)) {
         const form = getForm();
         selected.push(...memberIdentityModule.selectEditorMembers(type, currentEditFolder, choose, ICON_FALLBACK_PATH));
         updateForm();
@@ -3548,7 +3526,12 @@ const startFolderEditorRuntime = async () => {
     void refreshFolderAutoRulesPanel({
         forceReload: Boolean(currentEditFolderId)
     });
-    markCleanState();
+    if (draftReview) {
+        showDraftReview(draftReview);
+        updateUnsavedIndicator();
+        updateSectionStateIndicators();
+        updateChangeSummaryPanel();
+    } else markCleanState();
     isFormInitialized = true;
     validateForm();
     if (typeof window.FolderViewPlusRevealModernEditorStage === 'function') {
@@ -4093,6 +4076,7 @@ const reconcileEditorFolderMutation = async (baseRevision, committedRevision) =>
 };
 
 async function applyEditorMemberBulkMove() {
+    if (reviewingDraft) return false;
     const expectedRevision = folderEditorExpectedFolderRevision;
     if (memberBulkMoveInFlight || memberBulkMoveUndoInFlight || folderEditorMissingTarget || !Number.isSafeInteger(expectedRevision)) {
         return false;
@@ -4330,6 +4314,7 @@ const unbindFolderSettingsApplyDialogHelpers = () => {
 };
 
 const applyFolderSettingsToFolders = async () => {
+    if (reviewingDraft) return false;
     const expectedRevision = folderEditorExpectedFolderRevision;
     if (folderEditorMissingTarget || !Number.isSafeInteger(expectedRevision) || !validateForm()) {
         return false;
@@ -4421,7 +4406,7 @@ const applyFolderSettingsToFolders = async () => {
 const submitForm = window.FolderViewPlusFoundationModules.folderEditorSubmit.createSubmitHandler({
     window, storageKey: EDITOR_DEBUG_BOOTSTRAP_STORAGE_KEY,
     getState: () => ({ activeFolderEditorFolderId, folderId, allFoldersById, editingFolderDefaults,
-        initialSnapshot, folderEditorExpectedFolderRevision, missingEditTarget: folderEditorMissingTarget, type }),
+        initialSnapshot, folderEditorExpectedFolderRevision, missingEditTarget: folderEditorMissingTarget, type, draftReview }),
     validateForm, buildFolderPayloadFromForm, normalizeFolderRecordForEditor, generateCopyName,
     setFieldError, surfaceT, computeFormSnapshot, securePost, flushPostSaveTypeSync, extractAjaxErrorMessage,
     saveDefaults: folder => window.FolderViewPlusFoundationModules.folderDefaults.save({ folder, type,
@@ -4761,6 +4746,12 @@ window.rCcustomAction = rCcustomAction;
 void startFolderEditorRuntime().catch((error) => {
     if (editorStartup.signal.aborted) return;
     editorStartup.abort();
+    if (reviewingDraft && !isFormInitialized) {
+        window.alert(surfaceT('editor.recovery.unavailable', 'This draft or its original folder is unavailable. Return to the tab to check the save. No changes were made.'));
+        suppressUnloadPrompt = true;
+        window.location.replace(type === 'docker' ? '/Docker' : '/VMs');
+        return;
+    }
     const safeError = error instanceof Error ? error : new Error(String(error || 'Unknown folder editor bootstrap failure.'));
     setValidationBannerState(
         'Folder editor failed to finish loading.',

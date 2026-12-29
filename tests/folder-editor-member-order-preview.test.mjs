@@ -40,9 +40,9 @@ test('the VM editor filters by inventory state and never treats an unavailable m
 });
 
 test('a child-only reorder is an unsaved Members section change', () => {
-    const compare = vm.runInNewContext(
-        loadEditorFunctions('normalizeComparableValue', 'areComparableValuesEqual', 'getSectionChangeItems') + '\ngetSectionChangeItems'
-    );
+    const require = createRequire(import.meta.url);
+    const state = require('../src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scripts/folder.editor.state.js');
+    const { getSectionChangeItems: compare } = state.createComparison({});
     const before = { members: ['member'], hiddenPreviewMembers: [], childFolders: ['a', 'b'] };
     assert.equal(compare('members', before, before).length, 0);
     assert.equal(compare('members', before, { ...before, childFolders: ['b', 'a'] }).length, 1);

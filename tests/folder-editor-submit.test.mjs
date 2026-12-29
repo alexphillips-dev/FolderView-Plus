@@ -42,6 +42,48 @@ test('unchanged edits leave without mutation, synchronization or revision writes
     }
 });
 
+test('review bypasses the unchanged shortcut, requires explicit confirmation and never dispatches a second create', async () => {
+    for (const id of ['', 'fixture']) {
+        const writes = [];
+        let confirmed = false;
+        const f = fixture({
+            activeFolderEditorFolderId: id, folderId: id,
+            window: { confirm: () => confirmed, FolderViewPlusFoundationModules: { editorSave: { dispatch: () => assert.fail() } } },
+            draftReview: { id, revision: 4, async save(payload) {
+                writes.push(payload);
+                return { ok: true, editorOrder: 'unchanged', metadata: { folderRevision: 5 } };
+            } }
+        });
+        await f.run();
+        confirmed = true;
+        await f.run(true);
+        assert.equal(writes.length, 0);
+        assert.equal(f.context.suppressUnloadPrompt, false);
+        await Promise.all([f.run(), f.run()]);
+        assert.equal(writes.length, 1);
+        assert.equal(writes[0].id || '', id);
+        assert.equal(writes[0].expectedRevision, 4);
+        assert.equal(f.context.location.href, '/Docker');
+        assert.equal(f.calls.length, 0);
+    }
+});
+
+test('a lost resolution reply hands the reserved draft to the tab without enabling repeat writes', async () => {
+    for (const reserved of [false, true]) {
+        let sent = 0;
+        const f = fixture({ window: { confirm: () => true }, draftReview: {
+            id: 'fixture', revision: 4, reserved: () => reserved,
+            async save() { sent++; throw new Error('request interrupted'); }
+        } });
+        await f.run();
+        assert.equal(f.context.suppressUnloadPrompt, reserved);
+        assert.equal(f.context.location.href, reserved ? '/Docker' : '/Docker/Folder?id=fixture');
+        assert.equal(f.records.length, reserved ? 0 : 1);
+        if (reserved) await f.run();
+        assert.equal(sent, 1);
+    }
+});
+
 test('accepted background copies leave once without reporting success or triggering foreground work', async () => {
     const sent = [];
     const f = fixture({ window: { FolderViewPlusFoundationModules: {

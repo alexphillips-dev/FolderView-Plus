@@ -156,6 +156,74 @@ test('recovery rechecks conflicts, late commits and failures before writing', as
     }
 });
 
+for (const type of ['docker', 'vm']) {
+    for (const kind of ['update', 'new', 'committed-copy', 'evicted-copy']) {
+        test(type + ' explicitly resolves a reviewed ' + kind + ' against the current snapshot', async () => {
+            const f = fixture(type, kind !== 'update');
+            f.editor.dispatch(f.data);
+            const createId = 'z'.repeat(20), editorOperationId = f.sends[0].editorOperationId;
+            const id = kind === 'update' ? 'fixture' : kind === 'new' ? '' : createId;
+            const status = { ok: true, editorOperationId, folderRevision: 7, state: 'unknown' };
+            if (kind === 'committed-copy') Object.assign(status, { state: 'committed', savedRevision: 5 });
+            f.client.getJson = async () => status;
+            await f.land();
+            f.button('Review draft')();
+            assert.equal(f.win.location.href, f.win.location.pathname + '?type=' + type + '&id=#reviewDraft=1');
+            const review = f.editor.openReview(type);
+            assert.deepEqual(review.request, { editorOperationId, reviewDraft: 1 });
+            const snapshot = { ok: true, review: { ...status, createId }, metadata: { folderRevision: 7 },
+                folders: id ? { [id]: { name: 'Later' } } : {} };
+            assert.throws(() => review.resolve({ ...snapshot, metadata: { folderRevision: 8 } }));
+            assert.throws(() => review.resolve({ ...snapshot, review: { ...status, createId, editorOperationId: 'b'.repeat(32) } }));
+            if (kind === 'update' || kind === 'committed-copy') {
+                assert.throws(() => review.resolve({ ...snapshot, folders: { unrelated: { name: 'fixture' } } }));
+            }
+            const current = review.resolve(snapshot);
+            assert.equal(current.id, id);
+            assert.equal(current.folder.name, '<private>');
+            assert.equal(current.revision, 7);
+            const body = { type, ...(id ? { id } : {}), expectedRevision: 7, content: f.data.content };
+            await assert.rejects(current.save({ ...body, expectedRevision: 4 }));
+            await assert.rejects(current.save({ ...body, id: 'another' }));
+            assert.equal(f.posts.length, 0);
+            f.client.postJson = async (url, payload, options) => {
+                assert.equal(options.retries, 0);
+                assert.equal(url.endsWith(id ? '/update.php' : '/create.php'), true);
+                assert.equal(payload.id || '', id);
+                assert.equal(payload.expectedRevision, 7);
+                assert.notEqual(payload.editorOperationId, editorOperationId);
+                assert.equal(JSON.parse(f.stored.get(f.key)).data.editorOperationId, payload.editorOperationId);
+                return { ok: true, savedRevision: 8, editorOperationId: payload.editorOperationId, metadata: { folderRevision: 8 } };
+            };
+            await current.save(body);
+            assert.equal(f.stored.size, 0);
+            await assert.rejects(current.save(body));
+        });
+    }
+}
+
+test('review preserves replacement drafts and keeps an unconfirmed resolution recoverable', async () => {
+    for (const mode of ['discard', 'replacement', 'failed']) {
+        const f = fixture('docker', true);
+        f.editor.dispatch(f.data);
+        const review = f.editor.openReview('docker');
+        const draft = review.resolve({ ok: true, review: { ok: true, editorOperationId: f.sends[0].editorOperationId,
+            createId: 'x'.repeat(20), state: 'unknown', folderRevision: 6 }, metadata: { folderRevision: 6 }, folders: {} });
+        if (mode === 'discard') {
+            assert.equal(draft.discard(), true);
+            assert.equal(f.stored.size, 0);
+            continue;
+        }
+        if (mode === 'replacement') f.stored.set(f.key, f.stored.get(f.key).replace('private', 'other'));
+        f.client.postJson = async () => { throw new Error('lost reply'); };
+        await assert.rejects(draft.save({ ...f.data, expectedRevision: 6 }));
+        assert.equal(draft.discard(), false);
+        const stored = JSON.parse(f.stored.get(f.key)).data;
+        assert.equal(stored.expectedRevision, mode === 'failed' ? 6 : 4);
+        assert.equal(stored.content.includes('other'), mode === 'replacement');
+    }
+});
+
 test('receipt requests cannot clear a replacement draft or resume after pagehide', async () => {
     for (const replacement of [true, false]) {
         const f = fixture();

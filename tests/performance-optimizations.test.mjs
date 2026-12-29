@@ -468,7 +468,7 @@ test('docker runtime app column auto-sizes based on folder names and rebinds aft
     assert.match(dockerColumnControllerJs, /nameSelector:\s*'\.folder-appname'/);
     assert.match(dockerColumnControllerJs, /auxSelectors:\s*\['\.folder-state'\]/);
     assert.match(dockerColumnControllerJs, /tbody#docker_list tr\.folder,\s*tbody#docker_view tr\.folder/);
-    assert.match(dockerColumnControllerJs, /if \(index !== 1\) \{\s*return;\s*\}/);
+    assert.match(dockerColumnControllerJs, /applyWidth\(targets\.appHeader\)/);
     assert.match(dockerColumnControllerJs, /applyDockerRuntimeAppColumnInlineWidth\(effectiveWidth\);/);
     assert.doesNotMatch(dockerColumnControllerJs, /if \(!effectiveWidth\) \{[\s\S]*?removeProperty\('width'\)/);
     assert.match(dockerJs, /bindDockerRuntimeAppColumnResizer\(\);/);

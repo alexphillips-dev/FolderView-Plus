@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "pl",
         "namespace": "common",
-        "content-revision": "8c5bdb65ffbd19017c55f6b7a908259c121afb3856b552e7e4d2eb4994b434f5"
+        "content-revision": "00d9cee5bd64deae9c1c086a562ccfc32969fde45550e933ff0925e4b4bf9747"
     },
     "common.unassigned-group.title": "Nieprzypisane elementy",
+    "common.runtime.autostart-unconfirmed": "Nie udało się potwierdzić automatycznego uruchomienia. Zanim spróbujesz ponownie, sprawdź przełączniki natywne.",
     "runtime.action.requests-result": "Przyjęto: $1 · Niepowodzenia: $2",
     "runtime.action.user-script-failed": "User Scripts nie mógł uruchomić tej akcji. Sprawdź, czy wtyczka i skrypt są dostępne.",
     "common.labels.optional": "Opcjonalne",

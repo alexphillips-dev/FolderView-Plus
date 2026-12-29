@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "hr",
         "namespace": "common",
-        "content-revision": "8b6a468fcc7f9017f36c831d8769403da7ce22533e66dac76cf20204c4582af3"
+        "content-revision": "e5b263ce9ed92eba6b92f58219b487ee0de50166699e4093d144e9cbceee64e6"
     },
     "common.unassigned-group.title": "Nedodijeljene stavke",
+    "common.runtime.autostart-unconfirmed": "Automatsko pokretanje nije bilo moguće potvrditi. Prije ponovnog pokušaja provjerite izvorne prekidače.",
     "runtime.action.requests-result": "Prihvaćeno $1 · Neuspjelo $2",
     "runtime.action.user-script-failed": "User Scripts nije mogao pokrenuti ovu radnju. Provjerite jesu li dodatak i skripta dostupni.",
     "common.labels.optional": "Neobavezno",

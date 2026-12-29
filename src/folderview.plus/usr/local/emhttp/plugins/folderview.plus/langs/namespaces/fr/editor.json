@@ -3,8 +3,15 @@
         "catalog-version": "2026.08.10.1",
         "locale": "fr",
         "namespace": "editor",
-        "content-revision": "139f802ac8cda8c1682787710aa9e6fd6397c7faa52b748d8c9f164e7e58bb18"
+        "content-revision": "8b1712150d007084f6facfa208d6863a93685e03311da8432b6055b849a92039"
     },
+    "editor.recovery.update": "Comparez votre brouillon avec le dossier enregistré à la révision $1. Soumettre pour remplacer le dossier enregistré après examen.",
+    "editor.recovery.create": "Ce brouillon créerait un nouveau dossier à la révision $1. Examinez-le avant de le soumettre.",
+    "editor.recovery.keep": "Conserver la version enregistrée",
+    "editor.recovery.unavailable": "Ce brouillon ou son dossier d'origine n'est pas disponible. Revenez à l'onglet pour vérifier la sauvegarde. Aucune modification n'a été apportée.",
+    "editor.recovery.confirm-update": "Remplacer le dossier enregistré à la révision $1 par ces modifications ?",
+    "editor.recovery.confirm-create": "Créer un nouveau dossier à partir de ce brouillon en utilisant la révision $1 ?",
+    "editor.recovery.review": "Ébauche de révision",
     "editor.settings.information-about": "Informations sur $1",
     "editor.actions.add-custom": "Ajouter une action personnalisée",
     "editor.actions.standard": "Norme",

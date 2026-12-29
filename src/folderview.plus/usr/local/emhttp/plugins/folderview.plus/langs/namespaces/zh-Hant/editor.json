@@ -3,8 +3,15 @@
         "catalog-version": "2026.08.10.1",
         "locale": "zh-Hant",
         "namespace": "editor",
-        "content-revision": "cf44bc4889086e703b4ec58bb67565f16950a8c3967621d981d9f98ad464f0a5"
+        "content-revision": "c0ee8da4e078d8688a7478f5d0cf5af77bce412466e2573fb111e42aedaf67c7"
     },
+    "editor.recovery.update": "將您的草稿與修訂版 $1 處儲存的資料夾進行比較。審核後提交替換已儲存的資料夾。",
+    "editor.recovery.create": "該草案將在修訂版 $1 中建立一個新資料夾。提交前先檢查一下。",
+    "editor.recovery.keep": "保留已儲存的版本",
+    "editor.recovery.unavailable": "該草稿或其原始資料夾不可用。返回選項卡以檢查儲存情況。沒有進行任何更改。",
+    "editor.recovery.confirm-update": "將修訂版 $1 處儲存的資料夾替換為這些變更？",
+    "editor.recovery.confirm-create": "使用修訂版 $1 從此草稿建立一個新資料夾？",
+    "editor.recovery.review": "審查草案",
     "editor.settings.information-about": "有關 $1 的資訊",
     "editor.actions.add-custom": "新增自訂操作",
     "editor.actions.standard": "標準型",

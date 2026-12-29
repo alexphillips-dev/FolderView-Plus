@@ -3,8 +3,15 @@
         "catalog-version": "2026.08.10.1",
         "locale": "cs",
         "namespace": "editor",
-        "content-revision": "ab62118b3eb9f2f88d06199e12143d8d5fe552a8c9e8d9dc26d141d901c5f9c1"
+        "content-revision": "5f6795679f9d14074a770d43f915b880cbd05f9408410e54279dcbc9e4164488"
     },
+    "editor.recovery.update": "Porovnejte svůj koncept s uloženou složkou v revizi $1. Odešlete k nahrazení uložené složky po kontrole.",
+    "editor.recovery.create": "Tento koncept by vytvořil novou složku v revizi $1. Před odesláním jej zkontrolujte.",
+    "editor.recovery.keep": "Ponechat uloženou verzi",
+    "editor.recovery.unavailable": "Tento koncept nebo jeho původní složka není k dispozici. Vraťte se na kartu a zkontrolujte uložení. Nebyly provedeny žádné změny.",
+    "editor.recovery.confirm-update": "Nahradit uloženou složku v revizi $1 těmito změnami?",
+    "editor.recovery.confirm-create": "Vytvořit novou složku z tohoto konceptu pomocí revize $1?",
+    "editor.recovery.review": "Zkontrolovat koncept",
     "editor.settings.information-about": "Informace o $1",
     "editor.actions.add-custom": "Přidejte vlastní akci",
     "editor.actions.standard": "Standardní",

@@ -2778,6 +2778,7 @@ body.fv-mobile-compact #fv-settings-root .status-breakdown-list {
     letter-spacing: 0;
 }
 
+.sweet-alert.fv-import-review-modal,
 .sweet-alert.fv-health-details-modal {
     box-sizing: border-box;
     width: min(620px, calc(100vw - 24px));
@@ -2795,6 +2796,12 @@ body.fv-mobile-compact #fv-settings-root .status-breakdown-list {
     border-radius: 12px;
 }
 
+.sweet-alert.fv-import-review-modal { overflow-y: auto; overflow-wrap: anywhere; }
+.sweet-alert.fv-import-review-modal .sa-icon { display: none !important; }
+.sweet-alert.fv-import-review-modal .fv-recovery-callout { margin-block: 6px; }
+.sweet-alert.fv-import-review-modal summary { cursor: pointer; }
+
+.sweet-alert.fv-import-review-modal h2,
 .sweet-alert.fv-health-details-modal h2 {
     margin: 0 0 10px;
     text-align: start;
@@ -2803,6 +2810,7 @@ body.fv-mobile-compact #fv-settings-root .status-breakdown-list {
     line-height: 1.25;
 }
 
+.sweet-alert.fv-import-review-modal > p,
 .sweet-alert.fv-health-details-modal > p {
     max-height: calc(100vh - 190px);
     max-height: calc(100dvh - 190px);

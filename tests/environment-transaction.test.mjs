@@ -135,6 +135,13 @@ const runHarness = () => {
         ]);
         applyEnvironmentSnapshotTransaction($initial, 'initial', ['syncDockerOrder' => false]);
         $beforeFailure = exportEnvironmentSnapshotPayload();
+        $reviewTarget = $beforeFailure;
+        $reviewTarget['types']['docker']['folders'] = ['new' => ['name' => 'private-docker', 'containers' => ['existing', 'private-member']]];
+        $reviewTarget['types']['vm']['folders']['old-vm']['containers'] = ['private-vm'];
+        $review = previewEnvironmentSnapshotPayload($reviewTarget)['review'];
+        $GLOBALS['fixtureDockerUnavailable'] = true;
+        $unavailableReview = previewEnvironmentSnapshotPayload($reviewTarget)['review'];
+        unset($GLOBALS['fixtureDockerUnavailable']);
         $target = normalizeEnvironmentSnapshotPayload([
             'types' => [
                 'docker' => ['folders' => ['new-docker' => ['name' => 'New Docker']], 'prefs' => ['dockerStartOrder' => ['mode' => 'unmanaged']]],
@@ -267,7 +274,7 @@ const runHarness = () => {
         $older['types']['vm']['prefs']['hiddenFolderIds'] = ['lab', 'deleted'];
         $decodedOlder = decodeEnvironmentSnapshotPayloadString(json_encode($older, JSON_THROW_ON_ERROR));
         $olderPreview = previewEnvironmentSnapshotPayload($decodedOlder, 'older.json');
-        $olderImported = importEnvironmentSnapshotPayload($decodedOlder, 'older.json');
+        $olderImported = importEnvironmentSnapshotPayload($decodedOlder, 'older.json', $olderPreview['digest']);
         $olderPrefs = readTypePrefs('vm');
         file_put_contents($native, "existing 5\n");
         applyEnvironmentSnapshotTransaction($syncTarget, 'batch-ownership-before-migration');
@@ -283,6 +290,8 @@ const runHarness = () => {
         $nativeAfterUndoThenDelayRemoval = file_get_contents($native);
         echo json_encode([
             'failureMessage' => $failureMessage,
+            'review' => $review,
+            'unavailableReview' => $unavailableReview,
             'journalPreservesPeer' => $journalPreservesPeer,
             'nativeWasRemoved' => $GLOBALS['fixtureNativeWasRemoved'] ?? false,
             'nativeRemovalRolledBack' => $nativeRemovalRolledBack ?? false,
@@ -349,6 +358,14 @@ test('environment transaction restores every prior component after a mid-apply f
     assert.equal(result.nativeRemovalRolledBack, true);
     assert.equal(result.success.verified, true);
     assert.equal(result.olderVerified, true);
+    assert.equal(result.review.docker.added, 1);
+    assert.equal(result.review.docker.removed, 1);
+    assert.equal(result.review.docker.missing, 1);
+    assert.equal(result.review.docker.details.find(row => row.status === 'added').missing, 1);
+    assert.equal(result.review.vm.changed, 1);
+    assert.equal(result.review.vm.missing, null);
+    assert.equal(result.unavailableReview.docker.missing, null);
+    assert.doesNotMatch(JSON.stringify(result.review), /existing|private-|old-docker|old-vm/);
     assert.deepEqual(result.olderManualOrder, ['second', 'lab']);
     assert.deepEqual(result.olderHidden, ['lab']);
     assert.deepEqual(Object.keys(result.successFolders.docker), ['new-docker']);

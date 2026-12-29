@@ -3232,7 +3232,7 @@
     "phrase": "Custom folder actions",
     "locations": [
       {
-        "file": "scripts/folder.js",
+        "file": "scripts/folder.editor.state.js",
         "anchor": "'Custom folder actions'"
       }
     ]
@@ -6804,7 +6804,7 @@
     "phrase": "Member assignment or ordering",
     "locations": [
       {
-        "file": "scripts/folder.js",
+        "file": "scripts/folder.editor.state.js",
         "anchor": "'Member assignment or ordering'"
       }
     ]

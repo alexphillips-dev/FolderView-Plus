@@ -12,10 +12,10 @@
         "reviewed": true,
         "source-revision": "2026.08.10.1",
         "status": "complete",
-        "translated-messages": 4770,
-        "total-source-messages": 4770,
+        "translated-messages": 4788,
+        "total-source-messages": 4788,
         "content-revision": "25c661c42ddc5deb7cd4b62058b6d3063f8d947b510554f28d2051ef94a47cb1",
-        "locale-content-revision": "b5383431db7ffe387306abe145eeb4f4db7a59b841c2c243590f780111830df9"
+        "locale-content-revision": "0584367f8dfc1b7415dd89ad9c4ffb3a2a07278c8209085dcc15557e68401578"
     },
     "add-folder": "Legg til mappe",
     "up-to-date": "oppdatert",

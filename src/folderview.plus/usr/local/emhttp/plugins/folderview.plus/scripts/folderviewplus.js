@@ -4702,14 +4702,16 @@ const fetchBackupSnapshot = async (type, name) => {
     return response.snapshot || {};
 };
 
-const restoreBackupByName = async (type, name, createSafetyBackup, reviewHash) => {
+const restoreBackupByName = async (type, name, createSafetyBackup, reviewHash, destinationHash, groups = []) => {
     const resolvedType = normalizeManagedType(type);
     assertRuntimeConflictActionAllowed(`Restore ${resolvedType === 'docker' ? 'Docker' : 'VM'} backup`);
     if (!isSettingsConfigurationUnavailable(resolvedType)) await diagnosticsPrefsCoordinator?.flush?.(resolvedType);
     const response = await apiPostJson('/plugins/folderview.plus/server/backup.php', {
         type: resolvedType,
-        action: 'restore',
-        name, createSafetyBackup, reviewHash
+        action: groups.length ? 'restore_settings' : 'restore',
+        name, createSafetyBackup, reviewHash,
+        ...(destinationHash ? { destinationHash } : {}),
+        ...(groups.length ? { groups: JSON.stringify(groups) } : {})
     });
     if (!response.ok) {
         throw new Error(response.error || 'Restore failed.');
@@ -9891,7 +9893,8 @@ const refreshRestoredConfiguration = async (type, restore, undo = false) => {
 };
 
 const showCommittedRestoreWarning = (restore) => {
-    const warning = surfaceT('settings.groups.refresh-needed', 'The folders were saved. Refresh the page to show the latest configuration.');
+    const warning = restore.groups ? surfaceT('settings.recovery.check', 'Refresh the page to verify the restored settings.')
+        : surfaceT('settings.groups.refresh-needed', 'The folders were saved. Refresh the page to show the latest configuration.');
     const notice = { title: surfaceT('common.repair.restore-complete-8f83d9', 'Restore complete.'), type: 'warning',
         text: [warning, restore.backup?.name].filter(Boolean).join('\n') };
     if (['queued', 'failed'].includes(restore.dockerOrderSync)) return offerRecoveryDockerOrderRetry(restore.dockerOrderSync, notice);
@@ -10005,7 +10008,93 @@ const createManualBackup = async (type) => {
     });
 };
 
-const restoreBackupEntry = (type, name, reviewHash = '') => {
+// The destination digest binds the decision to the live files shown here, including native Docker order.
+const reviewBackupRestore = async (type, target, latest, apply) => {
+    const ui = window.FolderViewPlusUI;
+    const unavailable = surfaceT('settings.operations.preview-unavailable', 'Unable to preview this action.');
+    const title = latest ? surfaceT('legacy.surface.979ece705a34764c', 'Restore latest backup?')
+        : surfaceT('legacy.surface.d3357dea7f97aaa5', 'Restore this backup?');
+    const details = describeBackupRestore(type, target);
+    try {
+        // A damaged configuration must still be recoverable via the existing full restore.
+        if (isSettingsConfigurationUnavailable(type)) {
+            const message = details + '\n' + surfaceT('settings.recovery.no-comparison', 'The current configuration cannot be compared. Only a full restore is available.');
+            if (await ui.confirm({ title, message, tone: 'danger' })) await apply(undefined, []);
+            return;
+        }
+        const { name, reviewHash } = target;
+        if (!latest) await diagnosticsPrefsCoordinator?.flush?.(type);
+        const response = await apiPostJson('/plugins/folderview.plus/server/backup.php', {
+            type, action: 'preview_restore', name, reviewHash
+        });
+        const preview = response?.preview;
+        if (!response?.ok || !preview || preview.name !== name || preview.reviewHash !== reviewHash
+            || !/^[a-f0-9]{64}$/.test(preview.destinationHash) || !Array.isArray(preview.folders)
+            || !Array.isArray(preview.groups) || !Number.isSafeInteger(preview.unchangedCount)
+            || preview.unchangedCount < 0) throw new Error(response?.error || unavailable);
+        const changes = {
+            added: surfaceT('legacy.surface.6b02e0d363a4af1c', 'Added'),
+            changed: surfaceT('legacy.surface.2a6141e43be0c212', 'Changed'),
+            removed: surfaceT('legacy.surface.4118fb4fed0ecec9', 'Removed')
+        };
+        const fields = {
+            name: surfaceT('legacy.surface.dcd1d5223f73b3a9', 'Name'),
+            parentId: surfaceT('legacy.surface.158f5a01ef8cfb1e', 'Parent folder'),
+            containers: surfaceT('legacy.surface.1044a4c056d0d685', 'Members'),
+            actions: surfaceT('legacy.surface.ff8059dc6752afdd', 'Actions'),
+            settings: surfaceT('legacy.surface.74a883a037bc227f', 'Settings'),
+            icon: surfaceT('legacy.surface.a35abcd6dac9a2e5', 'Icon'),
+            other: surfaceT('settings.recovery.other', 'Other changes')
+        };
+        const labels = {
+            view: surfaceT('legacy.surface.34e108c0896d0158', 'Display'),
+            status: surfaceT('legacy.surface.920e413c7d411b61', 'Status'),
+            dashboard: surfaceT('legacy.surface.67b696468610b879', 'Dashboard'),
+            health: surfaceT('legacy.surface.55898449eb74fb2e', 'Health'),
+            settingsTable: surfaceT('settings.recovery.table', 'Settings table')
+        };
+        const rows = preview.folders.map(folder => {
+            if (!Object.hasOwn(changes, folder.change) || typeof folder.name !== 'string'
+                || !Array.isArray(folder.fields) || !folder.fields.every(key => Object.hasOwn(fields, key))) throw new Error(unavailable);
+            return '<li>' + escapeHtml([changes[folder.change], folder.name, ...folder.fields.map(key => fields[key])].join(' · ')) + '</li>';
+        });
+        const groups = latest ? [] : preview.groups.map(({ id }) => {
+            if (!Object.hasOwn(labels, id)) throw new Error(unavailable);
+            return id;
+        });
+        const full = surfaceT('settings.recovery.full', 'Restore full backup');
+        const partial = surfaceT('settings.recovery.selected', 'Restore selected settings');
+        const native = type === 'docker' ? surfaceT('settings.recovery.native', 'A full restore also synchronizes Docker start order.') : '';
+        const settings = surfaceT('settings.recovery.scope', 'Select settings to restore only those groups. Folders, templates, privacy and native settings stay unchanged. A safety backup is created first.');
+        const content = [
+            `<div>${escapeHtml(details).replace(/\n/g, '<br>')}</div>`,
+            native && `<p>${escapeHtml(native)}</p>`,
+            `<p>${escapeHtml(surfaceT('legacy.surface.88b6f7429ce74e85', 'Unchanged'))} · ${preview.unchangedCount}</p>`,
+            rows.length ? `<ul>${rows.join('')}</ul>` : '',
+            groups.length ? `<p>${escapeHtml(settings)}</p>` : '',
+            ...groups.map(id => `<label class="fv-ui-check"><input type="checkbox" data-fv-restore-group="${escapeHtml(id)}"><span>${escapeHtml(labels[id])}</span></label>`)
+        ].join('');
+        const modal = ui.openModal({ title, content, tone: 'warning', closeOnBackdrop: false,
+            actions: ui.button({ label: surfaceT('common.cancel', 'Cancel'), action: 'restore-cancel' })
+                + ui.button({ label: full, tone: 'danger', action: 'restore-apply' }) });
+        if (!modal) throw new Error(unavailable);
+        const submit = modal.footer.querySelector('[data-fv-ui-action="restore-apply"]');
+        const selected = () => Array.from(modal.body.querySelectorAll('[data-fv-restore-group]:checked'), input => input.dataset.fvRestoreGroup);
+        modal.body.addEventListener('change', () => {
+            submit.textContent = selected().length ? partial : full;
+        });
+        modal.footer.querySelector('[data-fv-ui-action="restore-cancel"]').addEventListener('click', () => modal.close('cancel'));
+        submit.addEventListener('click', () => modal.close('apply'));
+        if (await modal.closed !== 'apply') return;
+        const ids = selected();
+        if (ids.some(id => !groups.includes(id))) throw new Error(unavailable);
+        await apply(preview.destinationHash, ids);
+    } catch (error) {
+        showError('Restore failed', error);
+    }
+};
+
+const restoreBackupEntry = async (type, name, reviewHash = '') => {
     let resolvedType;
     try {
         resolvedType = normalizeManagedType(type);
@@ -10022,22 +10111,18 @@ const restoreBackupEntry = (type, name, reviewHash = '') => {
         showError('Restore failed', 'The selected backup changed. Refresh and try again.');
         return;
     }
-    swal({
-        title: 'Restore this backup?',
-        text: describeBackupRestore(resolvedType, target),
-        type: 'warning',
-        showCancelButton: true,
-        confirmButtonText: 'Restore',
-        cancelButtonText: 'Cancel',
-        showLoaderOnConfirm: true
-    }, async (confirmed) => {
-        if (!confirmed) {
-            return;
-        }
+    return reviewBackupRestore(resolvedType, { ...target }, false, async (destinationHash, groups) => {
         await withAdvancedOperationLock(resolvedType, 'backups', `${resolvedType.toUpperCase()} backup restore`, async () => {
             let restore;
             try {
-                restore = await restoreBackupByName(resolvedType, name, true, reviewedHash);
+                restore = await restoreBackupByName(resolvedType, name, true, reviewedHash, destinationHash, groups);
+                if (groups.length) {
+                    const refreshed = await refreshRestoredConfiguration(resolvedType, restore);
+                    if (!refreshed || !restore?.verified || JSON.stringify(restore.groups) !== JSON.stringify(groups)) {
+                        return showCommittedRestoreWarning(restore || { groups });
+                    }
+                    return;
+                }
                 if (!await refreshRestoredConfiguration(resolvedType, restore)) return showCommittedRestoreWarning(restore);
                 await offerRecoveryDockerOrderRetry(restore.dockerOrderSync);
                 await offerUndoAction(resolvedType, restore.backup, 'Backup restore');
@@ -10062,6 +10147,7 @@ const restoreLatestBackup = async (type) => {
     }
     let target;
     try {
+        if (!isSettingsConfigurationUnavailable(resolvedType)) await diagnosticsPrefsCoordinator?.flush?.(resolvedType);
         const { backups } = await fetchBackups(resolvedType);
         target = { ...backups.find((backup) => Number.isSafeInteger(backup?.count) && backup.count > 0) };
         if (!target?.name || !target.reviewHash) throw new Error('No non-empty backups available.');
@@ -10069,18 +10155,7 @@ const restoreLatestBackup = async (type) => {
         showError('Restore failed', error);
         return;
     }
-    swal({
-        title: 'Restore latest backup?',
-        text: describeBackupRestore(resolvedType, target),
-        type: 'warning',
-        showCancelButton: true,
-        confirmButtonText: 'Restore',
-        cancelButtonText: 'Cancel',
-        showLoaderOnConfirm: true
-    }, async (confirmed) => {
-        if (!confirmed) {
-            return;
-        }
+    return reviewBackupRestore(resolvedType, target, true, async (destinationHash) => {
         await withAdvancedOperationLock(resolvedType, 'backups', `${resolvedType.toUpperCase()} latest-backup restore`, async () => {
             const progressTotal = 4;
             let progressOpen = false;
@@ -10099,7 +10174,7 @@ const restoreLatestBackup = async (type) => {
                     setProgress(0, surfaceT("common.repair.creating-safety-backup-99eaaf", "Creating safety backup..."));
                 }
 
-                restore = await restoreLatest(resolvedType, target.name, target.reviewHash);
+                restore = await restoreLatest(resolvedType, target.name, target.reviewHash, destinationHash);
                 const undoBackup = restore.backup;
                 if (undoBackup?.name) setProgress(1, `Safety backup created: ${undoBackup.name}`);
 

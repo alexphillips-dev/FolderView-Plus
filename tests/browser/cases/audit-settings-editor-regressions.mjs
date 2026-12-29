@@ -294,11 +294,12 @@ export const registerAuditSettingsEditorRegressionCases = ({ test, baseUrl }) =>
             await Promise.all([...diagnosticsReads, openAdvancedSection('diagnostics')]);
             await page.locator('#fv-diagnostics-title').waitFor();
             await openAdvancedSection('recovery');
-            await page.evaluate(() => {
-                window.swal = (_options, confirm) => { if (confirm) void confirm(true); };
-                window.swal.close = () => {};
-            });
             await page.locator('#fv-recovery-restore-latest').click();
+            const confirm = page.locator('.fv-ui-modal [data-fv-ui-action="modal-confirm"]');
+            await confirm.waitFor();
+            assert.match(await page.locator('.fv-ui-modal-body').innerText(), /Only a full restore is available/);
+            assert.deepEqual(restores, []);
+            await confirm.click();
             await page.waitForFunction(() => !isSettingsConfigurationUnavailable('docker'));
             assert.deepEqual(restores.map(({ expectedName, reviewHash }) => [expectedName, reviewHash]), [['fixture-recovery.json', 'a'.repeat(64)]]);
             assert.deepEqual(posts, []);

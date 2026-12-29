@@ -3,8 +3,15 @@
         "catalog-version": "2026.08.10.1",
         "locale": "de",
         "namespace": "editor",
-        "content-revision": "60a92f730de5f29d6cde0e396650edde16aa78bbd3fdcad58aa0be344c7baa7f"
+        "content-revision": "b678ddd05aba29f64952e5d28e8a72a45e4eb78bc64737514cba2c185a42f747"
     },
+    "editor.recovery.update": "Vergleichen Sie Ihren Entwurf mit dem gespeicherten Ordner bei Revision $1. Senden Sie es, um den gespeicherten Ordner nach der Überprüfung zu ersetzen.",
+    "editor.recovery.create": "Dieser Entwurf würde einen neuen Ordner bei Revision $1 erstellen. Überprüfen Sie es, bevor Sie es absenden.",
+    "editor.recovery.keep": "Gespeicherte Version behalten",
+    "editor.recovery.unavailable": "Dieser Entwurf oder sein Originalordner sind nicht verfügbar. Kehren Sie zur Registerkarte zurück, um die Speicherung zu überprüfen. Es wurden keine Änderungen vorgenommen.",
+    "editor.recovery.confirm-update": "Den gespeicherten Ordner bei Revision $1 durch diese Änderungen ersetzen?",
+    "editor.recovery.confirm-create": "Aus diesem Entwurf einen neuen Ordner mit Revision $1 erstellen?",
+    "editor.recovery.review": "Rezensionsentwurf",
     "editor.settings.information-about": "Informationen zu $1",
     "editor.actions.add-custom": "Fügen Sie eine benutzerdefinierte Aktion hinzu",
     "editor.actions.standard": "Standard",

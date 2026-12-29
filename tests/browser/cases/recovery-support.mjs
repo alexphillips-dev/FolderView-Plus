@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { registerBackupScheduleCases } from './backup-schedule.mjs';
+import { environmentPreview } from '../../helpers/environment-review.mjs';
 
 const checkLogPresentation = async page => {
     const result = await page.evaluate(() => {
@@ -22,6 +23,107 @@ const checkLogPresentation = async page => {
 
 export const registerRecoverySupportCases = ({ test, baseUrl, loadI18n }) => {
     registerBackupScheduleCases({ test, baseUrl });
+    test('Backup review distinguishes full restore, selected settings and cancellation', async ({ page }) => {
+        await page.goto(`${baseUrl}/settings`);
+        await page.addStyleTag({ url: `${baseUrl}/plugin/styles/ui.primitives.css` });
+        await page.addScriptTag({ url: `${baseUrl}/plugin/scripts/folderviewplus.ui.js` });
+        await page.evaluate(async () => {
+            const source = await fetch('/plugin/scripts/folderviewplus.js').then(r => r.text());
+            const extract = name => {
+                const start = source.indexOf('const ' + name + ' =');
+                return source.slice(start, source.indexOf('\n};', start) + 3);
+            };
+            const target = { name: 'fixture', count: 1, reviewHash: 'a'.repeat(64), templateCount: 1 };
+            window.backupCalls = [];
+            const deps = {
+                escapeHtml: window.FolderViewPlusUI.escapeHtml, formatTimestamp: () => 'fixture date',
+                surfaceT: (_, fallback) => fallback, normalizeManagedType: value => value,
+                isSettingsConfigurationUnavailable: () => false, assertRuntimeConflictActionAllowed() {},
+                diagnosticsPrefsCoordinator: { flush: async () => window.backupCalls.push('flush') },
+                showError: (_, error) => { throw error; },
+                apiPostJson: async (_, payload) => {
+                    window.backupCalls.push(payload);
+                    return { ok: true, preview: { ...target, destinationHash: 'b'.repeat(64), unchangedCount: 1,
+                        folders: [{ change: 'changed', name: '<img src=x>', fields: ['containers'] }],
+                        groups: [{ id: 'dashboard' }, { id: 'health' }] } };
+                }
+            };
+            const code = ['describeBackupRestore', 'reviewBackupRestore', 'restoreBackupByName'].map(extract).join('\n');
+            window.runReview = new Function(...Object.keys(deps), code + '\nreturn target => reviewBackupRestore("docker", target, false,' +
+                ' (digest, groups) => restoreBackupByName("docker", target.name, true, target.reviewHash, digest, groups))')(...Object.values(deps)).bind(null, target);
+        });
+        const open = async () => {
+            await page.evaluate(() => { window.reviewResult = window.runReview(); });
+            await page.locator('[data-fv-ui-action="restore-apply"]').waitFor();
+        };
+        const apply = page.locator('[data-fv-ui-action="restore-apply"]');
+        await open();
+        assert.equal(await page.locator('.fv-ui-modal-body img').count(), 0);
+        assert.match(await page.locator('.fv-ui-modal-body').innerText(), /Changed · <img src=x> · Members/);
+        await page.keyboard.press('Escape');
+        await page.evaluate(() => window.reviewResult);
+        assert.deepEqual(await page.evaluate(() => window.backupCalls.map(c => c.action || c)), ['flush', 'preview_restore']);
+        await open();
+        await page.locator('[data-fv-restore-group="health"]').check();
+        assert.equal(await apply.textContent(), 'Restore selected settings');
+        await apply.click();
+        await page.evaluate(() => window.reviewResult);
+        const selected = await page.evaluate(() => window.backupCalls.at(-1));
+        assert.equal(selected.action, 'restore_settings');
+        assert.deepEqual(JSON.parse(selected.groups), ['health']);
+        assert.equal(selected.destinationHash, 'b'.repeat(64));
+        await open();
+        await apply.click();
+        await page.evaluate(() => window.reviewResult);
+        const full = await page.evaluate(() => window.backupCalls.at(-1));
+        assert.equal(full.action, 'restore');
+        assert.equal(full.destinationHash, 'b'.repeat(64));
+    });
+    test('Portable import review keeps changes and confirmation accessible with long folder lists', async ({ page }) => {
+        await page.goto(`${baseUrl}/settings`);
+        await page.addScriptTag({ url: `${baseUrl}/vendor/jquery.js` });
+        for (const module of ['environment', 'settings-workspaces']) {
+            await page.addScriptTag({ url: `${baseUrl}/plugin/scripts/folderviewplus.${module}.js` });
+        }
+        await page.addStyleTag({ content: '.sweet-alert { position: fixed; z-index: 99999; }' });
+        const preview = environmentPreview({ docker: { folderCount: 25 }, vm: { folderCount: 1 },
+            themeWorkspace: { managedThemeCount: 1 }, warnings: ['<img src="bad">'] });
+        await page.evaluate(async preview => {
+            window.reviewCalls = [];
+            await window.FolderViewPlusSettingsWorkspaces.createApi({
+                window, document, $: window.jQuery, flushRecoveryPreferenceSaves: async () => {},
+                selectJsonFile: async () => ({ name: 'test.json', text: '{}' }),
+                apiPostJson: async (_url, data) => { window.reviewCalls.push(data.action); return preview; },
+                showError: (_title, error) => { throw error; },
+                swal: (options, answer) => {
+                    const modal = document.createElement('div');
+                    modal.className = `sweet-alert ${options.customClass}`;
+                    modal.innerHTML = '<h2></h2><p></p><button type="button">Cancel</button>';
+                    modal.querySelector('h2').textContent = options.title;
+                    modal.querySelector('p').innerHTML = options.text;
+                    modal.querySelector('button').onclick = () => { answer(false); modal.remove(); };
+                    document.body.append(modal);
+                }
+            }).importEnvironmentSnapshot();
+        }, preview);
+        const modal = page.locator('.fv-import-review-modal');
+        assert.equal(await modal.locator('img').count(), 0);
+        await modal.locator('summary').first().focus();
+        await page.keyboard.press('Enter');
+        assert.match(await modal.locator('details[open]').innerText(), /Showing 20 of 25 folders/);
+        for (const width of [1180, 390]) {
+            await page.setViewportSize({ width, height: 640 });
+            const fits = await modal.evaluate(node => {
+                const box = node.getBoundingClientRect(), body = node.querySelector('p');
+                return box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight
+                    && body.scrollHeight > body.clientHeight && body.scrollWidth <= body.clientWidth + 1;
+            });
+            assert.ok(fits, String(width));
+        }
+        await modal.locator('button').click();
+        assert.deepEqual(await page.evaluate(() => window.reviewCalls), ['preview']);
+    });
+
     test('Recovery mockup layout keeps history, policy, and actions usable for Docker and VMs', async ({ page }) => {
         await page.goto(`${baseUrl}/settings`);
         await page.locator('.fv-diagnostics-toolbar > .fv-ui-button').first().waitFor({ state: 'attached' });

@@ -226,6 +226,16 @@
     const createRowCenteringTools = () => {
         let folderRowCenterObserver = null;
         let folderRowCenterRaf = 0;
+        let centerRoot = null, disposed = false;
+        const retries = new Set();
+        const disconnect = () => {
+            folderRowCenterObserver?.disconnect();
+            folderRowCenterObserver = centerRoot = null;
+            if (folderRowCenterRaf) window.cancelAnimationFrame?.(folderRowCenterRaf);
+            folderRowCenterRaf = 0;
+            for (const timer of retries) window.clearTimeout(timer);
+            retries.clear();
+        };
 
         const readFolderRowCenterSignature = () => getFolderRows()
             .map((row) => {
@@ -278,7 +288,9 @@
         };
 
         const queueConditionalFolderRowCenterRetry = (delayMs, signatureRef = null) => {
-            window.setTimeout(() => {
+            const timer = window.setTimeout(() => {
+                retries.delete(timer);
+                if (disposed || !centerRoot?.isConnected) return;
                 const currentSignature = readFolderRowCenterSignature();
                 const previousSignature = signatureRef && typeof signatureRef === 'object'
                     ? String(signatureRef.value || '')
@@ -290,10 +302,11 @@
                     queueForceAllFolderRowsVerticalCenter();
                 }
             }, Math.max(0, Number(delayMs) || 0));
+            retries.add(timer);
         };
 
         const queueForceAllFolderRowsVerticalCenter = () => {
-            if (folderRowCenterRaf || typeof window.requestAnimationFrame !== 'function') {
+            if (disposed || folderRowCenterRaf || typeof window.requestAnimationFrame !== 'function') {
                 return;
             }
             folderRowCenterRaf = window.requestAnimationFrame(() => {
@@ -303,18 +316,21 @@
         };
 
         const startFolderRowCenterObserver = () => {
-            if (folderRowCenterObserver || typeof MutationObserver !== 'function') {
+            if (disposed || typeof MutationObserver !== 'function') {
                 return;
             }
             const observerRoot = document.querySelector('#docker_list')
                 || document.querySelector('#docker_view')
-                || document.querySelector('#docker_containers')
-                || document.body;
+                || document.querySelector('#docker_containers');
+            if (centerRoot === observerRoot) return;
+            disconnect();
+            centerRoot = observerRoot;
             if (!observerRoot) {
                 return;
             }
 
             folderRowCenterObserver = new MutationObserver((mutations) => {
+                if (centerRoot !== observerRoot || !observerRoot.isConnected) return;
                 for (const mutation of mutations) {
                     if (!mutation || !mutation.addedNodes || mutation.addedNodes.length === 0) {
                         continue;
@@ -352,6 +368,7 @@
         };
 
         return {
+            dispose: () => { disposed = true; disconnect(); },
             forceFolderRowVerticalCenter,
             queueForceAllFolderRowsVerticalCenter,
             startFolderRowCenterObserver,

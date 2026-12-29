@@ -3,11 +3,11 @@
     "generated-at": "2026-12-29",
     "candidate-count": 0,
     "auto-bound-message-count": 2924,
-    "catalog-message-count": 4770,
+    "catalog-message-count": 4788,
     "description": "All detected initial and runtime-written legacy UI text is represented by the generated legacy-surface namespace.",
     "largest-surfaces": {
         "FolderViewPlus.page": 675,
-        "scripts/folderviewplus.js": 266,
+        "scripts/folderviewplus.js": 276,
         "scripts/folderviewplus.wizard.js": 202,
         "Folder.page": 184,
         "scripts/folder.js": 117,
@@ -15,6 +15,6 @@
         "scripts/folderviewplus.import.js": 93,
         "scripts/folderviewplus.activity-diagnostics.js": 58,
         "scripts/docker.js": 52,
-        "scripts/folderviewplus.settings-workspaces.js": 44
+        "scripts/folderviewplus.settings-workspaces.js": 41
     }
 }

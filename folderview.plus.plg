@@ -6,9 +6,9 @@
 <!ENTITY launch "Settings/FolderViewPlus">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/dev/folderview.plus.plg">
-<!ENTITY version "2026.12.29.05">
-<!ENTITY md5 "5e4d4fa5ca820d4818f5777cde1f2069">
-<!ENTITY sha256 "e52ed4c12d494722b3f34687302ff5dd0ad7ce81ba026784ff7b6fc84d5e8df7">
+<!ENTITY version "2026.12.29.06">
+<!ENTITY md5 "0d4377002c1fdcfa198019f88339c6b9">
+<!ENTITY sha256 "803eba0aa7051c95490338c576998bbcc274ade67130c9568f0da4bcdb3251ae">
 <!ENTITY iconPackVersion "1.0.0">
 <!ENTITY iconPackMd5 "a149c36b41339949bb5c1eecad550704">
 <!ENTITY iconPackSha256 "992f6c3544a8a3c1db80b861472fdd8b3d499f20f81796ed71405a10beb750bd">
@@ -17,6 +17,14 @@
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="folder-icon.png" support="https://forums.unraid.net/topic/197631-plugin-folderview-plus/" min="7.0.0">
     <CHANGES>
+
+###2026.12.29.06
+- Fix: Docker and VM folder switches verify autostart changes against fresh host data. If a switch is missing, ambiguous or unconfirmed, check the native controls before retrying.
+- UX: Review a conflicting folder draft against the saved version in the editor. Choose whether to keep the saved folder or submit the reviewed changes.
+- UX: Preview folder, membership, rule, order and theme changes before importing an environment. Changes to the reviewed configuration require a fresh preview.
+- UX: Review a backup before restoring it, or select specific display, status, Dashboard, health and Settings table preferences from a history entry without replacing folders.
+
+
 
 ###2026.12.29.05
 - UX: The Docker View menu and Settings now offer FolderView and Host list only. If your previous or imported view is no longer available, Docker opens in FolderView with your saved folders and assignments intact.

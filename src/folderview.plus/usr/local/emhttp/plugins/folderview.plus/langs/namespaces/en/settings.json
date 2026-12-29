@@ -1,4 +1,14 @@
 {
+    "settings.recovery.check": "Refresh the page to verify the restored settings.",
+    "settings.recovery.no-comparison": "The current configuration cannot be compared. Only a full restore is available.",
+    "settings.recovery.other": "Other changes",
+    "settings.recovery.table": "Settings table",
+    "settings.recovery.full": "Restore full backup",
+    "settings.recovery.selected": "Restore selected settings",
+    "settings.recovery.native": "A full restore also synchronizes Docker start order.",
+    "settings.recovery.scope": "Select settings to restore only those groups. Folders, templates, privacy and native settings stay unchanged. A safety backup is created first.",
+    "settings.environment.inventory-unavailable": "Missing references could not be checked.",
+    "settings.environment.comparison": "Current setup → imported setup",
     "settings.visibility.group-unassigned-items": "Group unassigned items",
     "settings.visibility.group-unassigned-items-help": "Also applies to the matching Dashboard tile.",
     "settings.visibility.docker-row-placement": "Docker row placement",
@@ -9,7 +19,7 @@
         "catalog-version": "2026.08.10.1",
         "locale": "en",
         "namespace": "settings",
-        "content-revision": "31c602a6d78e35d09bb7641600858725b87165c2bc20cceeca26cf12bd93a174"
+        "content-revision": "6e8ce76a1bba820d700e6150ca72516f22b30f131739b95e8be36f054e7edebc"
     },
     "settings.rules.save-changes": "Save changes",
     "settings.rules.regex-placeholder": "Regex pattern (e.g. ^media-)",

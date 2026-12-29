@@ -3227,7 +3227,9 @@ const hasUnsettledDockerPostRenderAssets = () => Array.from(document.querySelect
     .some((img) => img && img.complete === false);
 
 const queueConditionalDockerPostRenderPolish = ({ delayMs, reason, folderIds = [], signatureRef = null }) => {
+    const body = dockerHostAdapter?.getPrimaryBody?.();
     window.setTimeout(() => {
+        if (dockerRuntimePageDisposed || body !== dockerHostAdapter?.getPrimaryBody?.()) return;
         const currentSignature = readDockerPostRenderPolishSignature();
         const previousSignature = signatureRef && typeof signatureRef === 'object'
             ? String(signatureRef.value || '')
@@ -3303,6 +3305,7 @@ const hideDockerRuntimeLoadingOverlay = () => {
 const scheduleDockerPostRenderPolish = (folderIds = []) => {
     const safeFolderIds = Array.isArray(folderIds) ? folderIds.slice() : [];
     const run = () => {
+        if (dockerRuntimePageDisposed) return;
         dockerRuntimePerformanceTelemetry?.begin?.('postRenderPolish');
         const signatureRef = { value: readDockerPostRenderPolishSignature() };
         startFolderRowCenterObserver();
@@ -5976,8 +5979,13 @@ const saveDockerRuntimeAutostart = async (input, scope, folderId, targets, previ
             requestTraceId = response.traceId || '';
         });
         if (dockerRuntimePageDisposed) return;
-        if (result.ok) restoreSwitch(enabled);
-        const refreshed = await refreshDockerRuntimeStateInPlace({ apiFirst: false });
+        const refreshed = await refreshDockerRuntimeStateInPlace({ apiFirst: false,
+            acceptRuntime: result.ok ? runtime => targets.every(({ name, id }) => {
+                const fresh = Object.hasOwn(runtime, name) && runtime[name];
+                return fresh?.fullContainerId === id && fresh.manager === 'dockerman' && typeof fresh.autostart === 'boolean';
+            }) : undefined
+        }).catch(() => false);
+        if (dockerRuntimePageDisposed) return;
         if (result.ok) {
             const observed = refreshed && targets.every(target => {
                 const current = readDockerAutostartTarget(target.name, getDockerRuntimeContainerInfo(target.name));
@@ -5985,6 +5993,12 @@ const saveDockerRuntimeAutostart = async (input, scope, folderId, targets, previ
             });
             appendDockerBulkUpdateTrace('autostartUiVerification', { id: requestTraceId,
                 requestedCount: targets.length, outcome: refreshed ? (observed ? 'confirmed' : 'mismatch') : 'unavailable' });
+            if (observed) restoreSwitch(enabled);
+            else window.FolderViewPlusUI.alert({
+                title: $.i18n('exec-error'),
+                message: dockerT('common.runtime.autostart-unconfirmed', 'Autostart could not be confirmed. Check the native switches before trying again.'),
+                tone: 'warning'
+            });
             // Reload the native wait inputs along with the saved checkbox states.
             queueLoadlistRefresh({ suppressLoadingUi: true, reloadSource: 'plugin-action-followup' });
         }
@@ -7287,6 +7301,7 @@ const refreshDockerRuntimeStateFromPhp = async (options = {}) => {
             fallbackReason = 'empty-runtime-payload';
             throw new Error('Docker runtime state payload was empty.');
         }
+        if (options.acceptRuntime?.(parsed) === false) return false;
         const configurationChanged = snapshot && !dockerRuntimeSnapshotConfigMatches(snapshot);
         if (configurationChanged && !preserveGroupedDom) {
             fallbackReason = 'configuration-changed';
@@ -7704,6 +7719,7 @@ window.createFolderBtn = createFolderBtn;
 bindDockerFolderRowActions();
 // This is needed because unraid don't like the folder and the number are set incorrectly, this intercept the request and change the numbers to make the order appear right, this is important for the autostart and to draw the folders
 $.ajaxPrefilter((options, originalOptions, jqXHR) => {
+    if (dockerRuntimePageDisposed) return;
     if (options.url === "/plugins/dynamix.docker.manager/include/UserPrefs.php") {
         if (FOLDER_VIEW_DEBUG_MODE) console.log('[FV3_DEBUG] ajaxPrefilter (UserPrefs.php): Intercepted.', {...options});
         const data = new URLSearchParams(options.data);
@@ -7824,6 +7840,7 @@ window.addEventListener('pagehide', function releaseDockerPage(event) {
     clearTimeout(dockerRuntimePrivacyServerReconcileTimer);
     dockerFolderRowActionsController.destroy();
     dockerRuntimeColumnControllerApi.dispose();
+    rowCenteringTools.dispose?.();
     dockerDeferredPreviewController.destroy();
     dockerProviderHealthController?.dispose?.();
     runtimeHostAdapters?.release?.('docker', { window, restoreHooks: true });

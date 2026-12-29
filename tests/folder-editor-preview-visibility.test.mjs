@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { createRequire } from 'node:module';
 
 const root = path.resolve(process.cwd());
 const plugin = 'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus';
@@ -94,7 +95,12 @@ test('running preview states share a display label and remain colored in status 
 
 test('preview visibility participates in editor dirty state and live-preview dependencies', () => {
     assert.match(editorSource, /hiddenPreviewMembers:\s*\[\.\.\.hiddenPreviewMembers\]\.sort\(\)/);
-    assert.match(editorSource, /areComparableValuesEqual\(baselineSnapshot\.hiddenPreviewMembers, currentSnapshot\.hiddenPreviewMembers\)/);
+    const state = createRequire(import.meta.url)(path.join(root, plugin, 'scripts/folder.editor.state.js'));
+    const comparison = state.createComparison({
+        getInitialSnapshot: () => JSON.stringify({ hiddenPreviewMembers: [] }),
+        computeFormSnapshot: () => JSON.stringify({ hiddenPreviewMembers: ['member'] })
+    });
+    assert.equal(comparison.getSectionChangeItems('members').length, 1);
     assert.match(editorSource, /const getPreviewMemberNames = \(\) =>[\s\S]*input\.container-switch[\s\S]*input\.member-preview-switch/);
     assert.match(editorSource, /getIncludedMemberNames,\s*getPreviewMemberNames,\s*getMemberMapByName/);
     assert.match(editorSource, /input\.member-preview-switch[\s\S]*updateLiveSummary\(\)/);

@@ -9,7 +9,7 @@ export const verifyFolderEditorSubmit = async (page, baseUrl) => {
         await page.setViewportSize(viewport);
         for (const type of ['docker', 'vm']) {
             await mountSettingsEditor(page, baseUrl, type);
-            await page.addScriptTag({ url: `${baseUrl}/plugin/scripts/folder.editor.submit.js` });
+            for (const name of ['submit', 'state']) await page.addScriptTag({ url: `${baseUrl}/plugin/scripts/folder.editor.${name}.js` });
             await page.locator('[name="name"]').fill('Fixture');
             await page.evaluate(({ snapshot, type }) => {
                 const form = settingsFixture.form;
@@ -80,6 +80,20 @@ export const verifyFolderEditorSubmit = async (page, baseUrl) => {
             assert.equal(failed.suppressUnloadPrompt, false);
             assert.deepEqual(failed.alerts, ['Fixture save rejected']);
             assert.equal(failed.diagnostics[0].ok, false);
+            await page.evaluate(() => {
+                const { schema, form } = settingsFixture;
+                const comparison = FolderViewPlusFolderEditorState.createComparison({
+                    window, $, sectionChangeLabels: schema.SECTION_CHANGE_LABELS, sectionFieldNames: schema.SECTION_FIELD_NAMES, sectionMeta: schema.SECTION_META,
+                    getInitialSnapshot: () => '{"fields":{"name":"Original"}}',
+                    computeFormSnapshot: () => ({ fields: { name: form.name.value } })
+                });
+                comparison.showDraftReview({ id: 'fixture', revision: 8 });
+                form.name.addEventListener('input', comparison.updateDraftComparison);
+            });
+            assert.equal(await page.locator('#fvEditorDraftReview').isVisible(), true);
+            await page.locator('[name="name"]').fill('<img alt="draft">');
+            assert.match(await page.locator('#fvDraftDifferences').innerText(), /Original → <img alt="draft">/);
+            assert.equal(await page.locator('#fvDraftDifferences img').count(), 0);
         }
     }
 };

@@ -3,8 +3,15 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ca",
         "namespace": "editor",
-        "content-revision": "ce3660b1c4568fe088de48edb5c047d9254390f913aa5a2c91f22bb610cc8bb3"
+        "content-revision": "5b1e63cc450cc4e193e18254c49dfcfb891d4d2b6ffd460a0039b40f80d76033"
     },
+    "editor.recovery.update": "Compareu el vostre esborrany amb la carpeta desada a la revisió $1. Envia per substituir la carpeta desada després de revisar-la.",
+    "editor.recovery.create": "Aquest esborrany crearia una carpeta nova a la revisió $1. Revisa-ho abans d'enviar-lo.",
+    "editor.recovery.keep": "Mantén la versió desada",
+    "editor.recovery.unavailable": "Aquest esborrany o la seva carpeta original no estan disponibles. Torna a la pestanya per comprovar el desat. No es van fer canvis.",
+    "editor.recovery.confirm-update": "Voleu substituir la carpeta desada a la revisió $1 amb aquests canvis?",
+    "editor.recovery.confirm-create": "Voleu crear una carpeta nova a partir d'aquest esborrany amb la revisió $1?",
+    "editor.recovery.review": "Revisa l'esborrany",
     "editor.settings.information-about": "Informació sobre $1",
     "editor.actions.add-custom": "Afegeix una acció personalitzada",
     "editor.actions.standard": "Estàndard",

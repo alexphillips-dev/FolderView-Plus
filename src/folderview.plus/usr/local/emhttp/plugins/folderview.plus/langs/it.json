@@ -12,10 +12,10 @@
         "reviewed": true,
         "source-revision": "2026.08.10.1",
         "status": "complete",
-        "translated-messages": 4770,
-        "total-source-messages": 4770,
+        "translated-messages": 4788,
+        "total-source-messages": 4788,
         "content-revision": "220106db94946cd6389dcf18630172adb770d4b51ba1969016d23bbd82abad02",
-        "locale-content-revision": "e06e829127b7f45fc6ab72388d179ee068bf0cadfe4a2c8177c35a1f8bfa14c2"
+        "locale-content-revision": "11a5c09186613fc0f1f63895b64eb1c9a0664b9aafa9ea72c2228c53e42e5b31"
     },
     "add-folder": "Aggiungi cartella",
     "up-to-date": "aggiornato",

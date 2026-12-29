@@ -286,6 +286,7 @@ test('Docker named actions suppress duplicate clicks, allow independent actions 
         dockerPinnedFolderServerReconcileTimer: null,
         dockerRuntimePrivacyServerReconcileTimer: null,
         dockerFolderRowActionsController: { destroy: noop },
+        rowCenteringTools: { dispose: noop },
         dockerRuntimeColumnControllerApi: { dispose: noop },
         dockerDeferredPreviewController: { destroy: noop },
         dockerProviderHealthController: null,

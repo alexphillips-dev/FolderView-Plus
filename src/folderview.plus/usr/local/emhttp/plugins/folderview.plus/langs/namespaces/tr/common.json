@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "tr",
         "namespace": "common",
-        "content-revision": "564508785a35c0a9332b380ca896f26069e9d103345f1a38d777b4fd0e1f0742"
+        "content-revision": "cb03f055e6c089e9202556e1554fbf273e5fe36bdc5aab212cb06bcae21d0d26"
     },
     "common.unassigned-group.title": "Atanmamış öğeler",
+    "common.runtime.autostart-unconfirmed": "Otomatik başlatma doğrulanamadı. Tekrar denemeden önce yerel anahtarları kontrol edin.",
     "runtime.action.requests-result": "$1 kabul edildi · $2 başarısız",
     "runtime.action.user-script-failed": "User Scripts bu işlemi başlatamadı. Eklentinin ve betiğin kullanılabilir olduğunu kontrol edin.",
     "common.labels.optional": "İsteğe Bağlı",

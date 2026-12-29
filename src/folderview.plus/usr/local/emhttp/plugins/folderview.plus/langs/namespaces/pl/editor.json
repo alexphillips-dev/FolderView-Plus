@@ -3,8 +3,15 @@
         "catalog-version": "2026.08.10.1",
         "locale": "pl",
         "namespace": "editor",
-        "content-revision": "795265f7820035881d2ebfae3c686c0e297aaf3c20cc0e6384c9672767ce0e77"
+        "content-revision": "d8f40586087bf8da78987f2361b1693c9f39909b1ad37dd094c11d3abd9aeaf7"
     },
+    "editor.recovery.update": "Porównaj swoją wersję roboczą z zapisanym folderem w wersji $1. Prześlij, aby zastąpić zapisany folder po sprawdzeniu.",
+    "editor.recovery.create": "Ta wersja robocza utworzyłaby nowy folder w wersji $1. Przejrzyj go przed przesłaniem.",
+    "editor.recovery.keep": "Zachowaj zapisaną wersję",
+    "editor.recovery.unavailable": "Ta wersja robocza lub jej oryginalny folder są niedostępne. Wróć do zakładki, aby sprawdzić zapis. Nie wprowadzono żadnych zmian.",
+    "editor.recovery.confirm-update": "Zastąpić zapisany folder w wersji $1 tymi zmianami?",
+    "editor.recovery.confirm-create": "Utworzyć nowy folder na podstawie tej wersji roboczej, używając wersji $1?",
+    "editor.recovery.review": "Przejrzyj wersję roboczą",
     "editor.settings.information-about": "Informacje o $1",
     "editor.actions.add-custom": "Dodaj niestandardową akcję",
     "editor.actions.standard": "Standard",

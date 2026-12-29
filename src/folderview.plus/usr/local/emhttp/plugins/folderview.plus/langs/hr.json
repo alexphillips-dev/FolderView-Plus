@@ -12,10 +12,10 @@
         "reviewed": true,
         "source-revision": "2026.08.10.1",
         "status": "complete",
-        "translated-messages": 4770,
-        "total-source-messages": 4770,
+        "translated-messages": 4788,
+        "total-source-messages": 4788,
         "content-revision": "64aeae22e9a1914237867f084abb1b18b4e638370c7df260fb44125ba1b75ead",
-        "locale-content-revision": "ef0567945ba975ce7838aa54e3721a4d135ef0a80ffd54c09622f7f255fb95db"
+        "locale-content-revision": "361d9fd1b9e6ce01f28d21443fc8d57c32ffe5c438312e23819a5e718938e218"
     },
     "add-folder": "Dodaj mapu",
     "up-to-date": "ažuran",

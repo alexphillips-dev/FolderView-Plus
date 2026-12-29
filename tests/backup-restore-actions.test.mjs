@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { environmentPreview } from './helpers/environment-review.mjs';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
@@ -36,9 +37,11 @@ for (const type of ['docker', 'vm']) {
                     fetchBackups: async () => ({ backups: [{ name: latestName, reviewHash: latestHash, createdAt, count: 1 }] }),
                     backupsByType: { [type]: [reviewedEntry] },
                     formatTimestamp: value => value,
-                    swal: (options, handler) => {
-                        if (latest) assert.ok(options.text.includes(createdAt), 'latest confirmation should display the reviewed timestamp');
-                        confirmation = handler;
+                    reviewBackupRestore: (currentType, target, isLatest, apply) => {
+                        assert.equal(currentType, type);
+                        assert.equal(isLatest, latest);
+                        assert.equal(target.createdAt, createdAt);
+                        confirmation = confirmed => confirmed && apply('d'.repeat(64), []);
                     },
                     withAdvancedOperationLock: async (_type, _area, _label, action) => action(),
                     createBackup: async () => { throw new Error('Safety backup must be owned by the server transaction'); },
@@ -64,9 +67,9 @@ for (const type of ['docker', 'vm']) {
                     extract(settings, 'restoreBackupByName'), extract(diagnostics, 'restoreLatest'),
                     extract(settings, latest ? 'restoreLatestBackup' : 'restoreBackupEntry')].join('\n');
                 await vm.runInContext(`${code}\n${latest ? 'restoreLatestBackup' : 'restoreBackupEntry'}('${type}', '${type}-selected.json');`, context);
-                assert.equal(calls.length, 0, 'confirmation must precede all mutations');
+                assert.deepEqual(calls, latest ? ['flush:' + type] : [], 'only existing preference saves can finish before review');
                 await confirmation(false);
-                assert.equal(calls.length, 0, 'cancel must not mutate');
+                assert.deepEqual(calls, latest ? ['flush:' + type] : [], 'cancel must not restore');
                 latestName = `${type}-newer.json`;
                 latestHash = 'b'.repeat(64);
                 reviewedEntry.reviewHash = latestHash;
@@ -75,6 +78,7 @@ for (const type of ['docker', 'vm']) {
                 assert.ok(calls.indexOf(`flush:${type}`) < calls.findIndex(value => typeof value === 'object'));
                 assert.equal(requests.length, 1);
                 assert.equal(requests[0].type, type);
+                assert.equal(requests[0].destinationHash, 'd'.repeat(64));
                 assert.equal(requests[0].action, latest ? 'restore_latest' : 'restore');
                 if (latest) {
                     assert.equal(requests[0].expectedName, `${type}-selected.json`);
@@ -106,9 +110,14 @@ for (const [handler, server, failure] of [
         let confirmation, progress = false;
         const context = vm.createContext({
             surfaceT: (_key, fallback) => fallback, normalizeManagedType: value => value,
-            formatTimestamp: () => 'reviewed', isSettingsConfigurationUnavailable: () => false,
+            formatTimestamp: () => 'reviewed', isSettingsConfigurationUnavailable: () => false, diagnosticsPrefsCoordinator: null,
             ensureRuntimeConflictActionAllowed: () => true, backupsByType: { vm: [target] },
             apiGetJson: async () => ({ ok: true, target }), fetchBackups: async () => ({ backups: [target] }),
+            reviewBackupRestore: (type, backup, latest, apply) => {
+                assert.equal(latest, handler === 'restoreLatestBackup');
+                assert.match(context.describe(type, backup), /Replace · VM templates · 0/);
+                confirmation = confirmed => confirmed && apply('d'.repeat(64), []);
+            },
             swal: (options, submit) => {
                 assert.match(options.text, /Replace · VM templates · 0/);
                 confirmation = submit;
@@ -129,7 +138,7 @@ for (const [handler, server, failure] of [
         });
         const code = ['describeBackupRestore', 'refreshRestoredConfiguration', 'showCommittedRestoreWarning', handler]
             .map(name => extract(settings, name)).join('\n');
-        await vm.runInContext(code + '\n' + handler + "('vm', 'fixture')", context);
+        await vm.runInContext(code + '\nthis.describe = describeBackupRestore;\n' + handler + "('vm', 'fixture')", context);
         await confirmation(true);
         assert.equal(progress, false);
         assert.equal(calls.length, 1);
@@ -225,7 +234,9 @@ test('Recovery environment import reports native apply separately from committed
             },
             apiPostJson: async (_url, request) => {
                 calls.push(request.action);
-                if (request.action === 'preview') return { summary: {} };
+                if (request.action === 'preview') return environmentPreview({
+                    docker: { folderCount: 1 }, vm: { folderCount: 1 }, themeWorkspace: { managedThemeCount: 0 }
+                });
                 return { import: { verified: true, summary: {}, dockerOrderSync: status, rollback: { name: 'fixture-checkpoint' } } };
             },
             refreshType: async type => ({ hasErrors: refreshFails && type === 'docker' }),
@@ -234,12 +245,12 @@ test('Recovery environment import reports native apply separately from committed
         });
         await api.importEnvironmentSnapshot();
         await confirmImport(true);
-        assert.deepEqual(calls.slice(0, 3), ['preview', 'drain', 'apply']);
-        if (status === 'unmanaged') assert.deepEqual(calls.slice(3), [['dialog', 'success']]);
+        assert.deepEqual(calls.slice(0, 4), ['drain', 'preview', 'drain', 'apply']);
+        if (status === 'unmanaged') assert.deepEqual(calls.slice(4), [['dialog', 'success']]);
         else {
-            assert.equal(calls.length, 4);
-            assert.deepEqual(calls[3].slice(0, 2), ['native', status]);
-            assert.match(calls[3][2], refreshFails ? /folders were saved.*Refresh/ : /fixture-checkpoint/);
+            assert.equal(calls.length, 5);
+            assert.deepEqual(calls[4].slice(0, 2), ['native', status]);
+            assert.match(calls[4][2], refreshFails ? /folders were saved.*Refresh/ : /fixture-checkpoint/);
         }
     }
 });

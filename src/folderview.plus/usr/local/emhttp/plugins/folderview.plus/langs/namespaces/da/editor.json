@@ -3,8 +3,15 @@
         "catalog-version": "2026.08.10.1",
         "locale": "da",
         "namespace": "editor",
-        "content-revision": "b7ab2a951e0cf9c0c5b159791881a1aa673f758583f17e1ed013355cf6e09eac"
+        "content-revision": "ab019e77285791829bce8e709c4a7545313fea4dae965a72c4701ba1305e2fd5"
     },
+    "editor.recovery.update": "Sammenlign dit udkast med den gemte mappe ved revision $1. Send for at erstatte den gemte mappe efter gennemgang.",
+    "editor.recovery.create": "Dette udkast vil oprette en ny mappe ved revision $1. Gennemgå det, før du indsender.",
+    "editor.recovery.keep": "Behold den gemte version",
+    "editor.recovery.unavailable": "Denne kladde eller dens oprindelige mappe er ikke tilgængelig. Vend tilbage til fanen for at kontrollere lagringen. Der blev ikke foretaget ændringer.",
+    "editor.recovery.confirm-update": "Vil du erstatte den gemte mappe ved revision $1 med disse ændringer?",
+    "editor.recovery.confirm-create": "Vil du oprette en ny mappe fra dette udkast ved hjælp af revision $1?",
+    "editor.recovery.review": "Gennemgå udkast",
     "editor.settings.information-about": "Oplysninger om $1",
     "editor.actions.add-custom": "Tilføj en tilpasset handling",
     "editor.actions.standard": "Standard",

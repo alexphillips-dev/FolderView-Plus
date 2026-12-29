@@ -3,8 +3,15 @@
         "catalog-version": "2026.08.10.1",
         "locale": "lv",
         "namespace": "editor",
-        "content-revision": "10a31ee32b0acfdbe9806b682f27a7b807113aa4cdb0c0dc4a66f5d3a5a54c81"
+        "content-revision": "f63476bac794f822ec503fe8fead5dd54e92a2eefa3e3832c32f8efcb26f20bc"
     },
+    "editor.recovery.update": "Salīdziniet melnrakstu ar saglabāto mapi versijā $1. Iesniedziet, lai pēc pārskatīšanas aizstātu saglabāto mapi.",
+    "editor.recovery.create": "Šis melnraksts izveidos jaunu mapi $1 versijā. Pārskatiet to pirms iesniegšanas.",
+    "editor.recovery.keep": "Saglabāt saglabāto versiju",
+    "editor.recovery.unavailable": "Šis melnraksts vai tā sākotnējā mape nav pieejama. Atgriezieties cilnē, lai pārbaudītu saglabāšanu. Izmaiņas netika veiktas.",
+    "editor.recovery.confirm-update": "Vai aizstāt saglabāto mapi $1 versijā ar šīm izmaiņām?",
+    "editor.recovery.confirm-create": "Vai izveidot jaunu mapi no šī melnraksta, izmantojot versiju $1?",
+    "editor.recovery.review": "Pārskatiet melnrakstu",
     "editor.settings.information-about": "Informācija par $1",
     "editor.actions.add-custom": "Pievienojiet pielāgotu darbību",
     "editor.actions.standard": "Standarta",

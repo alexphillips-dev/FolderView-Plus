@@ -87,8 +87,7 @@ function updateFolder(string $type, string $content, string $id = '', $expectedR
         }
         if ($isCreate) {
             // Keep a stable opaque ID to reject duplicates if both metadata copies are lost.
-            $id = $receipt ? substr(strtr(base64_encode(hash('sha256', "create:$type:$editorOperationId", true)), '+/', 'AZ'), 0, 20)
-                : generateId();
+            $id = $receipt ? fvplusEditorCreateId($type, $editorOperationId) : generateId();
         } else {
             $id = normalizeFolderIdValue($id);
             if ($id === '') {

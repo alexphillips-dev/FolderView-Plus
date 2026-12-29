@@ -57,7 +57,7 @@ test('Docker folder construction suppresses intermediate width measurements and 
     assert.match(dockerColumnControllerJs, /const completeDockerRuntimeWidthBootstrap = \(generation, options = \{\}\) =>/);
     assert.match(dockerColumnControllerJs, /if \(isDockerRuntimeWidthBootstrapActive\(\)\) \{\s*dockerRuntimeWidthState\.deferredReason/);
     assert.match(dockerColumnControllerJs, /const disconnect = dockerHostAdapter\.observeRows\(\(\) => \{[\s\S]*isDockerRuntimeWidthBootstrapActive\(\)[\s\S]*resizerBindPending = true/);
-    assert.match(dockerColumnControllerJs, /controllerState\.resizerObserver = \{ disconnect \};/);
+    assert.match(dockerColumnControllerJs, /controllerState\.resizerObserver = \{ target, disconnect \};/);
     assert.match(dockerColumnControllerJs, /bindDockerRuntimeColumnResizers\(\{ scheduleReflow: false \}\);[\s\S]*runDockerRuntimeWidthReflow\('bootstrap-stable', \{[\s\S]*force: true,[\s\S]*minimumDelta: DOCKER_RUNTIME_WIDTH_MIN_APPLY_DELTA_PX/);
     assert.match(dockerJs, /const widthBootstrapGeneration = beginDockerRuntimeWidthBootstrap\(\);/);
     assert.match(dockerJs, /dockerRuntimeWidthState\.pendingRenderGeneration = widthBootstrapGeneration;/);
@@ -82,4 +82,33 @@ test('Docker leaves Unraid native rows visible until one uninterrupted folder co
     assert.match(dockerJs, /wrapHostHook\?\.\('loadlist',[\s\S]*folderReq = ensureDockerFolderReqForHostRender\(\);[\s\S]*invokeOriginal\(\);/);
     assert.match(dockerJs, /wrapHostHook\?\.\('listview',[\s\S]*invokeOriginal\(\);[\s\S]*queueDockerRuntimeRenderForPageViewMode\(\);/);
     assert.match(dockerJs, /const createFolders = async \(\) => \{[\s\S]*dockerPerf\.begin\('createFolders\.total'\);\s*const widthBootstrapGeneration/);
+});
+
+test('Docker cannot confirm a disable from incomplete state or a replacement container', async () => {
+    const start = dockerJs.indexOf('const readDockerAutostartIdentity =');
+    const end = dockerJs.indexOf('const advancedAutostart =', start);
+    assert.ok(start > 0 && end > start);
+    const id = 'a'.repeat(64);
+    const target = { name: 'app', id, autostart: true };
+    const good = { fullContainerId: id, manager: 'dockerman', autostart: false };
+    for (const fresh of [null, { ...good, autostart: undefined }, { ...good, fullContainerId: 'b'.repeat(64) },
+        { ...good, manager: 'compose' }, good]) {
+        const warnings = [], switches = [], traces = [];
+        const deps = {
+            dockerRuntimePageDisposed: false, $: Object.assign(input => input, { i18n: key => key }),
+            runtimeHostAdapters: { syncNativeSwitch: (_, checked) => switches.push(checked) },
+            runDockerGuardedAction: async (_, act) => { await act(); return { ok: true }; },
+            pluginRequestClient: { postJson: async () => ({ enabled: false }) },
+            refreshDockerRuntimeStateInPlace: async opts => opts.acceptRuntime({ app: fresh }),
+            getDockerRuntimeContainerInfo: () => ({ fullContainerId: id, info: { State: { manager: 'dockerman', Autostart: false } } }),
+            appendDockerBulkUpdateTrace: (_, details) => traces.push(details.outcome),
+            dockerT: (_, text) => text, window: { FolderViewPlusUI: { alert: info => warnings.push(info.tone) } },
+            queueLoadlistRefresh() {}
+        };
+        const save = new Function(...Object.keys(deps), dockerJs.slice(start, end) + '\nreturn saveDockerRuntimeAutostart;')(...Object.values(deps));
+        await save({ checked: false }, 'folder', 'f', [target], true);
+        assert.deepEqual(warnings, fresh === good ? [] : ['warning']);
+        assert.deepEqual(switches, fresh === good ? [true, false] : [true]);
+        assert.deepEqual(traces, fresh === good ? ['confirmed'] : ['unavailable']);
+    }
 });

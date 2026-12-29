@@ -49,6 +49,11 @@
                 if (win.sessionStorage.getItem(key(type)) === raw) win.sessionStorage.removeItem(key(type));
             } catch (_error) { /* Storage may have been disabled after dispatch. */ }
         };
+        const prepareDraft = ({ type, content, expectedRevision, id }) => {
+            const bytes = win.crypto.getRandomValues(new Uint8Array(16));
+            const editorOperationId = Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('');
+            return decode(JSON.stringify({ created: Date.now(), data: { type, content, expectedRevision, id, editorOperationId } }), type);
+        };
         const dispatch = data => {
             const { type } = data;
             if (!validType(type)) return false;
@@ -63,12 +68,9 @@
                 }
                 if (win.location.pathname !== (type === 'docker' ? '/Docker/Folder' : '/VMs/Folder')
                     || !client?.sendPreparedFolderSave || !client.getJson || !win.crypto?.getRandomValues) return false;
-                const bytes = win.crypto.getRandomValues(new Uint8Array(16));
-                const editorOperationId = Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('');
-                const { content, expectedRevision, id } = data;
-                raw = JSON.stringify({ created: Date.now(), data: { type, content, expectedRevision, id, editorOperationId } });
-                const draft = decode(raw, type);
+                const draft = prepareDraft(data);
                 if (!draft) return false;
+                raw = draft.raw;
                 win.sessionStorage.setItem(key(type), raw);
                 if (win.sessionStorage.getItem(key(type)) !== raw) {
                     remove(type, raw);
@@ -78,6 +80,62 @@
             } catch (_error) { /* No usable draft or transport. Keep the editor open for the normal POST. */ }
             if (raw) remove(type, raw);
             return false;
+        };
+
+        // A review is bound to this exact tab draft and one locked folder snapshot.
+        // It never inherits the normal editor's alias, cookie or name matching.
+        const openReview = type => {
+            const unavailable = () => new Error(surfaceT('editor.recovery.unavailable', 'This draft or its original folder is unavailable. Return to the tab to check the save. No changes were made.'));
+            if (!validType(type) || win.location.pathname !== (type === 'docker' ? '/Docker/Folder' : '/VMs/Folder')) throw unavailable();
+            const draft = load(type);
+            if (!draft) throw unavailable();
+            const { payload, raw, folder } = draft;
+            const { editorOperationId, expectedRevision } = payload;
+            const current = () => load(type)?.raw === raw;
+            const resolve = snapshot => {
+                const status = snapshot?.review;
+                const revision = snapshot?.metadata?.folderRevision;
+                const folders = snapshot?.folders;
+                if (!current() || snapshot?.ok !== true || !folders || typeof folders !== 'object'
+                    || !validRevision(revision) || revision <= expectedRevision
+                    || status?.ok !== true || status.editorOperationId !== editorOperationId || status.folderRevision !== revision
+                    || !['unknown', 'committed'].includes(status.state)
+                    || typeof status.createId !== 'string' || !/^[a-zA-Z0-9]{20}$/.test(status.createId)) throw unavailable();
+                const committed = status.state === 'committed';
+                if (committed && (!validRevision(status.savedRevision) || status.savedRevision >= revision
+                    || ![expectedRevision, expectedRevision + 1].includes(status.savedRevision))) throw unavailable();
+                // Creates and copies share a deterministic ID. Even an evicted receipt
+                // must not turn an existing folder back into a create.
+                const target = payload.id || status.createId;
+                const id = Object.hasOwn(folders, target) ? target : '';
+                if (!id && (payload.id || committed)) throw unavailable();
+                const discard = () => {
+                    if (!current()) return false;
+                    remove(type, raw);
+                    return win.sessionStorage.getItem(key(type)) === null;
+                };
+                let reserved = false;
+                const save = async data => {
+                    if (reserved || !current() || data.type !== type || (data.id || '') !== id || data.expectedRevision !== revision) throw unavailable();
+                    const next = prepareDraft(data);
+                    if (!next || next.payload.editorOperationId === editorOperationId) throw unavailable();
+                    // Reserve the reviewed submission before sending. A lost reply must
+                    // remain recoverable under the new operation, including a create.
+                    win.sessionStorage.setItem(key(type), next.raw);
+                    if (win.sessionStorage.getItem(key(type)) !== next.raw) throw unavailable();
+                    reserved = true;
+                    const response = await client.postJson(server + (id ? 'update.php' : 'create.php'), next.payload, { retries: 0 });
+                    if (response?.ok !== true || response.editorOperationId !== next.payload.editorOperationId
+                        || response.savedRevision !== response.metadata?.folderRevision
+                        || !(response.savedRevision === revision + 1 || (id && response.savedRevision === revision))) {
+                        throw new Error(surfaceT('docker.native-order.unconfirmed-title', 'The save could not be confirmed'));
+                    }
+                    remove(type, next.raw);
+                    return response;
+                };
+                return Object.freeze({ id, folder, revision, discard, save, reserved: () => reserved });
+            };
+            return Object.freeze({ request: { editorOperationId, reviewDraft: 1 }, resolve });
         };
 
         const host = doc.getElementById('fvplus-editor-save');
@@ -93,7 +151,7 @@
             returning = false;
             return firstRender;
         };
-        if (!draft) return Object.freeze({ dispatch, ready: null, consumeEditorReturn });
+        if (!draft) return Object.freeze({ dispatch, ready: null, consumeEditorReturn, openReview });
         const { payload, raw, folder, created } = draft;
         const { editorOperationId, expectedRevision } = payload;
         let active = true;
@@ -135,6 +193,11 @@
             // actions and other draft content out of the DOM and native controls.
             host.append(element('span', surfaceT('legacy.surface.1044a4c056d0d685', 'Members') + ' · ' + folder.containers.length));
             host.append(button(surfaceT('legacy.surface.0e91610117029a62', 'Refresh'), () => verify(false, true)));
+            if (state === 'conflict') {
+                host.append(button(surfaceT('editor.recovery.review', 'Review draft'), () => {
+                    if (current() && !busy) win.location.href = editorPath + '?type=' + type + '&id=#reviewDraft=1';
+                }));
+            }
             if (state === 'unknown') {
                 host.append(button(surfaceT('diagnostics.actions.retry', 'Retry'), () => verify(true, true)));
             }

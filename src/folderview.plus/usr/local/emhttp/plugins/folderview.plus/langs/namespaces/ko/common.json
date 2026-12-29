@@ -3,9 +3,10 @@
         "catalog-version": "2026.08.10.1",
         "locale": "ko",
         "namespace": "common",
-        "content-revision": "bc8fe64b963984d14e6ffe8f4db34367f84e2c20f92501033db6d783e53118e8"
+        "content-revision": "e2e5560d3bef7db0abaaa2c3207a5b2fbbc42ba2c7c3033096451a1dffff88ac"
     },
     "common.unassigned-group.title": "미할당 항목",
+    "common.runtime.autostart-unconfirmed": "자동 시작을 확인할 수 없습니다. 다시 시도하기 전에 기본 스위치를 확인하세요.",
     "runtime.action.requests-result": "$1개 수락 · $2개 실패",
     "runtime.action.user-script-failed": "User Scripts에서 이 작업을 시작하지 못했습니다. 플러그인과 스크립트를 사용할 수 있는지 확인하세요.",
     "common.labels.optional": "선택 사항",

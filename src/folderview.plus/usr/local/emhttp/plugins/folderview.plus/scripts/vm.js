@@ -1675,14 +1675,7 @@ const createFolders = async (currentBundle) => {
     if (Object.keys(vmInfo).length === 0) {
         const vmList = document.getElementById('kvm_list');
         const hasVisibleFolders = Boolean(vmList?.querySelector(':scope > tr.folder'));
-        for (const row of vmList?.rows || []) {
-            // Unraid renders a full-width, centered cell when no VMs exist.
-            const cell = row.cells[0];
-            if (!row.id && row.cells.length === 1 && cell.colSpan === 8 && !cell.children.length
-                && cell.style.textAlign === 'center' && cell.style.paddingTop === '12px') {
-                row.classList.toggle('fv-vm-empty-inventory-hidden', hasVisibleFolders);
-            }
-        }
+        vmLifecycleModule.syncEmptyPlaceholder(vmList, hasVisibleFolders);
     }
 
     // All VM rows are still in their assigned folder storage before expansion restores them.
@@ -2140,23 +2133,25 @@ const renderVmFolder = (folder, id, position, order, vmInfo, foldersDone, matchC
     return remBefore;
 };
 
-/**
- * Match each VM switch to the folder switch.
- * @param {*} el element passed by the event caller
- */
-const folderAutostart = (el) => {
-    const status = el.target.checked;
-    const id = el.target.id.slice('folder-'.length, -'-auto'.length);
-    const containers = $(`tr[class~="folder-${id}-element"]`);
-    for (const container of containers) {
-        const el = $(container).children().last();
-        const input = el.children('.autostart')[0];
-        if (!input) continue;
-        const cstatus = input.checked;
-        if ((status && !cstatus) || (!status && cstatus)) {
-            el.children('.switch-button-background').click();
-        }
-    }
+const folderAutostart = ({ target }) => {
+    const id = target.id.slice('folder-'.length, -'-auto'.length);
+    const folder = globalFolders[id], desired = target.checked;
+    const current = () => !vmRuntimePageDisposed && target.isConnected && globalFolders[id] === folder;
+    if (!folder || !current()) return;
+    const restore = () => runtimeHostAdapters.syncNativeSwitch($(target), folder.status?.autostart > 0);
+    // The native widget finishes its visual update after firing change.
+    if (!ensureVmFolderUnlocked(id, 'Folder action')) return Promise.resolve().then(() => { if (current()) restore(); });
+    return vmSafeUiActionRunner.run(`vm-autostart:${id}`, () => runVmGuardedAction('vm-autostart', async () => {
+        const verified = await vmLifecycleApi.setFolderAutostart({
+            folder, desired, current: () => current() && !vmFullRenderPending && !isVmFolderLocked(id),
+            rows: () => Array.from(document.querySelectorAll('#kvm_list tr.folder-element'))
+                .filter(row => !isVmNativeDetailRow(row) && findVmFolderOwnerIdForRow(row) === id)
+        });
+        if (!current()) return;
+        restore();
+        if (!verified) throw new Error('VM autostart unconfirmed');
+    }, { userMessage: translateVmText('common.runtime.autostart-unconfirmed',
+        'Autostart could not be confirmed. Check the native switches before trying again.') }));
 };
 /**
  * Handle the dropdown expand button of folders
@@ -3349,6 +3344,7 @@ const refreshVmRuntimeStateInPlace = async (options = {}) => {
             if (!preserveGroupedDom) queueLoadlistRefresh();
             return false;
         }
+        if (options.acceptRuntime && !options.acceptRuntime(parsed, snapshot)) return false;
         const nextRuntimeInfo = normalizeVmRuntimeInfoMap(parsed, vmRuntimeInfoByName);
         const rowDiff = runtimeSnapshotApi && typeof runtimeSnapshotApi.diffRuntimeRows === 'function'
             ? runtimeSnapshotApi.diffRuntimeRows('vm', vmRuntimeInfoByName, nextRuntimeInfo)
@@ -3863,7 +3859,7 @@ window.createFolderBtn = createFolderBtn;
 bindVmFolderRowActions(); ensureVmQuickFinder();
 
 
-$.ajaxPrefilter((options, originalOptions, jqXHR) => {
+vmLifecycleApi.bindPageFilter((options, originalOptions, jqXHR) => {
     if (vmRuntimePageDisposed) return;
     if (options.url === '/plugins/dynamix.vm.manager/include/VMajax.php'
         || options.url === '/plugins/dynamix.vm.manager/include/UserPrefs.php') folderReq.primed = false;
@@ -3892,6 +3888,7 @@ $.ajaxPrefilter((options, originalOptions, jqXHR) => {
         vmNativeListRequest = jqXHR;
         jqXHR.promise().then(() => {
             if (vmRuntimePageDisposed || bundle !== folderReq || loadedFolder) return;
+            vmLifecycleApi.bind();
             queueCreateFoldersRender();
             $('div.spinner.fixed').hide();
             loadedFolder = true;

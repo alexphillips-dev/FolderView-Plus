@@ -13,10 +13,10 @@
         "reviewed": true,
         "source-revision": "2026.08.10.1",
         "status": "complete",
-        "translated-messages": 4770,
-        "total-source-messages": 4770,
+        "translated-messages": 4788,
+        "total-source-messages": 4788,
         "content-revision": "6c7f499d3846e87c93866e76ab63e3573c3e5f5e6da6812db5240e1a4bdf9bf8",
-        "locale-content-revision": "677da780a37143be7aea42041ba90c77a32bdd9730db26bb533832d30d02cb51"
+        "locale-content-revision": "2f1127331ab2659591c6f5829fe036a1b95049766d4c2b90a0aad15fa5567923"
     },
     "add-folder": "新增資料夾",
     "up-to-date": "最新的",

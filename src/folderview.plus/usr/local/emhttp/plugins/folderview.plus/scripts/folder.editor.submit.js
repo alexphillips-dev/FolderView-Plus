@@ -79,7 +79,7 @@
             const startedAt = Date.now();
             if (submission !== 'idle') return false;
             const { activeFolderEditorFolderId, folderId, allFoldersById, editingFolderDefaults,
-                initialSnapshot, folderEditorExpectedFolderRevision, missingEditTarget, type } = deps.getState();
+                initialSnapshot, folderEditorExpectedFolderRevision, missingEditTarget, type, draftReview } = deps.getState();
             const currentFolderId = String(activeFolderEditorFolderId || '').trim();
             if (!editingFolderDefaults && folderEditorExpectedFolderRevision === null) return false;
             if (missingEditTarget || (folderId && !currentFolderId)) {
@@ -89,11 +89,19 @@
             if (!validateForm()) return false;
             // Check before serializing member identities and custom actions.
             const original = !saveAsCopy && currentFolderId && allFoldersById[currentFolderId];
-            if (!editingFolderDefaults && original && initialSnapshot && computeFormSnapshot() === initialSnapshot) {
+            if (!draftReview && !editingFolderDefaults && original && initialSnapshot && computeFormSnapshot() === initialSnapshot) {
                 const durationMs = Date.now() - startedAt;
                 recordDiagnostics({ preparationMs: durationMs, requestMs: 0, syncMs: 0, unchanged: true, ok: true, durationMs });
                 leave();
                 return false;
+            }
+            if (draftReview) {
+                if (saveAsCopy || editingFolderDefaults || draftReview.id !== currentFolderId
+                    || draftReview.revision !== folderEditorExpectedFolderRevision) return false;
+                const question = currentFolderId
+                    ? surfaceT('editor.recovery.confirm-update', 'Replace the saved folder at revision $1 with these changes?', draftReview.revision)
+                    : surfaceT('editor.recovery.confirm-create', 'Create a new folder from this draft using revision $1?', draftReview.revision);
+                if (!win.confirm(question)) return false;
             }
             const folder = buildFolderPayloadFromForm(e);
             const previousFolder = original ? normalizeFolderRecordForEditor(original) : null;
@@ -141,13 +149,26 @@
                         type, content: JSON.stringify(folder), ...orderRequest,
                         expectedRevision: folderEditorExpectedFolderRevision, ...(updating ? { id: currentFolderId } : {})
                     };
-                    const dispatch = payload && win.FolderViewPlusFoundationModules?.editorSave?.dispatch(payload);
+                    const dispatch = payload && !draftReview && win.FolderViewPlusFoundationModules?.editorSave?.dispatch(payload);
                     if (dispatch === 'blocked') {
                         const review = surfaceT('diagnostics.capture.review', 'Review');
                         const pendingLabel = surfaceT('diagnostics.support.pending', 'Pending');
                         throw new Error(`${pendingLabel} · ${review} → ${type === 'docker' ? 'Docker' : 'VMs'}`);
                     }
-                    if (editingFolderDefaults) {
+                    if (draftReview) {
+                        try {
+                            const result = await draftReview.save(payload);
+                            deps.setExpectedRevision(confirmedRevision(result));
+                            editorOrder = orderDecision(result);
+                            submission = 'resolved';
+                        } catch (error) {
+                            // The replacement draft now owns recovery. Do not re-enable
+                            // controls bound to the superseded revision after a lost reply.
+                            if (!draftReview.reserved?.()) throw error;
+                            submission = 'pending';
+                            pending = true;
+                        }
+                    } else if (editingFolderDefaults) {
                         confirmedRevision(await deps.saveDefaults(folder), 'prefsRevision');
                     } else if (dispatch === true) {
                         // The landing page owns confirmation. Never report success on dispatch.

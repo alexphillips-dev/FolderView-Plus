@@ -163,6 +163,12 @@ for (const type of ['docker', 'vm']) test(`${type} editor commits are discoverab
         assert.equal(mutate('update.php', noop).response.metadata.folderRevision, 2);
         assert.deepEqual(persisted(), after);
         assert.deepEqual(status(editorOperationId), { ok: true, editorOperationId, state: 'committed', folderRevision: 2, savedRevision: 1 });
+        const review = read({ editorOperationId, includeMetadata: '1', reviewDraft: '1' });
+        assert.deepEqual(review.review, { ...status(editorOperationId), createId: id });
+        assert.equal(review.folders[id].name, 'Renamed');
+        assert.equal(review.metadata.folderRevision, review.review.folderRevision);
+        assert.equal(review.metadata.editorReceipts, undefined);
+        assert.equal(mutate('update.php', { ...update, expectedRevision: '1', editorOperationId: 'f'.repeat(32) }).status, 409);
 
         const metadata = JSON.parse(raw(sidecar));
         for (const entry of Object.values(metadata.editorReceipts)) entry.saved -= 86401;

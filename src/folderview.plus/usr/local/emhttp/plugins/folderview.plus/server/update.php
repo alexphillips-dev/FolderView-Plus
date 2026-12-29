@@ -15,8 +15,11 @@ fvplus_json_try(function () use ($requestStartedAt, $bootstrapFinishedAt, &$edit
         throw new RuntimeException('Missing required parameters.');
     }
 
-    $metadata = updateFolder($type, $content, $id, $_POST['expectedRevision'] ?? '', $editorOrder, ($_POST['deferOrder'] ?? '') === '1', $editorHistory);
-    return ['metadata' => $metadata, 'editorOrder' => $editorOrder, 'timings' => [
+    $operationId = fvplusEditorOperationId($_POST);
+    $metadata = updateFolder($type, $content, $id, $_POST['expectedRevision'] ?? '', $editorOrder,
+        ($_POST['deferOrder'] ?? '') === '1', $editorHistory, $operationId, $savedRevision);
+    return ['metadata' => $metadata, 'editorOrder' => $editorOrder,
+        ...($operationId === null ? [] : ['editorOperationId' => $operationId, 'savedRevision' => $savedRevision ?? $metadata['folderRevision']]), 'timings' => [
         'bootstrapMs' => max(0, min(600000, (int)round(($bootstrapFinishedAt - $requestStartedAt) * 1000))),
         'guardMs' => max(0, min(600000, (int)round(($guardFinishedAt - $bootstrapFinishedAt) * 1000))),
         'saveMs' => max(0, min(600000, (int)round((microtime(true) - $guardFinishedAt) * 1000)))

@@ -192,6 +192,82 @@ const loadClientApi = () => {
     return context.window.FolderViewPlusRuntimeSnapshot;
 };
 
+for (const [type, source, factory] of [['docker', dockerJs, 'buildDockerFolderReq'], ['vm', vmJs, 'buildVmFolderReq']]) {
+    const bootstrap = ({ ready = null, legacy = false, failSnapshot = false } = {}) => {
+        const requests = [];
+        const diagnostics = { createRequest: async (_url, { source }) => {
+            requests.push(source);
+            const folders = { saved: { name: 'Confirmed' } };
+            if (source.startsWith('runtime-snapshot-')) {
+                if (failSnapshot) throw new Error('Snapshot unavailable');
+                return JSON.stringify({ kind: 'runtime_snapshot', schemaVersion: 1, type, folders,
+                    order: [], unraidOrder: [], runtime: {}, metadata: { folderRevision: 9 } });
+            }
+            return JSON.stringify(source === 'folders' ? folders : {});
+        } };
+        const context = {
+            window: { FolderViewPlusFoundationModules: { editorSave: { ready } } },
+            runtimeSnapshotApi: legacy ? null : loadClientApi(), location: {}, appendDockerRequestBundleTrace() {},
+            dockerRuntimeInfoModule: { projectSnapshotOrder: snapshot => snapshot },
+            isDockerHostUpdateSyncSuspended: () => false, buildDockerRuntimeInfoUrl: () => 'info',
+            dockerBootstrapGeneration: 0, vmRuntimeRequestGeneration: 0, vmFullRenderPending: false,
+            dockerRuntimeDiagnostics: diagnostics, vmRuntimeDiagnostics: diagnostics,
+            dockerRuntimePageDisposed: false, vmRuntimePageDisposed: false
+        };
+        const block = source.slice(source.indexOf('function ' + factory + '('), source.indexOf('// Prime requests for environments'));
+        const build = vm.runInNewContext(block + '\n' + factory, context);
+        const read = () => {
+            const bundle = build();
+            return Promise.all(bundle.render || bundle.requests);
+        };
+        return { read, requests, dispose: () => { context[type + 'RuntimePageDisposed'] = true; } };
+    };
+
+    test(type + ' reads the authoritative landing snapshot once after editor receipt settlement', async () => {
+        for (const reject of [false, true]) {
+            let finish;
+            const ready = new Promise((resolve, fail) => { finish = reject ? fail : resolve; });
+            const { read, requests } = bootstrap({ ready });
+            const primed = read(), current = read();
+            await Promise.resolve();
+            assert.deepEqual(requests, []);
+            finish(reject ? new Error('Receipt unavailable') : { folders: { draft: { name: 'Unconfirmed' } } });
+            const [, payload] = await Promise.all([primed, current]);
+            assert.deepEqual(requests, [type === 'docker' ? 'runtime-snapshot-state' : 'runtime-snapshot-full']);
+            assert.deepEqual(JSON.parse(payload[0]), { saved: { name: 'Confirmed' } });
+            assert.equal(JSON.parse(payload.at(-1)).metadata.folderRevision, 9);
+        }
+    });
+
+    test(type + ' reads immediately on normal navigation and gates legacy and fallback reads on editor return', async () => {
+        const normal = bootstrap();
+        const initial = normal.read();
+        assert.equal(normal.requests.length, 1);
+        await initial;
+        for (const legacy of [true, false]) {
+            let settle;
+            const ready = new Promise(resolve => { settle = resolve; });
+            const { read, requests } = bootstrap({ ready, legacy, failSnapshot: true });
+            const pending = read();
+            assert.deepEqual(requests, []);
+            settle();
+            assert.deepEqual(JSON.parse((await pending)[0]), { saved: { name: 'Confirmed' } });
+            assert.equal(requests.filter(value => value === 'folders').length, 1);
+            assert.equal(requests.filter(value => value.startsWith('runtime-snapshot-')).length, legacy ? 0 : 1);
+        }
+    });
+
+    test(type + ' ignores editor receipt settlement after the landing page is disposed', async () => {
+        for (const legacy of [false, true]) {
+            const { read, dispose, requests } = bootstrap({ ready: Promise.resolve(), legacy });
+            const pending = read();
+            dispose();
+            await pending;
+            assert.deepEqual(requests, []);
+        }
+    });
+}
+
 test('runtime snapshot endpoint exposes a versioned, no-cache GET contract', () => {
     assert.match(runtimeSnapshotEndpoint, /require_once\('\/usr\/local\/emhttp\/plugins\/folderview\.plus\/server\/lib\.runtime-snapshot\.php'\)/);
     assert.match(runtimeSnapshotEndpoint, /emitNoCachePageHeaders\(\)/);

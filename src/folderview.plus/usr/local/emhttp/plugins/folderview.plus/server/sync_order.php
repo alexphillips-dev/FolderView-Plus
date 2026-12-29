@@ -59,7 +59,7 @@ fvplus_json_try(function (): ?array {
     if ($sync === null) return null;
     if ($pending !== null && in_array($sync['syncOutcome'], ['synced', 'unmanaged'], true)) {
         // Native sync may have reconciled configuration. Never replace newer metadata.
-        $metadata = readConfigMetadata($type, false);
+        $metadata = readConfigMetadata($type, false, includeReceipts: true);
         if ((string)($metadata['pendingDockerOrderRevision'] ?? '') === $pending) {
             unset($metadata['pendingDockerOrderRevision']);
             writeConfigMetadata($type, $metadata);

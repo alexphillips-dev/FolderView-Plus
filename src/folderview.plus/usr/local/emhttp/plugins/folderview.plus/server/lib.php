@@ -1463,6 +1463,7 @@
     require_once(__DIR__ . '/lib.release-notes.php'); require_once(__DIR__ . '/lib.update-channel.php');
 
     require_once(__DIR__ . '/lib.storage.php');
+    require_once(__DIR__ . '/lib.editor-receipts.php');
     require_once(__DIR__ . '/lib.transaction-files.php');
     require_once(__DIR__ . '/lib.config-read.php');
     require_once(__DIR__ . '/lib.config-journal.php');
@@ -1665,9 +1666,9 @@
         return normalizeFolderMapPayload($folders, false);
     }
 
-    function readRawFolderMap(string $type, bool $requireVerified = false, bool $preserveHierarchy = false): array {
+    function readRawFolderMap(string $type, bool $requireVerified = false, bool $preserveHierarchy = false, bool $initializeMissing = true): array {
         $type = ensureType($type);
-        return withConfigMutationLock(static function () use ($type, $requireVerified, $preserveHierarchy): array {
+        return withConfigMutationLock(static function () use ($type, $requireVerified, $preserveHierarchy, $initializeMissing): array {
             $path = getFolderFilePath($type);
             $verify = static function (array $folders): bool {
                 $ids = [];
@@ -1693,7 +1694,7 @@
                 if ($requireVerified) {
                     throw new UnexpectedValueException('Docker start order sync failed');
                 }
-                if (!file_exists($path)) createFile($type);
+                if ($initializeMissing && !file_exists($path)) createFile($type);
                 $decoded = [];
             }
 
@@ -1727,15 +1728,15 @@
         return $next;
     }
 
-    function writeRawFolderMap(string $type, array $folders, bool $replaceHierarchy = false, bool $queueDockerOrder = false): array {
+    function writeRawFolderMap(string $type, array $folders, bool $replaceHierarchy = false, bool $queueDockerOrder = false, ?array $editorReceipt = null): array {
         $type = ensureType($type);
-        return withConfigMutationLock(static function () use ($type, $folders, $replaceHierarchy, $queueDockerOrder): array {
+        return withConfigMutationLock(static function () use ($type, $folders, $replaceHierarchy, $queueDockerOrder, $editorReceipt): array {
             $path = getFolderFilePath($type);
             $next = normalizeFolderMapPayload($folders);
             if (!$replaceHierarchy) {
                 $next = preserveUnchangedFolderParentLinks($next, normalizeFolderMapPayload(readJsonObjectFile($path), false));
             }
-            fvplusWriteConfigPayload($type, 'folder', $path, $next, queueDockerOrder: $queueDockerOrder);
+            fvplusWriteConfigPayload($type, 'folder', $path, $next, queueDockerOrder: $queueDockerOrder, editorReceipt: $editorReceipt);
             return $next;
         });
     }

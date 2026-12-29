@@ -41,6 +41,7 @@
   "editor-diagnostics": ["Editor diagnostics"],
   "diagnostics-update": ["Editor diagnostics", "Icon browser", "Custom icon", "Deleting an uploaded", "FolderView3"],
   "editor-settings": ["Folder editor dependencies"],
+  "editor-background": ["^Folder editor background save"],
   "webui-profiles": ["^Custom WebUI"],
   "editor-help": ["Folder editor info icons"],
   "editor-popovers": ["Icon browser", "Dashboard action rail exposes", "Folder editor dependencies"],

@@ -132,16 +132,29 @@
             const requestStartedAt = Date.now();
             const orderRequest = type === 'docker' ? { deferOrder: '1' } : {};
             let editorOrder;
+            let pending = false;
             try {
                 if (status) status.textContent = surfaceT('common.runtime.applying-changes', 'Applying changes');
                 try {
+                    const updating = currentFolderId && !saveAsCopy;
+                    const payload = editingFolderDefaults ? null : {
+                        type, content: JSON.stringify(folder), ...orderRequest,
+                        expectedRevision: folderEditorExpectedFolderRevision, ...(updating ? { id: currentFolderId } : {})
+                    };
+                    const dispatch = payload && win.FolderViewPlusFoundationModules?.editorSave?.dispatch(payload);
+                    if (dispatch === 'blocked') {
+                        const review = surfaceT('diagnostics.capture.review', 'Review');
+                        const pendingLabel = surfaceT('diagnostics.support.pending', 'Pending');
+                        throw new Error(`${pendingLabel} · ${review} → ${type === 'docker' ? 'Docker' : 'VMs'}`);
+                    }
                     if (editingFolderDefaults) {
                         confirmedRevision(await deps.saveDefaults(folder), 'prefsRevision');
-                    } else if (currentFolderId && !saveAsCopy) {
-                        const saveResponse = await securePost('/plugins/folderview.plus/server/update.php', {
-                            type, content: JSON.stringify(folder), id: currentFolderId, ...orderRequest,
-                            expectedRevision: folderEditorExpectedFolderRevision
-                        });
+                    } else if (dispatch === true) {
+                        // The landing page owns confirmation. Never report success on dispatch.
+                        pending = true;
+                        submission = 'pending';
+                    } else if (updating) {
+                        const saveResponse = await securePost('/plugins/folderview.plus/server/update.php', payload);
                         const savedRevision = confirmedRevision(saveResponse);
                         editorOrder = orderDecision(saveResponse);
                         deps.setExpectedRevision(savedRevision);
@@ -152,9 +165,7 @@
                             }
                         }
                     } else {
-                        const created = await securePost('/plugins/folderview.plus/server/create.php', {
-                            type, content: JSON.stringify(folder), ...orderRequest
-                        });
+                        const created = await securePost('/plugins/folderview.plus/server/create.php', payload);
                         confirmedRevision(created);
                         editorOrder = orderDecision(created);
                         submission = 'created';
@@ -168,20 +179,20 @@
                     return false;
                 }
                 timings.requestMs = Date.now() - requestStartedAt;
-                if (status) {
+                if (!pending && status) {
                     status.dataset.saved = 'true';
                     status.textContent = surfaceT('legacy.surface.b5c120b316c237a0', 'Saved');
                 }
                 let syncFailed = false;
-                if (!editingFolderDefaults && !['unmanaged', 'unchanged', 'pending'].includes(editorOrder)) {
+                if (!pending && !editingFolderDefaults && !['unmanaged', 'unchanged', 'pending'].includes(editorOrder)) {
                     const syncStartedAt = Date.now();
                     syncFailed = !await syncSavedFolder({ force: saveAsCopy || !currentFolderId || editorOrder === 'required',
                         folder, folderId: currentFolderId, previousFolder });
                     timings.syncMs = Date.now() - syncStartedAt;
                 }
-                recordDiagnostics({ ...timings, unchanged: false, ok: true, syncFailed, durationMs: Date.now() - startedAt });
+                if (!pending) recordDiagnostics({ ...timings, unchanged: false, ok: true, syncFailed, durationMs: Date.now() - startedAt });
                 const destination = leave(editingFolderDefaults ? '/Settings/FolderViewPlus' : undefined);
-                // Keep the confirmed result visible and prevent a second submit until navigation.
+                // Keep the status visible and prevent a second submit until navigation.
                 if (status && win.addEventListener) {
                     // A cancelled navigation must allow leaving without repeating a committed create.
                     const close = status.ownerDocument.createElement('a');

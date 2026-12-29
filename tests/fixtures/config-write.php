@@ -160,9 +160,10 @@ namespace {
             if ($checkpointBatch) $operations['backupReason'] = 'before-delete-old';
             \ConfigWriteFault\applyFolderBatchOperations($type, $operations, $checkpointBatch ? readConfigMetadata($type, true)['folderRevision'] : '');
         } elseif (in_array($operation, ['create', 'delete', 'reorder'], true)) {
-            \ConfigWriteFault\withConfigMutationLock(static function () use ($operation, $type): void {
+            \ConfigWriteFault\withConfigMutationLock(static function () use ($operation, $type, $request): void {
                 if ($operation === 'create') {
-                    \ConfigWriteFault\updateFolder($type, '{"name":"Synthetic new folder"}');
+                    \ConfigWriteFault\updateFolder($type, '{"name":"Synthetic new folder"}',
+                        expectedRevision: $request['expectedRevision'] ?? '', editorOperationId: $request['editorOperationId'] ?? null);
                 } elseif ($operation === 'delete') {
                     \ConfigWriteFault\deleteFolder($type, 'old');
                 } else {

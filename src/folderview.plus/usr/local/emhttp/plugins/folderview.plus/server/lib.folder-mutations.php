@@ -27,14 +27,16 @@ function fvplusFinishEditorHistory(array $pending): void {
     }
 }
 
-function writeFolderMapAndManualOrder(string $type, array $folders, bool $reordered = false, bool $forceManual = false, ?callable $planOrder = null): float {
-    return withConfigMutationLock(static function () use ($type, $folders, $reordered, $forceManual, $planOrder): float {
+function writeFolderMapAndManualOrder(string $type, array $folders, bool $reordered = false, bool $forceManual = false,
+    ?callable $planOrder = null, ?array $editorReceipt = null): float {
+    return withConfigMutationLock(static function () use ($type, $folders, $reordered, $forceManual, $planOrder, $editorReceipt): float {
         $snapshots = fvplusEnvironmentCaptureFiles(fvplusTypeTransactionPaths($type, false));
-        return fvplusWithConfigJournal($snapshots, static function () use ($type, $folders, $reordered, $forceManual, $snapshots, $planOrder): float {
+        return fvplusWithConfigJournal($snapshots, static function () use ($type, $folders, $reordered, $forceManual, $snapshots, $planOrder, $editorReceipt): float {
             try {
                 $prefs = $planOrder ? readTypePrefs($type) : null;
-                $queueDockerOrder = $planOrder && $planOrder($prefs) === 'pending';
-                writeRawFolderMap($type, $folders, queueDockerOrder: $queueDockerOrder);
+                $order = $planOrder ? $planOrder($prefs) : 'unchanged';
+                if ($editorReceipt) $editorReceipt['order'] = $order;
+                writeRawFolderMap($type, $folders, queueDockerOrder: $order === 'pending', editorReceipt: $editorReceipt);
                 $persistedAt = microtime(true);
                 $prefs ??= readTypePrefs($type);
                 $nextPrefs = reconcileManualOrderPrefs($prefs, $folders);
@@ -64,7 +66,8 @@ function writeFolderMapAndManualOrder(string $type, array $folders, bool $reorde
     });
 }
 
-function updateFolder(string $type, string $content, string $id = '', $expectedRevision = '', ?string &$editorOrder = null, bool $deferOrder = false, ?array &$editorHistory = null) : array {
+function updateFolder(string $type, string $content, string $id = '', $expectedRevision = '', ?string &$editorOrder = null,
+    bool $deferOrder = false, ?array &$editorHistory = null, ?string $editorOperationId = null, ?int &$savedRevision = null) : array {
         $startedAt = microtime(true);
         $type = ensureType($type);
         $editorOrder = 'unchanged';
@@ -72,18 +75,31 @@ function updateFolder(string $type, string $content, string $id = '', $expectedR
             throw new RuntimeException('Folder payload exceeds raw upload limit.');
         }
         $isCreate = $id === '';
-        if (!$isCreate) {
+        $receipt = null;
+        if ($editorOperationId !== null) {
+            $receipt = fvplusEditorRequestReceipt($editorOperationId, $type, $id, $expectedRevision, $content, $deferOrder);
+            $metadata = readConfigMetadata($type, includeReceipts: true);
+            $replayed = fvplusReplayEditorReceipt($receipt, $metadata, $editorOrder, $savedRevision);
+            if ($replayed !== null) return $replayed;
+            assertExpectedConfigRevision($type, 'folder', $expectedRevision, $metadata);
+        } elseif (!$isCreate) {
             assertExpectedConfigRevision($type, 'folder', $expectedRevision);
         }
         if ($isCreate) {
-            $id = generateId();
+            // Keep a stable opaque ID to reject duplicates if both metadata copies are lost.
+            $id = $receipt ? substr(strtr(base64_encode(hash('sha256', "create:$type:$editorOperationId", true)), '+/', 'AZ'), 0, 20)
+                : generateId();
         } else {
             $id = normalizeFolderIdValue($id);
             if ($id === '') {
                 throw new InvalidArgumentException('Invalid folder identifier.');
             }
         }
-        $fileData = readRawFolderMap($type);
+        // An empty placeholder would consume the first revision before the protected create.
+        $fileData = readRawFolderMap($type, initializeMissing: !$receipt || !$isCreate);
+        if ($isCreate && array_key_exists($id, $fileData)) {
+            throw new FVPlusConfigConflictException('The preview changed. Run the preview again before applying.');
+        }
         if (!$isCreate && !isset($fileData[$id])) {
             throw new RuntimeException('Folder not found.');
         }
@@ -121,6 +137,14 @@ function updateFolder(string $type, string $content, string $id = '', $expectedR
             // Parent repair can also change a different row when a cycle is broken.
             if (fvplus_security_canonicalize($beforeComparable) === fvplus_security_canonicalize($afterComparable)
                 && array_column($originalFileData, 'parentId') === array_column($fileData, 'parentId')) {
+                if ($receipt) {
+                    // No folder mutation to journal. Atomically acknowledge this operation in the sidecar only.
+                    $metadata = readConfigMetadata($type, true, false, true);
+                    fvplusRecordEditorReceipt($metadata, $receipt, 'unchanged', false);
+                    $metadata = writeConfigMetadata($type, $metadata);
+                    unset($metadata['editorReceipts']);
+                    return $metadata;
+                }
                 return readConfigMetadata($type, false);
             }
         }
@@ -157,7 +181,7 @@ function updateFolder(string $type, string $content, string $id = '', $expectedR
             }
             return $editorOrder;
         };
-        $persistedAt = writeFolderMapAndManualOrder($type, $fileData, false, false, $planOrder);
+        $persistedAt = writeFolderMapAndManualOrder($type, $fileData, false, false, $planOrder, $receipt);
         $syncedAt = microtime(true);
         try {
             fvplusRecordEditorHistory($editorHistory, $isCreate ? 'folder_create' : 'folder_update', $type, [

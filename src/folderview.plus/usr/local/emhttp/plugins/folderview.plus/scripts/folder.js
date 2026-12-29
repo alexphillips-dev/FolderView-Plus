@@ -1384,7 +1384,7 @@ const getFolderEditorStateApi = () => {
         $,
         getForm,
         getInitialSnapshot: () => initialSnapshot,
-        getUpdateTarget: () => !editingFolderDefaults && !folderEditorMissingTarget && activeFolderEditorFolderId
+        getUpdateTarget: () => !editingFolderDefaults && !folderEditorMissingTarget && (!folderId || activeFolderEditorFolderId)
             && Number.isSafeInteger(folderEditorExpectedFolderRevision)
             ? { id: activeFolderEditorFolderId, type, expectedRevision: folderEditorExpectedFolderRevision } : null,
         setInitialSnapshot: (value) => {

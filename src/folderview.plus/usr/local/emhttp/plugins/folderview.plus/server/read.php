@@ -10,6 +10,12 @@ header('Expires: 0');
 try {
     fvplus_enforce_current_api_contract();
     $type = ensureType((string)($_GET['type'] ?? $_REQUEST['type'] ?? ''));
+    $operationId = fvplusEditorOperationId($_GET);
+    if ($operationId !== null) {
+        $metadata = readConfigMetadata($type, true, false, true);
+        echo json_encode(fvplusEditorOperationStatus($metadata, $operationId), JSON_THROW_ON_ERROR);
+        return;
+    }
     $treeIntegrity = (string)($_GET['treeIntegrity'] ?? '') === '1';
     [$foldersJson, $metadata] = withConfigMutationLock(static function () use ($type, $treeIntegrity): array {
         if ($treeIntegrity) {

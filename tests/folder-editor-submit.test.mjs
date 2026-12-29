@@ -42,6 +42,36 @@ test('unchanged edits leave without mutation, synchronization or revision writes
     }
 });
 
+test('accepted background copies leave once without reporting success or triggering foreground work', async () => {
+    const sent = [];
+    const f = fixture({ window: { FolderViewPlusFoundationModules: {
+        editorSave: { dispatch: payload => { sent.push(payload); return true; } }
+    } } });
+    await f.run(true);
+    await f.run(true);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].id, undefined);
+    assert.equal(sent[0].expectedRevision, 4);
+    assert.equal(JSON.parse(sent[0].content).name, 'Fixture copy');
+    assert.equal(f.context.location.href, '/Docker');
+    assert.deepEqual(f.calls, []);
+    assert.deepEqual(f.records, []);
+});
+
+test('a different pending create prevents a duplicate while leaving the editor usable', async () => {
+    let blocked = true;
+    const f = fixture({ activeFolderEditorFolderId: '', folderId: '', window: { FolderViewPlusFoundationModules: {
+        editorSave: { dispatch: () => blocked ? 'blocked' : false }
+    } } });
+    await f.run();
+    assert.equal(f.context.suppressUnloadPrompt, false);
+    assert.match(f.errors[0], /Pending.*Docker/);
+    assert.deepEqual(f.calls, []);
+    blocked = false;
+    await f.run();
+    assert.equal(f.calls[0].url, '/plugins/folderview.plus/server/create.php');
+});
+
 test('editor updates authoritative IDs after a name alias or recovered route', async () => {
     for (const folderId of ['Fixture alias', '']) {
         const f = fixture({ folderId, computeFormSnapshot: () => 'changed', folderEditorExpectedFolderRevision: 9 });

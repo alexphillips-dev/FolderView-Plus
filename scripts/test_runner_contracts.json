@@ -135,7 +135,8 @@
     { "file": "tests/browser/cases/folder-editor-diagnostics.mjs", "limit": 110, "owner": "Editor capture lifecycle, Settings bundle persistence, layout evidence and privacy", "requiredImports": ["../helpers/icon-browser-host.mjs", "../helpers/folder-editor-settings-host.mjs"] },
     { "file": "tests/browser/helpers/folder-editor-settings-host.mjs", "limit": 70, "owner": "Production folder markup and section lifecycle fixture" },
     { "file": "tests/browser/helpers/folder-editor-dependencies.mjs", "limit": 165, "owner": "Production form event dependency updates, native switch usability and Cancel versus Submit persistence" },
-    { "file": "tests/browser/cases/folder-editor-status.mjs", "limit": 25, "owner": "Status tab layout and late Docker Health hydration cases" },
+    { "file": "tests/browser/cases/folder-editor-status.mjs", "limit": 25, "owner": "Status layout, late Docker Health hydration and background saves", "requiredImports": ["../helpers/folder-editor-background.mjs"] },
+    { "file": "tests/browser/helpers/folder-editor-background.mjs", "limit": 110, "owner": "Loopback folder save dispatch, navigation, private pending status and confirmation" },
     { "file": "tests/browser/cases/folder-editor-advanced.mjs", "limit": 20, "owner": "Advanced tab native toggle and paired field layout case", "requiredImports": ["../helpers/folder-editor-advanced-layout.mjs"] },
     { "file": "tests/browser/helpers/folder-editor-advanced-layout.mjs", "limit": 125, "owner": "Advanced native switch geometry, paired responsive fields and retained draft values" },
     { "file": "tests/browser/helpers/folder-editor-status-layout.mjs", "limit": 145, "owner": "Native Accent and Lock geometry, responsive Status layout and retained draft values" },
@@ -417,6 +418,7 @@
         "tests/browser/helpers/folder-editor-settings-host.mjs",
         "tests/browser/helpers/folder-editor-dependencies.mjs",
         "tests/browser/helpers/folder-editor-status-layout.mjs",
+        "tests/browser/helpers/folder-editor-background.mjs",
         "tests/browser/helpers/folder-editor-advanced-layout.mjs",
         "tests/browser/helpers/folder-editor-health-hydration.mjs",
         "tests/browser/helpers/folder-action-settings-host.mjs",
@@ -455,10 +457,10 @@
         "tests/browser/helpers/icon-pack-filters.mjs",
         "tests/browser/helpers/host-theme.mjs"
       ],
-      "testCount": 285,
-      "assertionCount": 3006,
-      "pageEvaluateCount": 1046,
-      "orderedTitleSha256": "81d77c4faffdc3816242590f4a5e1d36082793c3fd117fc1aab7ad0636778296"
+      "testCount": 286,
+      "assertionCount": 3020,
+      "pageEvaluateCount": 1048,
+      "orderedTitleSha256": "f1771aa08770f46266f16f07f7207a09b0f54a5f35fc8b2fcce1cb848835302c"
     }
   }
 }

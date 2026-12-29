@@ -10,11 +10,15 @@ const root = 'src/folderview.plus/usr/local/emhttp/plugins/folderview.plus/scrip
 const nonce = 'a'.repeat(64);
 const endpoint = '/plugins/folderview.plus/server/upload_custom_icon.php';
 const update = '/plugins/folderview.plus/server/update.php';
+const create = '/plugins/folderview.plus/server/create.php';
 const target = { id: 'fixture', type: 'docker', expectedRevision: 7 };
 const prepared = { ok: true, endpoint: 'update.php', action: '', nonce: 'b'.repeat(64) };
+const newTarget = { type: 'vm', expectedRevision: 0 };
+const preparedCreate = { ...prepared, endpoint: 'create.php', nonce: 'c'.repeat(64) };
+const save = { content: '{"name":"Example"}', editorOperationId: 'ab'.repeat(16) };
 
 function load({ csrf = 'fixture-unraid-token', token = 'fixture-plugin-token', beacon = true, result = 'ok', reading = false,
-    noncePending = false, firstNonce = null, failChunk = null } = {}) {
+    noncePending = false, firstNonce = null, secondNonce = null, failChunk = null } = {}) {
     const ajax = [], beacons = [], fetches = [], uploads = [], prefilters = [];
     class Xhr {
         headers = {};
@@ -64,8 +68,9 @@ function load({ csrf = 'fixture-unraid-token', token = 'fixture-plugin-token', b
         ajax(options) {
             ajax.push(options);
             const isNonce = options.url.endsWith('/security.php');
-            const nonceResponse = isNonce && ajax.length === 1 && firstNonce
-                ? { expiresAt: new Date(Date.now() + 120000).toISOString(), ...firstNonce } : { ok: true, nonce };
+            const planned = isNonce && (ajax.length === 1 ? firstNonce : ajax.length === 2 ? secondNonce : null);
+            const nonceResponse = planned
+                ? { expiresAt: new Date(Date.now() + 120000).toISOString(), ...planned } : { ok: true, nonce };
             const requestResult = !isNonce && failChunk !== null && Number(options.data?.icon_chunk_index) !== failChunk ? 'ok' : result;
             let done, fail, completed = false, failure = '';
             const response = { status: 200, responseText: '{"ok":true,"url":"/fixture.png"}' };
@@ -145,6 +150,129 @@ test('folder preparation requires current credentials, an existing folder and a 
         await h.api.prepareFolderUpdate({ ...target, ...change });
     }
     assert.equal(h.ajax.length, 0);
+});
+
+test('new folders prepare create on edit, existing folders prepare create only on copy intent', async () => {
+    const state = require('../' + root + 'folder.editor.state.js');
+    for (const intent of ['pointerenter', 'focus', 'touchstart', 'new']) {
+        const isNew = intent === 'new', button = new EventTarget();
+        const h = load({ firstNonce: isNew ? preparedCreate : prepared, secondNonce: preparedCreate });
+        const controls = { toggle() {}, toggleClass() { return this; }, text() {} };
+        const editor = state.createApi({ window: h.context.window, $: () => controls,
+            getForm: () => ({ querySelector: selector => selector === '.folder-btn-copy' ? button : null }),
+            getInitialSnapshot: () => 'baseline', computeFormSnapshot: () => 'dirty',
+            getUpdateTarget: () => isNew ? { ...newTarget, id: '' } : target });
+        editor.updateUnsavedIndicator();
+        editor.prepareUpdate();
+        assert.deepEqual(h.ajax.map(x => x.data.endpoint), [isNew ? 'create.php' : 'update.php']);
+        if (!isNew) {
+            button.dispatchEvent(new Event(intent));
+            button.dispatchEvent(new Event(intent));
+            assert.deepEqual(h.ajax.map(x => x.data.endpoint), ['update.php', 'create.php']);
+        }
+        await new Promise(setImmediate);
+        const body = isNew ? newTarget : { type: target.type, expectedRevision: target.expectedRevision, deferOrder: '1' };
+        assert.equal(h.api.sendPreparedFolderSave({ ...body, ...save }), true);
+        assert.equal(h.api.sendPreparedFolderSave({ ...body, ...save }), false);
+        assert.equal(h.beacons.length, 1);
+        assert.equal(h.beacons[0].url, create);
+        assert.equal(h.beacons[0].body.has('id'), false);
+        assert.equal(h.beacons[0].body.get('_fv_nonce'), preparedCreate.nonce);
+        assert.equal(h.beacons[0].body.get('editorOperationId'), save.editorOperationId);
+        assert.equal(h.beacons[0].body.get('expectedRevision'), String(body.expectedRevision));
+        assert.equal(h.beacons[0].body.get('csrf_token'), 'fixture-unraid-token');
+        assert.equal(h.beacons[0].body.get('token'), 'fixture-plugin-token');
+        assert.equal(h.fetches.length, 0);
+    }
+});
+
+test('submit intent renews an expired preparation for a long edit without posting the form', async () => {
+    const state = require('../' + root + 'folder.editor.state.js');
+    const button = new EventTarget();
+    const h = load({ firstNonce: prepared, secondNonce: prepared });
+    let expire;
+    h.context.window.setTimeout = callback => { expire = callback; };
+    const editor = state.createApi({ window: h.context.window,
+        getForm: () => ({ querySelector: selector => selector === '.folder-btn-submit' ? button : null }),
+        getInitialSnapshot: () => 'baseline', getUpdateTarget: () => target });
+    button.dispatchEvent(new Event('focus'));
+    assert.equal(h.ajax.length, 0);
+    editor.prepareUpdate();
+    await new Promise(setImmediate);
+    button.dispatchEvent(new Event('focus'));
+    assert.equal(h.ajax.length, 1);
+    expire();
+    button.dispatchEvent(new Event('pointerenter'));
+    button.dispatchEvent(new Event('focus'));
+    await new Promise(setImmediate);
+    assert.deepEqual(h.ajax.map(entry => entry.data.endpoint), ['update.php', 'update.php']);
+    assert.equal(h.api.sendPreparedFolderSave({ ...target, ...save }), true);
+});
+
+test('foreground create consumes the matching preparation without issuing another nonce', async () => {
+    const h = load({ firstNonce: preparedCreate });
+    await h.api.prepareFolderCreate(target);
+    assert.equal(h.ajax.length, 0);
+    await h.api.prepareFolderCreate(newTarget);
+    await iconApiFor(h).securePost(create, { ...newTarget, content: save.content });
+    assert.equal(h.ajax.length, 2);
+    assert.equal(h.ajax[1].data._fv_nonce, preparedCreate.nonce);
+    assert.equal(h.api.sendPreparedFolderSave({ ...save, ...newTarget }), false);
+});
+
+test('a prepared editor update uses exactly one accepted transport even when diagnostics fail', async () => {
+    for (const beacon of [true, false]) {
+        const h = load({ firstNonce: prepared, beacon });
+        await h.api.prepareFolderUpdate(target);
+        vm.runInContext('Date.prototype.toISOString = () => { throw Error("unsupported"); }', h.context);
+        const data = { ...target, ...save, deferOrder: '1' };
+        assert.equal(h.api.sendPreparedFolderSave(data), true);
+        assert.equal(h.api.sendPreparedFolderSave(data), false);
+        assert.equal(h.beacons.length, 1);
+        assert.equal(h.fetches.length, beacon ? 0 : 1);
+        assert.equal(h.ajax.length, 1);
+        const request = beacon ? h.beacons[0] : h.fetches[0];
+        assert.equal(request.url, update);
+        assert.equal(request.body.get('id'), target.id);
+        assert.equal(request.body.get('deferOrder'), '1');
+        assert.equal(request.body.get('_fv_nonce'), prepared.nonce);
+        assert.equal(request.body.get('content'), save.content);
+        assert.equal(data.token, undefined);
+    }
+});
+
+test('prepared saves reject malformed, mismatched or oversized encoded forms without dispatch', async () => {
+    for (const change of [
+        { id: 'other' }, { type: 'vm' }, { expectedRevision: 8 }, { action: 'unexpected' },
+        { editorOperationId: '' }, { editorOperationId: 'a'.repeat(33) }, { deferOrder: '0' },
+        { token: 'forbidden' }, { _fv_nonce: nonce }, { content: '[]' }, { content: 'invalid' },
+        { content: JSON.stringify({ name: 'ä'.repeat(11000) }) },
+        { content: JSON.stringify({ name: 'x'.repeat(61200) }) }
+    ]) {
+        const h = load({ firstNonce: prepared });
+        await h.api.prepareFolderUpdate(target);
+        assert.equal(h.api.sendPreparedFolderSave({ ...save, ...target, ...change }), false);
+        assert.equal(h.beacons.length + h.fetches.length, 0);
+    }
+});
+
+test('pending, expired, credential changes and unavailable keepalive fall back before any mutation', async () => {
+    for (const condition of ['pending', 'expired', 'csrf', 'plugin', 'unsupported']) {
+        const h = load({ firstNonce: preparedCreate });
+        const pending = h.api.prepareFolderCreate(newTarget);
+        if (condition !== 'pending') await pending;
+        if (condition === 'expired') vm.runInContext('Date.now = () => new Date().getTime() + 91000', h.context);
+        if (condition === 'csrf') h.context.window.csrf_token = 'changed';
+        if (condition === 'plugin') h.context.document.querySelector = () => ({ content: 'changed' });
+        if (condition === 'unsupported') { delete h.context.navigator.sendBeacon; delete h.context.window.fetch; }
+        const data = { ...save, ...newTarget };
+        assert.equal(h.api.sendPreparedFolderSave(data), false, condition);
+        await pending;
+        assert.equal(h.beacons.length + h.fetches.length, 0);
+        await h.api.postJson(create, data);
+        assert.equal(h.ajax.filter(x => x.url === create).length, 1);
+        assert.equal(h.ajax.at(-1).data._fv_nonce, nonce);
+    }
 });
 
 test('mismatched, expired or unavailable preparations use ordinary nonce acquisition before any write', async () => {

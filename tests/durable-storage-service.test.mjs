@@ -53,6 +53,23 @@ test('create, delete and reorder restore both configuration files when manual pr
     }
 });
 
+test('the editor receipt commits with its folder, survives manual order reconciliation and rolls back with either write', () => {
+    const request = { type: 'docker', operation: 'create', expectedRevision: '1', editorOperationId: 'a'.repeat(32) };
+    for (const kind of ['folder', 'prefs']) {
+        const failed = runConfigWriteFixture({ ...request, kind, stage: 'metadata-rename' });
+        assert.match(failed.error, /atomically replace/);
+        assert.deepEqual(failed.after, failed.before);
+    }
+    const committed = runConfigWriteFixture({ ...request, stage: 'none' });
+    assert.equal(committed.error, '');
+    const metadata = JSON.parse(Buffer.from(committed.after['.metadata.json'][0], 'base64'));
+    assert.equal(Object.keys(metadata.editorReceipts).length, 1);
+    assert.equal(metadata.prefsRevision, 2);
+    assert.equal(metadata.folderRevision, 2);
+    assert.deepEqual(committed.after['.metadata.json'], committed.after['.metadata.json.lastgood']);
+    assert.equal(committed.metadata.editorReceipts, undefined);
+});
+
 test('failed configuration compensation preserves recovery mirrors and reports the original failure', () => {
     for (const type of ['docker', 'vm']) for (const kind of ['folder', 'prefs']) {
         const result = runConfigWriteFixture({ type, kind, rollback: true });

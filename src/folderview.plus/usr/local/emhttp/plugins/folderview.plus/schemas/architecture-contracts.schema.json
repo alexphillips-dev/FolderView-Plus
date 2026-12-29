@@ -9,6 +9,7 @@
     "fileLineBudgets": {
       "server/lib.theme-workspace-render.php": { "limit": 83, "target": 83, "history": [83] },
       "server/lib.config-read.php": { "limit": 22, "target": 22, "history": [22] },
+      "server/lib.editor-receipts.php": { "limit": 78, "target": 78, "history": [78] },
       "server/lib.config-journal.php": { "limit": 192, "target": 192, "history": [192] },
       "server/lib.recovery-checkpoints.php": { "limit": 37, "target": 37, "history": [37] },
       "server/lib.folder-branch-delete.php": { "limit": 47, "target": 47, "history": [47] },
@@ -321,6 +322,7 @@
         "server/lib.release-notes.php",
         "server/lib.update-channel.php",
         "server/lib.storage.php",
+        "server/lib.editor-receipts.php",
         "server/lib.config-read.php",
         "server/lib.config-journal.php",
         "server/lib.transaction-files.php",
@@ -569,7 +571,7 @@
       "owner": "server-durable-storage",
       "consumers": ["plugin-pages", "server-endpoints"],
       "stateModel": "request-scoped",
-      "dependsOn": ["server/lib.backup-lifecycle.php"],
+      "dependsOn": ["server/lib.backup-lifecycle.php", "server/lib.editor-receipts.php"],
       "compatibilityGlobals": [],
       "loadedBy": "server/lib.php",
       "functionInventory": { "count": 27, "sha256": "ef122df9088068e13413583c152b511f472d46ebd9097b0c2e2a68480f24b1e4" }
@@ -585,11 +587,21 @@
       "functionInventory": { "count": 3, "sha256": "2175590ba49679c14a1dc3b5f14ca7db5ab8cb30ba1950c2f24ce535642cf24c" }
     },
     {
+      "file": "server/lib.editor-receipts.php",
+      "owner": "server-editor-operation-receipts",
+      "consumers": ["server-endpoints"],
+      "stateModel": "request-scoped",
+      "dependsOn": ["server/lib.security.php"],
+      "compatibilityGlobals": [],
+      "loadedBy": "server/lib.php",
+      "functionInventory": { "count": 6, "sha256": "f2213cb43b4ee9b198ee38541bfe9a278a060eb3e76ecb646b7d6b9174d58525" }
+    },
+    {
       "file": "server/lib.config-write.php",
       "owner": "server-revisioned-configuration-commit",
       "consumers": ["plugin-pages", "server-endpoints"],
       "stateModel": "request-scoped",
-      "dependsOn": ["server/lib.storage.php", "server/lib.transaction-files.php"],
+      "dependsOn": ["server/lib.storage.php", "server/lib.transaction-files.php", "server/lib.editor-receipts.php"],
       "compatibilityGlobals": ["fvplus_durable_storage_snapshot"],
       "loadedBy": "server/lib.php",
       "functionInventory": { "count": 2, "sha256": "7582b5b8435a0763ef9d45e71d03012ff4cc460f10b7ecec9846be6cb3426dc4" }
@@ -936,7 +948,7 @@
       "owner": "server-folder-mutations",
       "consumers": ["server-endpoints"],
       "stateModel": "request-scoped",
-      "dependsOn": ["server/lib.storage.php", "server/lib.config-write.php", "server/lib.backup-snapshots.php", "server/lib.environment-transaction.php", "server/lib.docker-order.php", "server/lib.webui-profiles.php", "server/lib.webui-profile-limits.php", "server/lib.folder-batch-order.php", "server/lib.folder-batch-operations.php", "server/lib.folder-settings-transfer.php"],
+      "dependsOn": ["server/lib.storage.php", "server/lib.config-write.php", "server/lib.editor-receipts.php", "server/lib.backup-snapshots.php", "server/lib.environment-transaction.php", "server/lib.docker-order.php", "server/lib.webui-profiles.php", "server/lib.webui-profile-limits.php", "server/lib.folder-batch-order.php", "server/lib.folder-batch-operations.php", "server/lib.folder-settings-transfer.php"],
       "compatibilityGlobals": [],
       "loadedBy": "server/lib.php",
       "functionInventory": { "count": 10, "sha256": "588f48309f60cc8205d279e724201409a06501d734ba685d918269a55603577e" }
@@ -1321,6 +1333,19 @@
       "loader": "window",
       "typeChecked": false,
       "exports": ["render"]
+    },
+    {
+      "file": "scripts/folder.editor.save.js",
+      "owner": "folder-editor-background-save",
+      "consumers": ["folder-editor", "docker", "vm"],
+      "stateModel": "factory-owned",
+      "dependsOn": ["scripts/folderviewplus.request.js"],
+      "compatibilityGlobals": ["FolderViewPlusFoundationModules"],
+      "global": "FolderViewPlusFoundationModules",
+      "globalMember": "editorSave",
+      "loader": "commonjs",
+      "typeChecked": false,
+      "exports": ["createApi"]
     },
     {
       "file": "scripts/folder.editor.submit.js",

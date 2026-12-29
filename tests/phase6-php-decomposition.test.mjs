@@ -51,7 +51,7 @@ test('Phase 6 preserves the complete public endpoint manifest', () => {
 });
 
 test('facades load every contracted PHP module without retaining extracted implementations', () => {
-    assert.equal(architecture.serverModuleContracts.length, 89);
+    assert.equal(architecture.serverModuleContracts.length, 90);
     for (const contract of architecture.serverModuleContracts) {
         const loader = fs.readFileSync(path.join(pluginRoot, contract.loadedBy), 'utf8');
         assert.match(loader, new RegExp(contract.file.replace('server/', '').replaceAll('.', '\\.')));
@@ -80,6 +80,8 @@ test('decomposition preserves every historical public PHP function name', () => 
         additions.add('fvplusAssertWebuiProfileLimits');
         additions.add('fvplusRecordEditorHistory');
         additions.add('fvplusFinishEditorHistory');
+        for (const name of ['fvplusEditorOperationId', 'fvplusEditorOperationStatus', 'fvplusEditorRequestReceipt',
+            'fvplusNormalizeEditorReceipts', 'fvplusRecordEditorReceipt', 'fvplusReplayEditorReceipt']) additions.add(name);
         for (const name of ['folderSettingsTransferSchema', 'folderSettingsTransferCategory', 'normalizeFolderSettingsTransferCategories',
             'mergeFolderSettingsTransfer', 'applySelectiveFolderSettings']) additions.add(name);
         additions.add('fvplusTransactionCaptureFile');

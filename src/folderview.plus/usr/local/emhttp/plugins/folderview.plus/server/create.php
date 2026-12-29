@@ -11,7 +11,10 @@ fvplus_json_try(function () use (&$editorHistory): array {
         throw new RuntimeException('Missing required parameters.');
     }
 
-    $metadata = updateFolder($type, $content, '', '', $editorOrder, ($_POST['deferOrder'] ?? '') === '1', $editorHistory);
-    return ['metadata' => $metadata, 'editorOrder' => $editorOrder];
+    $operationId = fvplusEditorOperationId($_POST);
+    $metadata = updateFolder($type, $content, '', $_POST['expectedRevision'] ?? '', $editorOrder,
+        ($_POST['deferOrder'] ?? '') === '1', $editorHistory, $operationId, $savedRevision);
+    return ['metadata' => $metadata, 'editorOrder' => $editorOrder,
+        ...($operationId === null ? [] : ['editorOperationId' => $operationId, 'savedRevision' => $savedRevision ?? $metadata['folderRevision']])];
 });
 fvplusFinishEditorHistory($editorHistory);

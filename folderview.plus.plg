@@ -6,9 +6,9 @@
 <!ENTITY launch "Settings/FolderViewPlus">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/dev/folderview.plus.plg">
-<!ENTITY version "2026.12.29.01">
-<!ENTITY md5 "2dc620751246a0eb2fb33f99c35c51b4">
-<!ENTITY sha256 "b6a25adf8176a5f0204e9da32cd041bda09ebd8d0ea59277ffbdae02ba27a212">
+<!ENTITY version "2026.12.29.02">
+<!ENTITY md5 "a8cd0da40c3b41c0cd0d8969a61f7075">
+<!ENTITY sha256 "4e5fad3a79f7933314ef38b500726b2ff7d876cb35e936a4d2f326539757ef14">
 <!ENTITY iconPackVersion "1.0.0">
 <!ENTITY iconPackMd5 "a149c36b41339949bb5c1eecad550704">
 <!ENTITY iconPackSha256 "992f6c3544a8a3c1db80b861472fdd8b3d499f20f81796ed71405a10beb750bd">
@@ -17,6 +17,12 @@
 
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="folder-icon.png" support="https://forums.unraid.net/topic/197631-plugin-folderview-plus/" min="7.0.0">
     <CHANGES>
+
+###2026.12.29.02
+- UX: Saving an eligible Docker or VM folder now returns you to the tab straight away. The tab shows progress and checks that your changes were stored before showing Saved. Larger edits and saves without a prepared request still finish in the editor.
+- Reliability: If a save cannot be confirmed, the tab keeps a recovery draft for up to 30 minutes. You can check again, download the draft, or retry when the original folder revision is still current. Retrying a confirmed request cannot create a second copy.
+
+
 
 ###2026.12.29.01
 - UX: Folder saves now show progress immediately and confirm when changes are stored. If a save fails, the editor keeps your changes so you can try again.

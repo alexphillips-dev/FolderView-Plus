@@ -1,7 +1,7 @@
 <?php
 namespace FolderBoundary {
-    function writeRawFolderMap(string $type, array $folders, bool $replaceHierarchy = false, bool $queueDockerOrder = false): array {
-        $written = \writeRawFolderMap($type, $folders, $replaceHierarchy, $queueDockerOrder);
+    function writeRawFolderMap(string $type, array $folders, bool $replaceHierarchy = false, bool $queueDockerOrder = false, ?array $editorReceipt = null): array {
+        $written = \writeRawFolderMap($type, $folders, $replaceHierarchy, $queueDockerOrder, $editorReceipt);
         $GLOBALS['folder_boundary']['written'] = true;
         if (($GLOBALS['folder_boundary']['stage'] ?? '') === 'folders') throw new \RuntimeException('Injected folder write failure.');
         return $written;
@@ -18,8 +18,8 @@ namespace FolderBoundary {
             throw new \RuntimeException('Injected native order failure.');
         }
     }
-    function readRawFolderMap(string $type, bool $requireVerified = false, bool $preserveHierarchy = false): array {
-        $value = \readRawFolderMap($type, $requireVerified, $preserveHierarchy);
+    function readRawFolderMap(string $type, bool $requireVerified = false, bool $preserveHierarchy = false, bool $initializeMissing = true): array {
+        $value = \readRawFolderMap($type, $requireVerified, $preserveHierarchy, $initializeMissing);
         return !empty($GLOBALS['folder_boundary']['written']) && ($GLOBALS['folder_boundary']['stage'] ?? '') === 'readback'
             ? ['tampered' => []] : $value;
     }

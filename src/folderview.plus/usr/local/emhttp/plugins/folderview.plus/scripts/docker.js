@@ -363,7 +363,6 @@ const reportDockerBootstrapDependencyBanner = (missingModules) => dockerRuntimeD
 const reportDockerFatalRuntimeError = (error, options = {}) => dockerRuntimeDiagnostics.reportFatalError(error, options);
 const reportDockerDegradedRuntimeState = (error, options = {}) => dockerRuntimeDiagnostics.reportDegradedState(error, options);
 const inferDockerFatalBannerCategory = (error, fallbackCategory = 'runtime-failed') => dockerRuntimeDiagnostics.inferCategory(error, fallbackCategory);
-const createDockerRuntimeRequest = (url, options = {}) => dockerRuntimeDiagnostics.createRequest(url, options);
 const dockerBootstrapMissingModules = [];
 if (typeof folderBadgeApi?.applyStatus !== 'function') dockerBootstrapMissingModules.push('runtime.folder-badges.js');
 if (typeof window.FolderViewPlusFoundationModules?.pageTitle?.createController !== 'function') dockerBootstrapMissingModules.push('runtime.page-title.js');
@@ -3533,6 +3532,7 @@ const resolveDockerBootstrapPrefsFromRequestBundle = async (requestBundle) => {
     }
     try {
         const payload = await Promise.resolve(prefsRequest);
+        if (dockerRuntimePageDisposed || requestBundle.generation !== dockerBootstrapGeneration) return;
         const parsed = typeof payload === 'string' ? parseJsonPayloadSafe(payload) : payload;
         const nextPrefs = applyDockerPinnedFolderPrefsOverride(normalizeDockerPrefsResponse(parsed || {}));
         folderTypePrefs = nextPrefs;
@@ -3721,6 +3721,7 @@ const queueDockerRuntimeRenderForPageViewMode = (options = {}) => {
     return Promise.resolve()
         .then(() => appliedPrefs)
         .then((prefs) => {
+            if (dockerRuntimePageDisposed || requestBundle.generation !== dockerBootstrapGeneration) return releaseWidthBootstrap();
             const mode = resolveDockerPageViewMode(prefs);
             if (mode === 'host') {
                 unmountDockerIsolatedViews();
@@ -3767,7 +3768,7 @@ const queueDockerRuntimeRenderForPageViewMode = (options = {}) => {
             dockerHostLoadOwnsLoadingUi = true;
             queueCreateFoldersRender();
         })
-        .finally(() => renderDockerRuntimeActionBar(resolveDockerPageViewMode()));
+        .finally(() => { if (!dockerRuntimePageDisposed) renderDockerRuntimeActionBar(resolveDockerPageViewMode()); });
 };
 
 const saveDockerRuntimeToolbarPrefs = async (patch, currentPrefs) => {
@@ -4551,7 +4552,7 @@ const queueDockerDeferredRuntimeInfoHydration = (generation, fullInfoSource = nu
         : fullInfoSource;
     const requestPromise = suppliedRequest && typeof suppliedRequest.then === 'function'
         ? suppliedRequest
-        : createDockerRuntimeRequest('/plugins/folderview.plus/server/read_info.php?type=docker', {
+        : dockerRuntimeDiagnostics.createRequest('/plugins/folderview.plus/server/read_info.php?type=docker', {
             source: 'runtime-info-full',
             label: 'Docker runtime details',
             allowFallback: true,
@@ -7687,6 +7688,12 @@ function buildDockerFolderReq(options = {}) {
     const cacheBust = Date.now();
     const liveUpdateStatus = options?.liveUpdateStatus === true || isDockerHostUpdateSyncSuspended();
     const generation = ++dockerBootstrapGeneration;
+    const ready = window.FolderViewPlusFoundationModules?.editorSave?.ready;
+    const createDockerRuntimeRequest = (url, options = {}) => {
+        const readDocker = () => dockerRuntimePageDisposed || generation !== dockerBootstrapGeneration
+            ? null : dockerRuntimeDiagnostics.createRequest(url, options);
+        return ready ? ready.then(readDocker, readDocker) : readDocker();
+    };
     appendDockerRequestBundleTrace('buildDockerFolderReq', {
         currentPage: String(location?.pathname || ''),
         generation,

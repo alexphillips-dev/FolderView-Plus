@@ -6,7 +6,7 @@ Markdown="false"
 ---
 <?php
 $type = 'vm';
-$fvplusI18nNamespaces = ['vm', 'diagnostics'];
+$fvplusI18nNamespaces = ['vm', 'diagnostics', 'docker'];
 require_once('/usr/local/emhttp/plugins/folderview.plus/langs/script.php');
 require_once('/usr/local/emhttp/plugins/folderview.plus/server/lib.php');
 emitNoCachePageHeaders();
@@ -34,6 +34,10 @@ $fvplusRuntimePreflightHasFatal = runtimePreflightHasFatal($fvplusRuntimePreflig
 <script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.fatal-banner.js')?>"></script>
 <div id="fvplus-vm-runtime-banner-host" aria-live="polite"></div>
 <?php emitRuntimePreflightBannerBootstrap($fvplusRuntimePreflight, 'VMs'); ?>
+<script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.request-diagnostics.js')?>"></script><script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.request-transport.js')?>"></script><script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.request.js')?>"></script>
+<link rel="stylesheet" href="<?php fvplus_asset('/plugins/folderview.plus/styles/editor-save.css')?>">
+<div id="fvplus-editor-save" data-type="vm" hidden></div>
+<script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folder.editor.save.js')?>"></script>
 <?php if ($fvplusRuntimePreflightHasFatal) { return; } ?>
 <script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/include/customEvents.js')?>"></script>
 <?php require_once('/usr/local/emhttp/plugins/folderview.plus/scripts/custom.php') ?>
@@ -50,7 +54,6 @@ $fvplusRuntimePreflightHasFatal = runtimePreflightHasFatal($fvplusRuntimePreflig
 <script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.rules-engine.js')?>"></script>
 <script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.utils-rules.js')?>"></script>
 <script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.utils.js')?>"></script>
-<script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.request-diagnostics.js')?>"></script><script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.request-transport.js')?>"></script><script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.request.js')?>"></script>
 <script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/runtime.performance-telemetry.js')?>"></script>
 <script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folderviewplus.runtime-snapshot.js')?>"></script>
 <script src="<?php fvplus_asset('/plugins/folderview.plus/scripts/folder.webui-profile-limits.js')?>"></script>

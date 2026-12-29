@@ -330,7 +330,7 @@ function readJsonObjectFile(string $path): ?array {
         ];
     }
 
-    function normalizeConfigMetadata($value, string $type): array {
+    function normalizeConfigMetadata($value, string $type, bool $includeReceipts = false): array {
         $safeType = ensureType($type);
         $incoming = is_array($value) ? $value : [];
         // Reconciliation and rebuilds read payload hashes. Only missing revisions need a file lookup here.
@@ -356,6 +356,7 @@ function readJsonObjectFile(string $path): ?array {
             'lastMutationAt' => normalizeIsoTimestamp($incoming['lastMutationAt'] ?? '')
         ];
         $pending = $incoming['pendingDockerOrderRevision'] ?? null;
+        if ($includeReceipts) fvplusNormalizeEditorReceipts($incoming, $normalized);
         if ($safeType === 'docker' && is_int($pending) && $pending > 0 && $pending <= $normalized['folderRevision']) {
             $normalized['pendingDockerOrderRevision'] = $pending;
         }
@@ -375,14 +376,14 @@ function readJsonObjectFile(string $path): ?array {
 
     function writeConfigMetadata(string $type, array $metadata): array {
         $safeType = ensureType($type);
-        $normalized = normalizeConfigMetadata($metadata, $safeType);
+        $normalized = normalizeConfigMetadata($metadata, $safeType, true);
         writeJsonObjectWithLastGood(getConfigMetadataPath($safeType), $normalized);
         return $normalized;
     }
 
-    function readConfigMetadata(string $type, bool $reconcile = true, bool $persist = true): array {
+    function readConfigMetadata(string $type, bool $reconcile = true, bool $persist = true, bool $includeReceipts = false): array {
         $safeType = ensureType($type);
-        return withConfigMutationLock(static function () use ($safeType, $reconcile, $persist): array {
+        return withConfigMutationLock(static function () use ($safeType, $reconcile, $persist, $includeReceipts): array {
             $path = getConfigMetadataPath($safeType);
             $decoded = readJsonObjectFile($path);
             $recovered = false;
@@ -390,7 +391,7 @@ function readJsonObjectFile(string $path): ?array {
                 $decoded = $persist ? recoverJsonObjectFromLastGood($path) : readJsonObjectFile(getLastGoodJsonPath($path));
                 $recovered = is_array($decoded);
             }
-            $metadata = normalizeConfigMetadata($decoded, $safeType);
+            $metadata = normalizeConfigMetadata($decoded, $safeType, true);
             $changed = $recovered || !is_array($decoded) || jsonObjectsDiffer($decoded, $metadata);
 
             if ($reconcile) {
@@ -423,9 +424,8 @@ function readJsonObjectFile(string $path): ?array {
                 }
             }
 
-            if ($changed && $persist) {
-                return writeConfigMetadata($safeType, $metadata);
-            }
+            if ($changed && $persist) $metadata = writeConfigMetadata($safeType, $metadata);
+            if (!$includeReceipts) unset($metadata['editorReceipts']);
             return $metadata;
         });
     }

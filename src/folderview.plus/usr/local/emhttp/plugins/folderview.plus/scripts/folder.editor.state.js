@@ -37,14 +37,33 @@
             : (() => '');
         const escapeHtml = typeof deps.escapeHtml === 'function' ? deps.escapeHtml : ((value) => String(value ?? ''));
 
-        let attemptedUpdate = false;
-        const prepareUpdate = () => {
-            if (attemptedUpdate || !getInitialSnapshot()) return;
+        let attemptedUpdate = false, attemptedCreate = false;
+        const prepareUpdate = (copy = false, intent = false) => {
+            if (!getInitialSnapshot()) return;
             const target = deps.getUpdateTarget?.();
             if (!target) return;
-            attemptedUpdate = true;
-            void win?.FolderViewPlusRequest?.prepareFolderUpdate?.(target);
+            if (target.id && !copy) {
+                if (attemptedUpdate && !intent) return;
+                attemptedUpdate = true;
+                void win?.FolderViewPlusRequest?.prepareFolderUpdate?.(target);
+            } else if (!attemptedCreate || intent) {
+                attemptedCreate = true;
+                const { type, expectedRevision } = target;
+                void win?.FolderViewPlusRequest?.prepareFolderCreate?.({ type, expectedRevision });
+            }
         };
+        const copyButton = getForm()?.querySelector?.('.folder-btn-copy');
+        // Long editing sessions can outlive the speculative nonce. On explicit
+        // intent the request client reuses a live preparation or replaces an expired one.
+        const submitButton = getForm()?.querySelector?.('.folder-btn-submit');
+        const prepareCopy = () => prepareUpdate(true, true);
+        const prepareSubmit = () => {
+            if (attemptedUpdate || attemptedCreate) prepareUpdate(false, true);
+        };
+        for (const event of ['pointerenter', 'focus', 'touchstart']) {
+            copyButton?.addEventListener(event, prepareCopy, { passive: true });
+            submitButton?.addEventListener(event, prepareSubmit, { passive: true });
+        }
 
         const updateUnsavedIndicator = () => {
             if (!$) {

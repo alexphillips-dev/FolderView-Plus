@@ -306,7 +306,6 @@ const reportVmBootstrapDependencyBanner = (missingModules) => vmRuntimeDiagnosti
 const reportVmFatalRuntimeError = (error, options = {}) => vmRuntimeDiagnostics.reportFatalError(error, options);
 const reportVmDegradedRuntimeState = (error, options = {}) => vmRuntimeDiagnostics.reportDegradedState(error, options);
 const inferVmFatalBannerCategory = (error, fallbackCategory = 'runtime-failed') => vmRuntimeDiagnostics.inferCategory(error, fallbackCategory);
-const createVmRuntimeRequest = (url, options = {}) => vmRuntimeDiagnostics.createRequest(url, options);
 const vmBootstrapMissingModules = [];
 if (typeof folderBadgeApi?.applyStatus !== 'function') vmBootstrapMissingModules.push('runtime.folder-badges.js');
 if (!window.FolderViewPlusUtils || typeof window.FolderViewPlusUtils.normalizePrefs !== 'function') {
@@ -3647,8 +3646,14 @@ window.getVmRuntimeStateSnapshot = () => vmRuntimeStateStore.getState();
 
 function buildVmFolderReq() {
     // Native reload owns the next commit of configuration, runtime data, and its token.
-    vmRuntimeRequestGeneration += 1;
+    const generation = ++vmRuntimeRequestGeneration;
     vmFullRenderPending = true;
+    const ready = window.FolderViewPlusFoundationModules?.editorSave?.ready;
+    const createVmRuntimeRequest = (url, options = {}) => {
+        const readVm = () => vmRuntimePageDisposed || generation !== vmRuntimeRequestGeneration
+            ? null : vmRuntimeDiagnostics.createRequest(url, options);
+        return ready ? ready.then(readVm, readVm) : readVm();
+    };
     const cacheBust = Date.now();
     const legacyFactories = [
         () => createVmRuntimeRequest('/plugins/folderview.plus/server/read.php?type=vm', {
